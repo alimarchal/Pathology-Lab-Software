@@ -130,3 +130,20 @@ patient across all orders (`PreviousResultLookup`), shown as a "previous" column
    History is per patient across branches of the SAME company (a patient is company-level); never across companies.
 5. **Multi-branch:** patient is company-level, orders/samples/invoices/numbers are branch-level; a report prints the issuing branch's letterhead; a user sees only
    their assigned branches; branch-to-branch referral of samples is allowed only inside one company and is audited. Needs end-to-end tests with 2 companies x 2 branches.
+
+## 22. Double-entry accounting (owner request, Dec 2026)
+
+Owner's own package: `alimarchal/laravel-chart-of-accounts-package` (read at /home/user/alimarchal/laravel-chart-of-accounts-package; README, docs/, src/, database/migrations).
+**Facts:** it is a large enterprise package (payroll, FX, fixed assets, inventory, tax returns, WhatsApp...), bigint ids, its own accounting_companies/branches tables, and
+requires spatie/laravel-permission ^6 and query-builder ^5|^6, while this app is on permission 8.6 / query-builder 7.3 and UUID v7 keys, so `composer require` cannot work as-is.
+**Decision (reversible):** do NOT install the package. PORT its accounting CORE into this app, keeping its design and vocabulary so the owner recognises it, but adapted to
+this app's tenancy (company_id / branch_id on every row, composite tenant FKs, fail-closed scopes), UUID v7 keys, Spatie 8 permissions, PostgreSQL. Core only:
+account types, chart of accounts (tree, roles, lab chart template in PKR), accounting periods (open/closed/locked), journal entries + lines with the DB-level double-entry
+enforcement (posted entry needs >=2 lines, debits = credits, one side per line), voucher types and gapless sequences, SHA-256 hash chain + verify command, reversal instead of
+delete, party sub-ledger (customers/corporates, suppliers, referrers) with AR/AP ageing, bank/cash accounts and reconciliation (basic), cost centres (departments) and BRANCH as
+a dimension, reports: trial balance, general ledger, account statement, income statement, balance sheet, cash flow, equity changes, AR/AP ageing, branch and department P&L.
+Excluded (too heavy for the 2 vCPU/2 GB target, or already built here): payroll, FX revaluation, fixed assets, inventory valuation (inventory exists), tax returns, consolidation UI.
+**Auto-posting from lab events, no manual re-entry:** invoice issued (Dr AR, Cr revenue by department, Dr discount allowed, Cr tax if any); payment (Dr cash/bank/card clearing/wallet, Cr AR);
+refund; waiver; advance payment/unapplied credit; referrer commission accrual and payout; goods receipt (Dr inventory, Cr AP); supplier payment; reagent consumption (Dr reagent expense,
+Cr inventory); cashier shift close and day close (cash over/short); write-offs. Posting is idempotent, in the same DB transaction as the source event, and fails loud.
+Everything is per company, with branch on every line. Accountant role sees accounting; others do not (permission-driven menu).
