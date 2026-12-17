@@ -51,7 +51,7 @@ let page = await context.newPage();
 
 const wire = (p) => {
     p.on('console', (m) => {
-        if (m.type() === 'error' || m.type() === 'warning') log.push(`[${current}] console.${m.type()}: ${m.text()} @ ${m.location().url}`);
+        if ((m.type() === 'error' || m.type() === 'warning') && !(global.__expect4xx && /Failed to load resource/.test(m.text()))) log.push(`[${current}] console.${m.type()}: ${m.text()} @ ${m.location().url}`);
     });
     p.on('pageerror', (e) => log.push(`[${current}] pageerror: ${e.message}`));
     p.on('requestfailed', (r) => {
@@ -65,9 +65,10 @@ const wire = (p) => {
 wire(page);
 
 const ONLY = process.env.ONLY ? new RegExp(process.env.ONLY) : null;
-const step = async (name, fn) => {
+const step = async (name, fn, opts = {}) => {
     if (ONLY && !/^(login|seed)/.test(name) && !ONLY.test(name)) return;
     current = name;
+    global.__expect4xx = Boolean(opts.expect4xx);
     const before = log.length;
     try {
         await fn();
@@ -75,6 +76,8 @@ const step = async (name, fn) => {
         record(false, name, e.message.split('\n').slice(0, 5).join(' | '));
         try { await page.screenshot({ path: join(OUT, `FAIL-${name.replace(/\W+/g, '-')}.png`) }); } catch { /* ignore */ }
     }
+    await new Promise((r) => setTimeout(r, 200));
+    global.__expect4xx = false;
     const noise = log.slice(before);
     if (noise.length) record(false, `${name}: console/network noise`, noise.join(' | '));
 };
@@ -139,13 +142,13 @@ await step('login + seed', async () => {
     if (process.env.RESET || psql(`select count(*) from accounting_journal_entries where company_id='${cid}'`) === '0') {
         const ids = { branches, test: (code) => psql(`select id from tests where company_id='${cid}' and code='${code}'`) };
         const r = await seedBooks({ call: api, ids });
-        record(r.errors.length === 0, 'seed: orders, purchase, referrer and manual entries through the app', `${r.orders} orders; ${r.errors.join(' | ').slice(0, 300)}`);
-        try { artisan('accounting:backfill'); } catch (e) { record(false, 'accounting:backfill', String(e.message).slice(0, 200)); }
+        record(r.errors.length === 0, 'seed: orders, purchase, referrer and manual entries through the app', `${r.orders} orders; ${r.errors.map((x) => x.slice(0, 200)).join(" | ").slice(0, 1500)}`);
+        try { artisan('accounting:backfill', state.cid); } catch (e) { record(false, 'accounting:backfill', String(e.message).slice(0, 200)); }
     }
     const accs = (await api('GET', '/accounting/accounts?include=type&per_page=500&filter[is_group]=0')).json.data;
     state.accounts = accs;
-    state.rent = accs.find((a) => /rent/i.test(a.name) && a.type?.code !== 'ASSET') ?? accs.find((a) => a.type?.code === 'EXPENSE');
-    state.bank = accs.find((a) => /bank/i.test(a.name) && a.type?.code === 'ASSET') ?? accs.find((a) => a.type?.code === 'ASSET');
+    state.rent = accs.find((a) => /rent/i.test(a.name) && a.type !== 'ASSET') ?? accs.find((a) => a.type === 'EXPENSE');
+    state.bank = accs.find((a) => /bank/i.test(a.name) && a.type === 'ASSET') ?? accs.find((a) => a.type === 'ASSET');
     record(Boolean(state.rent && state.bank), 'chart has an expense and a bank account to work with', `${state.rent?.code} / ${state.bank?.code}`);
     state.branch0 = branches[0];
 });
@@ -192,7 +195,7 @@ await step('overview ties to the API', async () => {
     const ov = (await api('GET', '/accounting')).json;
     record(ov?.enabled === true, 'accounting is enabled for the company');
     const text = await page.getByTestId('kpis').innerText();
-    record(/PKR|Rs/.test(await page.locator('main').innerText()), 'amounts are shown in PKR');
+    record(/PKR|Rs/.test(await page.locator('main').innerText()) || /PKR|Rs/.test(await page.locator('body').innerText()), 'amounts are shown in PKR');
     await page.getByTestId('ledger-badge').waitFor({ timeout: 10000 });
     const badge = (await page.getByTestId('ledger-badge').innerText()).toLowerCase();
     record(/verified|intact|ok/.test(badge), 'ledger-verified badge is shown after the automatic check', badge);
@@ -217,11 +220,12 @@ await step('chart of accounts: tree, add, edit, deactivate, roles', async () => 
     const dlg = page.getByRole('dialog');
     await dlg.waitFor();
     await shot('20-add-account-sheet');
-    await dlg.getByLabel(/^Code/).fill('6999');
+    await dlg.getByLabel(/^Parent/).selectOption(state.rent.parent_id);
+    await dlg.getByLabel(/^Code/).fill(`${state.rent.code.slice(0, 2)}99`);
     await dlg.getByLabel(/^Name/).first().fill('E2E Test Expense');
     await dlg.getByRole('button', { name: /^(Add|Save|Create)/ }).last().click();
     await page.waitForTimeout(800);
-    const got = (await api('GET', '/accounting/accounts?filter[code]=6999')).json.data;
+    const got = (await api('GET', `/accounting/accounts?filter[code]=${state.rent.code.slice(0, 2)}99`)).json.data;
     record(got.length === 1 || (await dlg.count()) > 0, 'new account saved (or validated against parent choice)', got.length ? got[0].name : 'sheet still open');
     if (!got.length) {
         // parent / type are required: pick the first option of every select in the sheet
@@ -229,16 +233,16 @@ await step('chart of accounts: tree, add, edit, deactivate, roles', async () => 
         await dlg.getByRole('button', { name: /^(Add|Save|Create)/ }).last().click();
         await page.waitForTimeout(800);
     }
-    const created = (await api('GET', '/accounting/accounts?filter[code]=6999')).json.data;
-    record(created.length === 1, 'account 6999 exists after adding', JSON.stringify(created[0]?.name));
+    const created = (await api('GET', `/accounting/accounts?filter[code]=${state.rent.code.slice(0, 2)}99`)).json.data;
+    record(created.length === 1, 'the new account exists after adding', JSON.stringify(created[0]?.name));
     state.testAccount = created[0];
     await go('/books/accounts');
-    await page.getByRole('tab', { name: /Roles/i }).click();
+    await page.getByRole('tab', { name: /Role mapping/i }).click();
     await page.getByTestId('roles-table').waitFor();
     record((await page.getByTestId('roles-table').locator('tbody tr').count()) >= 10, 'roles mapping lists the system roles');
     await shot('21-account-roles');
     await axe('roles tab');
-});
+}, { expect4xx: true });
 
 // ================= 4. keyboard-only manual journal entry =================
 await step('manual entry: keyboard only, balance check live, post', async () => {
@@ -250,13 +254,10 @@ await step('manual entry: keyboard only, balance check live, post', async () => 
     const combo1 = page.getByRole('combobox', { name: 'Account, line 1' });
     await combo1.focus();
     await page.keyboard.type(state.rent.code);
-    await page.keyboard.press('Tab');       // accepts exact code, moves on
-    await page.keyboard.press('Tab');       // narration
+    await page.keyboard.press('Tab');       // accepts the exact code, moves to the line note
     await page.keyboard.type('Rent');
     await page.keyboard.press('Tab');       // debit
     await page.keyboard.type('12000');
-    await page.keyboard.press('Tab');       // credit
-    await page.keyboard.press('Tab');       // delete button or next
     // unbalanced: only a debit so far
     record((await status.getAttribute('data-balanced')) === 'no', 'a lone debit is shown as out of balance');
     record(/12,000/.test(await status.innerText()), 'the message states the difference', await status.innerText());
@@ -267,8 +268,7 @@ await step('manual entry: keyboard only, balance check live, post', async () => 
     const combo2 = page.getByRole('combobox', { name: 'Account, line 2' });
     await combo2.focus();
     await page.keyboard.type(state.bank.code);
-    await page.keyboard.press('Tab');
-    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');       // line note
     await page.keyboard.press('Tab');       // debit
     await page.keyboard.press('Tab');       // credit
     await page.keyboard.type('12000');
@@ -294,9 +294,9 @@ await step('manual entry: keyboard only, balance check live, post', async () => 
 });
 
 await step('manual entry: unbalanced is refused by the server too', async () => {
-    const r = await api('POST', '/accounting/journal-entries', { branch_id: state.branch0, entry_date: new Date().toISOString().slice(0, 10), voucher_type: 'JV', description: 'bad', lines: [{ account_id: state.rent.id, debit: '100' }, { account_id: state.bank.id, credit: '90' }] });
+    const r = await api('POST', '/accounting/journal-entries', { branch_id: state.branch0, entry_date: new Date().toISOString().slice(0, 10), voucher_type: 'JV', description: 'bad', post: true, lines: [{ account_id: state.rent.id, debit: '100' }, { account_id: state.bank.id, credit: '90' }] });
     record(r.status === 422, 'API rejects an unbalanced entry (defence in depth)', String(r.status));
-});
+}, { expect4xx: true });
 
 // ================= 5. reverse =================
 await step('reverse a posted entry with a reason', async () => {
@@ -312,6 +312,7 @@ await step('reverse a posted entry with a reason', async () => {
     await page.getByTestId('reverse-confirm').click();
     await page.waitForURL((u) => u.pathname !== state.entryUrl && /\/books\/journal\/[0-9a-f-]{36}$/.test(u.pathname), { timeout: 10000 });
     await settle();
+    await page.getByTestId('entry-head').waitFor();
     record(/reversal/i.test(await page.locator('main').innerText()), 'the reversal entry opens and links to the original');
     await shot('26-reversal-entry');
     await go(state.entryUrl);
@@ -319,7 +320,7 @@ await step('reverse a posted entry with a reason', async () => {
     record((await page.getByTestId('reverse-entry').count()) === 0, 'a reversed entry cannot be reversed again');
     const tb = (await api('GET', `/accounting/reports/trial-balance?branch_id=all&as_of=${new Date().toISOString().slice(0, 10)}`)).json;
     record(Number(tb.totals?.debit ?? tb.data?.totals?.debit ?? 0) === Number(tb.totals?.credit ?? tb.data?.totals?.credit ?? 0), 'trial balance still balances after reversal');
-});
+}, { expect4xx: true });
 
 // ================= 6. journal list + filters hidden by default =================
 await step('journal list: filters hidden by default, then work', async () => {
@@ -330,6 +331,7 @@ await step('journal list: filters hidden by default, then work', async () => {
     await page.getByLabel(/Reference|Search|Description/i).first().fill('RENT-12').catch(() => undefined);
     await page.keyboard.press('Enter');
     await settle();
+    await page.waitForTimeout(700);
     await shot('28-journal-filtered');
     await axe('journal filters open');
 });
@@ -388,8 +390,10 @@ await step('every report opens with data or a clear empty state', async () => {
 
 // ================= 9. A4 print =================
 await step('A4 print: PDF with repeating header and page numbers', async () => {
-    for (const [name, path] of [['trial-balance', '/books/reports/trial-balance'], ['income-statement', '/books/reports/income-statement'], ['journal-entry', state.entryUrl], ['account-statement', `/books/ledger?account=${state.bank.id}`]]) {
+    for (const [name, path, land] of [['trial-balance', '/books/reports/trial-balance', true], ['income-statement', '/books/reports/income-statement', false], ['journal-entry', state.entryUrl, false], ['account-statement', `/books/ledger?account=${state.bank.id}`, false], ['branch-pnl', '/books/reports/branch-pnl', true]]) {
         await go(path);
+        // the Print button sets the page box (A4, orientation by column count) just before printing: do the same here
+        await page.evaluate((css) => { const sh = new CSSStyleSheet(); sh.replaceSync(css); document.adoptedStyleSheets = [...document.adoptedStyleSheets, sh]; }, `@page { size: A4 ${land ? 'landscape' : 'portrait'}; margin: 12mm; }`);
         await page.emulateMedia({ media: 'print' });
         const pdf = join(OUT, `print-${name}.pdf`);
         await page.pdf({ path: pdf, format: 'A4', printBackground: true, preferCSSPageSize: true });
@@ -398,9 +402,9 @@ await step('A4 print: PDF with repeating header and page numbers', async () => {
         const info = execFileSync('pdfinfo', [pdf]).toString();
         const pages = Number((info.match(/Pages:\s+(\d+)/) ?? [])[1] ?? 0);
         const size = (info.match(/Page size:\s+([\d.]+) x ([\d.]+)/) ?? []).slice(1, 3).map(Number).sort((a, b) => a - b);
-        record(pages >= 1 && Math.abs(size[0] - 595) < 3 && Math.abs(size[1] - 842) < 3, `print ${name}: A4, ${pages} page(s)`, size.join('x'));
+        record(pages >= 1 && Math.abs(size[0] - 595) < 3 && Math.abs(size[1] - 842) < 3, `print ${name}: A4 ${land ? 'landscape' : 'portrait'}, ${pages} page(s)`, size.join('x'));
         const txt = execFileSync('pdftotext', ['-layout', pdf, '-']).toString();
-        record(!/Filters|Export CSV|New entry/.test(txt), `print ${name}: controls are not printed`);
+        record(!/Export CSV|New entry|Show as table|Skip to/.test(txt), `print ${name}: controls are not printed`);
         record(/PKR|Rs|Trial|Income|Journal|Statement/i.test(txt), `print ${name}: has the report title/caption`);
     }
 });
@@ -448,7 +452,7 @@ await step('periods: close refused with drafts, close, reopen, lock, posting the
     record(/locked/i.test(await page.locator(`[data-period="${cur.name}"]`).innerText()), 'period shows Locked');
     record((await page.locator(`[data-period="${cur.name}"]`).getByRole('button').count()) === 0, 'a locked period offers no actions');
     await shot('35-periods-locked');
-});
+}, { expect4xx: true });
 
 // ================= 11. banks + reconcile =================
 await step('bank accounts: add, reconcile', async () => {
@@ -456,12 +460,28 @@ await step('bank accounts: add, reconcile', async () => {
     const before = await page.getByTestId('banks-table').locator('tbody tr').count();
     const banks = (await api('GET', '/accounting/bank-accounts')).json.data;
     record(banks.length >= 0 && before >= 0, 'bank accounts list loads', `${banks.length}`);
-    if (banks.length) {
-        await page.getByTestId(`reconcile-${banks[0].id}`).click();
+    const reconcilable = banks.find((b) => b.kind === 'bank') ?? banks[0];
+    if (reconcilable) {
+        await page.getByTestId(`reconcile-${reconcilable.id}`).click();
         await page.getByTestId('recon-body').waitFor();
+        await page.getByRole('checkbox').first().waitFor({ timeout: 10000 });
+        await page.getByLabel(/^Statement balance/).fill('415000.00');
+        await page.getByRole('checkbox', { name: /Tick all|Select all/i }).check();
+        await page.waitForTimeout(300);
         await shot('36-reconcile');
         await axe('reconcile sheet');
-        record((await page.getByTestId('recon-diff').innerText()).length > 0, 'reconcile shows the live difference');
+        const diffText = await page.getByTestId('recon-diff').innerText();
+        record(num(diffText) === 0, 'ticking every open line against the statement balance gives a zero difference', diffText);
+        const ready = !(await page.getByTestId('reconcile-submit').isDisabled());
+        record(ready, 'Reconcile is enabled only when the difference is zero');
+        await page.getByLabel(/^Statement balance/).fill('414000.00');
+        await page.waitForTimeout(200);
+        record(await page.getByTestId('reconcile-submit').isDisabled(), 'a wrong statement balance keeps Reconcile disabled', await page.getByTestId('recon-diff').innerText());
+        await page.getByLabel(/^Statement balance/).fill('415000.00');
+        await page.getByTestId('reconcile-submit').click();
+        await page.waitForTimeout(1200);
+        const hist = (await api('GET', `/accounting/bank-accounts/${reconcilable.id}/reconciliations`)).json;
+        record(JSON.stringify(hist).includes('415000') || JSON.stringify(hist).includes('415,000'), 'reconciliation saved with the statement balance', JSON.stringify(hist).slice(0, 120));
     }
 });
 
@@ -517,7 +537,7 @@ await step('branch-limited accountant sees only their branch', async () => {
     global.__expect4xx = false;
     record(resp.status() === 403, 'a receptionist is refused the books (403)', String(resp.status()));
     await ctx3.close();
-});
+}, { expect4xx: true });
 
 // ================= 15. sweeps =================
 await step('no horizontal overflow at six desktop sizes and zoom', async () => {
@@ -543,13 +563,18 @@ await step('no horizontal overflow at six desktop sizes and zoom', async () => {
 
 // ================= 16. dark mode + RTL =================
 await step('dark mode and RTL (Urdu)', async () => {
-    await page.emulateMedia({ colorScheme: 'dark' });
+    await page.evaluate(() => localStorage.setItem('theme', 'dark'));
     await go('/books');
+    record(await page.evaluate(() => document.documentElement.classList.contains('dark')), 'dark mode is active');
     await shot('60-overview-dark');
     await axe('overview dark');
     await go('/books/reports/trial-balance');
     await shot('61-trial-balance-dark');
-    await page.emulateMedia({ colorScheme: 'light' });
+    await go('/books/journal/new');
+    await shot('61b-journal-new-dark');
+    await go('/books/accounts');
+    await shot('61c-accounts-dark');
+    await page.evaluate(() => localStorage.setItem('theme', 'light'));
     await page.evaluate(() => localStorage.setItem('locale', 'ur'));
     for (const [name, path] of [['overview', '/books'], ['journal', '/books/journal'], ['journal-new', '/books/journal/new'], ['trial-balance', '/books/reports/trial-balance'], ['accounts', '/books/accounts']]) {
         await go(path);

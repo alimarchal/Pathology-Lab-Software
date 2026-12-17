@@ -32,7 +32,7 @@ final class RangeProvenance
     private const ASSAY_TESTS = ['tropi', 'tropt', 'tropq', 'probnp', 'ckmbm', 'ferr', 'cpep', 'b12', 'vitd', 'folate',
         // catalog expansion: assay-specific analytes outside the assay departments (their range is a text-only "per manufacturer insert" note, no number)
         'bnp', 'ipf', 'rethe', 'facv', 'facx', 'facii', 'adamts13', 'fviiiinh', 'fdp', 'gal3', 'rcf', 'biotin', 'ace', 'csf-lac', 'csf-ldh', 'csf-alb', 'csf-ph', 'csf-sg',
-        'uphos', 'umg', 'ualcohol', 'uprospot', 'umetspot', 'unmetspot', 'u24cu', 'u24amy', 'u24pbg', 'qfit'];
+        'uphos', 'umg', 'ualcohol', 'uprospot', 'umetspot', 'unmetspot', 'ualbspot', 'u24cu', 'u24amy', 'u24pbg', 'qfit'];
 
     /** therapeutic-drug monitoring, toxicology confirmation and trace-metal categories are method / laboratory specific */
     private const ASSAY_CATEGORIES = ['chem-tdm', 'tox-conf', 'tox-hm'];

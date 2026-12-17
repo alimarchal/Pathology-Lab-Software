@@ -129,7 +129,7 @@ export default function Accounts() {
                     {rows.length === 0 ? (
                         <EmptyState icon={ListTree} title={t('acc.chart.emptyTitle')} description={query ? t('acc.chart.emptySearch') : t('acc.chart.emptyHint')} />
                     ) : (
-                        <div className="overflow-x-auto">
+                        <div className="relative overflow-x-auto">
                             <table className="w-full min-w-[640px] text-[14px]" data-testid="chart-table">
                                 <caption className="sr-only">{t('acc.nav.accounts')}</caption>
                                 <thead>
@@ -147,7 +147,7 @@ export default function Accounts() {
                                         const isOpen = query ? true : expanded.has(a.id);
                                         return (
                                             <tr key={a.id} className={`border-b border-line last:border-0 ${a.is_group ? 'bg-[var(--hover)] font-semibold' : ''} ${a.is_active ? '' : 'text-ink-3'}`} data-account={a.code}>
-                                                <td className="px-5 py-2" style={{ paddingInlineStart: `${20 + depth * 22}px` }}>
+                                                <td className="w-full max-w-0 px-5 py-2" style={{ paddingInlineStart: `${20 + depth * 22}px` }}>
                                                     <div className="flex min-w-0 items-center gap-2">
                                                         {n.children.length ? (
                                                             <button type="button" onClick={() => toggle(a.id)} aria-expanded={isOpen} aria-label={t(isOpen ? 'acc.chart.collapse' : 'acc.chart.expand', { name: a.name })} className="grid size-6 shrink-0 place-items-center rounded-md hover:bg-active">
@@ -204,7 +204,7 @@ function RolesTable({ roles, loading, error, onRetry, canManage, onChanged }: { 
     return (
         <Card>
             <p className="border-b border-line px-5 py-3 text-[13px] text-ink-3">{t('acc.roles.intro')}</p>
-            <div className="overflow-x-auto">
+            <div className="relative overflow-x-auto">
                 <table className="w-full min-w-[560px] text-[14px]" data-testid="roles-table">
                     <caption className="sr-only">{t('acc.chart.tabRoles')}</caption>
                     <thead>

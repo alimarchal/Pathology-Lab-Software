@@ -19,11 +19,13 @@ interface SheetProps {
     footer?: ReactNode;
     /** Translucent blurred surface (AI confirmation sheets, addendum 17b); solid fallback is in CSS. */
     glass?: boolean;
+    /** Wider dialog (center placement only), for tables inside a dialog. */
+    wide?: boolean;
 }
 
 const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
 
-export function Sheet({ open, onClose, title, description, placement = 'right', children, footer, glass }: SheetProps) {
+export function Sheet({ open, onClose, title, description, placement = 'right', children, footer, glass, wide }: SheetProps) {
     const panel = useRef<HTMLDivElement>(null);
     const titleId = useId();
     const { t } = useI18n();
@@ -88,7 +90,8 @@ export function Sheet({ open, onClose, title, description, placement = 'right', 
                 className={cn(
                     'relative flex flex-col shadow-[var(--shadow-lg)]',
                     glass ? 'ai-glass' : 'bg-surface',
-                    center && 'anim-pop max-h-full w-[520px] max-w-full rounded-2xl',
+                    center && 'anim-pop max-h-full max-w-full rounded-2xl',
+                    center && (wide ? 'w-[920px]' : 'w-[520px]'),
                     placement === 'right' && 'anim-slide h-full max-h-full w-[440px] max-w-full',
                     placement === 'start' && 'anim-drawer h-full max-h-full w-[300px] max-w-[88vw]',
                     bottom && 'anim-sheet max-h-[88dvh] w-full rounded-t-2xl',

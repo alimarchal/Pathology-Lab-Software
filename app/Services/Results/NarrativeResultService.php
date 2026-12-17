@@ -446,7 +446,7 @@ class NarrativeResultService
 
     private function audit(NarrativeResult $result, string $event, array $new): void
     {
-        app(AuditLogger::class)->custom((string) $result->company_id, DB::table('orders as o')->join('order_items as oi', 'oi.order_id', '=', 'o.id')->where('oi.id', $result->order_item_id)->value('o.branch_id'), $event, $result->getMorphClass(), (string) $result->getKey(), null, $new);
+        app(AuditLogger::class)->custom((string) $result->company_id, DB::table('orders as o')->join('order_items as oi', 'oi.order_id', '=', 'o.id')->where('oi.id', $result->order_item_id)->value('o.branch_id'), 'custom', $result->getMorphClass(), (string) $result->getKey(), null, ['event' => $event] + $new);
     }
 
     private function guard(User $by, string $permission, string $testName): void

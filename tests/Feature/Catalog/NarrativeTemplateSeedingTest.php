@@ -104,7 +104,7 @@ class NarrativeTemplateSeedingTest extends TestCase
             $this->assertDoesNotMatchRegularExpression('/single live|cardiac activity is present|fetal cardiac activity and|forward end-diastolic|single fetus|three-vessel/i', (string) $r->default_text, "{$r->tcode}.{$r->key}");
         }
         // PBF / Pap / culture / O&P never prefill a negative
-        foreach ($rows->filter(fn ($r) => in_array($r->tcode, ['HM-PBF', 'CY-PAP', 'MB-CS-URINE', 'UR-STOOL-OP'], true)) as $r) {
+        foreach ($rows->filter(fn ($r) => in_array($r->tcode, ['HM-PBF', 'CY-PAP', 'MB-CS-URINE', 'UR-STOOL-OP'], true) && $r->key !== 'comment') as $r) { // the O&P comment is a caution, not a result
             $this->assertNull($r->default_text, "{$r->tcode}.{$r->key} must not prefill a negative result");
         }
     }
@@ -261,7 +261,7 @@ class NarrativeTemplateSeedingTest extends TestCase
         $this->assertNull($r['impression'], 'the impression is never prefilled');
         $this->assertNotEmpty($r['normal_impression']);
         $this->as($rad)->putJson("/lab/narrative/{$item}", ['sections' => ['rk_length' => '10.4', 'spleen' => 'Mildly enlarged.']])->assertOk();
-        $this->as($rad)->postJson("/lab/narrative/{$item}/submit")->assertStatus(422)->assertJsonPath('reason', 'impression_required');
+        $this->as($rad)->postJson("/lab/narrative/{$item}/submit")->assertStatus(422)->assertJsonPath('reason', 'sections_unconfirmed');
         $this->as($rad)->postJson("/lab/narrative/{$item}/normal-impression")->assertStatus(422)->assertJsonPath('reason', 'sections_unconfirmed');
         $this->as($rad)->postJson("/lab/narrative/{$item}/confirm-all")->assertOk();
         $this->as($rad)->postJson("/lab/narrative/{$item}/normal-impression")->assertOk();

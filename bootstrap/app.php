@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\AllowTransferredWork;
 use App\Http\Middleware\AssignRequestId;
 use App\Http\Middleware\EnsurePasswordIsCurrent;
 use App\Http\Middleware\EnsurePortalAccount;
@@ -41,7 +42,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->web(append: [
             ResolveTenant::class,
-            \App\Http\Middleware\AllowTransferredWork::class,
+            AllowTransferredWork::class,
             EnsurePasswordIsCurrent::class,
             SecurityHeaders::class,
             HandleInertiaRequests::class,

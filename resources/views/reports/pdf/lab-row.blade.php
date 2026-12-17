@@ -26,8 +26,9 @@
                 @if ($spark || (count($hist) > 1 && ! $short))
                     <table style="margin-top:0.4mm"><tr>
                         <td style="width:16mm; padding:0">@if ($spark)<img src="{{ $spark }}" style="width:15.5mm; height:4.2mm" />@endif</td>
-                        @if (count($hist) > 1 && ! $short)<td class="small" style="padding:0 0 0 1mm; font-size:6.3pt; line-height:1.1">{!! Text::e(implode(' > ', array_map(fn ($h) => \Illuminate\Support\Str::limit($h['value'], 9, '.'), $hist))) !!}<br />{{ $hist[0]['date'] }} to {{ $hist[count($hist) - 1]['date'] }}</td>@endif
+                        @if (count($hist) > 1 && ! $short)<td class="small" style="padding:0 0 0 1mm; font-size:6.3pt; line-height:1.1">{{ $hist[0]['date'] }} to {{ $hist[count($hist) - 1]['date'] }}</td>@endif
                     </tr></table>
+                    @if (count($hist) > 1 && ! $short)<div class="small" style="font-size:6.3pt; line-height:1.1">{!! Text::e(implode(' > ', array_map(fn ($h) => \Illuminate\Support\Str::limit($h['value'], 9, '.'), $hist))) !!}</div>@endif
                 @endif
             @endif
         </td>

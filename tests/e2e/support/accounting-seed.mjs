@@ -22,7 +22,8 @@ export async function seedBooks({ call, ids }) {
         const cur = (await call('GET', '/lab/shifts/current')).json?.data;
         const curId = cur?.shift_id ?? cur?.id;
         if (curId) must(await call('POST', `/lab/shifts/${curId}/close`, { counted_cash: '1000', notes: 'seed close' }), 'close shift');
-        must(await call('POST', '/lab/shifts/open', { opening_cash: '1000' }), 'open shift');
+        const opened = must(await call('POST', '/lab/shifts/open', { opening_cash: '1000' }), 'open shift');
+        const openedId = opened.json?.data?.shift_id ?? opened.json?.shift_id ?? (await call('GET', '/lab/shifts/current')).json?.data?.shift_id;
         for (let i = 0; i < 4; i++) {
             const name = names[n % names.length];
             const p = must(await call('POST', '/lab/patients', { name: `${name} ${String.fromCharCode(65 + (n % 26))}${n}`, sex: n % 2 ? 'male' : 'female', dob: `19${60 + (n % 35)}-0${(n % 8) + 1}-1${n % 9}`, phone: `0300 55${String(n).padStart(5, '0')}` }), 'patient');
@@ -40,6 +41,7 @@ export async function seedBooks({ call, ids }) {
             if (o.status === 201) out.orders++;
             n++;
         }
+        if (openedId) must(await call('POST', `/lab/shifts/${openedId}/close`, { counted_cash: '1000', notes: 'seed close' }), 'close shift (end of branch)');
     }
 
     // supplier + a received purchase order (goods receipt: Dr inventory, Cr payables) on the first branch
@@ -49,13 +51,13 @@ export async function seedBooks({ call, ids }) {
     const supId = sup.json?.data?.id;
     const itemId = item.json?.data?.id;
     if (supId && itemId) {
-        const po = must(await call('POST', '/admin/api/purchase-orders', { supplier_id: supId, lines: [{ item_id: itemId, qty_ordered: 10, unit_cost: 18500 }] }), 'po');
+        const po = must(await call('POST', '/admin/api/inventory/purchase-orders', { supplier_id: supId, lines: [{ item_id: itemId, qty_ordered: 10, unit_cost: 18500 }] }), 'po');
         const poId = po.json?.data?.id;
         if (poId) {
-            must(await call('POST', `/admin/api/purchase-orders/${poId}/send`), 'po send');
-            const det = await call('GET', `/admin/api/purchase-orders/${poId}`);
+            must(await call('POST', `/admin/api/inventory/purchase-orders/${poId}/send`), 'po send');
+            const det = await call('GET', `/admin/api/inventory/purchase-orders/${poId}`);
             const line = det.json?.data?.lines?.[0]?.id;
-            if (line) must(await call('POST', `/admin/api/purchase-orders/${poId}/receive`, { supplier_invoice_no: 'INV-7741', lines: [{ line_id: line, qty: 10, batch_no: 'B-2026-12', unit_cost: 18500 }] }), 'po receive');
+            if (line) must(await call('POST', `/admin/api/inventory/purchase-orders/${poId}/receive`, { supplier_invoice_no: 'INV-7741', lines: [{ line_id: line, qty: 10, batch_no: 'B-2026-12', unit_cost: 18500 }] }), 'po receive');
         }
     }
     must(await call('POST', '/admin/api/masters/referrers', { code: 'DRNAVEED', name: 'Dr. Naveed Akhtar', kind: 'doctor' }), 'referrer');

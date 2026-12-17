@@ -6,6 +6,7 @@ use App\Exceptions\LabRuleViolation;
 use App\Models\Branch;
 use App\Models\Order\Sample;
 use App\Models\Order\SampleTransfer;
+use App\Models\Scopes\BranchScope;
 use App\Models\Scopes\TransferScope;
 use App\Models\User;
 use App\Services\NumberSequenceService;
@@ -100,7 +101,7 @@ class SampleTransferService
 
             foreach ($open as $t) {
                 $t->forceFill(array_filter(['status' => 'in_transit', 'dispatched_by' => $by->getKey(), 'dispatched_at' => now(), 'courier' => $this->clean($meta['courier'] ?? null), 'temperature_note' => $this->clean($meta['temperature_note'] ?? null)], fn ($v) => $v !== null))->save();
-                $this->sampleAudit($t->sample, 'sample_transfer_dispatched', $t, ['manifest_no' => $manifestNo]);
+                $this->sampleAudit(null, 'sample_transfer_dispatched', $t, ['manifest_no' => $manifestNo]);
             }
 
             return $open->values();
@@ -119,7 +120,7 @@ class SampleTransferService
             }
 
             $t->forceFill(['status' => 'cancelled', 'cancelled_by' => $by->getKey(), 'cancelled_at' => now()])->save();
-            $this->sampleAudit($t->sample, 'sample_transfer_cancelled', $t, ['manifest_no' => $t->manifest_no]);
+            $this->sampleAudit(null, 'sample_transfer_cancelled', $t, ['manifest_no' => $t->manifest_no]);
 
             return $t;
         });
@@ -139,7 +140,7 @@ class SampleTransferService
 
             foreach ($open as $t) {
                 $t->forceFill(['status' => 'cancelled', 'cancelled_by' => $by->getKey(), 'cancelled_at' => now()])->save();
-                $this->sampleAudit($t->sample, 'sample_transfer_cancelled', $t, ['manifest_no' => $manifestNo]);
+                $this->sampleAudit(null, 'sample_transfer_cancelled', $t, ['manifest_no' => $manifestNo]);
             }
 
             return $open->values();
@@ -180,10 +181,10 @@ class SampleTransferService
             }, 409);
         }
 
-        $sample = $t->sample;
+        $sample = Sample::query()->withoutGlobalScope(BranchScope::class)->findOrFail($t->sample_id);
         $t->forceFill(['status' => 'received', 'received_by' => $by->getKey(), 'received_at' => now(), 'condition_note' => $note])->save();
         $this->samples->receive($sample, $by, viaTransfer: true);
-        $this->sampleAudit($sample, 'sample_transfer_received', $t, ['manifest_no' => $t->manifest_no, 'condition_note' => $note], $t->to_branch_id);
+        $this->sampleAudit(null, 'sample_transfer_received', $t, ['manifest_no' => $t->manifest_no, 'condition_note' => $note], $t->to_branch_id);
     }
 
     /** The destination refuses a tube (leaked, wrong tube, too warm ...): it stays with the sender, who is told, and can send it again. */
@@ -198,7 +199,7 @@ class SampleTransferService
             }
 
             $t->forceFill(['status' => 'rejected', 'rejected_by' => $by->getKey(), 'rejected_at' => now(), 'rejection_note' => $this->clean($note) ?? 'rejected'])->save();
-            $this->sampleAudit($t->sample, 'sample_transfer_rejected', $t, ['manifest_no' => $t->manifest_no, 'note' => $t->rejection_note], $t->to_branch_id);
+            $this->sampleAudit(null, 'sample_transfer_rejected', $t, ['manifest_no' => $t->manifest_no, 'note' => $t->rejection_note], $t->to_branch_id);
 
             return $t;
         });

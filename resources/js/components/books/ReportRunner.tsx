@@ -196,7 +196,7 @@ export function ReportRunner<T>({ reportKey, title, mode, build, flags = {}, fil
                         {toolbar}
                         <Button icon={<RefreshCw className={cn('size-4', loading && 'animate-spin')} aria-hidden />} onClick={reload} aria-label={t('acc.refresh')} title={t('acc.refresh')} />
                         <Button icon={<Download className="size-4" aria-hidden />} onClick={exportCsv} disabled={!doc || empty} data-testid="export-csv"><span className="max-sm:sr-only">{t('acc.exportCsv')}</span></Button>
-                        <PrintButton title={`${title} - ${caption}`} columns={doc?.columns.length} serverPdf={pdf} />
+                        <PrintButton title={`${title} - ${caption}`} columns={doc && doc.columns.filter((c) => c.num).length >= 5 ? 8 : doc?.columns.length} serverPdf={pdf} />
                     </>
                 }
             >
@@ -265,8 +265,10 @@ function Cell({ row, i, num, date }: { row: DocRow; i: number; num: boolean; dat
 
 /** The one table behind every report: screen, A4 print and (via the same document) CSV / PDF. */
 export function DocTable({ doc, caption }: { doc: ReportDoc; caption: string }) {
+    // the first free-text column takes the slack on paper so account names stay on one line and the figures stay tight
+    const main = doc.columns.find((c) => !c.num && c.key !== 'code' && !c.date)?.key;
     return (
-        <div className="overflow-x-auto rounded-2xl bg-surface shadow-sm print:overflow-visible print:rounded-none print:shadow-none" data-testid="report-table">
+        <div className="relative overflow-x-auto rounded-2xl bg-surface shadow-sm print:overflow-visible print:rounded-none print:shadow-none" data-testid="report-table">
             <table className="print-table w-full min-w-[520px] border-collapse text-[14px] print:min-w-0">
                 <caption className="sr-only">{caption}</caption>
                 <thead>
@@ -275,7 +277,7 @@ export function DocTable({ doc, caption }: { doc: ReportDoc; caption: string }) 
                     </tr>
                     <tr className="border-b border-line text-[12px] tracking-wide text-ink-3 uppercase">
                         {doc.columns.map((c) => (
-                            <th key={c.key} scope="col" className={cn('px-4 py-3 font-semibold whitespace-nowrap', c.num ? 'num text-end' : 'text-start')}>{c.label}</th>
+                            <th key={c.key} scope="col" className={cn('px-4 py-3 font-semibold whitespace-nowrap print:px-1.5 print:py-1.5 print:whitespace-normal', c.num ? 'num text-end' : 'text-start', c.key === main && 'print:w-full')}>{c.label}</th>
                         ))}
                     </tr>
                 </thead>
@@ -293,7 +295,7 @@ export function DocTable({ doc, caption }: { doc: ReportDoc; caption: string }) 
                             )}
                         >
                             {doc.columns.map((c, i) => (
-                                <td key={c.key} className={cn('px-4 py-2', c.num ? 'num text-end' : 'text-start', (c.key === 'code' || c.date) && 'whitespace-nowrap', r.kind === 'section' && 'pt-3')}>
+                                <td key={c.key} className={cn('px-4 py-2 print:px-1.5 print:py-1', c.num ? 'num text-end whitespace-nowrap' : 'text-start', (c.key === 'code' || c.date) && 'whitespace-nowrap', r.kind === 'section' && 'pt-3')}>
                                     <Cell row={r} i={i} num={Boolean(c.num)} date={c.date} />
                                 </td>
                             ))}

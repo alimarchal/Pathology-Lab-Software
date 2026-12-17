@@ -220,7 +220,11 @@ final class FormulaEngine
             'ref' => $codes[] = $node[1],
             'neg' => $this->collect($node[1], $codes),
             'bin' => [$this->collect($node[2], $codes), $this->collect($node[3], $codes)],
-            'fn' => array_map(fn ($a) => $this->collect($a, $codes), $node[2]),
+            'fn' => (function () use ($node, &$codes): void {
+                foreach ($node[2] as $arg) {
+                    $this->collect($arg, $codes);
+                }
+            })(),
             default => null,
         };
     }

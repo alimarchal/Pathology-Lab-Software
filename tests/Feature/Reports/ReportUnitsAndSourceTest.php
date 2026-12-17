@@ -103,6 +103,6 @@ class ReportUnitsAndSourceTest extends TestCase
         $this->withRangeSource($x);
         $this->asSystem(fn () => DB::table('companies')->where('id', $this->lab['company']->id)->update(['unit_system' => 'si']));
         $n = $this->countQueries(fn () => $this->inLab($this->lab, fn () => app()->make(ReportDataBuilder::class)->build($x['order'])));
-        $this->assertLessThanOrEqual(12, $n);
+        $this->assertLessThanOrEqual(14, $n); // 12 + the analyzer-picture lookup
     }
 }

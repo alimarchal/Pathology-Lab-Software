@@ -134,6 +134,9 @@ export interface WorklistItem {
     template_name: string | null;
     abnormal_count: number | string;
     critical_count: number | string;
+    /** Branch referral: the order belongs to another branch and this line reached us on a live transfer. */
+    referred_in?: boolean | number | string;
+    ordering_branch?: string | null;
 }
 
 export interface SampleRow {

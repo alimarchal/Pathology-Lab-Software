@@ -107,6 +107,9 @@ class AppointmentNotifier
             $status = 'sent';
 
             if ($channel === 'whatsapp') {
+                if ($a->patient?->do_not_whatsapp) {
+                    return $this->finish($row, 'skipped', null, 'Patient asked not to be contacted on WhatsApp');
+                }
                 $queued = $this->queueWhatsApp($recipient, $a, $kind, $sentBy);
                 if ($queued === null) {
                     // Cloud API off / no template for this message: one click for the receptionist (wa.me), never a silent loss

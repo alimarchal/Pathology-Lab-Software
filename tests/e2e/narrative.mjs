@@ -55,10 +55,11 @@ const wire = (p) => {
         if (r.failure()?.errorText === 'net::ERR_ABORTED') return;
         log.push(`[${current}] requestfailed: ${r.method()} ${r.url()} ${r.failure()?.errorText}`);
     });
-    p.on('response', (r) => {
+    p.on('response', async (r) => {
+        const body = r.status() >= 400 ? await r.text().catch(() => '') : '';
         // the refused submit is an expected 422; everything else >= 400 is noise
         if (r.status() === 422 && /\/submit$/.test(r.url())) return;
-        if (r.status() >= 400) log.push(`[${current}] HTTP ${r.status()} ${r.request().method()} ${r.url()}`);
+        if (r.status() >= 400) log.push(`[${current}] HTTP ${r.status()} ${r.request().method()} ${r.url()} ${body.slice(0, 200)}`);
     });
 };
 wire(page);
@@ -176,7 +177,7 @@ await step('keyboard confirm of a single section', async () => {
 await step('confirm all, normal impression, submit', async () => {
     await page.getByTestId('narr-confirm-all').click();
     await page.waitForFunction(() => document.querySelectorAll('[data-default=true]').length === 0, null, { timeout: 8000 });
-    record(psql(`select count(*) from audit_logs where action='narrative.confirm_all'`) !== '0', 'confirm-all is audited');
+    record(psql(`select count(*) from audit_logs where event='custom' and new_values->>'event'='narrative.confirm_all'`) !== '0', 'confirm-all is audited');
     await page.getByTestId('narr-insert-normal').click();
     await page.waitForFunction(() => document.querySelector('#sec-impression')?.value.length > 0, null, { timeout: 8000 });
     await shot('04-all-confirmed-normal-impression', { full: true });
@@ -185,7 +186,7 @@ await step('confirm all, normal impression, submit', async () => {
     await page.waitForFunction(() => !document.querySelector('[data-testid=narr-submit]'), null, { timeout: 8000 }).catch(() => {});
     await settle();
     const status = psql(`select status from order_items where id='${state.item}'`);
-    record(['entered', 'verified', 'approved'].includes(status), 'submitted', status);
+    record(['entered', 'resulted', 'verified', 'approved'].includes(status), 'submitted', status);
 });
 
 await step('second user approves and the PDF prints the confirmed text', async () => {
@@ -195,20 +196,22 @@ await step('second user approves and the PDF prints the confirmed text', async (
     wire(page);
     await login(page, 'pathologist@demo-lab.test');
     await page.goto(`${BASE}/lab/narrative/${state.item}`);
+    await page.getByTestId('narr-verify').waitFor();
+    await settle();
+    await shot('05-pathologist-before-verify');
+    await page.getByTestId('narr-verify').click();
     await page.getByTestId('narr-approve').waitFor();
     await settle();
-    await shot('05-pathologist-before-approve');
+    await shot('06-pathologist-before-approve');
     await page.getByTestId('narr-approve').click();
     await page.waitForFunction(() => !document.querySelector('[data-testid=narr-approve]'), null, { timeout: 10000 }).catch(() => {});
     await settle();
     const status = psql(`select status from order_items where id='${state.item}'`);
     record(status === 'approved', 'approved by the second user', status);
-    const sample = psql(`select sections->0->>'value' from narrative_results where order_item_id='${state.item}'`);
-    let rid = '';
-    for (let i = 0; i < 20 && !rid; i += 1) {
-        rid = psql(`select id from reports where order_id='${state.order}' order by created_at desc limit 1`);
-        if (!rid) await page.waitForTimeout(1000);
-    }
+    const sample = psql(`select s->>'value' from narrative_results, jsonb_array_elements(sections) s where s->>'key'='liver' and order_item_id='${state.item}'`);
+    const gen = await call(page, 'POST', `/orders/${state.order}/reports`, {});
+    record(gen.status < 300, 'report generated for the order', `${gen.status} ${JSON.stringify(gen.json).slice(0, 150)}`);
+    const rid = psql(`select id from reports where order_id='${state.order}' order by created_at desc limit 1`);
     record(!!rid, 'a report exists for the order');
     const pdf = await page.request.get(`${BASE}/reports/${rid}/pdf`);
     record(pdf.ok(), 'pdf downloads', `status ${pdf.status()}`);
@@ -216,7 +219,8 @@ await step('second user approves and the PDF prints the confirmed text', async (
     writeFileSync(f, await pdf.body());
     const txt = execFileSync('pdftotext', ['-layout', f, '-']).toString();
     record(sample.length > 0 && txt.replace(/\s+/g, ' ').includes(sample.slice(0, 30)), 'the report prints the confirmed section text', sample.slice(0, 40));
-    record(/impression/i.test(txt), 'the report prints the impression');
+    const imp = psql(`select impression from narrative_results where order_item_id='${state.item}'`);
+    record(imp.length > 0 && txt.replace(/\s+/g, ' ').includes(imp.slice(0, 40)), 'the report prints the inserted normal impression', imp.slice(0, 40));
 });
 
 await step('sweep: desktop sizes', async () => {

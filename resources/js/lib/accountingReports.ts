@@ -1,3 +1,4 @@
+import { fmt } from '@/lib/accounting';
 import { formatDate } from '@/lib/format';
 import type { MessageKey } from '@/lib/i18n';
 
@@ -240,7 +241,7 @@ export function ageingDoc(d: AgeingData, c: DocCtx, kind: 'receivables' | 'payab
     const tie = Number(d.control_difference) === 0;
     return {
         columns, rows,
-        checks: [{ ok: tie, label: tie ? t('acc.check.ageOk', { amount: d.control_balance }) : t('acc.check.ageBad', { amount: d.control_difference }) }],
+        checks: [{ ok: tie, label: tie ? t('acc.check.ageOk', { amount: fmt(d.control_balance) }) : t('acc.check.ageBad', { amount: fmt(d.control_difference) }) }],
         facts: [{ label: t('acc.age.control'), value: d.control_balance, amount: true }],
     };
 }

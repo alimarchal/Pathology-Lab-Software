@@ -45,7 +45,9 @@ class ReportDataBuilder
                     c.name AS company_name, c.legal_name, c.address AS company_address, c.city AS company_city, c.phone AS company_phone, c.email AS company_email, c.timezone,
                     b.code AS branch_code, b.name AS branch_name, b.address AS branch_address, b.city AS branch_city, b.phone AS branch_phone, b.email AS branch_email,
                     r.name AS referrer_name, cc.name AS centre_name,
-                    (SELECT min(s.collected_at) FROM samples s WHERE s.company_id = o.company_id AND s.order_id = o.id) AS collected_at
+                    (SELECT min(s.collected_at) FROM samples s WHERE s.company_id = o.company_id AND s.order_id = o.id) AS collected_at,
+                    (SELECT string_agg(DISTINCT pb.name, \', \') FROM sample_transfers st JOIN samples s ON s.company_id = st.company_id AND s.id = st.sample_id JOIN branches pb ON pb.company_id = st.company_id AND pb.id = st.to_branch_id
+                      WHERE st.company_id = o.company_id AND s.order_id = o.id AND st.status = \'received\') AS processed_at
              FROM orders o
              JOIN patients p ON p.company_id = o.company_id AND p.id = o.patient_id
              JOIN companies c ON c.id = o.company_id
@@ -174,6 +176,9 @@ class ReportDataBuilder
             $history = $this->history->historyForPatient($head->patient_id, $paramIds, $head->order_id, PreviousResultLookup::HISTORY_LIMIT, $orderedAt, true, $cid)->all();
         }
 
+        // pictures marked "print on report": one lookup for every lab line of the visit, grouped per line
+        $pictures = $this->analyzerImages(array_values(array_map(fn ($i) => $i->item_id, array_filter($items, fn ($i) => $i->kind === 'lab'))));
+
         foreach ($items as $it) {
             $tests = $this->notesFor($notes, $it);
 
@@ -186,7 +191,7 @@ class ReportDataBuilder
 
                 [$section, $latest] = $this->labSection($it, $rows, $headings, $tests, $tz, $history, $si ? $cid : null);
                 // analyzer pictures a person marked "print on report" (CBC histograms, scattergram ...) for THIS line only, so a split report prints its own
-                $section['analyzer_images'] = $this->analyzerImages($it->item_id);
+                $section['analyzer_images'] = $pictures[$it->item_id] ?? [];
                 $sections[] = $section;
                 $reportedAt = $this->later($reportedAt, $latest);
 
@@ -236,6 +241,7 @@ class ReportDataBuilder
                 'order_no' => $head->order_no, 'registered_at' => $at($head->ordered_at), 'collected_at' => $at($head->collected_at) ?: '-',
                 'reported_at' => $reportedAt !== null ? $at($reportedAt) : $generated->format('d-M-Y H:i'),
                 'ref_by' => $head->referrer_name, 'collected_at_place' => $head->centre_name ?: $head->branch_name, 'priority' => $head->priority,
+                'processed_at' => $head->processed_at ?: null,
             ],
             'sections' => $sections,
             'ai' => $opts['ai'] ?? null,
@@ -245,11 +251,21 @@ class ReportDataBuilder
         ];
     }
 
-    /** @return list<array<string, mixed>> */
-    private function analyzerImages(string $orderItemId): array
+    /** @return array<string, list<array<string, mixed>>> order_item_id => pictures */
+    private function analyzerImages(array $orderItemIds): array
     {
+        if ($orderItemIds === []) {
+            return [];
+        }
+
         try {
-            return app(ReportImageProvider::class)->forOrderItems([$orderItemId]);
+            $by = [];
+
+            foreach (app(ReportImageProvider::class)->forOrderItems($orderItemIds) as $img) {
+                $by[(string) $img['order_item_id']][] = $img;
+            }
+
+            return $by;
         } catch (\Throwable $e) {
             report($e); // a broken picture must never stop a report
 

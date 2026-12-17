@@ -30,7 +30,7 @@ export function BooksPage({ title, subtitle, crumbs = [], actions, children, nar
             </nav> : null}
             {subtitle || actions ? (
                 <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
-                    <p className="max-w-3xl text-[15px] text-ink-2">{subtitle}</p>
+                    <p className="no-print max-w-3xl text-[15px] text-ink-2">{subtitle}</p>
                     <div className="no-print flex flex-wrap items-center gap-2">{actions}</div>
                 </div>
             ) : null}
@@ -90,7 +90,7 @@ export function Stat({ label, value, note, tone, href, testId }: { label: string
     const body = (
         <Card className={cn('flex h-full flex-col gap-1 p-5 transition', href && 'hover:shadow-md')}>
             <p className="text-[12px] font-semibold tracking-wide text-ink-3 uppercase">{label}</p>
-            <p data-testid={testId} className={cn('text-[26px] leading-9 font-semibold tracking-tight text-ink', tone === 'danger' && 'text-danger', tone === 'success' && 'text-success')}>{value}</p>
+            <p data-testid={testId} className={cn('text-[26px] leading-9 font-semibold tracking-tight text-ink', tone === 'danger' && 'text-danger', tone === 'success' && 'text-success')}>{value !== '…' ? <bdi dir="ltr" className="me-1.5 text-[13px] font-medium text-ink-3">PKR</bdi> : null}{value}</p>
             {note ? <p className="text-[13px] text-ink-3">{note}</p> : null}
         </Card>
     );

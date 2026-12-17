@@ -5,6 +5,7 @@ namespace App\Models\Order;
 use App\Models\Branch;
 use App\Models\Concerns\Auditable;
 use App\Models\Concerns\BelongsToCompany;
+use App\Models\Scopes\BranchScope;
 use App\Models\Scopes\TransferScope;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -37,7 +38,7 @@ class SampleTransfer extends Model
 
     public function sample(): BelongsTo
     {
-        return $this->belongsTo(Sample::class, 'sample_id')->withoutGlobalScopes([\App\Models\Scopes\BranchScope::class]);
+        return $this->belongsTo(Sample::class, 'sample_id')->withoutGlobalScopes([BranchScope::class]);
     }
 
     public function fromBranch(): BelongsTo

@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers\Lab;
 
-use App\Exceptions\LabRuleViolation;
 use App\Http\Controllers\Reports\ReportsController;
 use App\Http\Requests\Lab\SampleTransferRequest;
 use App\Models\Branch;
@@ -71,16 +70,18 @@ class SampleTransferController extends LabController
     }
 
     /** Scan helper: what is this tube, and may I send it / receive it here? Patient initials + MRN only. */
-    public function lookup(Request $request, string $barcode): JsonResponse
+    public function lookup(Request $request): JsonResponse
     {
         $this->allow('viewAny', SampleTransfer::class);
+        $barcode = $request->validate(['barcode' => ['required', 'string', 'regex:/^[A-Za-z0-9\-_.]{3,40}$/']])['barcode'];
         $sample = Sample::query()->where('barcode', $barcode)->first();
         $transfer = DB::table('sample_transfers as st')->join('samples as s', 's.id', '=', 'st.sample_id')->where('st.company_id', $this->tenant->companyId())->where('s.barcode', $barcode)->whereIn('st.status', SampleTransfer::LIVE)
             ->when($this->tenant->branchId() !== null, fn ($q) => $q->where(fn ($w) => $w->where('st.from_branch_id', $this->tenant->branchId())->orWhere('st.to_branch_id', $this->tenant->branchId())))
             ->first(['st.id', 'st.status', 'st.manifest_no', 'st.from_branch_id', 'st.to_branch_id']);
 
+        // an unknown barcode is a normal scan result (answered 200 with a block reason), not an HTTP error the browser would log
         if ($sample === null && $transfer === null) {
-            return response()->json(['message' => 'Tube not found.', 'reason' => 'not_found'], 404);
+            return response()->json(['data' => ['barcode' => $barcode, 'sample_type' => null, 'order_no' => null, 'status' => null, 'patient' => null, 'mrn' => null, 'transfer' => null, 'send_block' => 'not_found', 'receive_block' => 'no_transfer']]);
         }
 
         $row = DB::table('samples as s')->join('orders as o', 'o.id', '=', 's.order_id')->join('patients as p', 'p.id', '=', 'o.patient_id')->join('sample_types as t', 't.id', '=', 's.sample_type_id')

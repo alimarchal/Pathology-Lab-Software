@@ -41,7 +41,7 @@ export default function Worklist({ items, departments }: Props) {
         { key: 'priority', header: t('lab.f.priority'), sortKey: 'priority', card: 'badge', cell: (i) => <PriorityBadge priority={i.priority} />, value: (i) => i.priority },
         { key: 'patient', header: t('lab.f.patient'), sortKey: 'patient_name', required: true, card: 'title', cell: (i) => <span className="font-medium">{i.patient_name}</span>, value: (i) => i.patient_name },
         { key: 'mrn', header: t('lab.f.mrn'), card: 'subtitle', cell: (i) => <span className="ltr-iso">{i.patient_mrn}</span>, value: (i) => i.patient_mrn },
-        { key: 'order', header: t('lab.f.orderNo'), sortKey: 'order_no', cell: (i) => <span className="ltr-iso">{i.order_no}</span>, value: (i) => i.order_no },
+        { key: 'order', header: t('lab.f.orderNo'), sortKey: 'order_no', cell: (i) => <span><span className="ltr-iso">{i.order_no}</span>{i.referred_in ? <span className="ms-1.5"><Badge tone="accent">{t('xfer.referredIn', { branch: i.ordering_branch ?? '' })}</Badge></span> : null}</span>, value: (i) => i.order_no },
         { key: 'test', header: t('lab.f.test'), required: true, cell: (i) => <span>{i.test_name}{i.modality ? <span className="ms-1 text-ink-3">· {t(`lab.modality.${i.modality}` as 'lab.modality.xray')}</span> : null}</span>, value: (i) => i.test_name, printWidth: 3 },
         { key: 'department', header: t('lab.f.department'), show: 'lg', cell: (i) => i.department, value: (i) => i.department },
         { key: 'status', header: t('lab.f.status'), sortKey: 'status', cell: (i) => <StatusBadge status={i.status} />, value: (i) => i.status },

@@ -97,7 +97,8 @@ Route::middleware('auth')->prefix('lab')->name('lab.')->group(function () {
 
     // ---- branch-to-branch sample transfers (referral inside one company)
     Route::get('transfers', [SampleTransferController::class, 'index'])->middleware('permission:samples.transfer|samples.receive_transfer')->name('transfers.index');
-    Route::get('transfers/lookup/{barcode}', [SampleTransferController::class, 'lookup'])->where('barcode', '[A-Za-z0-9\-_.]{3,40}')->middleware('permission:samples.transfer|samples.receive_transfer')->name('transfers.lookup');
+    // POST, not GET: a scan is a lookup by body (barcodes stay out of URLs / logs) and an unknown or foreign code is a normal 200 answer with a block reason
+    Route::post('transfers/lookup', [SampleTransferController::class, 'lookup'])->middleware(['permission:samples.transfer|samples.receive_transfer', 'throttle:120,1'])->name('transfers.lookup');
     Route::post('transfers', [SampleTransferController::class, 'store'])->middleware('permission:samples.transfer')->name('transfers.store');
     Route::post('transfers/receive', [SampleTransferController::class, 'receive'])->middleware(['permission:samples.receive_transfer', 'throttle:60,1'])->name('transfers.receive');
     Route::get('transfers/manifests/{manifest}', [SampleTransferController::class, 'manifest'])->where('manifest', '[A-Za-z0-9\-]{3,40}')->middleware('permission:samples.transfer|samples.receive_transfer')->name('transfers.manifest');

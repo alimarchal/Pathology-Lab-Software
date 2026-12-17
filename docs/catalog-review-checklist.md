@@ -217,3 +217,15 @@ DO $$ BEGIN IF EXISTS (SELECT 1 FROM _chk WHERE n>0) THEN RAISE EXCEPTION 'catal
 Imaging / narrative tests (`tests.kind <> 'lab'`) have no analyte parameters by design and are excluded from that check.
 
 Note: a lab that has signed off ranges (`condition = NULL`) or added its own tests will legitimately trip `live range not flagged needs_review` / `test without any parameter`; the other checks must stay 0.
+
+## Sign-off items from the review-2 resolution (narrative confirmation and catalog data fixes)
+
+Details and the per-finding table are in `docs/catalog-domain-review-2.md`, section "Resolution".
+
+- [ ] Narrative reports: normal wording is a proposal; each section must be confirmed (edit, per-section Confirm, or the audited "Confirm all sections as normal"). The radiologist/pathologist lead must accept this workflow and review every `default_text` and each template's `impression_default` (offered only through the logged "Insert normal impression" action).
+- [ ] Required fields carry no default (ECG rhythm, Pap adequacy and category, urine culture result, stool O&P result, PBF parasite statement, SP stain/IHC result, obstetric number/cardiac activity). Confirm the lists of options with the lead.
+- [ ] New containers GLU (fluoride/oxalate), MIC (Michel transport), WTC (water sample). Confirm they exist in the stock list and carry the right colours.
+- [ ] New tests to price and activate: UALBSPOT, ANTIDTIT, EOSSPT, GALMANBAL, JCVQC, BX-RENIF, BX-SKINIF. Renal and skin biopsies are ordered as the packages PKG-RENALBX and PKG-SKINBX (one container per test).
+- [ ] Donor screening packages PKG-XMSCR and PKG-XMNAT were removed. A donor needs its own identity (blood-bank module) before donor results can be reported; until then no donor result may be attached to a recipient order.
+- [ ] Clinical sign-off needed for: FIB-4 (now automatic, uses `sqrt`) and APRI cut-offs, ACTH/GH/DSTHIGH cut-offs (now "protocol/manufacturer-specific" text), FAI (female only, unitless), methaemoglobin critical note, TDM and urgent send-out TATs.
+- [ ] The dev/test DB event whitelist on `audit_logs` only allows a fixed set of event names; narrative audit entries are stored as event `custom` with the name in `new_values.event`.

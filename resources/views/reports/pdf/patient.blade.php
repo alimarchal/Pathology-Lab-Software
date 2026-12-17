@@ -10,7 +10,7 @@
     </td>
     <td style="width:31%">
         <div class="mlbl">Referred by</div><div class="mval">{!! Text::e($o['ref_by'] ?: 'Self') !!}</div>
-        <div class="mlbl">Sample collected at</div><div class="mval">{!! Text::e($o['collected_at_place']) !!}</div>
+        <div class="mlbl">Sample collected at</div><div class="mval">{!! Text::e($o['collected_at_place']) !!}</div>@if (! empty($o['processed_at']))<div class="mlbl">Processed at</div><div class="mval">{!! Text::e($o['processed_at']) !!}</div>@endif
         @if ($grp)<div class="mlbl">Report of</div><div class="mval" style="padding-bottom:0">{!! Text::e($grp) !!}</div>@elseif (! empty($o['priority']) && $o['priority'] !== 'routine')<div class="mlbl">Priority</div><div class="mval" style="padding-bottom:0">{{ strtoupper($o['priority']) }}</div>@endif
     </td>
     <td style="width:32%">
@@ -24,7 +24,7 @@
     <td style="padding:0.8mm 1.5mm; font-size:9pt"><b style="font-size:10.5pt">{!! Text::e($p['name']) !!}</b> &nbsp;{{ $p['age_text'] }} / {{ $p['sex_label'] }} &nbsp;|&nbsp; ID <b>{{ $p['mrn'] }}</b> &nbsp;|&nbsp; Order <b>{{ $o['order_no'] }}</b></td>
     <td style="padding:0.8mm 1.5mm; font-size:8pt; text-align:right"><span class="lbl">Report</span> <b>{{ $doc['meta']['report_no'] }}</b>@if ($grp) &nbsp;({!! Text::e($grp) !!})@endif</td>
 </tr><tr>
-    <td colspan="2" style="padding:0 1.5mm 0.8mm; font-size:7.8pt"><span class="lbl">Ref. by</span> <b>{!! Text::e($o['ref_by'] ?: 'Self') !!}</b> &nbsp;|&nbsp; <span class="lbl">At</span> <b>{!! Text::e($o['collected_at_place']) !!}</b> &nbsp;|&nbsp; <span class="lbl">Registered</span> {{ $o['registered_at'] }} &nbsp;|&nbsp; <span class="lbl">Collected</span> {{ $o['collected_at'] }} &nbsp;|&nbsp; <span class="lbl">Reported</span> {{ $o['reported_at'] }}@if (! empty($o['priority']) && $o['priority'] !== 'routine') &nbsp;|&nbsp; <b>{{ strtoupper($o['priority']) }}</b>@endif</td>
+    <td colspan="2" style="padding:0 1.5mm 0.8mm; font-size:7.8pt"><span class="lbl">Ref. by</span> <b>{!! Text::e($o['ref_by'] ?: 'Self') !!}</b> &nbsp;|&nbsp; <span class="lbl">At</span> <b>{!! Text::e($o['collected_at_place']) !!}</b>@if (! empty($o['processed_at'])) &nbsp;|&nbsp; <span class="lbl">Processed at</span> <b>{!! Text::e($o['processed_at']) !!}</b>@endif &nbsp;|&nbsp; <span class="lbl">Registered</span> {{ $o['registered_at'] }} &nbsp;|&nbsp; <span class="lbl">Collected</span> {{ $o['collected_at'] }} &nbsp;|&nbsp; <span class="lbl">Reported</span> {{ $o['reported_at'] }}@if (! empty($o['priority']) && $o['priority'] !== 'routine') &nbsp;|&nbsp; <b>{{ strtoupper($o['priority']) }}</b>@endif</td>
 </tr></table>
 @else
 <table class="pt strip"><tr>
@@ -36,7 +36,7 @@
         @if ($grp)<div><span class="lbl">Report Of :</span> <b>{!! Text::e($grp) !!}</b></div>@endif
     </td>
     <td class="pt-m">
-        <div><span class="lbl">Collected At :</span> <b>{!! Text::e($o['collected_at_place']) !!}</b></div>
+        <div><span class="lbl">Collected At :</span> <b>{!! Text::e($o['collected_at_place']) !!}</b></div>@if (! empty($o['processed_at']))<div><span class="lbl">Processed At :</span> <b>{!! Text::e($o['processed_at']) !!}</b></div>@endif
         <div style="padding-top:1mm"><span class="lbl">Ref. By :</span> <b>{!! Text::e($o['ref_by'] ?: 'Self') !!}</b></div>
         @if (! empty($o['priority']) && $o['priority'] !== 'routine')<div><span class="lbl">Priority :</span> <b>{{ strtoupper($o['priority']) }}</b></div>@endif
     </td>

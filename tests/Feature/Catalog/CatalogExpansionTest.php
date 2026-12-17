@@ -4,6 +4,7 @@ namespace Tests\Feature\Catalog;
 
 use App\Support\Lab\FormulaEngine;
 use App\Support\Lab\RangeProvenance;
+use Database\Seeders\Narrative\NarrativeTemplateSeeder;
 use Database\Seeders\TestCatalogSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -207,7 +208,7 @@ class CatalogExpansionTest extends TestCase
         $this->assertSame(139, count(array_filter($res, fn ($r) => $r['set'] === 'verify')));
         // every code the resolution names exists
         $d = self::data();
-        $codes = array_map('mb_strtolower', array_column(array_merge($d['main'], $d['exp'], \Database\Seeders\Narrative\NarrativeTemplateSeeder::radiologyData()['tests']), 'code'));
+        $codes = array_map('mb_strtolower', array_column(array_merge($d['main'], $d['exp'], NarrativeTemplateSeeder::radiologyData()['tests']), 'code'));
         $pcodes = array_map('mb_strtolower', array_column(array_merge($d['old_packages'], $d['packages']), 0));
         foreach ($res as $r) {
             foreach (array_filter(array_map('trim', explode(';', $r['our_codes']))) as $c) {

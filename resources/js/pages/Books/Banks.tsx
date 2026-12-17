@@ -39,7 +39,7 @@ export default function Banks() {
                 <Card><EmptyState icon={Landmark} title={t('acc.banks.emptyTitle')} description={t('acc.banks.emptyHint')} /></Card>
             ) : (
                 <Card>
-                    <div className="overflow-x-auto">
+                    <div className="relative overflow-x-auto">
                         <table className="w-full min-w-[640px] text-[14px]" data-testid="banks-table">
                             <caption className="sr-only">{t('acc.banks.accounts')}</caption>
                             <thead>
@@ -119,9 +119,9 @@ function Reconcile({ bank, onClose }: { bank: BankAccount; onClose: () => void }
     };
 
     return (
-        <Sheet open onClose={onClose} placement="center" title={t('acc.recon.title', { name: bank.name })} description={t('acc.recon.intro')}
+        <Sheet open onClose={onClose} placement="center" wide title={t('acc.recon.title', { name: bank.name })} description={t('acc.recon.intro')}
             footer={<><Button onClick={onClose}>{t('common.close')}</Button><Button variant="primary" icon={<CheckCircle2 className="size-4" aria-hidden />} disabled={!ready} loading={busy} onClick={submit} data-testid="reconcile-submit">{t('acc.recon.submit')}</Button></>}>
-            <div className="flex w-[min(880px,88vw)] flex-col gap-4" data-testid="recon-body">
+            <div className="flex w-full flex-col gap-4" data-testid="recon-body">
                 <FormAlert message={problem} />
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                     <DateField label={t('acc.recon.statementDate')} value={date} onChange={setDate} />

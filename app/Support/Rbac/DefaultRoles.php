@@ -59,7 +59,8 @@ class DefaultRoles
         $defaults = PermissionCatalog::defaultRoles();
 
         try {
-            foreach (Role::query()->whereIn('name', array_keys(PermissionCatalog::RETIRED))->where('guard_name', PermissionCatalog::GUARD)->get() as $role) {
+            foreach (Role::query()->whereIn('name', array_keys(PermissionCatalog::RETIRED))->where('guard_name', PermissionCatalog::GUARD)->pluck('id') as $id) {
+                $role = Role::query()->findOrFail($id); // one model at a time: Spatie's sync would lazy-load on a collection member
                 $registrar->setPermissionsTeamId($role->company_id);
 
                 if (self::isUntouched($role, $role->name, $defaults[$role->name])) {

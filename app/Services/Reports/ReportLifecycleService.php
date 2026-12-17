@@ -441,7 +441,8 @@ class ReportLifecycleService
 
         $latest = $this->approvalStamp($order, $now)['latest'];
 
-        return $latest !== null && CarbonImmutable::parse($latest)->greaterThan($final->generated_at);
+        // generated_at is stored to the second while updated_at carries microseconds: compare at whole seconds or a fresh report looks stale
+        return $latest !== null && CarbonImmutable::parse($latest)->startOfSecond()->greaterThan($final->generated_at);
     }
 
     /**

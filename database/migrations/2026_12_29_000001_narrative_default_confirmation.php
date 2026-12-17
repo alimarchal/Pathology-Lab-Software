@@ -5,7 +5,7 @@ use Illuminate\Support\Facades\DB;
 
 // Default ("normal") section text is NOT a result until the reporter confirms it. Per-section state lives in the sections snapshot
 // (is_default, confirmed_by, confirmed_at, confirm_method); these columns record the report-level actions: the one-click "Insert normal
-// impression" (never prefilled) and "Confirm all sections as normal". Both are also written to audit_logs.
+// impression" (never prefilled) and "Confirm all sections as normal". Both are also written to audit_logs (event custom, name in new_values.event).
 return new class extends Migration
 {
     public function up(): void

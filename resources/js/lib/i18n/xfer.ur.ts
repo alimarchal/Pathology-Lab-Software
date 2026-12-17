@@ -1,7 +1,7 @@
-import type { MessageKey } from '@/lib/i18n/en';
+import type { xferEn } from '@/lib/i18n/xfer.en';
 
 /** Urdu strings of the sample transfers screens. Codes, MRNs and barcodes stay Latin (.ltr-iso). */
-export const xferUr: Partial<Record<MessageKey, string>> = {
+export const xferUr: Record<keyof typeof xferEn, string> = {
     'xfer.tab.tubes': 'ٹیوبیں',
     'xfer.tab.transfers': 'منتقلیاں',
     'xfer.title': 'نمونوں کی منتقلی',

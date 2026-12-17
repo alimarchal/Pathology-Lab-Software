@@ -5,7 +5,7 @@ import { AccountCombo, type ComboHandle } from '@/components/books/AccountCombo'
 import { Amount, BooksPage, ErrorBox, SkeletonBlock } from '@/components/books/kit';
 import { DateField, FormAlert, sanitizeDecimal } from '@/components/form';
 import { Button, Card, Checkbox, Input, Select, Textarea, useToast } from '@/components/ui';
-import { ACC, BIG, cents, fromCents, MANUAL_VOUCHERS, today, useApi, useBooksCan, useCurrentBranchId, useBranches, type Account, type JournalEntry, type Paged } from '@/lib/accounting';
+import { ACC, BIG, cents, fmt, fromCents, MANUAL_VOUCHERS, today, useApi, useBooksCan, useCurrentBranchId, useBranches, type Account, type JournalEntry, type Paged } from '@/lib/accounting';
 import { cn } from '@/lib/cn';
 import { api, HttpError, http } from '@/lib/http';
 import { useI18n, type MessageKey } from '@/lib/i18n';
@@ -72,7 +72,7 @@ export default function JournalEdit({ entryId }: { entryId: string | null }) {
     if (filled.length < 2) problems.push(t('acc.entry.needTwoLines'));
     if (missingAccount) problems.push(t('acc.entry.needAccount'));
     if (bothSides) problems.push(t('acc.entry.oneSide'));
-    if (!balanced && filled.length >= 1) problems.push(diff === 0 ? t('acc.entry.zero') : t('acc.entry.outOfBalance', { amount: fromCents(Math.abs(diff)) }));
+    if (!balanced && filled.length >= 1) problems.push(diff === 0 ? t('acc.entry.zero') : t('acc.entry.outOfBalance', { amount: fmt(fromCents(Math.abs(diff))) }));
 
     const upd = (key: number, patch: Partial<LineDraft>): void => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
     const setSide = (key: number, side: 'debit' | 'credit', raw: string): void => {
@@ -258,7 +258,7 @@ export default function JournalEdit({ entryId }: { entryId: string | null }) {
                             className={cn('inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-[14px] font-medium', balanced ? 'bg-success-soft text-success' : 'bg-warning-soft text-warning')}
                         >
                             {balanced ? <CheckCircle2 className="size-4" aria-hidden /> : diff === 0 ? <Scale className="size-4" aria-hidden /> : <TriangleAlert className="size-4" aria-hidden />}
-                            {balanced ? t('acc.entry.balanced') : diff === 0 ? t('acc.entry.enterAmounts') : t('acc.entry.outOfBalance', { amount: fromCents(Math.abs(diff)) })}
+                            {balanced ? t('acc.entry.balanced') : diff === 0 ? t('acc.entry.enterAmounts') : t('acc.entry.outOfBalance', { amount: fmt(fromCents(Math.abs(diff))) })}
                         </p>
                     </div>
                 </Card>

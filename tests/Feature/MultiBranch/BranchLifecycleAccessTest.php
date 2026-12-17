@@ -343,9 +343,10 @@ class BranchLifecycleAccessTest extends TestCase
 
     // ------------------------------------------------------------------ sample referral between branches
 
-    public function test_samples_cannot_be_moved_across_companies_and_there_is_no_unaudited_cross_branch_route(): void
+    public function test_samples_cannot_be_moved_across_companies_and_the_only_cross_branch_route_is_the_audited_transfer(): void
     {
         $s2 = $this->w['A']['d'][2]['samples'][0];
+        $bc2 = $this->w['A']['d'][2]['barcodes'][0];
         $bOrder = $this->w['B']['d'][1]['order'];
 
         // the database refuses a tube that points at another company's order
@@ -356,9 +357,20 @@ class BranchLifecycleAccessTest extends TestCase
             $this->assertStringContainsString('foreign key', strtolower($e->getMessage()));
         }
 
-        // and no HTTP route can change a sample's branch / order
+        // no generic route rewrites a sample's branch / order: the only way a tube travels is the transfer (own table, audited, same company)
         $this->as($this->w['A']['owner'])->patchJson("/lab/samples/{$s2}", ['branch_id' => $this->w['A']['br'][1]->id])->assertStatus(404);
         $this->as($this->w['A']['owner'])->postJson("/lab/samples/{$s2}/refer", ['branch_id' => $this->w['A']['br'][1]->id])->assertNotFound();
         $this->assertSame($this->w['A']['br'][2]->id, DB::table('samples')->where('id', $s2)->value('branch_id'));
+
+        // a transfer to the other branch of the SAME company works, is audited, and still leaves the tube's own branch untouched
+        $this->as($this->w['A']['tech'][2])->postJson('/lab/transfers', ['barcodes' => [$bc2], 'to_branch_id' => $this->w['A']['br'][1]->id])->assertCreated();
+        $this->assertSame($this->w['A']['br'][2]->id, DB::table('samples')->where('id', $s2)->value('branch_id'), 'a transfer never rewrites samples.branch_id');
+        $this->assertSame(1, DB::table('audit_logs')->where('auditable_id', $s2)->where('new_values->action', 'sample_transfer_dispatched')->count());
+
+        // ... but never to another company's branch, and never with another company's tube
+        $this->as($this->w['A']['tech'][2])->postJson('/lab/transfers', ['barcodes' => [$this->w['A']['d'][2]['barcodes'][1] ?? $bc2], 'to_branch_id' => $this->w['B']['br'][1]->id])->assertStatus(422)->assertJsonPath('reason', 'branch_unknown');
+        $foreign = $this->w['B']['d'][1]['barcodes'][0];
+        $this->as($this->w['A']['tech'][2])->postJson('/lab/transfers', ['barcodes' => [$foreign], 'to_branch_id' => $this->w['A']['br'][1]->id])->assertStatus(422)->assertJsonPath('reason', 'transfer_invalid');
+        $this->assertSame(0, DB::table('sample_transfers')->where('company_id', $this->w['B']['company']->id)->count());
     }
 }

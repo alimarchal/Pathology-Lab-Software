@@ -142,12 +142,12 @@ export default function SampleTransfers({ transfers, branches, current_branch_id
 
     const columns = useMemo<DataListColumn<TransferRow>[]>(() => [
         { key: 'barcode', header: t('lab.f.barcode'), sortKey: 'barcode', required: true, card: 'title', cell: (r) => <span className="ltr-iso font-mono font-medium">{r.barcode}</span>, value: (r) => r.barcode },
-        { key: 'manifest', header: t('xfer.f.manifest'), sortKey: 'manifest_no', card: 'subtitle', cell: (r) => <span className="ltr-iso">{r.manifest_no}</span>, value: (r) => r.manifest_no },
-        { key: 'patient', header: t('lab.f.patient'), cell: (r) => <span><span className="ltr-iso font-medium">{r.patient}</span> <span className="ltr-iso text-ink-3">{r.patient_mrn}</span></span>, value: (r) => `${r.patient} ${r.patient_mrn}`, printWidth: 2 },
+        { key: 'manifest', header: t('xfer.f.manifest'), sortKey: 'manifest_no', card: 'subtitle', cell: (r) => <span className="ltr-iso whitespace-nowrap">{r.manifest_no}</span>, value: (r) => r.manifest_no },
+        { key: 'patient', header: t('lab.f.patient'), cell: (r) => <span className="whitespace-nowrap"><span className="ltr-iso font-medium">{r.patient}</span> <span className="ltr-iso text-ink-3">{r.patient_mrn}</span></span>, value: (r) => `${r.patient} ${r.patient_mrn}`, printWidth: 2 },
         { key: 'type', header: t('lab.f.sampleType'), show: 'lg', cell: (r) => r.sample_type, value: (r) => r.sample_type },
-        { key: 'route', header: `${t('xfer.f.from')} / ${t('xfer.f.to')}`, cell: (r) => <span className="inline-flex items-center gap-1.5">{r.from_branch}<ArrowLeftRight className="size-3.5 text-ink-3 rtl:rotate-180" aria-hidden />{r.to_branch}</span>, value: (r) => `${r.from_branch} > ${r.to_branch}`, printWidth: 3 },
+        { key: 'route', header: `${t('xfer.f.from')} / ${t('xfer.f.to')}`, cell: (r) => <span className="inline-flex flex-wrap items-center gap-x-1.5">{r.from_branch}<ArrowLeftRight className="size-3.5 text-ink-3 rtl:rotate-180" aria-hidden />{r.to_branch}</span>, value: (r) => `${r.from_branch} > ${r.to_branch}`, printWidth: 3 },
         { key: 'status', header: t('lab.f.status'), sortKey: 'status', card: 'badge', cell: (r) => <TransferStatus status={r.status} />, value: (r) => t(`xfer.status.${r.status}` as MessageKey) },
-        { key: 'sent', header: t('xfer.f.sent'), sortKey: 'dispatched_at', show: 'xl', cell: (r) => formatDate(r.dispatched_at ?? r.requested_at, true), value: (r) => formatDate(r.dispatched_at ?? r.requested_at, true) },
+        { key: 'sent', header: t('xfer.f.sent'), sortKey: 'dispatched_at', show: 'xl', cell: (r) => <span className="whitespace-nowrap">{formatDate(r.dispatched_at ?? r.requested_at, true)}</span>, value: (r) => formatDate(r.dispatched_at ?? r.requested_at, true) },
         {
             key: 'actions', header: t('lab.f.actions'), align: 'end', required: true, card: 'meta', value: () => '',
             cell: (r) => (
@@ -204,7 +204,7 @@ export default function SampleTransfers({ transfers, branches, current_branch_id
                     <div className="flex flex-col gap-3">
                         <p className="text-sm text-ink-2">{[manifest.courier, manifest.temperature_note].filter(Boolean).join(' · ')}</p>
                         <p className="text-sm font-medium">{t('xfer.manifest.tubes', { n: manifest.items.length })}</p>
-                        <ul className="divide-y divide-border rounded-[10px] shadow-[0_0_0_1px_var(--border)]">
+                        <ul className="divide-y divide-line rounded-xl ring-1 ring-line">
                             {manifest.items.map((i) => (
                                 <li key={i.transfer_id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
                                     <span><span className="ltr-iso font-mono font-medium">{i.barcode}</span> <span className="text-ink-2">{i.sample_type}</span></span>
@@ -246,7 +246,7 @@ function NewTransfer({ open, onClose, branches, onCreated }: { open: boolean; on
             return;
         }
         try {
-            const res = await api.get<{ data: Lookup }>(`/lab/transfers/lookup/${encodeURIComponent(code)}`);
+            const res = await api.post<{ data: Lookup }>('/lab/transfers/lookup', { barcode: code });
             const d = res.data;
             setTubes((l) => [...l, { ...d, error: d.send_block ? t(`xfer.block.${d.send_block}` as MessageKey) : undefined }]);
         } catch {
@@ -280,7 +280,7 @@ function NewTransfer({ open, onClose, branches, onCreated }: { open: boolean; on
                 <Select label={t('xfer.form.to')} required value={to} onChange={(e) => setTo(e.target.value)} options={[{ value: '', label: t('xfer.form.toPick') }, ...branches.map((b) => ({ value: b.id, label: `${b.name} (${b.code})` }))]} />
                 <ScanInput label={t('xfer.form.scan')} onScan={scan} autoFocus={false} />
                 {tubes.length === 0 ? <p className="text-sm text-ink-3">{t('xfer.form.noTubes')}</p> : (
-                    <ul className="divide-y divide-border rounded-[10px] shadow-[0_0_0_1px_var(--border)]" data-testid="scanned-tubes">
+                    <ul className="divide-y divide-line rounded-xl ring-1 ring-line" data-testid="scanned-tubes">
                         {tubes.map((x) => (
                             <li key={x.barcode} className="flex items-center justify-between gap-2 px-3 py-2 text-sm">
                                 <span>

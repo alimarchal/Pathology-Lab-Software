@@ -3,12 +3,11 @@
 // Aliases the expansion removes from existing tests (patient-safety fixes; applied by `lab:seed-catalog --refresh`).
 return [
     'aliases' => [
-        'PROBNP' => ['BNP'],                                    // BNP is a different assay with different thresholds (test BNP)
+        'PROBNP' => ['BNP', 'Heart failure marker'],                                    // BNP is a different assay with different thresholds (test BNP)
         'HBVQ' => ['HBV PCR', 'Hepatitis B PCR'],               // ambiguous: qualitative vs quantitative must be explicit
         'HCVQ' => ['HCV PCR'],
         'QUANTI' => ['IGRA'],                                   // T-SPOT.TB is another IGRA: the generic alias must not resolve to QuantiFERON only
         // clinical review 2 (docs/catalog-domain-review-2.md): aliases that resolve a request to the wrong assay / specimen
-        'PROBNP' => ['Heart failure marker'],                   // S9: generic term, BNP now exists
         'HBVQL' => ['HBV NAT'], 'HCVQL' => ['HCV NAT'], 'HIVQL' => ['HIV NAT'],   // S1: NAT is used for viral load too
         'HEPSCR' => ['Screening Package of Hepatitis (B & C)'], // S2: rapid ICT card vs laboratory immunoassay
         'MALB' => ['Urine Albumin (Spot)'],                     // S3: ACR in mg/g, not a spot concentration (UALBSPOT)

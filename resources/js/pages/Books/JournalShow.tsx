@@ -85,7 +85,7 @@ export default function JournalShow({ entryId }: { entryId: string }) {
 
                 <Card>
                     <CardHeader title={t('acc.journal.lines')} />
-                    <div className="overflow-x-auto">
+                    <div className="relative overflow-x-auto">
                         <table className="print-table w-full min-w-[560px] text-[14px]" data-testid="entry-lines">
                             <caption className="sr-only">{t('acc.journal.lines')}</caption>
                             <thead>

@@ -55,7 +55,7 @@ export default function Periods() {
                 <Card><EmptyState icon={CalendarRange} title={t('acc.period.emptyTitle')} description={t('acc.period.emptyHint')} /></Card>
             ) : (
                 <Card className={loading ? 'opacity-70' : ''}>
-                    <div className="overflow-x-auto">
+                    <div className="relative overflow-x-auto">
                         <table className="w-full min-w-[620px] text-[14px]" data-testid="periods-table">
                             <caption className="sr-only">{t('acc.nav.periods')}</caption>
                             <thead>

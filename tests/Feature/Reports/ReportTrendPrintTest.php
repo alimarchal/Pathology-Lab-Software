@@ -132,7 +132,7 @@ class ReportTrendPrintTest extends TestCase
         $many = $this->recordQueries(fn () => $this->inLab($this->lab, fn () => app(ReportDataBuilder::class)->build($x['order'])));
 
         $this->assertCount(count($few), $many, 'six prior visits cost no extra query');
-        $this->assertLessThanOrEqual(10, count($many));
+        $this->assertLessThanOrEqual(12, count($many)); // 10 + the analyzer-picture lookup (2 queries, only for lab lines)
         $this->assertCount(1, array_filter($many, fn ($q) => str_contains($q, 'row_number()')));
     }
 

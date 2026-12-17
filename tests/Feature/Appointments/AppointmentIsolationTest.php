@@ -74,8 +74,9 @@ class AppointmentIsolationTest extends TestCase
         $this->as($this->w['A']['rec'][1])->getJson("/appointments/{$id2}")->assertNotFound();
         $this->assertNotSame(DB::table('appointments')->where('id', $id2)->value('branch_id'), DB::table('appointments')->where('id', $this->aptA1)->value('branch_id'));
 
-        // a multi-branch receptionist sees only the CURRENT branch's list (switching changes it); the manager with view_all sees both
-        $this->assertCount(2, $this->as($this->w['A']['mgr'])->withSession(['current_branch_id' => null])->getJson('/appointments')->json('appointments.data'));
+        // a multi-branch receptionist sees only the CURRENT branch's list (switching changes it); the owner (view_all) sees both
+        $this->as($this->w['A']['owner'])->postJson('/branch/switch', ['branch_id' => null])->assertRedirect();
+        $this->assertCount(2, $this->getJson('/appointments')->json('appointments.data'));
     }
 
     public function test_user_without_a_branch_sees_and_books_nothing(): void

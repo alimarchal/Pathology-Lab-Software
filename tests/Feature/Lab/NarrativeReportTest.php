@@ -170,7 +170,7 @@ class NarrativeReportTest extends TestCase
 
     private function audit(string $event): array
     {
-        return $this->asSystem(fn () => DB::table('audit_logs')->where('event', $event)->get()->all());
+        return $this->asSystem(fn () => DB::table('audit_logs')->where('event', 'custom')->whereRaw("new_values->>'event' = ?", [$event])->get()->all());
     }
 
     public function test_unconfirmed_default_text_blocks_submit_with_a_clear_message_until_confirmed(): void
@@ -299,6 +299,7 @@ class NarrativeReportTest extends TestCase
     public function test_another_company_cannot_confirm_or_insert_into_this_report(): void
     {
         $other = $this->bootLab('Other Lab');
+        $other['path'] = $this->staff($other, 'Radiologist');
         $this->as($other['path'])->postJson("/lab/narrative/{$this->item}/confirm-all")->assertNotFound();
         $this->as($other['path'])->postJson("/lab/narrative/{$this->item}/sections/liver/confirm")->assertNotFound();
         $this->as($other['path'])->postJson("/lab/narrative/{$this->item}/normal-impression")->assertNotFound();
