@@ -39,7 +39,7 @@ class SampleReports
             'meta' => $overrides + [
                 'report_no' => 'MAIN-ORD-26-000123', 'version' => 1, 'status' => 'final', 'is_partial' => false, 'language' => 'en',
                 'generated_at' => $now, 'watermark' => null, 'amendment_reason' => null,
-                'verify_url' => 'https://lab.example.test/verify/0198a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b.Zk3sQ8vLx2Pq7TnR4wYb9HcD1mJg6AeU',
+                'verify_url' => 'https://lab.example.test/v/AZihssPUfl-Kmwwdby4-Sg.Zk3sQ8vLx2Pq7TnR4wYb9HcD',
             ],
             'patient' => ['name' => 'Ayesha Khan', 'age_text' => '34 Years', 'sex_label' => 'Female', 'mrn' => 'MRN-0001234'],
             'order' => [
@@ -76,7 +76,7 @@ class SampleReports
 
     private static function p(string $name, string $value, string $ref, string $unit, string $flag = 'normal', ?string $method = null, ?array $prev = null): array
     {
-        $words = ['normal' => ['', ''], 'high' => ['High', 'f-high'], 'low' => ['Low', 'f-low'], 'borderline' => ['Borderline', 'f-border'], 'critical_high' => ['Critical ↑', 'f-crit'], 'critical_low' => ['Critical ↓', 'f-crit'], 'abnormal' => ['Abnormal', 'f-abn']];
+        $words = ['normal' => ['', ''], 'high' => ['High', 'f-high'], 'low' => ['Low', 'f-low'], 'borderline' => ['Borderline', 'f-border'], 'critical_high' => ['CRITICAL HIGH', 'f-crit'], 'critical_low' => ['CRITICAL LOW', 'f-crit'], 'abnormal' => ['Abnormal', 'f-abn']];
 
         return ['type' => 'param', 'name' => $name, 'method' => $method, 'value' => $value, 'flag' => $flag, 'flag_word' => $words[$flag][0], 'flag_class' => $words[$flag][1], 'ref' => $ref, 'unit' => $unit, 'prev' => $prev];
     }

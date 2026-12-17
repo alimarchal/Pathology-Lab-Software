@@ -18,7 +18,7 @@ use Illuminate\Support\Facades\DB;
 class ReportDataBuilder
 {
     private const FLAGS = [
-        'low' => ['Low', 'f-low'], 'high' => ['High', 'f-high'], 'critical_low' => ['Critical ↓', 'f-crit'], 'critical_high' => ['Critical ↑', 'f-crit'],
+        'low' => ['Low', 'f-low'], 'high' => ['High', 'f-high'], 'critical_low' => ['CRITICAL LOW', 'f-crit'], 'critical_high' => ['CRITICAL HIGH', 'f-crit'],
         'abnormal' => ['Abnormal', 'f-abn'], 'borderline' => ['Borderline', 'f-border'],
     ];
 

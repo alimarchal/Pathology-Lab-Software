@@ -1,150 +1,203 @@
-import { useState } from 'react';
-import { Head } from '@inertiajs/react';
-import { ArrowDownRight, ArrowUpRight, Download, Minus, Plus } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link, usePage } from '@inertiajs/react';
+import { AlertOctagon, ArrowDownRight, ArrowUpRight, Banknote, Boxes, CalendarClock, ClipboardCheck, FlaskConical, Minus, PhoneCall, ShieldAlert } from 'lucide-react';
 import AppLayout from '@/layouts/AppLayout';
-import { Badge, Button, Card, CardHeader, Table, Tabs, type Column, type Tone } from '@/components/ui';
+import { FormAlert } from '@/components/form';
+import { Select, Input, Skeleton, EmptyState } from '@/components/ui';
+import { BarList, ChartFrame, DataTable, Legend, TrendChart } from '@/components/admin/charts';
+import { A } from '@/lib/admin/api';
+import { api } from '@/lib/http';
+import { useMoney } from '@/lib/counter';
+import { formatDate, isoDate } from '@/lib/format';
+import { useI18n } from '@/lib/i18n';
 import { cn } from '@/lib/cn';
-import type { DashboardProps, Kpi, OrderStatus, Priority, RecentOrder } from '@/types';
 
-// Static placeholder data; swap for server props (`DashboardProps`) once the API exists.
-const placeholder: DashboardProps = {
-    kpis: [
-        { id: 'orders', label: 'Orders today', value: '148', delta: '+12%', trend: 'up', upIsGood: true, spark: [8, 11, 9, 14, 13, 17, 19] },
-        { id: 'revenue', label: 'Revenue today', value: 'Rs 286,400', delta: '+8.4%', trend: 'up', upIsGood: true, spark: [12, 10, 14, 15, 13, 18, 20] },
-        { id: 'pending', label: 'Pending results', value: '37', delta: '-5', trend: 'down', upIsGood: false, spark: [20, 22, 19, 21, 18, 16, 14] },
-        { id: 'tat', label: 'Avg. turnaround', value: '3h 12m', delta: '-18m', trend: 'down', upIsGood: false, spark: [18, 17, 19, 15, 14, 13, 12] },
-    ],
-    recentOrders: [
-        { id: '1', orderNo: 'ORD-24817', patient: 'Ayesha Khan', age: 34, sex: 'F', tests: 'CBC, HbA1c, Lipid Profile', referrer: 'Dr. Imran Sheikh', status: 'awaiting_verification', priority: 'routine', amount: 4800, createdAt: '10:42' },
-        { id: '2', orderNo: 'ORD-24816', patient: 'Muhammad Bilal', age: 52, sex: 'M', tests: 'Troponin I, ECG Panel', referrer: 'Dr. Sana Malik', status: 'in_progress', priority: 'stat', amount: 3200, createdAt: '10:31' },
-        { id: '3', orderNo: 'ORD-24815', patient: 'Fatima Zahra', age: 27, sex: 'F', tests: 'TSH, Vitamin D', referrer: 'Walk-in', status: 'collected', priority: 'routine', amount: 5600, createdAt: '10:18' },
-        { id: '4', orderNo: 'ORD-24814', patient: 'Hassan Raza', age: 61, sex: 'M', tests: 'LFT, RFT, Urine R/E', referrer: 'Dr. Imran Sheikh', status: 'completed', priority: 'routine', amount: 3900, createdAt: '09:57' },
-        { id: '5', orderNo: 'ORD-24813', patient: 'Zainab Ali', age: 8, sex: 'F', tests: 'CBC, Widal', referrer: 'Dr. Naila Hussain', status: 'registered', priority: 'urgent', amount: 1800, createdAt: '09:44' },
-        { id: '6', orderNo: 'ORD-24812', patient: 'Usman Tariq', age: 45, sex: 'M', tests: 'HbA1c, Fasting Glucose', referrer: 'Walk-in', status: 'completed', priority: 'routine', amount: 2100, createdAt: '09:20' },
-        { id: '7', orderNo: 'ORD-24811', patient: 'Hina Siddiqui', age: 39, sex: 'F', tests: 'Ferritin, CBC', referrer: 'Dr. Sana Malik', status: 'cancelled', priority: 'routine', amount: 2400, createdAt: '09:05' },
-    ],
-};
+interface Kpi { value: number; previous: number; delta_percent: number | null }
+interface Stats {
+    range: { from: string; to: string; days: number };
+    branch_id: string | null;
+    sections: {
+        activity?: { orders?: Kpi; tests?: Kpi; patients?: Kpi; reports?: Kpi; critical?: Kpi; days: Array<{ date: string; orders: number; net: number; collected: number }> };
+        revenue?: { net: Kpi; collected: Kpi; discount: Kpi; refunded: Kpi };
+        departments?: Array<{ id: string; name: string; ordered: number; approved: number; breaches: number; tat_minutes: number | null; revenue?: number }>;
+        tat_minutes?: number | null;
+        live?: Partial<Record<'to_verify' | 'to_approve' | 'critical_calls' | 'dues_total' | 'dues_overdue' | 'low_stock' | 'expiring' | 'qc_attention', number>>;
+        referrers?: Array<{ id: string; name: string; orders: number; revenue: number }>;
+    };
+    can: { operations: boolean; money: boolean };
+}
+interface Props { stats: Stats; branches: Array<{ id: string; name: string }> }
 
-const statusMeta: Record<OrderStatus, { label: string; tone: Tone }> = {
-    registered: { label: 'Registered', tone: 'neutral' },
-    collected: { label: 'Collected', tone: 'accent' },
-    in_progress: { label: 'In progress', tone: 'warning' },
-    awaiting_verification: { label: 'Awaiting verification', tone: 'warning' },
-    completed: { label: 'Completed', tone: 'success' },
-    cancelled: { label: 'Cancelled', tone: 'danger' },
-};
-const priorityMeta: Record<Priority, { label: string; tone: Tone }> = {
-    routine: { label: 'Routine', tone: 'neutral' },
-    urgent: { label: 'Urgent', tone: 'warning' },
-    stat: { label: 'STAT', tone: 'danger' },
-};
+const PRESETS = ['7', '30', '90', 'month', 'custom'] as const;
+type Preset = (typeof PRESETS)[number];
 
-function Sparkline({ data, className }: { data: number[]; className?: string }) {
-    const max = Math.max(...data);
-    const min = Math.min(...data);
-    const span = max - min || 1;
-    const pts = data.map((v, i) => `${(i / (data.length - 1)) * 100},${28 - ((v - min) / span) * 24}`).join(' ');
-    return (
-        <svg viewBox="0 0 100 32" preserveAspectRatio="none" className={cn('h-8 w-24', className)} aria-hidden>
-            <polyline points={pts} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
-        </svg>
-    );
+function rangeFor(p: Preset): { from: string; to: string } | null {
+    const today = new Date();
+    const to = isoDate(today);
+    if (p === 'month') return { from: isoDate(new Date(today.getFullYear(), today.getMonth(), 1)), to };
+    if (p === 'custom') return null;
+    const f = new Date(today);
+    f.setDate(f.getDate() - (Number(p) - 1));
+    return { from: isoDate(f), to };
 }
 
-function KpiCard({ kpi }: { kpi: Kpi }) {
-    const good = kpi.trend === 'flat' ? null : (kpi.trend === 'up') === kpi.upIsGood;
-    const Icon = kpi.trend === 'up' ? ArrowUpRight : kpi.trend === 'down' ? ArrowDownRight : Minus;
+const minutes = (m: number | null | undefined, t: ReturnType<typeof useI18n>['t']) => (m === null || m === undefined ? '-' : m >= 120 ? t('ad.dash.hours', { n: (m / 60).toFixed(1) }) : t('ad.dash.mins', { n: m }));
+
+export default function Dashboard({ stats: initial, branches }: Props) {
+    const { t } = useI18n();
+    const moneyFull = useMoney();
+    const money = useCallback((v: number) => moneyFull(Math.round(v)).replace(/[.,]00$/, ''), [moneyFull]);
+    const user = usePage<{ auth?: { user?: { name?: string } } }>().props.auth?.user;
+    const [stats, setStats] = useState<Stats>(initial);
+    const [preset, setPreset] = useState<Preset>('30');
+    const [from, setFrom] = useState(initial.range.from);
+    const [to, setTo] = useState(initial.range.to);
+    const [branch, setBranch] = useState('');
+    const [err, setErr] = useState<string | null>(null);
+    const [busy, setBusy] = useState(false);
+    const first = useRef(true);
+
+    const load = useCallback((f: string, e: string, b: string) => {
+        setBusy(true);
+        api.get<Stats>(`${A}/dashboard`, { from: f, to: e, ...(b ? { branch_id: b } : {}) }).then((r) => { setStats(r); setErr(null); }).catch(() => setErr(t('common.error'))).finally(() => setBusy(false));
+    }, [t]);
+    useEffect(() => {
+        if (first.current) { first.current = false; return; }
+        load(from, to, branch);
+    }, [from, to, branch, load]);
+
+    const choose = (p: Preset) => {
+        setPreset(p);
+        const r = rangeFor(p);
+        if (r) { setFrom(r.from); setTo(r.to); }
+    };
+
+    const s = stats.sections;
+    const days = s.activity?.days ?? [];
+    const label = (iso: string) => formatDate(iso).replace(/,? \d{4}$/, '');
+    const num = (v: number) => new Intl.NumberFormat().format(Math.round(v));
+    const live = s.live;
+
+    const filters = (
+        <div className="no-print flex flex-wrap items-end gap-3">
+            <div className="w-40"><Select label={t('ad.dash.range')} value={preset} onChange={(e) => choose(e.target.value as Preset)} options={PRESETS.map((p) => ({ value: p, label: t(`ad.dash.r.${p}` as 'ad.dash.r.7') }))} /></div>
+            {preset === 'custom' ? (
+                <>
+                    <div className="w-40"><Input label={t('ad.f.from')} type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)} /></div>
+                    <div className="w-40"><Input label={t('ad.f.to')} type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)} /></div>
+                </>
+            ) : null}
+            {branches.length > 1 ? <div className="w-48"><Select label={t('ad.f.branch')} value={branch} onChange={(e) => setBranch(e.target.value)} options={[{ value: '', label: t('ad.dash.allBranches') }, ...branches.map((b) => ({ value: b.id, label: b.name }))]} /></div> : null}
+        </div>
+    );
+
+    const attention: Array<{ key: string; icon: typeof ClipboardCheck; label: string; value: string; href: string; hot?: boolean }> = [];
+    if (live) {
+        if (live.to_verify !== undefined) attention.push({ key: 'verify', icon: ClipboardCheck, label: t('ad.dash.toVerify'), value: num(live.to_verify), href: '/approvals/queue' });
+        if (live.to_approve !== undefined) attention.push({ key: 'approve', icon: ClipboardCheck, label: t('ad.dash.toApprove'), value: num(live.to_approve), href: '/approvals/queue' });
+        if (live.critical_calls !== undefined) attention.push({ key: 'crit', icon: PhoneCall, label: t('ad.dash.criticalCalls'), value: num(live.critical_calls), href: '/approvals/queue', hot: live.critical_calls > 0 });
+        if (live.dues_total !== undefined) attention.push({ key: 'dues', icon: Banknote, label: t('ad.dash.dues'), value: money(live.dues_total), href: '/billing' });
+        if (live.low_stock !== undefined) attention.push({ key: 'low', icon: Boxes, label: t('ad.dash.lowStock'), value: num(live.low_stock), href: '/inventory', hot: live.low_stock > 0 });
+        if (live.expiring !== undefined) attention.push({ key: 'exp', icon: CalendarClock, label: t('ad.dash.expiring'), value: num(live.expiring), href: '/inventory/batches' });
+        if (live.qc_attention !== undefined) attention.push({ key: 'qc', icon: ShieldAlert, label: t('ad.dash.qcAttention'), value: num(live.qc_attention), href: '/qc', hot: live.qc_attention > 0 });
+    }
+
+    const kpis: Array<{ key: string; label: string; kpi: Kpi; fmt: (v: number) => string; good: 'up' | 'down' }> = [];
+    if (s.revenue) kpis.push({ key: 'net', label: t('ad.dash.net'), kpi: s.revenue.net, fmt: money, good: 'up' }, { key: 'collected', label: t('ad.dash.collected'), kpi: s.revenue.collected, fmt: money, good: 'up' });
+    if (s.activity?.orders) kpis.push({ key: 'orders', label: t('ad.dash.orders'), kpi: s.activity.orders, fmt: num, good: 'up' });
+    if (s.activity?.tests) kpis.push({ key: 'tests', label: t('ad.dash.tests'), kpi: s.activity.tests, fmt: num, good: 'up' });
+    if (s.activity?.patients) kpis.push({ key: 'patients', label: t('ad.dash.patients'), kpi: s.activity.patients, fmt: num, good: 'up' });
+    if (s.activity?.critical) kpis.push({ key: 'critical', label: t('ad.dash.criticals'), kpi: s.activity.critical, fmt: num, good: 'down' });
+
+    const depts = s.departments ?? [];
+    const hasAnything = attention.length > 0 || kpis.length > 0 || depts.length > 0;
+
     return (
-        <Card className="p-5">
-            <p className="text-[13px] font-medium text-ink-3">{kpi.label}</p>
-            <p className="mt-2 text-[28px] leading-9 font-semibold tracking-tight text-ink tabular-nums">{kpi.value}</p>
-            <div className="mt-3 flex items-end justify-between">
-                <span className={cn('inline-flex items-center gap-0.5 text-[13px] font-medium whitespace-nowrap', good === null ? 'text-ink-3' : good ? 'text-success' : 'text-danger')}>
-                    <Icon className="size-4" aria-hidden />
-                    {kpi.delta}
-                    <span className="ml-1 font-normal text-ink-3">vs yday</span>
-                </span>
-                <Sparkline data={kpi.spark} className="text-accent/70" />
-            </div>
-        </Card>
-    );
-}
-
-type Filter = 'all' | 'pending' | 'completed';
-
-export default function Dashboard() {
-    const [filter, setFilter] = useState<Filter>('all');
-    const { kpis, recentOrders } = placeholder;
-
-    const rows = recentOrders.filter((o) =>
-        filter === 'all' ? true : filter === 'completed' ? o.status === 'completed' : o.status !== 'completed' && o.status !== 'cancelled',
-    );
-
-    const columns: Column<RecentOrder>[] = [
-        { key: 'no', header: 'Order', cell: (o) => <span className="font-medium text-ink tabular-nums">{o.orderNo}</span> },
-        {
-            key: 'patient',
-            header: 'Patient',
-            cell: (o) => (
-                <div className="leading-tight">
-                    <p className="font-medium text-ink">{o.patient}</p>
-                    <p className="text-xs text-ink-3">{o.age}y · {o.sex === 'F' ? 'Female' : 'Male'}</p>
+        <AppLayout title={t('nav.dashboard')} wide>
+            <div aria-busy={busy} className={cn('flex flex-col gap-5 transition-opacity', busy && 'opacity-70')}>
+                <div className="flex flex-wrap items-end justify-between gap-3">
+                    <p className="text-[15px] text-ink-2">{t('ad.dash.hello', { name: user?.name?.split(' ')[0] ?? '' })} <span className="text-ink-3">{formatDate(stats.range.from)} - {formatDate(stats.range.to)}</span></p>
+                    {filters}
                 </div>
-            ),
-        },
-        { key: 'tests', header: 'Tests', cell: (o) => <span className="block max-w-[220px] truncate text-ink-2">{o.tests}</span> },
-        { key: 'referrer', header: 'Referrer', cell: (o) => <span className="text-ink-2">{o.referrer}</span> },
-        { key: 'priority', header: 'Priority', cell: (o) => <Badge tone={priorityMeta[o.priority].tone}>{priorityMeta[o.priority].label}</Badge> },
-        { key: 'status', header: 'Status', cell: (o) => <Badge dot tone={statusMeta[o.status].tone}>{statusMeta[o.status].label}</Badge> },
-        { key: 'amount', header: 'Amount', align: 'right', cell: (o) => `Rs ${o.amount.toLocaleString('en-US')}` },
-        { key: 'time', header: 'Time', align: 'right', cell: (o) => <span className="text-ink-3">{o.createdAt}</span> },
-    ];
+                <FormAlert message={err} />
+                {!hasAnything ? <EmptyState icon={FlaskConical} title={t('ad.dash.emptyTitle')} description={t('ad.dash.emptyHint')} /> : null}
 
-    return (
-        <AppLayout title="Dashboard" actions={<NewOrderButton />}>
-            <Head title="Dashboard" />
-            <div className="mb-6">
-                <h2 className="text-[28px] leading-9 font-semibold tracking-tight text-ink">Good morning, Ali</h2>
-                <p className="mt-1 text-[15px] text-ink-3">Here is what is happening at Main Branch today.</p>
+                {attention.length > 0 ? (
+                    <section aria-labelledby="dash-attn">
+                        <h2 id="dash-attn" className="mb-2 text-[13px] font-semibold tracking-wide text-ink-3 uppercase">{t('ad.dash.attention')}</h2>
+                        <ul className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-7">
+                            {attention.map((a) => (
+                                <li key={a.key}>
+                                    <Link href={a.href} className={cn('flex h-full flex-col gap-1 rounded-2xl p-3.5 shadow-sm transition hover:shadow-md', a.hot ? 'bg-warning-soft' : 'bg-surface')}>
+                                        <span className="flex items-center gap-1.5 text-[13px] text-ink-2">{a.hot ? <AlertOctagon className="size-4 text-warning" aria-hidden /> : <a.icon className="size-4 text-ink-3" aria-hidden />}{a.label}</span>
+                                        <span className="text-[22px] leading-7 font-semibold tabular-nums text-ink">{a.value}</span>
+                                    </Link>
+                                </li>
+                            ))}
+                        </ul>
+                    </section>
+                ) : null}
+
+                {kpis.length > 0 ? (
+                    <ul className="grid grid-cols-2 gap-3 md:grid-cols-3 2xl:grid-cols-6" aria-label={t('ad.dash.kpis')}>
+                        {kpis.map(({ key, ...k }) => <KpiCard key={key} {...k} />)}
+                    </ul>
+                ) : null}
+
+                <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
+                    {s.revenue && days.length > 0 ? (
+                        <ChartFrame title={t('ad.dash.revTrend')} subtitle={t('ad.dash.revSub')}
+                            legend={<Legend items={[{ label: t('ad.dash.net'), color: 'var(--viz-1)' }, { label: t('ad.dash.collected'), color: 'var(--viz-2)' }]} />}
+                            table={<DataTable head={[t('ad.f.date'), t('ad.dash.net'), t('ad.dash.collected')]} rows={days.map((d) => [formatDate(d.date), money(d.net), money(d.collected)])} />}>
+                            <TrendChart name={t('ad.dash.net')} points={days.map((d) => ({ label: label(d.date), value: d.net, compare: d.collected }))} compareLabel={t('ad.dash.collected')} compareColor="var(--viz-2)" format={(v) => (v >= 1000 ? `${Math.round(v / 100) / 10}k` : String(Math.round(v)))} />
+                        </ChartFrame>
+                    ) : null}
+                    {s.activity?.orders && days.length > 0 ? (
+                        <ChartFrame title={t('ad.dash.orderTrend')} subtitle={t('ad.dash.orderSub', { n: num(s.activity.orders.value) })}
+                            table={<DataTable head={[t('ad.f.date'), t('ad.dash.orders')]} rows={days.map((d) => [formatDate(d.date), d.orders])} />}>
+                            <TrendChart name={t('ad.dash.orders')} color="var(--viz-3)" points={days.map((d) => ({ label: label(d.date), value: d.orders }))} format={(v) => String(Math.round(v))} />
+                        </ChartFrame>
+                    ) : null}
+                    {depts.length > 0 ? (
+                        <ChartFrame title={t('ad.dash.deptLoad')} subtitle={t('ad.dash.deptSub')}
+                            table={<DataTable head={[t('ad.f.department'), t('ad.dash.ordered'), t('ad.dash.approved'), t('ad.dash.tat'), t('ad.dash.breaches')]} rows={depts.map((d) => [d.name, d.ordered, d.approved, minutes(d.tat_minutes, t), d.breaches])} />}>
+                            <BarList rows={depts.map((d) => ({ label: d.name, value: d.ordered }))} format={num} />
+                        </ChartFrame>
+                    ) : null}
+                    {depts.some((d) => d.tat_minutes !== null) ? (
+                        <ChartFrame title={t('ad.dash.tatTitle')} subtitle={s.tat_minutes ? t('ad.dash.tatAvg', { v: minutes(s.tat_minutes, t) }) : undefined}
+                            table={<DataTable head={[t('ad.f.department'), t('ad.dash.tat'), t('ad.dash.breaches')]} rows={depts.filter((d) => d.tat_minutes !== null).map((d) => [d.name, minutes(d.tat_minutes, t), d.breaches])} />}>
+                            <BarList color="var(--viz-2)" rows={depts.filter((d) => d.tat_minutes !== null).map((d) => ({ label: d.name, value: d.tat_minutes ?? 0, note: d.breaches > 0 ? t('ad.dash.late', { n: d.breaches }) : undefined }))} format={(v) => minutes(v, t)} />
+                        </ChartFrame>
+                    ) : null}
+                    {s.referrers && s.referrers.length > 0 ? (
+                        <ChartFrame title={t('ad.dash.referrers')} subtitle={t('ad.dash.refSub')} className="xl:col-span-2"
+                            table={<DataTable head={[t('ad.f.name'), t('ad.dash.orders'), t('ad.dash.net')]} rows={s.referrers.map((r) => [r.name, r.orders, money(r.revenue)])} />}>
+                            <BarList rows={s.referrers.map((r) => ({ label: r.name, value: r.revenue, note: t('ad.dash.nOrders', { n: r.orders }) }))} format={money} />
+                        </ChartFrame>
+                    ) : null}
+                </div>
+                {busy && !hasAnything ? <Skeleton className="h-40 w-full" /> : null}
             </div>
-
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                {kpis.map((k) => (
-                    <KpiCard key={k.id} kpi={k} />
-                ))}
-            </div>
-
-            <Card className="mt-6 overflow-hidden">
-                <CardHeader
-                    title="Recent orders"
-                    description="Latest activity across all departments"
-                    action={
-                        <div className="flex items-center gap-3">
-                            <Tabs
-                                value={filter}
-                                onChange={setFilter}
-                                items={[
-                                    { key: 'all', label: 'All' },
-                                    { key: 'pending', label: 'Pending' },
-                                    { key: 'completed', label: 'Completed' },
-                                ]}
-                            />
-                            <Button size="sm" icon={<Download className="size-3.5" />}>
-                                Export
-                            </Button>
-                        </div>
-                    }
-                />
-                <Table columns={columns} rows={rows} rowKey={(o) => o.id} caption="Recent orders" />
-            </Card>
         </AppLayout>
     );
 }
 
-function NewOrderButton() {
+function KpiCard({ label, kpi, fmt, good }: { label: string; kpi: Kpi; fmt: (v: number) => string; good: 'up' | 'down' }) {
+    const { t } = useI18n();
+    const d = kpi.delta_percent;
+    const dir = d === null || d === 0 ? 0 : d > 0 ? 1 : -1;
+    const positive = dir === 0 ? null : (dir > 0) === (good === 'up');
+    const Icon = dir > 0 ? ArrowUpRight : dir < 0 ? ArrowDownRight : Minus;
     return (
-        <Button variant="primary" size="sm" icon={<Plus className="size-4" />}>
-            New order
-        </Button>
+        <li className="rounded-2xl bg-surface p-4 shadow-sm">
+            <p className="flex items-center gap-1.5 text-[13px] text-ink-2"><FlaskConical className="size-3.5 text-ink-3" aria-hidden />{label}</p>
+            <p className="mt-1 text-[24px] leading-8 font-semibold tabular-nums text-ink">{fmt(kpi.value)}</p>
+            <p className={cn('mt-0.5 inline-flex items-center gap-1 text-[13px] tabular-nums', positive === null ? 'text-ink-3' : positive ? 'text-success' : 'text-danger')}>
+                <Icon className="size-4" aria-hidden />
+                {d === null ? t('ad.dash.noPrev') : `${d > 0 ? '+' : ''}${d}%`}
+                <span className="text-ink-3">{d === null ? '' : t('ad.dash.vsPrev')}</span>
+            </p>
+        </li>
     );
 }

@@ -29,10 +29,10 @@ class SheetLoader
 
         $ageDays = ReferenceRangeSelector::ageDays($order->dob, $order->ordered_at);
 
-        $items = DB::table('order_items as oi')->join('tests as t', 't.id', '=', 'oi.test_id')->join('departments as d', 'd.id', '=', 't.department_id')
+        $items = DB::table('order_items as oi')->join('tests as t', 't.id', '=', 'oi.test_id')->join('departments as d', 'd.id', '=', 't.department_id')->leftJoin('methods as m', 'm.id', '=', 't.method_id')
             ->where('oi.company_id', $company)->where('oi.order_id', $orderId)->where('oi.item_type', 'test')->where('oi.status', '<>', 'cancelled')
             ->orderBy('d.sort_order')->orderBy('d.name')->orderBy('t.sort_order')->orderBy('t.name')
-            ->get(['oi.id', 'oi.test_id', 'oi.status', 'oi.tat_due_at', 'oi.parent_item_id', 't.code', 't.name', 't.kind', 't.department_id', 't.narrative_template_id', 'd.name as department'])
+            ->get(['oi.id', 'oi.test_id', 'oi.status', 'oi.tat_due_at', 'oi.parent_item_id', 't.code', 't.name', 't.kind', 't.department_id', 't.narrative_template_id', 'd.name as department', 'm.name as method'])
             ->keyBy('id');
 
         if ($items->isEmpty()) {

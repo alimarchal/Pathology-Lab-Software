@@ -23,7 +23,7 @@
         <hr>
         <h2>{{ $details['patient'] }}</h2>
         <ul>@foreach ($details['tests'] as $t)<li>{{ $t }}</li>@endforeach</ul>
-        <p><a class="btn" href="{{ route('reports.verify.pdf', $key) }}">Open PDF report</a></p>
+        <p><a class="btn" href="{{ route('reports.v.pdf', $key) }}">Open PDF report</a></p>
     @elseif ($canUnlock)
         <hr>
         <h2>View your report</h2>
@@ -32,7 +32,7 @@
             <p class="error">Too many wrong attempts. Please try again in 15 minutes or ask the laboratory.</p>
         @else
             @if ($error === 'mismatch')<p class="error">The details did not match. Please check and try again.</p>@endif
-            <form method="post" action="{{ route('reports.verify.unlock', $key) }}" autocomplete="off">
+            <form method="post" action="{{ route('reports.v.unlock', $key) }}" autocomplete="off">
                 @csrf
                 @if ($needsDob)
                     <label for="dob">Patient date of birth (DD-MM-YYYY)</label>

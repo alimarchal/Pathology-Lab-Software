@@ -4,7 +4,6 @@ use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\BranchSwitchController;
 use App\Http\Controllers\Platform\ActingCompanyController;
 use Illuminate\Support\Facades\Route;
-use Inertia\Inertia;
 
 Route::redirect('/', '/dashboard');
 
@@ -21,19 +20,6 @@ Route::middleware('auth')->group(function () {
     Route::post('/platform/acting-company', [ActingCompanyController::class, 'store'])->name('platform.acting-company.store');
     Route::delete('/platform/acting-company', [ActingCompanyController::class, 'destroy'])->name('platform.acting-company.destroy');
 
-    Route::get('/dashboard', fn () => Inertia::render('Dashboard'))->name('dashboard')->middleware('permission:dashboard.view');
-
-    // Placeholder module routes so sidebar links resolve; replaced as modules are built.
-    $modules = [
-        'patients' => 'patients.view', 'orders' => 'orders.view', 'samples' => 'samples.view',
-        'results' => 'results.view', 'reports' => 'reports.view', 'billing' => 'invoices.view',
-        'inventory' => 'items.view', 'catalog' => 'tests.view', 'settings' => 'settings.view',
-    ];
-
-    foreach ($modules as $module => $permission) {
-        Route::get("/{$module}", fn () => Inertia::render('ComingSoon', ['module' => ucfirst($module)]))
-            ->name($module)->middleware("permission:{$permission}");
-    }
 });
 
 // Users & Access, files, account security, patient portal session (see routes/access.php).
@@ -44,6 +30,19 @@ require __DIR__.'/reports.php';
 
 // Lab operations: patients, orders, billing, samples, results, analyzer, notifications (see routes/lab.php).
 require __DIR__.'/lab.php';
+
+// Lab bench screens: samples, worklists, result sheet, approval queue, reports desk (see routes/ui_lab.php).
+require __DIR__.'/ui_lab.php';
+
+// Counter UI pages: patients, New order, orders, billing / cashier (see routes/ui_counter.php).
+require __DIR__.'/ui_counter.php';
+
+// AI-assisted analysis of results, decision support only (see routes/ai.php).
+require __DIR__.'/ai.php';
+
+// Back-office: dashboard, settings, catalog, masters, instruments, inventory, QC, branding (routes/admin.php API + routes/ui_admin.php pages).
+require __DIR__.'/admin.php';
+require __DIR__.'/ui_admin.php';
 
 // Local-only UI kit + error-page previews (see routes/ui.php).
 require __DIR__.'/ui.php';

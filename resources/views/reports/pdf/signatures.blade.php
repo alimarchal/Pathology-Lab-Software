@@ -16,7 +16,7 @@
 @foreach ($slots as $sg)
     <td style="width:{{ 100 / $cols }}%">
         @if ($sg)
-            @if (! empty($sg['signature']))<img src="{{ $sg['signature'] }}" style="height:10mm" /><br />@else<div style="height:10mm">&nbsp;</div>@endif
+            @if (! empty($sg['signature']))<img src="{{ $sg['signature'] }}" style="height:9mm" /><br />@else<div style="height:9mm">&nbsp;</div>@endif
             <div class="sname" style="border-top:0.2mm solid #888888; padding-top:0.6mm">{!! Text::e($sg['name']) !!}</div>
             @if (! empty($sg['qualification']))<div>{!! Text::e($sg['qualification']) !!}</div>@endif
             @if (! empty($sg['designation']))<div>{!! Text::e($sg['designation']) !!}</div>@endif

@@ -8,7 +8,7 @@ use App\Models\User;
 use App\Services\ReportAccessService;
 
 /**
- * The link behind the QR printed on every page: /verify/{token id}.{secret}. It carries no patient, order or report id - only a token
+ * The link behind the QR printed on every page: /v/{compact token id}.{secret}. It carries no patient, order or report id - only a token
  * whose secret is derived from the token id, so the same URL can be rebuilt for every re-render of the same version.
  * Scope: verify (validity page) + view (after the patient proves the date of birth, the page offers the PDF).
  */
@@ -57,6 +57,6 @@ class VerificationLinks
 
     public function url(string $linkKey): string
     {
-        return route('reports.verify.show', ['key' => $linkKey]);
+        return route('reports.v.show', ['key' => $linkKey]);
     }
 }

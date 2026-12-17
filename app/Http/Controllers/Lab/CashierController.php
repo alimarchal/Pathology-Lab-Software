@@ -27,7 +27,7 @@ class CashierController extends LabController
         $this->allow('viewAny', CashierShift::class);
         $all = $request->user()->can('shifts.view_all');
 
-        $list = QueryBuilder::for(CashierShift::query()->when(! $all, fn ($q) => $q->where('user_id', $request->user()->getKey())))
+        $list = QueryBuilder::for(CashierShift::query()->select('cashier_shifts.*')->selectRaw('(select u.name from users u where u.id = cashier_shifts.user_id) as user_name')->when(! $all, fn ($q) => $q->where('user_id', $request->user()->getKey())))
             ->allowedFilters(AllowedFilter::exact('status'), AllowedFilter::exact('user_id'), AllowedFilter::exact('branch_id'),
                 AllowedFilter::callback('from', fn ($q, $v) => $q->where('opened_at', '>=', $v)),
                 AllowedFilter::callback('to', fn ($q, $v) => $q->where('opened_at', '<', Carbon::parse($v)->addDay()->startOfDay())),
@@ -86,7 +86,7 @@ class CashierController extends LabController
     {
         $this->allow('viewAny', ReferrerCommission::class);
 
-        $list = QueryBuilder::for(ReferrerCommission::query())
+        $list = QueryBuilder::for(ReferrerCommission::query()->select('referrer_commissions.*')->selectRaw('(select r.name from referrers r where r.id = referrer_commissions.referrer_id) as referrer_name'))
             ->allowedFilters(AllowedFilter::exact('referrer_id'), AllowedFilter::exact('status'), AllowedFilter::exact('payout_id'), AllowedFilter::exact('invoice_item_id'),
                 AllowedFilter::callback('from', fn ($q, $v) => $q->where('accrued_at', '>=', $v)),
                 AllowedFilter::callback('to', fn ($q, $v) => $q->where('accrued_at', '<', Carbon::parse($v)->addDay()->startOfDay())),
@@ -101,7 +101,7 @@ class CashierController extends LabController
     {
         $this->allow('viewAny', CommissionPayout::class);
 
-        $list = QueryBuilder::for(CommissionPayout::query())
+        $list = QueryBuilder::for(CommissionPayout::query()->select('commission_payouts.*')->selectRaw('(select r.name from referrers r where r.id = commission_payouts.referrer_id) as referrer_name'))
             ->allowedFilters(AllowedFilter::exact('referrer_id'), AllowedFilter::exact('status'), AllowedFilter::exact('method'), AllowedFilter::partial('payout_no'),
                 AllowedFilter::callback('from', fn ($q, $v) => $q->where('paid_at', '>=', $v)),
                 AllowedFilter::callback('to', fn ($q, $v) => $q->where('paid_at', '<', Carbon::parse($v)->addDay()->startOfDay())))

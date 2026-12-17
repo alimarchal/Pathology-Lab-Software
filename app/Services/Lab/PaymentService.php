@@ -20,6 +20,12 @@ class PaymentService
 
     public function record(Invoice $invoice, string $method, int $amountCents, User $by, ?string $reference = null): Payment
     {
+        // lockForUpdate and the gapless receipt number both need a real transaction (tests hide this: they run inside one)
+        return DB::transaction(fn () => $this->recordLocked($invoice, $method, $amountCents, $by, $reference));
+    }
+
+    private function recordLocked(Invoice $invoice, string $method, int $amountCents, User $by, ?string $reference): Payment
+    {
         if (! in_array($method, self::METHODS, true)) {
             throw new LabRuleViolation('Unknown payment method.', 'payment_method');
         }

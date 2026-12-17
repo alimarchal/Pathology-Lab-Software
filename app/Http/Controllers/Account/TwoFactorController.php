@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Account;
 
 use App\Http\Controllers\Controller;
 use App\Services\Access\TwoFactorService;
+use App\Support\Qr\QrRenderer;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -22,7 +23,10 @@ class TwoFactorController extends Controller
 
     public function begin(Request $request): RedirectResponse
     {
-        return back()->with('two_factor', $this->twoFactor->begin($request->user()));
+        $setup = $this->twoFactor->begin($request->user());
+
+        // the scan-me image is drawn server side (no JS QR library, nothing leaves the lab network)
+        return back()->with('two_factor', $setup + ['uri' => $setup['otpauth_uri'], 'qr' => (new QrRenderer(['ecc' => 'M']))->make((string) $setup['otpauth_uri'])->dataUri()]);
     }
 
     public function confirm(Request $request): RedirectResponse

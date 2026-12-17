@@ -42,7 +42,7 @@ class ReportVerificationTest extends TestCase
 
     private function token(): ReportAccessToken
     {
-        return $this->asSystem(fn () => ReportAccessToken::query()->findOrFail(explode('.', $this->key())[0]));
+        return $this->asSystem(fn () => ReportAccessToken::query()->findOrFail(ReportAccessService::expandId(explode('.', $this->key())[0])));
     }
 
     public function test_the_page_shows_validity_only_before_the_dob_check(): void
@@ -165,7 +165,20 @@ class ReportVerificationTest extends TestCase
         $this->assertStringNotContainsString($this->x['patient']->id, $this->url);
         $this->assertStringNotContainsString($this->x['order']->id, $this->url);
         $this->assertStringNotContainsString($this->x['order']->order_no, $this->url);
-        $this->assertMatchesRegularExpression('#/verify/[0-9a-f-]{36}\.[A-Za-z0-9_-]{40}$#', $this->url);
+        $this->assertMatchesRegularExpression('#/v/[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{24}$#', $this->url);
+    }
+
+    public function test_the_long_uuid_form_of_the_link_still_works_and_compact_ids_round_trip(): void
+    {
+        $token = $this->token();
+        $compact = ReportAccessService::compactId($token->getKey());
+        $this->assertSame(22, strlen($compact));
+        $this->assertSame($token->getKey(), ReportAccessService::expandId($compact));
+        $secret = explode('.', $this->key())[1];
+        $this->get('/verify/'.$token->getKey().'.'.$secret)->assertOk()->assertSee('Valid');
+        $this->get('/verify/'.$compact.'.'.$secret)->assertOk()->assertSee('Valid');
+        $this->get('/v/'.$compact.'.'.substr($secret, 0, -1).'x')->assertNotFound();
+        $this->get('/v/'.substr($compact, 1).'.'.$secret)->assertNotFound();
     }
 
     public function test_only_a_hash_of_the_secret_is_stored(): void

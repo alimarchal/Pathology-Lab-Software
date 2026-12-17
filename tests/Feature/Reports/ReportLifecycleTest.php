@@ -52,7 +52,7 @@ class ReportLifecycleTest extends TestCase
         $this->assertStringContainsString('Ayesha Khan', $text);
         $this->assertStringContainsString('COMPLETE BLOOD COUNT', $text);
         $this->assertStringContainsString('Hemoglobin (Hb)', $text);
-        $this->assertStringContainsString('Critical', $text);
+        $this->assertStringContainsString('CRITICAL', $text);
         $this->assertStringContainsString('End of Report', $text);
         $this->assertStringContainsString('Dr. Farhan Ahmed', $text);
         $this->assertStringContainsString('PMDC', $text);
@@ -234,6 +234,6 @@ class ReportLifecycleTest extends TestCase
         file_put_contents($path, $pdf);
         $images = substr_count((string) shell_exec('pdfimages -list '.escapeshellarg($path).' 2>/dev/null'), ' image ');
         @unlink($path);
-        $this->assertGreaterThanOrEqual(2, $images, 'QR + signature image');
+        $this->assertGreaterThanOrEqual(1, $images, 'signature image (the QR is vector)');
     }
 }

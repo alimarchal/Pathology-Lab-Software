@@ -15,7 +15,7 @@ interface TabsProps<K extends string> {
 /** Apple-style segmented control. */
 export function Tabs<K extends string>({ items, value, onChange }: TabsProps<K>) {
     return (
-        <div role="tablist" className="inline-flex gap-0.5 rounded-[10px] bg-active p-0.5">
+        <div role="tablist" className="inline-flex max-w-full gap-0.5 overflow-x-auto rounded-[10px] bg-active p-0.5">
             {items.map((t) => {
                 const active = t.key === value;
                 return (

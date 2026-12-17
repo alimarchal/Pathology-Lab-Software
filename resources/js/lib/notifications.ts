@@ -115,10 +115,10 @@ type LinkBuilder = (data: NotificationRow['data']) => string | null;
 const str = (v: unknown): string | null => (typeof v === 'string' && v !== '' ? v : null);
 
 const LINKS: Record<string, LinkBuilder> = {
-    critical_result: (d) => (str(d.order_id) ? `/lab/orders/${str(d.order_id)}/results` : null),
-    result_ready_to_verify: (d) => (str(d.order_id) ? `/lab/orders/${str(d.order_id)}/results` : '/results'),
-    result_ready_to_approve: (d) => (str(d.order_id) ? `/lab/orders/${str(d.order_id)}/results` : '/results'),
-    sample_rejected: () => '/samples',
+    critical_result: (d) => (str(d.order_id) ? `/lab/orders/${str(d.order_id)}/results` : '/lab/results?filter[pending_critical_call]=1'),
+    result_ready_to_verify: (d) => (str(d.order_id) ? `/lab/orders/${str(d.order_id)}/results` : '/approvals/queue'),
+    result_ready_to_approve: (d) => (str(d.order_id) ? `/lab/orders/${str(d.order_id)}/results` : '/approvals/queue'),
+    sample_rejected: () => '/samples/collect',
     stock_alert: () => '/inventory',
     invoice_due: (d) => (str(d.invoice_id) ? `/lab/invoices/${str(d.invoice_id)}` : '/billing'),
     shift_reminder: () => '/billing',

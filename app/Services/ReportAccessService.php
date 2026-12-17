@@ -20,6 +20,8 @@ class ReportAccessService
 {
     public const MAX_ATTEMPTS = 5;
 
+    public const DERIVED_SECRET_LENGTH = 24;
+
     public const LOCK_MINUTES = 15;
 
     /**
@@ -68,14 +70,60 @@ class ReportAccessService
         ]))->forceFill(['id' => $id, 'token_hash' => hash('sha256', $secret), 'pin_hash' => $pin === null ? null : Hash::make($pin)]);
         $token->save();
 
-        return ['token' => $token, 'link_key' => $id.'.'.$secret, 'pin' => $pin];
+        return ['token' => $token, 'link_key' => self::compactId($id).'.'.$secret, 'pin' => $pin];
     }
 
     public function derivedSecret(string $tokenId): string
     {
         $key = app('encrypter')->getKey();
 
-        return substr(rtrim(strtr(base64_encode(hash_hmac('sha256', 'report-link|'.$tokenId, $key, true)), '+/', '-_'), '='), 0, 40);
+        // 24 characters of URL-safe base64 = 144 bits of an HMAC: unguessable, and short enough to keep the printed QR code low-density.
+        return substr(rtrim(strtr(base64_encode(hash_hmac('sha256', 'report-link|'.$tokenId, $key, true)), '+/', '-_'), '='), 0, self::DERIVED_SECRET_LENGTH);
+    }
+
+    /** UUID -> 22 URL-safe characters (the printed link carries the compact form). */
+    public static function compactId(string $uuid): string
+    {
+        return rtrim(strtr(base64_encode((string) hex2bin(str_replace('-', '', $uuid))), '+/', '-_'), '=');
+    }
+
+    /** Inverse of compactId(); returns null for anything that is not a compact id. A canonical UUID is returned unchanged. */
+    public static function expandId(string $id): ?string
+    {
+        if (Str::isUuid($id)) {
+            return strtolower($id);
+        }
+
+        if (strlen($id) !== 22 || preg_match('/^[A-Za-z0-9_-]{22}$/', $id) !== 1) {
+            return null;
+        }
+
+        $raw = base64_decode(strtr($id, '-_', '+/').'==', true);
+
+        if ($raw === false || strlen($raw) !== 16) {
+            return null;
+        }
+
+        $hex = bin2hex($raw);
+
+        return substr($hex, 0, 8).'-'.substr($hex, 8, 4).'-'.substr($hex, 12, 4).'-'.substr($hex, 16, 4).'-'.substr($hex, 20);
+    }
+
+    /** @return array{0: string, 1: string}|null [token uuid, secret] from a public link key (uuid.secret or compact.secret) */
+    private function parseKey(string $linkKey): ?array
+    {
+        if (substr_count($linkKey, '.') !== 1) {
+            return null;
+        }
+
+        [$id, $secret] = explode('.', $linkKey);
+        $uuid = self::expandId($id);
+
+        if ($uuid === null || strlen($secret) < 22 || strlen($secret) > 64 || preg_match('/^[A-Za-z0-9_-]+$/', $secret) !== 1) {
+            return null;
+        }
+
+        return [$uuid, $secret];
     }
 
     /** The public link key of a token created with issueDerived(); null for tokens whose secret was random. */
@@ -83,21 +131,19 @@ class ReportAccessService
     {
         $secret = $this->derivedSecret($token->getKey());
 
-        return hash_equals($token->token_hash, hash('sha256', $secret)) ? $token->getKey().'.'.$secret : null;
+        return hash_equals($token->token_hash, hash('sha256', $secret)) ? self::compactId($token->getKey()).'.'.$secret : null;
     }
 
     /** Like locate(), but also returns revoked / expired tokens so the public page can say "revoked" instead of "unknown". */
     public function locateAny(string $linkKey): ?ReportAccessToken
     {
-        if (substr_count($linkKey, '.') !== 1) {
+        $parsed = $this->parseKey($linkKey);
+
+        if ($parsed === null) {
             return null;
         }
 
-        [$id, $secret] = explode('.', $linkKey);
-
-        if (! Str::isUuid($id) || strlen($secret) < 32) {
-            return null;
-        }
+        [$id, $secret] = $parsed;
 
         return app(CurrentTenant::class)->withoutTenancy(fn () => ReportAccessToken::query()->whereKey($id)->where('token_hash', hash('sha256', $secret))->first());
     }
@@ -105,15 +151,13 @@ class ReportAccessService
     /** Find a live token from the public link key (system lookup: the visitor has no tenant). Returns null for anything unusable. */
     public function locate(string $linkKey): ?ReportAccessToken
     {
-        if (substr_count($linkKey, '.') !== 1) {
+        $parsed = $this->parseKey($linkKey);
+
+        if ($parsed === null) {
             return null;
         }
 
-        [$id, $secret] = explode('.', $linkKey);
-
-        if (! Str::isUuid($id) || strlen($secret) < 32) {
-            return null;
-        }
+        [$id, $secret] = $parsed;
 
         $token = app(CurrentTenant::class)->withoutTenancy(fn () => ReportAccessToken::query()->whereKey($id)->where('token_hash', hash('sha256', $secret))->first());
 

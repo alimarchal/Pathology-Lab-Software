@@ -68,11 +68,11 @@ class VerificationController extends Controller
         $live = $this->access->locate($key);
 
         if ($live === null) {
-            return redirect()->route('reports.verify.show', $key);
+            return redirect()->route('reports.v.show', $key);
         }
 
         if ($live->locked_until !== null && $live->locked_until->isFuture()) {
-            return redirect()->route('reports.verify.show', $key)->with('verify_error', 'locked');
+            return redirect()->route('reports.v.show', $key)->with('verify_error', 'locked');
         }
 
         $ok = $this->access->authorise($live, 'view', $data['pin'] ?? null, $this->normaliseDob($data['dob'] ?? null));
@@ -81,12 +81,12 @@ class VerificationController extends Controller
             $fresh = $this->access->locateAny($key);
             $locked = $fresh?->locked_until !== null && $fresh->locked_until->isFuture();
 
-            return redirect()->route('reports.verify.show', $key)->with('verify_error', $locked ? 'locked' : 'mismatch');
+            return redirect()->route('reports.v.show', $key)->with('verify_error', $locked ? 'locked' : 'mismatch');
         }
 
         $request->session()->put($this->grantKey($token), now()->addMinutes((int) config('reports.share.grant_minutes', 15))->getTimestamp());
 
-        return redirect()->route('reports.verify.show', $key);
+        return redirect()->route('reports.v.show', $key);
     }
 
     public function pdf(Request $request, string $key)

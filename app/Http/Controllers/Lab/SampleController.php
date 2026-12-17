@@ -122,15 +122,19 @@ class SampleController extends LabController
         $base = OrderItem::query()
             ->join('orders', 'orders.id', '=', 'order_items.order_id')->join('patients', 'patients.id', '=', 'orders.patient_id')
             ->join('tests', 'tests.id', '=', 'order_items.test_id')->join('departments', 'departments.id', '=', 'tests.department_id')
+            ->leftJoin('narrative_templates', 'narrative_templates.id', '=', 'tests.narrative_template_id')
             ->whereIn('orders.branch_id', $branches)->whereNotIn('order_items.status', ['cancelled'])->where('orders.status', '<>', 'cancelled')
             ->where('order_items.item_type', 'test')
-            ->select(['order_items.id', 'order_items.order_id', 'order_items.status', 'order_items.tat_due_at', 'orders.order_no', 'orders.priority', 'orders.ordered_at', 'patients.name as patient_name', 'patients.mrn as patient_mrn', 'patients.sex', 'tests.id as test_id', 'tests.name as test_name', 'tests.code as test_code', 'tests.kind', 'departments.id as department_id', 'departments.name as department'])
-            ->selectRaw('(order_items.tat_due_at IS NOT NULL AND order_items.tat_due_at < now() AND order_items.status NOT IN (\'approved\', \'cancelled\')) AS tat_overdue');
+            ->select(['order_items.id', 'order_items.order_id', 'order_items.status', 'order_items.tat_due_at', 'orders.order_no', 'orders.priority', 'orders.ordered_at', 'patients.name as patient_name', 'patients.mrn as patient_mrn', 'patients.sex', 'tests.id as test_id', 'tests.name as test_name', 'tests.code as test_code', 'tests.kind', 'departments.id as department_id', 'departments.name as department', 'narrative_templates.modality', 'narrative_templates.name as template_name'])
+            ->selectRaw('(order_items.tat_due_at IS NOT NULL AND order_items.tat_due_at < now() AND order_items.status NOT IN (\'approved\', \'cancelled\')) AS tat_overdue')
+            // queue triage for the approval screen: how many values on the line are abnormal / critical (lab results and narrative findings)
+            ->selectRaw('(SELECT count(*) FROM results r WHERE r.order_item_id = order_items.id AND r.flag IS NOT NULL AND r.flag <> \'normal\') AS abnormal_count')
+            ->selectRaw('((SELECT count(*) FROM results r WHERE r.order_item_id = order_items.id AND r.flag IN (\'critical_low\', \'critical_high\')) + (SELECT count(*) FROM narrative_results nr WHERE nr.order_item_id = order_items.id AND nr.is_critical)) AS critical_count');
 
         $list = QueryBuilder::for($base)
             ->allowedFilters(
                 AllowedFilter::exact('department_id', 'tests.department_id'), AllowedFilter::exact('status', 'order_items.status'), AllowedFilter::exact('priority', 'orders.priority'), AllowedFilter::exact('test_id', 'order_items.test_id'),
-                AllowedFilter::exact('kind', 'tests.kind'), AllowedFilter::exact('order_id', 'order_items.order_id'), AllowedFilter::partial('order_no', 'orders.order_no'), AllowedFilter::partial('patient_name', 'patients.name'), AllowedFilter::partial('mrn', 'patients.mrn'),
+                AllowedFilter::exact('kind', 'tests.kind'), AllowedFilter::exact('modality', 'narrative_templates.modality'), AllowedFilter::exact('order_id', 'order_items.order_id'), AllowedFilter::partial('order_no', 'orders.order_no'), AllowedFilter::partial('patient_name', 'patients.name'), AllowedFilter::partial('mrn', 'patients.mrn'),
                 AllowedFilter::callback('overdue', fn ($q, $v) => filter_var($v, FILTER_VALIDATE_BOOLEAN) ? $q->whereNotNull('order_items.tat_due_at')->where('order_items.tat_due_at', '<', now())->whereNotIn('order_items.status', ['approved']) : $q),
                 AllowedFilter::callback('stage', fn ($q, $v) => match ($v) {
                     'to_collect' => $q->where('order_items.status', 'pending'), 'to_enter' => $q->whereIn('order_items.status', LabSettings::get('results.require_sample_collected', false) ? ['sample_collected', 'in_progress'] : ['pending', 'sample_collected', 'in_progress']),

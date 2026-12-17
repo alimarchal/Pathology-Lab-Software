@@ -40,7 +40,7 @@ class ResultSheetService
             $sections[$item->department_id]['department_id'] = $item->department_id;
             $sections[$item->department_id]['department'] = $item->department;
             $sections[$item->department_id]['sections'][] = [
-                'order_item_id' => $item->id, 'test' => ['id' => $item->test_id, 'code' => $item->code, 'name' => $item->name, 'kind' => $item->kind],
+                'order_item_id' => $item->id, 'test' => ['id' => $item->test_id, 'code' => $item->code, 'name' => $item->name, 'kind' => $item->kind, 'method' => $item->method ?? null],
                 'status' => $item->status, 'tat_due_at' => $item->tat_due_at, 'can' => $can, 'narrative' => $item->kind !== 'lab', 'rows' => $rows,
             ];
         }

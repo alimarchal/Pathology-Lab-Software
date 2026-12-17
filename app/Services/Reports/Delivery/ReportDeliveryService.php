@@ -126,7 +126,7 @@ class ReportDeliveryService
         };
 
         return new DeliveryPayload(
-            recipient: $recipient, link: route('reports.verify.show', ['key' => $linkKey]), labName: $lab, reportNo: (string) $report->report_no,
+            recipient: $recipient, link: route('reports.v.show', ['key' => $linkKey]), labName: $lab, reportNo: (string) $report->report_no,
             mode: $mode, pinHint: $hint, pdf: $pdf ?? fn () => $this->lifecycle->pdf($report),
         );
     }

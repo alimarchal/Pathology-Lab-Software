@@ -6,7 +6,7 @@ use App\Services\Reports\Print\DocumentPrinter;
 use App\Services\Reports\Print\PrintableTable;
 use App\Services\Reports\ReportRenderer;
 use App\Services\Reports\SampleReports;
-use App\Support\Qr\QrCode;
+use App\Support\Qr\QrRenderer;
 use Tests\Support\BuildsReportFixtures;
 use Tests\TestCase;
 
@@ -106,19 +106,8 @@ class ReportRenderingTest extends TestCase
             $this->assertStringContainsString("Page {$p} of {$out['pages']}", $text);
         }
 
-        // one 16 mm QR image on each page (pdfimages lists images per page)
-        $path = $this->save($out['pdf']);
-        $list = (string) shell_exec('pdfimages -list '.escapeshellarg($path).' 2>/dev/null');
-        @unlink($path);
-        $perPage = [];
-        foreach (preg_split('/\R/', $list) as $line) {
-            if (preg_match('/^\s*(\d+)\s+\d+\s+image\s+(\d+)\s+(\d+)/', $line, $m)) {
-                $perPage[(int) $m[1]] = ($perPage[(int) $m[1]] ?? 0) + 1;
-            }
-        }
-        for ($p = 1; $p <= $out['pages']; $p++) {
-            $this->assertGreaterThanOrEqual(1, $perPage[$p] ?? 0, "page {$p} must carry the QR");
-        }
+        // the vector QR sits in the footer of every page, next to its caption
+        $this->assertSame($out['pages'], substr_count($text, 'scan the QR code'), 'every page must carry the QR');
 
         // signature block and End of Report on the last page only, rows are never cut by a page break
         $words = $this->words($out['pdf']);
@@ -238,22 +227,24 @@ class ReportRenderingTest extends TestCase
         $this->assertStringContainsString('<script>alert(1)</script>', $text);
     }
 
-    public function test_qr_encoder_produces_a_valid_png_of_stable_size(): void
+    public function test_qr_is_a_crisp_svg_with_quiet_zone_and_readable_module_size(): void
     {
-        $url = 'https://lab.example.test/verify/0198a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b.Zk3sQ8vLx2Pq7TnR4wYb9HcD1mJg6AeU';
-        $uri = QrCode::encode($url)->dataUri(8);
-        $this->assertStringStartsWith('data:image/png;base64,', $uri);
-        $png = base64_decode(substr($uri, strlen('data:image/png;base64,')));
-        $info = getimagesizefromstring($png);
-        $this->assertSame(IMAGETYPE_PNG, $info[2]);
-        $this->assertSame($info[0], $info[1]);
-        $this->assertSame($uri, QrCode::encode($url)->dataUri(8), 'deterministic');
-        $this->assertNotSame($uri, QrCode::encode($url.'x')->dataUri(8));
+        $url = 'https://lab.example.test/v/AZihssPUfl-Kmwwdby4-Sg.Zk3sQ8vLx2Pq7TnR4wYb9HcD';
+        $qr = app(QrRenderer::class)->make($url);
+        $this->assertStringStartsWith('data:image/svg+xml;base64,', $qr->dataUri());
+        $this->assertStringContainsString('<svg', $qr->svg);
+        $this->assertSame($qr->symbolModules + 8, $qr->totalModules, 'quiet zone of 4 modules per side');
+        $this->assertSame('Q', $qr->ecc);
+        $this->assertLessThanOrEqual(25.01, $qr->sizeMm);
+        $this->assertGreaterThanOrEqual(0.42, $qr->moduleMm());
+        $this->assertEqualsWithDelta(0.0, fmod($qr->moduleMm() / (25.4 / 600), 1.0) > 0.5 ? 1 - fmod($qr->moduleMm() / (25.4 / 600), 1.0) : fmod($qr->moduleMm() / (25.4 / 600), 1.0), 1e-6, 'module = whole 1/600-inch dots');
+        $this->assertSame($qr->svg, app(QrRenderer::class)->make($url)->svg, 'deterministic');
+        $this->assertNotSame($qr->svg, app(QrRenderer::class)->make($url.'x')->svg);
     }
 
-    public function test_qr_encoder_rejects_oversized_payloads(): void
+    public function test_qr_rejects_empty_or_oversized_payloads(): void
     {
         $this->expectException(\InvalidArgumentException::class);
-        QrCode::encode(str_repeat('a', 400));
+        app(QrRenderer::class)->make(str_repeat('a', 700));
     }
 }

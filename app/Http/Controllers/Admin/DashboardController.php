@@ -1,0 +1,46 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Models\Branch;
+use App\Services\Admin\DashboardService;
+use App\Support\Tenancy\CurrentTenant;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Inertia\Inertia;
+use Inertia\Response;
+
+/** Role-aware dashboard: Inertia page for browsers, the same figures as JSON for filter changes. */
+class DashboardController extends AdminController
+{
+    public function __construct(private readonly DashboardService $service) {}
+
+    public function page(Request $request): Response|JsonResponse
+    {
+        $data = $this->data($request);
+
+        return $request->expectsJson() ? response()->json($data) : Inertia::render('Dashboard', ['stats' => $data, 'branches' => $this->branches($request)]);
+    }
+
+    public function data(Request $request): array
+    {
+        $v = $request->validate(['from' => ['nullable', 'date'], 'to' => ['nullable', 'date'], 'branch_id' => ['nullable', 'uuid']]);
+        $user = $request->user();
+        $perms = $user->getAllPermissions()->pluck('name')->all();
+
+        return $this->service->build($user, $v['from'] ?? null, $v['to'] ?? null, $v['branch_id'] ?? null, $perms);
+    }
+
+    public function json(Request $request): JsonResponse
+    {
+        return response()->json($this->data($request));
+    }
+
+    /** @return list<array{id: string, name: string}> */
+    private function branches(Request $request): array
+    {
+        $ids = app(CurrentTenant::class)->accessibleBranchIds();
+
+        return Branch::query()->whereIn('id', $ids)->orderBy('name')->get(['id', 'name'])->map(fn ($b) => ['id' => $b->id, 'name' => $b->name])->all();
+    }
+}

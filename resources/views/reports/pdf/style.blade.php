@@ -37,17 +37,17 @@ td, th { vertical-align: top; padding: 0; }
 .sub { text-align: center; font-size: 8pt; color: #555555; padding-bottom: 1mm; }
 .res { margin-top: 1mm; }
 .res th { font-size: 8.5pt; font-weight: bold; text-align: left; padding: 1.2mm 1mm; border-top: 0.25mm solid #333333; border-bottom: 0.25mm solid #333333; }
-.res td { padding: 0.45mm 1mm; border-bottom: 0.15mm solid #E3E2E8; font-size: 9.2pt; line-height: 1.15; }
+.res td { padding: 0.3mm 1mm; border-bottom: 0.15mm solid #E3E2E8; font-size: 9.2pt; line-height: 1.15; }
 .res tr { page-break-inside: avoid; }
 .res .grp td { font-weight: bold; text-transform: uppercase; font-size: 8.5pt; padding-top: 1.1mm; border-bottom: 0.15mm solid #B6B4BE; color: #222222; }
 .res .samp td { font-size: 8.5pt; color: #333333; border-bottom: 0.15mm solid #E3E2E8; }
 .method { font-size: 6pt; color: #666666; }
 .val { font-weight: bold; }
-.f-high { color: #E03C3C; font-weight: bold; }
-.f-low { color: #0F4AAE; font-weight: bold; }
-.f-border { color: #F2994A; font-weight: bold; }
-.f-crit { color: #C00000; font-weight: bold; }
-.f-abn { color: #E03C3C; font-weight: bold; }
+.f-high { color: #C0262D; font-weight: bold; }
+.f-low { color: #0B3D91; font-weight: bold; }
+.f-border { color: #8F4A00; font-weight: bold; }
+.f-crit { color: #A50000; font-weight: bold; font-size: 7.5pt; white-space: nowrap; }
+.f-abn { color: #C0262D; font-weight: bold; }
 .unit { color: #333333; font-size: 8.5pt; }
 .ref { font-size: 8.5pt; color: #333333; }
 .prev { font-size: 8pt; color: #555555; }
@@ -76,7 +76,7 @@ td, th { vertical-align: top; padding: 0; }
 .org { font-size: 10.5pt; font-weight: bold; padding-top: 2.5mm; }
 
 /* end of report / signatures */
-.end td { font-size: 8.5pt; padding-top: 3mm; }
+.end td { font-size: 8.5pt; padding-top: 2mm; }
 .sig td { text-align: center; font-size: 8pt; vertical-align: bottom; padding: 0 2mm; }
 .sig .sname { font-weight: bold; font-size: 9pt; }
 .sig .sline { border-top: 0.2mm solid #888888; }
@@ -84,4 +84,4 @@ td, th { vertical-align: top; padding: 0; }
 /* footer */
 .ft td { font-size: 7pt; color: #333333; vertical-align: middle; }
 .ft .top { border-top: 0.2mm solid #B6B4BE; }
-.cta { background-color: {{ $b['accent'] }}; color: #FFFFFF; font-size: 8pt; text-align: center; padding: 0.9mm 0; font-weight: bold; }
+.ft td.cta, .cta { color: #FFFFFF; background-color: {{ $b['accent'] }}; color: #FFFFFF; font-size: 8pt; text-align: center; padding: 0.9mm 0; font-weight: bold; }

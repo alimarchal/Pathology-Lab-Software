@@ -110,7 +110,7 @@ class ReportDeliveryTest extends TestCase
 
         Mail::assertSent(ReportReadyMail::class, function (ReportReadyMail $m) use ($res) {
             $this->assertSame([], $m->attachments());
-            $this->assertMatchesRegularExpression('#/verify/[0-9a-f-]{36}\.[A-Za-z0-9_-]{40}$#', $m->payload->link);
+            $this->assertMatchesRegularExpression('#/v/[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{24}$#', $m->payload->link);
             $this->assertStringNotContainsString($res->json('pin'), $m->payload->message(), 'the PIN is never sent in the same message');
             $this->assertStringContainsString('PIN', $m->payload->pinHint);
 
@@ -153,7 +153,7 @@ class ReportDeliveryTest extends TestCase
 
         $this->assertStringStartsWith('https://wa.me/923001234567?text=', $url);
         $text = urldecode(substr($url, strlen('https://wa.me/923001234567?text=')));
-        $this->assertMatchesRegularExpression('#https?://[^ ]+/verify/[0-9a-f-]{36}\.[A-Za-z0-9_-]{40}#', $text);
+        $this->assertMatchesRegularExpression('#https?://[^ ]+/v/[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{24}#', $text);
         $this->assertStringContainsString('PIN', $text);
         $this->assertStringContainsString($this->x['report']->report_no, $text);
         $this->assertStringNotContainsString('Ayesha', $text);
@@ -182,7 +182,7 @@ class ReportDeliveryTest extends TestCase
             $this->assertSame('en', $b['template']['language']['code']);
             $this->assertSame('body', $b['template']['components'][0]['type']);
             $this->assertCount(3, $b['template']['components'][0]['parameters']);
-            $this->assertStringContainsString('/verify/', json_encode($b, JSON_UNESCAPED_SLASHES));
+            $this->assertStringContainsString('/v/', json_encode($b, JSON_UNESCAPED_SLASHES));
             $this->assertStringNotContainsString('Ayesha', json_encode($b));
 
             return true;
@@ -279,7 +279,7 @@ class ReportDeliveryTest extends TestCase
 
         $this->assertSame('sent', $this->delivery($res->json('data.id'))->status);
         $this->assertSame('923001234567', FakeSms::$last[0]);
-        $this->assertStringContainsString('/verify/', FakeSms::$last[1]);
+        $this->assertStringContainsString('/v/', FakeSms::$last[1]);
         $this->assertStringNotContainsString('Ayesha', FakeSms::$last[1]);
 
         // default stub

@@ -3,7 +3,8 @@
 namespace App\Services\Reports;
 
 use App\Services\Reports\Pdf\PdfFactory;
-use App\Support\Qr\QrCode;
+use App\Support\Qr\QrImage;
+use App\Support\Qr\QrRenderer;
 use Illuminate\Support\Str;
 use Mpdf\HTMLParserMode;
 use Mpdf\Mpdf;
@@ -25,10 +26,7 @@ class ReportRenderer
 
     private const END_BLOCK_MM = 8;
 
-    /** The verification QR is printed 16 mm square on every page. */
-    private const QR_MM = 16;
-
-    public function __construct(private readonly PdfFactory $factory) {}
+    public function __construct(private readonly PdfFactory $factory, private readonly QrRenderer $qr) {}
 
     /**
      * @param  array<string, mixed>  $doc
@@ -37,11 +35,16 @@ class ReportRenderer
      */
     public function render(array $doc, array $b): array
     {
-        $geo = $this->geometry($b);
+        $qr = $this->qr($doc, $b);
+        $geo = $this->geometry($b, $qr);
         $mpdf = $this->factory->make([
             'margin_top' => $geo['top_first'], 'margin_bottom' => $geo['bottom'], 'margin_header' => $geo['header'], 'margin_footer' => $geo['footer'],
             'default_font' => $b['font'], 'default_font_size' => $b['font_size'],
         ]);
+
+        // The footer (QR + text + band) decides how much room it needs: body text can never run underneath it.
+        $mpdf->setAutoBottomMargin = 'stretch';
+        $mpdf->autoMarginPadding = 2;
 
         $mpdf->SetTitle('Report '.($doc['meta']['report_no'] ?? ''));
         $mpdf->SetAuthor((string) ($b['lab_name'] ?? ''));
@@ -56,7 +59,7 @@ class ReportRenderer
         ])->render();
 
         $html = view('reports.pdf.document', [
-            'doc' => $doc, 'b' => $b, 'css' => $css, 'qrUri' => $this->qrUri($doc), 'headerHeight' => $geo['image_header_h'],
+            'doc' => $doc, 'b' => $b, 'css' => $css, 'qr' => $qr, 'headerHeight' => $geo['image_header_h'],
         ])->render();
 
         $mpdf->WriteHTML($html, HTMLParserMode::DEFAULT_MODE);
@@ -86,22 +89,23 @@ class ReportRenderer
         return ['pdf' => $pdf, 'pages' => $pages];
     }
 
-    private function qrUri(array $doc): ?string
+    private function qr(array $doc, array $b): ?QrImage
     {
         $url = $doc['meta']['verify_url'] ?? null;
 
-        return is_string($url) && $url !== '' ? QrCode::encode($url)->dataUri(10) : null;
+        return ($b['show_qr'] ?? false) && is_string($url) && $url !== '' ? $this->qr->make($url) : null;
     }
 
     /** @return array{header: float, top_first: float, top_cont: float, bottom: float, footer: float, image_header_h: float} */
-    private function geometry(array $b): array
+    private function geometry(array $b, ?QrImage $qr = null): array
     {
         $mode = $b['letterhead_mode'];
+        $qrMm = $qr?->sizeMm ?? 0.0;
 
         if ($mode === 'blank_preprinted') {
             return [
                 'header' => (float) $b['reserved_top_mm'], 'top_first' => (float) $b['reserved_top_mm'], 'top_cont' => $b['reserved_top_mm'] + 12.0,
-                'bottom' => $b['reserved_bottom_mm'] + 20.0, 'footer' => (float) $b['reserved_bottom_mm'], 'image_header_h' => 0.0,
+                'bottom' => $b['reserved_bottom_mm'] + max(20.0, $qrMm + 3.0), 'footer' => (float) $b['reserved_bottom_mm'], 'image_header_h' => 0.0,
             ];
         }
 
@@ -112,7 +116,7 @@ class ReportRenderer
 
         return [
             'header' => 10.0, 'top_first' => $top, 'top_cont' => 24.0,
-            'bottom' => max(34.0, (float) $b['reserved_bottom_mm']), 'footer' => 10.0, 'image_header_h' => $top - 10.0 - 2.0,
+            'bottom' => max(34.0, (float) $b['reserved_bottom_mm'], 10.0 + $qrMm + 3.0), 'footer' => 10.0, 'image_header_h' => $top - 10.0 - 2.0,
         ];
     }
 

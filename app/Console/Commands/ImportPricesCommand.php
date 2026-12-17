@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Services\Catalog\PriceImporter;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -130,44 +131,6 @@ class ImportPricesCommand extends Command
     /** @return array{0: ?array<string,string>, 1: list<string>} code => price (last duplicate wins); rows null when the file is unusable */
     private function readCsv(string $path): array
     {
-        $handle = fopen($path, 'r');
-        $header = fgetcsv($handle);
-        if ($header === false || $header === [null]) {
-            return [null, ['The file is empty.']];
-        }
-
-        $header = array_map(fn ($h) => mb_strtolower(trim(preg_replace('/^\xEF\xBB\xBF/', '', (string) $h))), $header);
-        $codeCol = array_search('code', $header, true);
-        $priceCol = array_search('price', $header, true);
-        if ($codeCol === false || $priceCol === false) {
-            return [null, ['The first row must be a header containing "code" and "price".']];
-        }
-
-        $rows = [];
-        $warnings = [];
-        $line = 1;
-        while (($cols = fgetcsv($handle)) !== false) {
-            $line++;
-            if ($cols === [null]) {
-                continue;
-            }
-
-            $code = trim((string) ($cols[$codeCol] ?? ''));
-            $raw = str_replace([',', ' '], '', trim((string) ($cols[$priceCol] ?? '')));
-
-            if ($code === '' || ! preg_match('/^\d{1,12}(\.\d{1,2})?$/', $raw)) {
-                $warnings[] = "Line {$line}: skipped (code or price missing/invalid: \"".mb_substr($code, 0, 30).'", "'.mb_substr($raw, 0, 20).'").';
-
-                continue;
-            }
-
-            if (isset($rows[$code])) {
-                $warnings[] = "Line {$line}: duplicate code {$code}, the last price wins.";
-            }
-            $rows[$code] = $raw;
-        }
-        fclose($handle);
-
-        return [$rows, $warnings];
+        return app(PriceImporter::class)->parse($path);
     }
 }

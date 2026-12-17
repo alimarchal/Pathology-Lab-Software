@@ -48,6 +48,7 @@ final class PermissionCatalog
         'branches' => ['view', 'manage', 'view_all'],
         'settings' => ['view', 'update'],
         'audit' => ['view'],
+        'ai' => ['view', 'request', 'review', 'configure'],
     ];
 
     /** @return list<string> */
@@ -72,7 +73,7 @@ final class PermissionCatalog
 
         return [
             'Owner' => $all,
-            'Branch Manager' => array_values(array_diff($all, ['roles.manage', 'branches.manage'])),
+            'Branch Manager' => array_values(array_diff($all, ['roles.manage', 'branches.manage', 'ai.review', 'ai.configure'])),
             'Receptionist' => [
                 'dashboard.view', 'patients.view', 'patients.create', 'patients.update',
                 ...$view('referrers', 'collection_centres', 'corporate_clients', 'tests', 'packages', 'price_lists', 'samples', 'payments'),
@@ -97,6 +98,7 @@ final class PermissionCatalog
                 'results.view', 'results.verify', 'results.approve', 'results.amend', 'results.notify_critical',
                 'reports.view', 'reports.print', 'reports.deliver', 'reports.sign', 'qc.view', 'qc.approve',
                 'waivers.approve', 'signatures.manage', 'narrative_templates.view', 'narrative_templates.manage', 'analyzer.view', 'analyzer.review',
+                'ai.view', 'ai.request', 'ai.review',
             ],
             // Imaging reporter: signs ultrasound / X-ray / ECG / echo narrative reports (department "Radiology & Imaging").
             'Radiologist' => [
@@ -104,6 +106,7 @@ final class PermissionCatalog
                 'results.view', 'results.enter', 'results.verify', 'results.approve', 'results.amend', 'results.notify_critical',
                 'reports.view', 'reports.print', 'reports.deliver', 'reports.sign', 'signatures.manage',
                 'narrative_templates.view', 'narrative_templates.manage',
+                'ai.view', 'ai.request', 'ai.review',
             ],
             // Patient-portal login: sees only its own patient's records (PortalPatientScope enforces it in the data layer).
             'Patient' => ['portal.view_own'],

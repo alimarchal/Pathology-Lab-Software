@@ -19,6 +19,15 @@ return [
         'per_minute' => (int) env('REPORTS_VERIFY_PER_MINUTE', 20),
     ],
 
+    /* Printed QR code (bacon/bacon-qr-code, vector SVG). ecc: L|M|Q|H. A module is module_dots printer dots of 1/600 inch
+       (12 = 0.508 mm, a whole pixel count at 150/300/600 dpi); long URLs shrink it down to min_dots and/or switch to M to stay within max_mm. */
+    'qr' => [
+        'ecc' => env('REPORTS_QR_ECC', 'Q'),
+        'module_dots' => (int) env('REPORTS_QR_MODULE_DOTS', 12),
+        'min_dots' => (int) env('REPORTS_QR_MIN_DOTS', 10),
+        'max_mm' => (float) env('REPORTS_QR_MAX_MM', 25),
+    ],
+
     'share' => [
         /* Secure link sent to the patient (e-mail / SMS / WhatsApp) expires after this many days. */
         'ttl_days' => (int) env('REPORTS_SHARE_TTL_DAYS', 30),

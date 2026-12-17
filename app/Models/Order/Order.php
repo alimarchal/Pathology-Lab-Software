@@ -6,6 +6,7 @@ use App\Models\Billing\Invoice;
 use App\Models\Concerns\Auditable;
 use App\Models\Concerns\BelongsToBranch;
 use App\Models\Concerns\BelongsToCompany;
+use App\Models\Concerns\HasAiSummary;
 use App\Models\Concerns\HasAttachments;
 use App\Models\Lab\PriceList;
 use App\Models\Party\CollectionCentre;
@@ -25,7 +26,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Order extends Model
 {
     /** @use HasFactory<OrderFactory> */
-    use Auditable, BelongsToBranch, BelongsToCompany, HasAttachments, HasFactory, HasUuids;
+    use Auditable, BelongsToBranch, BelongsToCompany, HasAiSummary, HasAttachments, HasFactory, HasUuids;
 
     protected $table = 'orders';
 

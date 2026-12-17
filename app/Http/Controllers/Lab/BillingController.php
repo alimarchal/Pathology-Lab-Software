@@ -54,7 +54,7 @@ class BillingController extends LabController
         $model = Invoice::query()->with(['invoiceItems', 'payments', 'discounts'])->findOrFail($invoice);
         $this->allow('view', $model);
 
-        return $this->page($request, 'Lab/Billing/InvoiceShow', ['invoice' => $model, 'refunds' => DB::table('refunds')->whereIn('payment_id', $model->payments->pluck('id'))->get(), 'approvals' => ApprovalRequest::query()->where('subject_type', 'invoice')->where('subject_id', $model->id)->latest()->get()]);
+        return $this->page($request, 'Lab/Billing/InvoiceShow', ['invoice' => $model, 'refunds' => DB::table('refunds')->whereIn('payment_id', $model->payments->pluck('id'))->get(), 'approvals' => ApprovalRequest::query()->where(fn ($q) => $q->where(fn ($i) => $i->where('subject_type', 'invoice')->where('subject_id', $model->id))->orWhere(fn ($p) => $p->where('subject_type', 'payment')->whereIn('subject_id', $model->payments->pluck('id'))))->latest()->get()]);
     }
 
     public function pay(PaymentRequest $request, string $invoice): JsonResponse|RedirectResponse

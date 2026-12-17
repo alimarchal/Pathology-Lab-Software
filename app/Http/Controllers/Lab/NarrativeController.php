@@ -23,7 +23,7 @@ class NarrativeController extends LabController
     {
         $this->allow('viewAny', NarrativeResult::class);
 
-        return $this->page($request, 'Lab/Narrative/Edit', ['report' => $this->service->load($this->line($item))]);
+        return $this->page($request, 'Lab/Narrative/Edit', ['report' => $this->service->load($this->line($item), $request->user())]);
     }
 
     public function save(NarrativeSaveRequest $request, string $item): JsonResponse|RedirectResponse

@@ -17,11 +17,14 @@ use App\Http\Middleware\Reports\StaffOnly;
 use Illuminate\Support\Facades\Route;
 
 // ---- public: the QR / secure link (no login) ---------------------------------------------------------------------------------
-Route::prefix('verify')->name('reports.verify.')->middleware('throttle:'.config('reports.verify.per_minute', 20).',1,verify')->group(function () {
-    Route::get('/{key}', [VerificationController::class, 'show'])->name('show');
-    Route::post('/{key}', [VerificationController::class, 'unlock'])->middleware('throttle:10,1,verify-unlock')->name('unlock');
-    Route::get('/{key}/pdf', [VerificationController::class, 'pdf'])->name('pdf');
-});
+// The QR prints the short form /v/{key} (shorter text = fewer QR modules = bigger, safer-to-scan modules); /verify/{key} stays valid too.
+foreach (['verify' => 'reports.verify.', 'v' => 'reports.v.'] as $prefix => $name) {
+    Route::prefix($prefix)->name($name)->middleware('throttle:'.config('reports.verify.per_minute', 20).',1,verify')->group(function () {
+        Route::get('/{key}', [VerificationController::class, 'show'])->name('show');
+        Route::post('/{key}', [VerificationController::class, 'unlock'])->middleware('throttle:10,1,verify-unlock')->name('unlock');
+        Route::get('/{key}/pdf', [VerificationController::class, 'pdf'])->name('pdf');
+    });
+}
 
 Route::middleware('auth')->group(function () {
     // ---- patient portal downloads (patient logins only) ----------------------------------------------------------------------

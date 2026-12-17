@@ -254,3 +254,19 @@ body {
     .print-head h1 { font-size: 14pt; font-weight: 700; margin: 0; }
     .print-head p { margin: 1mm 0 0; font-size: 8.5pt; color: #333; }
 }
+
+/* Data-visualisation slots (dataviz skill, reference palette): categorical order blue, orange, aqua. Dark values are separate steps, not a flip. */
+:root {
+    --viz-1: #257de0;
+    --viz-2: #f47230;
+    --viz-3: #00b894;
+    --viz-grid: rgb(0 0 0 / 0.08);
+    --viz-ink: #666666;
+}
+.dark {
+    --viz-1: #338ced;
+    --viz-2: #e76624;
+    --viz-3: #00a888;
+    --viz-grid: rgb(255 255 255 / 0.1);
+    --viz-ink: #9c9c9c;
+}

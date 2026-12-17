@@ -25,10 +25,24 @@ class ReportSamplesCommand extends Command
             'sample-cbc' => ['cbc', ['logo' => $logo, 'accent' => '#0B5FA5', 'header_style' => 'classic']],
             'sample-lft' => ['lft', ['logo' => $logo, 'accent' => '#117A65', 'header_style' => 'band', 'footer_style' => 'band']],
             'sample-ultrasound' => ['ultrasound', ['logo' => $logo, 'accent' => '#6C3483', 'header_style' => 'centered']],
+            'sample-urine' => ['urine', ['logo' => $logo, 'accent' => '#B9770E', 'header_style' => 'plain']],
+            'sample-histopathology-amended' => ['histopathology', ['logo' => $logo, 'accent' => '#1F618D'], ['watermark' => 'AMENDED', 'version' => 2, 'amendment_reason' => 'Typing error corrected']],
+            'sample-semen' => ['semen', ['logo' => $logo, 'accent' => '#0B5FA5', 'letterhead_mode' => 'compact']],
+            'sample-cbc-preprinted' => ['cbc', ['letterhead_mode' => 'blank_preprinted', 'reserved_top_mm' => 40, 'reserved_bottom_mm' => 25]],
+            'sample-cbc-preliminary' => ['cbc', ['logo' => $logo], ['watermark' => 'PRELIMINARY']],
+            'sample-urdu' => ['histopathology', ['lab_name' => 'شفا ڈائیگناسٹک لیبارٹری', 'tagline' => 'درست | قابل اعتماد | فوری', 'accent' => '#117A65'], ['_patient' => 'عائشہ خان (Ayesha Khan)']],
         ];
 
-        foreach ($reports as $name => [$kind, $style]) {
-            $out = $renderer->render(SampleReports::make($kind), SampleReports::style($style));
+        foreach ($reports as $name => $def) {
+            [$kind, $style] = $def;
+            $meta = $def[2] ?? [];
+            $doc = SampleReports::make($kind, array_diff_key($meta, ['_patient' => 1]));
+
+            if (isset($meta['_patient'])) {
+                $doc['patient']['name'] = $meta['_patient'];
+            }
+
+            $out = $renderer->render($doc, SampleReports::style($style));
             $this->write($dir, $name, $out['pdf']);
             $this->line("{$name}.pdf ({$out['pages']} page(s))");
         }

@@ -22,6 +22,7 @@ final class ModuleCatalog
         'qc' => ['qc'],
         'analytics' => ['analytics'],
         'branding' => ['branding'],
+        'ai' => ['ai'],
     ];
 
     /** Permission groups that are always on. */

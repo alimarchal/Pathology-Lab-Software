@@ -4,7 +4,11 @@
     $logoH = $compact ? 9 : 16;
     $style = $b['header_style'];
     $band = $style === 'band';
-    $nameSize = ($compact ? 'font-size:15pt;' : ($style === 'centered' ? 'font-size:17pt;' : '')).($band ? 'color:#FFFFFF;' : '');
+    // Lab name: shrink (never below 11 pt) so it stays on ONE line next to the logo / contact column; very long names may wrap at 11 pt.
+    $base = $compact ? 15 : ($style === 'centered' ? 17 : 21);
+    $avail = $style === 'centered' ? 186 : (190 - ($b['logo'] ? ($band ? 26 : 24) : 0) - ($b['header_right'] !== [] ? 52 : 0) - ($band ? 6 : 2));
+    $fit = (int) floor($avail / max(1, mb_strlen((string) $b['lab_name'])) / 0.25);
+    $nameSize = 'font-size:'.max(11, min($base, $fit)).'pt;'.($band ? 'color:#FFFFFF;' : '');
     $tc = $band ? 'color:#FFFFFF;' : '';
     if ($style === 'centered') { $logoH = min($logoH, 11); }
 @endphp

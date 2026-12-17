@@ -37,7 +37,7 @@ export interface FlashProps {
     error?: string | null;
     /** One-time secrets: show once, never persist. */
     temp_password?: string | null;
-    two_factor?: { secret: string; uri: string } | null;
+    two_factor?: { secret: string; uri: string; qr?: string } | null;
     recovery_codes?: string[] | null;
 }
 

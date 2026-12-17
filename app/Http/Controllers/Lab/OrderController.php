@@ -29,7 +29,10 @@ class OrderController extends LabController
         $this->allow('viewAny', Order::class);
 
         $list = QueryBuilder::for(Order::query()->join('patients', 'patients.id', '=', 'orders.patient_id')
-            ->select(['orders.id', 'orders.order_no', 'orders.patient_id', 'orders.referrer_id', 'orders.corporate_client_id', 'orders.collection_centre_id', 'orders.source', 'orders.status', 'orders.priority', 'orders.ordered_at', 'orders.branch_id', 'patients.name as patient_name', 'patients.mrn as patient_mrn']))
+            ->select(['orders.id', 'orders.order_no', 'orders.patient_id', 'orders.referrer_id', 'orders.corporate_client_id', 'orders.collection_centre_id', 'orders.source', 'orders.status', 'orders.priority', 'orders.ordered_at', 'orders.branch_id', 'patients.name as patient_name', 'patients.mrn as patient_mrn'])
+            ->selectRaw("(select i.total from invoices i where i.order_id = orders.id and i.status <> 'void' limit 1) as invoice_total")
+            ->selectRaw("(select i.balance from invoices i where i.order_id = orders.id and i.status <> 'void' limit 1) as invoice_balance")
+            ->selectRaw("(select i.id from invoices i where i.order_id = orders.id and i.status <> 'void' limit 1) as invoice_id"))
             ->allowedFilters(
                 AllowedFilter::exact('status', 'orders.status'), AllowedFilter::exact('priority', 'orders.priority'), AllowedFilter::exact('source', 'orders.source'),
                 AllowedFilter::exact('patient_id', 'orders.patient_id'), AllowedFilter::exact('referrer_id', 'orders.referrer_id'), AllowedFilter::exact('corporate_client_id', 'orders.corporate_client_id'),

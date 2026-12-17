@@ -1,4 +1,7 @@
+import { adminUr } from '@/lib/i18n/admin.ur';
+import { counterUr } from '@/lib/i18n/counter';
 import type { MessageKey } from '@/lib/i18n/en';
+import { labUr } from '@/lib/i18n/lab.ur';
 
 /** Urdu dictionary. Strings render right-to-left; numbers, MRNs and codes stay Latin (see .ltr-iso). */
 export const ur: Record<MessageKey, string> = {
@@ -160,4 +163,7 @@ export const ur: Record<MessageKey, string> = {
     'patient.dobHint': 'تاریخ پیدائش یا عمر درج کریں۔',
     'patient.phone': 'فون',
     'patient.city': 'شہر',
+    ...labUr,
+    ...counterUr,
+    ...adminUr,
 };

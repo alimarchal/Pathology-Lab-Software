@@ -58,7 +58,10 @@ class AnalyzerController extends LabController
     {
         $this->allow('viewAny', AnalyzerReviewItem::class);
 
-        $list = QueryBuilder::for(AnalyzerReviewItem::query())
+        $list = QueryBuilder::for(AnalyzerReviewItem::query()->select('analyzer_review_queue.*')
+            ->selectRaw('(SELECT i.name FROM instruments i WHERE i.id = analyzer_review_queue.instrument_id) AS instrument')
+            ->selectRaw('(SELECT s.barcode FROM samples s WHERE s.id = analyzer_review_queue.sample_id) AS barcode')
+            ->selectRaw('(SELECT p.name FROM test_parameters p WHERE p.id = analyzer_review_queue.parameter_id) AS parameter_name'))
             ->allowedFilters(
                 AllowedFilter::exact('status'), AllowedFilter::exact('reason'), AllowedFilter::exact('instrument_id'), AllowedFilter::exact('sample_id'), AllowedFilter::exact('parameter_id'), AllowedFilter::exact('analyzer_message_id'),
                 AllowedFilter::partial('analyzer_code'), AllowedFilter::exact('branch_id'),
@@ -69,6 +72,21 @@ class AnalyzerController extends LabController
             ->paginate($this->perPage($request))->withQueryString();
 
         return $this->page($request, 'Lab/Analyzer/Queue', ['items' => $list, 'filters' => $request->query('filter', [])]);
+    }
+
+    /** Typeahead for mapping an unknown analyzer code to a catalog parameter. */
+    public function parameters(Request $request): JsonResponse
+    {
+        $this->allow('viewAny', AnalyzerReviewItem::class);
+        $q = trim((string) $request->query('q', ''));
+        abort_if(mb_strlen($q) < 2, 422, 'Type at least 2 characters.');
+        $like = '%'.addcslashes($q, '%_\\').'%';
+        $rows = \Illuminate\Support\Facades\DB::table('test_parameters as p')->join('tests as t', 't.id', '=', 'p.test_id')
+            ->where('p.company_id', app(\App\Support\Tenancy\CurrentTenant::class)->companyId())->whereNull('p.deleted_at')->where('p.kind', 'parameter')
+            ->where(fn ($w) => $w->where('p.name', 'ilike', $like)->orWhere('p.code', 'ilike', $like))
+            ->orderBy('p.name')->limit(15)->get(['p.id', 'p.name', 'p.code', 't.name as test']);
+
+        return response()->json(['data' => $rows]);
     }
 
     public function accept(AnalyzerAcceptRequest $request, string $item): JsonResponse|RedirectResponse

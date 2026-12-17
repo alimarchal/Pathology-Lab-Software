@@ -36,9 +36,10 @@ class NarrativeResultService
     public function __construct(private WorkflowResolver $workflow, private OrderStatusSync $status, private LabNotifier $notifier, private EncryptedStorage $storage, private CurrentTenant $tenant) {}
 
     /** The report as it would open: the saved one, or a template preview (nothing is created by merely looking). */
-    public function load(OrderItem $item): array
+    public function load(OrderItem $item, ?User $user = null): array
     {
-        [$line, $template] = $this->context($item->id);
+        [$line, $template, $wf] = $this->context($item->id);
+        $o = DB::table('orders as o')->join('patients as p', 'p.id', '=', 'o.patient_id')->where('o.id', $line->order_id)->first(['o.id', 'o.order_no', 'o.priority', 'p.name', 'p.mrn', 'p.sex', 'p.dob']);
         $result = NarrativeResult::query()->where('order_item_id', $item->id)->first();
         $sections = $result?->sections ?? $this->templateSections($template);
 
@@ -48,6 +49,10 @@ class NarrativeResultService
             'is_critical' => (bool) $result?->is_critical, 'critical_called' => $result?->critical_notified_at !== null,
             'images' => $result === null ? [] : $result->attachments()->orderBy('sort_order')->get(['id', 'original_name', 'mime_type', 'size_bytes', 'caption', 'sort_order'])->all(),
             'id' => $result?->id,
+            'order' => ['id' => $o->id, 'order_no' => $o->order_no, 'priority' => $o->priority],
+            'patient' => ['name' => $o->name, 'mrn' => $o->mrn, 'sex' => $o->sex, 'dob' => $o->dob],
+            'requires_verification' => (bool) $wf['requires_verification'],
+            'can' => $user === null ? null : ['enter' => $user->can($wf['enter_permission']), 'verify' => $user->can($wf['verify_permission']), 'approve' => $user->can($wf['approve_permission']), 'amend' => $user->can('results.amend'), 'notify_critical' => $user->can('results.notify_critical')],
         ];
     }
 

@@ -6,6 +6,7 @@ use App\Models\Billing\Invoice;
 use App\Models\Billing\Payment;
 use App\Models\Order\Order;
 use App\Models\Order\Sample;
+use App\Models\Party\Patient;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -24,7 +25,8 @@ class PrintDataBuilder
     /** @return array<string, mixed> */
     public function invoice(Invoice $inv): array
     {
-        $patient = $inv->patient_id ? DB::table('patients')->where('company_id', $inv->company_id)->where('id', $inv->patient_id)->first(['name', 'mrn', 'phone']) : null;
+        // Eloquent (not DB::table): the phone is encrypted at rest and only the model cast decrypts it
+        $patient = $inv->patient_id ? Patient::query()->withoutGlobalScopes()->where('company_id', $inv->company_id)->find($inv->patient_id, ['id', 'name', 'mrn', 'phone']) : null;
         $items = DB::table('invoice_items')->where('company_id', $inv->company_id)->where('invoice_id', $inv->getKey())->orderBy('id')->get();
         $inv->refresh();
 
@@ -41,7 +43,9 @@ class PrintDataBuilder
     {
         $d = $this->invoice($inv);
         $orderNo = $inv->order_id ? DB::table('orders')->where('company_id', $inv->company_id)->where('id', $inv->order_id)->value('order_no') : null;
-        $cashier = $payment?->received_by ? DB::table('users')->where('company_id', $inv->company_id)->where('id', $payment->received_by)->value('name') : null;
+        // an invoice-level receipt has no single payment: credit the cashier of the latest one
+        $cashierPayment = $payment ?? Payment::query()->withoutGlobalScopes()->where('company_id', $inv->company_id)->where('invoice_id', $inv->getKey())->orderByDesc('received_at')->first();
+        $cashier = $cashierPayment?->received_by ? DB::table('users')->where('company_id', $inv->company_id)->where('id', $cashierPayment->received_by)->value('name') : null;
 
         return [
             'lab' => $d['lab'], 'receipt_no' => $payment?->receipt_no ?? $inv->invoice_no, 'date' => ($payment?->received_at ?? now())->format('d-M-Y H:i'), 'order_no' => $orderNo, 'patient' => $d['patient']['name'],

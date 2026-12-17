@@ -1,4 +1,8 @@
+import { adminEn } from '@/lib/i18n/admin.en';
+import { counterEn } from '@/lib/i18n/counter';
 /** English dictionary (source of truth for keys). Add a key here, then translate it in ur.ts (tsc enforces completeness). */
+import { labEn } from '@/lib/i18n/lab.en';
+
 export const en = {
     'common.cancel': 'Cancel',
     'common.clear': 'Clear',
@@ -169,6 +173,9 @@ export const en = {
     'patient.dobHint': 'Enter the date of birth or the age.',
     'patient.phone': 'Phone',
     'patient.city': 'City',
+    ...labEn,
+    ...counterEn,
+    ...adminEn,
 } as const;
 
 export type MessageKey = keyof typeof en;
