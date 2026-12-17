@@ -38,11 +38,11 @@ export default function OrdersIndex({ orders }: { orders: Paginated<OrderRow> })
         { key: 'open', type: 'boolean', label: t('cn.order.openOnly') },
     ];
     const columns: DataListColumn<OrderRow>[] = [
-        { key: 'order_no', header: t('cn.order.no'), sortKey: 'order_no', required: true, card: 'title', cell: (o) => <span className="ltr-iso font-medium tabular-nums">{o.order_no}</span>, value: (o) => o.order_no },
-        { key: 'patient', header: t('cn.order.patient'), sortKey: 'patient_name', required: true, card: 'subtitle', cell: (o) => <span>{o.patient_name} <span className="ltr-iso text-ink-3">{o.patient_mrn}</span></span>, value: (o) => `${o.patient_name} (${o.patient_mrn})` },
+        { key: 'order_no', header: t('cn.order.no'), sortKey: 'order_no', required: true, card: 'title', cell: (o) => <span className="ltr-iso font-medium whitespace-nowrap tabular-nums">{o.order_no}</span>, value: (o) => o.order_no },
+        { key: 'patient', header: t('cn.order.patient'), sortKey: 'patient_name', required: true, card: 'subtitle', cell: (o) => <span><span className="block">{o.patient_name}</span><span className="ltr-iso block text-[13px] text-ink-2">{o.patient_mrn}</span></span>, value: (o) => `${o.patient_name} (${o.patient_mrn})` },
         { key: 'status', header: t('cn.col.status'), sortKey: 'status', card: 'badge', cell: (o) => <StatusBadge group="order" status={o.status} />, value: (o) => statusLabel(o.status) },
-        { key: 'priority', header: t('cn.order.priority'), sortKey: 'priority', show: 'lg', cell: (o) => (o.priority === 'routine' ? priorityLabel(o.priority) : <Badge tone={o.priority === 'stat' ? 'danger' : 'warning'}>{priorityLabel(o.priority)}</Badge>), value: (o) => priorityLabel(o.priority) },
-        { key: 'ordered', header: t('cn.order.date'), sortKey: 'ordered_at', cell: (o) => formatDate(o.ordered_at, true), value: (o) => formatDate(o.ordered_at, true) },
+        { key: 'priority', header: t('cn.order.priority'), sortKey: 'priority', show: 'xl', cell: (o) => (o.priority === 'routine' ? priorityLabel(o.priority) : <Badge tone={o.priority === 'stat' ? 'danger' : 'warning'}>{priorityLabel(o.priority)}</Badge>), value: (o) => priorityLabel(o.priority) },
+        { key: 'ordered', header: t('cn.order.date'), sortKey: 'ordered_at', show: 'xl', cell: (o) => <span className="whitespace-nowrap">{formatDate(o.ordered_at, true)}</span>, value: (o) => formatDate(o.ordered_at, true) },
         { key: 'total', header: t('cn.order.total'), align: 'end', cell: (o) => (o.invoice_total ? money(o.invoice_total) : ''), value: (o) => o.invoice_total ?? '' },
         { key: 'balance', header: t('cn.invoice.balance'), align: 'end', cell: (o) => (o.invoice_balance && Number(o.invoice_balance) > 0 ? <span className="font-medium text-danger">{money(o.invoice_balance)}</span> : o.invoice_balance ? money(o.invoice_balance) : ''), value: (o) => o.invoice_balance ?? '' },
         { key: 'source', header: t('cn.order.source'), show: 'xl', defaultHidden: true, cell: (o) => t(`cn.source.${o.source}` as 'cn.source.walk_in'), value: (o) => o.source },

@@ -49,11 +49,11 @@ export default function Shifts({ shifts, current }: { shifts: Paginated<ShiftRow
         { key: 'has_variance', type: 'boolean', label: t('cn.shift.hasVariance') },
     ];
     const columns: DataListColumn<ShiftRow>[] = [
-        { key: 'opened', header: t('cn.shift.opened_at'), sortKey: 'opened_at', required: true, card: 'title', cell: (s) => formatDate(s.opened_at, true), value: (s) => formatDate(s.opened_at, true) },
+        { key: 'opened', header: t('cn.shift.opened_at'), sortKey: 'opened_at', required: true, card: 'title', cell: (s) => <span className="whitespace-nowrap">{formatDate(s.opened_at, true)}</span>, value: (s) => formatDate(s.opened_at, true) },
         { key: 'user', header: t('cn.shift.cashier'), card: 'subtitle', cell: (s) => s.user_name ?? '', value: (s) => s.user_name ?? '' },
         { key: 'status', header: t('cn.col.status'), sortKey: 'status', card: 'badge', cell: (s) => <Badge tone={s.status === 'open' ? 'success' : 'neutral'} dot>{statusLabel(s.status)}</Badge>, value: (s) => statusLabel(s.status) },
-        { key: 'closed', header: t('cn.shift.closed_at'), sortKey: 'closed_at', show: 'lg', cell: (s) => (s.closed_at ? formatDate(s.closed_at, true) : ''), value: (s) => (s.closed_at ? formatDate(s.closed_at, true) : '') },
-        { key: 'opening', header: t('cn.shift.openingCash'), align: 'end', show: 'lg', cell: (s) => money(s.opening_cash), value: (s) => s.opening_cash },
+        { key: 'closed', header: t('cn.shift.closed_at'), sortKey: 'closed_at', show: 'xl', cell: (s) => (s.closed_at ? <span className="whitespace-nowrap">{formatDate(s.closed_at, true)}</span> : ''), value: (s) => (s.closed_at ? formatDate(s.closed_at, true) : '') },
+        { key: 'opening', header: t('cn.shift.openingCash'), align: 'end', show: 'xl', cell: (s) => money(s.opening_cash), value: (s) => s.opening_cash },
         { key: 'expected', header: t('cn.shift.expectedCash'), align: 'end', cell: (s) => (s.expected_cash ? money(s.expected_cash) : ''), value: (s) => s.expected_cash ?? '' },
         { key: 'counted', header: t('cn.shift.countedCash'), align: 'end', cell: (s) => (s.counted_cash ? money(s.counted_cash) : ''), value: (s) => s.counted_cash ?? '' },
         { key: 'variance', header: t('cn.shift.varianceLabel'), sortKey: 'variance', align: 'end', cell: (s) => (s.variance === null ? '' : Number(s.variance) === 0 ? <span className="text-success">{money(s.variance)}</span> : <span className="font-medium text-warning">{money(s.variance)}</span>), value: (s) => s.variance ?? '' },

@@ -101,6 +101,8 @@ export default function OrderCreate() {
         setInfo(null);
         setSummary(null);
         if (!opt) return;
+        // keyboard flow: the next thing a receptionist does is search a test
+        window.setTimeout(() => document.querySelector<HTMLInputElement>('[data-testid=test-search]')?.focus(), 30);
         try {
             const [d, s, last] = await Promise.all([
                 api.get<{ patient?: PatientDetail }>(`/lab/patients/${opt.value}`),
@@ -217,6 +219,10 @@ export default function OrderCreate() {
     submitRef.current = submit;
 
     useEffect(() => {
+        if (quote?.discount_needs_approval && !payTouched) setPayLater(true);
+    }, [quote?.discount_needs_approval, payTouched]);
+
+    useEffect(() => {
         const onKey = (e: KeyboardEvent) => {
             if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && !created) {
                 e.preventDefault();
@@ -257,7 +263,7 @@ export default function OrderCreate() {
 
     return (
         <AppLayout title={t('cn.order.new')} wide>
-            <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_25rem] xl:grid-cols-[minmax(0,1fr)_28rem]">
+            <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_21rem] xl:grid-cols-[minmax(0,1fr)_28rem]">
                 {/* ============ left: patient, tests, details ============ */}
                 <div className="flex min-w-0 flex-col gap-5">
                     <Card className="p-5">
@@ -413,9 +419,9 @@ export default function OrderCreate() {
                                 <div className="flex flex-col gap-3">
                                     {pay.map((row, idx) => (
                                         <div key={idx} className="flex flex-col gap-2 rounded-xl bg-surface-2 p-3" data-testid="pay-row">
-                                            <div className="flex flex-wrap gap-1" role="group" aria-label={t('cn.pay.method')}>
+                                            <div className="grid grid-cols-3 gap-1.5" role="group" aria-label={t('cn.pay.method')}>
                                                 {PAYMENT_METHODS.map((m) => (
-                                                    <button key={m} type="button" aria-pressed={row.method === m} onClick={() => setPay(pay.map((r, i) => (i === idx ? { ...r, method: m } : r)))} className={cn('h-8 rounded-full px-3 text-[13px] font-medium', row.method === m ? 'bg-accent-solid text-white' : 'bg-surface text-ink-2 shadow-sm hover:text-ink')}>
+                                                    <button key={m} type="button" aria-pressed={row.method === m} onClick={() => setPay(pay.map((r, i) => (i === idx ? { ...r, method: m } : r)))} className={cn('h-9 truncate rounded-lg px-2 text-[14px] font-medium', row.method === m ? 'bg-accent-solid text-white' : 'bg-surface text-ink-2 shadow-sm hover:text-ink')}>
                                                         {methodLabel(m)}
                                                     </button>
                                                 ))}

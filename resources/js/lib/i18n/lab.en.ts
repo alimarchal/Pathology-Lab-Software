@@ -63,6 +63,7 @@ export const labEn = {
     'lab.f.mrn': 'MRN',
     'lab.f.department': 'Department',
     'lab.f.priority': 'Priority',
+    'lab.f.stage': 'Stage',
     'lab.f.kind': 'Test kind',
     'lab.f.modality': 'Modality',
     'lab.f.overdue': 'Overdue',

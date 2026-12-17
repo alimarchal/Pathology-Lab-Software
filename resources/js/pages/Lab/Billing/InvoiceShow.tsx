@@ -90,13 +90,19 @@ export default function InvoiceShow({ invoice, refunds, approvals }: Props) {
                                     const refunded = refundedOf(p.id);
                                     const left = Number(p.amount) - refunded;
                                     return (
-                                        <li key={p.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-line py-2.5 text-[14px] last:border-0">
-                                            <span className="ltr-iso w-28 shrink-0">{p.receipt_no}</span>
-                                            <span className="min-w-0 flex-1">{methodLabel(p.method)} · {formatDate(p.received_at, true)}{p.reference ? ` · ${p.reference}` : ''}</span>
-                                            <span className="tabular-nums">{money(p.amount)}</span>
-                                            {refunded > 0 ? <Badge tone="warning">{t('cn.invoice.refunded', { amount: money(refunded.toFixed(2)) })}</Badge> : null}
-                                            {p.status === 'posted' && left > 0 ? <Can perm="payments.create"><Button size="sm" icon={<Undo2 className="size-4" aria-hidden />} onClick={() => setRefundFor(p)} data-testid="request-refund">{t('cn.refund.request')}</Button></Can> : null}
-                                            <a href={`/print/receipt?payment_id=${p.id}`} target="_blank" rel="noopener noreferrer" className="no-print text-accent underline">{t('cn.print.receipt')}</a>
+                                        <li key={p.id} className="flex flex-col gap-1.5 border-b border-line py-3 text-[14px] last:border-0">
+                                            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                                                <span className="ltr-iso font-medium whitespace-nowrap">{p.receipt_no}</span>
+                                                <span className="flex items-center gap-2">
+                                                    {refunded > 0 ? <Badge tone="warning">{t('cn.invoice.refunded', { amount: money(refunded.toFixed(2)) })}</Badge> : null}
+                                                    <span className="font-semibold tabular-nums">{money(p.amount)}</span>
+                                                </span>
+                                            </div>
+                                            <p className="text-ink-2">{methodLabel(p.method)} · {formatDate(p.received_at, true)}{p.reference ? ` · ${p.reference}` : ''}</p>
+                                            <div className="no-print flex flex-wrap items-center gap-3">
+                                                {p.status === 'posted' && left > 0 ? <Can perm="payments.create"><Button size="sm" icon={<Undo2 className="size-4" aria-hidden />} onClick={() => setRefundFor(p)} data-testid="request-refund">{t('cn.refund.request')}</Button></Can> : null}
+                                                <a href={`/print/receipt?payment_id=${p.id}`} target="_blank" rel="noopener noreferrer" className="text-accent underline">{t('cn.print.receipt')}</a>
+                                            </div>
                                         </li>
                                     );
                                 })}

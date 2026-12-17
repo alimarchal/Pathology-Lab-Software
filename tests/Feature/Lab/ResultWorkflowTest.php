@@ -68,6 +68,7 @@ class ResultWorkflowTest extends TestCase
         $this->assertSame(['Biochemistry', 'Hematology'], collect($sheet['departments'])->pluck('department')->sort()->values()->all());
         $hb = collect($sheet['departments'])->flatMap(fn ($d) => $d['sections'])->firstWhere('test.code', 'HB')['rows'][0];
         $this->assertSame(13, $hb['reference']['low']);
+        $this->assertArrayHasKey('method', collect($sheet['departments'])->flatMap(fn ($d) => $d['sections'])->firstWhere('test.code', 'HB')['test']);
 
         $f = $this->as($this->lab['tech'])->getJson("/lab/orders/{$female['order']}/results")->json('sheet');
         $hbF = collect($f['departments'])->flatMap(fn ($d) => $d['sections'])->firstWhere('test.code', 'HB')['rows'][0];

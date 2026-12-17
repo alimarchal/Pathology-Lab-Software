@@ -87,6 +87,7 @@ export default function Collect() {
         { key: 'patient_name', type: 'text', label: t('lab.f.patient') },
         { key: 'order_no', type: 'text', label: t('lab.f.orderNo') },
         { key: 'priority', type: 'select', label: t('lab.f.priority'), options: [{ value: '', label: t('lab.f.any') }, ...(['routine', 'urgent', 'stat'] as const).map((p) => ({ value: p, label: t(`lab.priority.${p}`) }))] },
+        { key: 'waiting_collect', type: 'boolean', label: t('lab.samples.view.waiting_collect'), trueLabel: t('lab.samples.view.waiting_collect') },
     ], [t]);
 
     const columns = useMemo<DataListColumn<SampleRow>[]>(() => [

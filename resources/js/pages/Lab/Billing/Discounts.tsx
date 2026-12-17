@@ -26,13 +26,13 @@ export default function Discounts({ discounts, totals }: { discounts: Paginated<
         { key: 'needs_approval', type: 'boolean', label: t('cn.disc.unapproved') },
     ];
     const columns: DataListColumn<DiscountRow>[] = [
-        { key: 'date', header: t('cn.order.date'), sortKey: 'created_at', cell: (d) => formatDate(d.created_at, true), value: (d) => formatDate(d.created_at, true) },
+        { key: 'date', header: t('cn.order.date'), sortKey: 'created_at', cell: (d) => <span className="whitespace-nowrap">{formatDate(d.created_at, true)}</span>, value: (d) => formatDate(d.created_at, true) },
         { key: 'invoice', header: t('cn.invoice.no'), required: true, card: 'title', cell: (d) => <span className="ltr-iso">{d.invoice_no}</span>, value: (d) => d.invoice_no },
         { key: 'patient', header: t('cn.order.patient'), card: 'subtitle', cell: (d) => d.patient_name ?? '', value: (d) => d.patient_name ?? '' },
         { key: 'source', header: t('cn.disc.source'), sortKey: 'source', card: 'badge', cell: (d) => <Badge tone={d.source === 'coupon' ? 'accent' : 'neutral'}>{t(`cn.disc.src.${d.source}` as 'cn.disc.src.manual')}{d.coupon_code ? ` ${d.coupon_code}` : ''}</Badge>, value: (d) => d.source },
         { key: 'amount', header: t('cn.pay.amount'), sortKey: 'amount', align: 'end', cell: (d) => money(d.amount), value: (d) => d.amount },
-        { key: 'reason', header: t('cn.disc.reason'), show: 'lg', cell: (d) => d.reason, value: (d) => d.reason },
-        { key: 'by', header: t('cn.disc.by'), show: 'lg', cell: (d) => d.requested_by_name ?? '', value: (d) => d.requested_by_name ?? '' },
+        { key: 'reason', header: t('cn.disc.reason'), show: 'xl', cell: (d) => d.reason, value: (d) => d.reason },
+        { key: 'by', header: t('cn.disc.by'), show: 'xl', cell: (d) => d.requested_by_name ?? '', value: (d) => d.requested_by_name ?? '' },
         { key: 'approved', header: t('cn.disc.approvedBy'), show: 'xl', cell: (d) => d.approved_by_name ?? '', value: (d) => d.approved_by_name ?? '' },
     ];
     return (

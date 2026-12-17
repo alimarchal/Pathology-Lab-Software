@@ -204,7 +204,8 @@ await step('behaviour: create user shows one-time password', async () => {
 await step('behaviour: two-factor setup shows QR + secret', async () => {
     await page.goto(`${BASE}/account/two-factor`);
     await settle();
-    await page.getByTestId('tf-begin').click();
+    if (await page.getByTestId('tf-begin').count()) await page.getByTestId('tf-begin').click();
+    else await page.getByTestId('tf-restart').click();
     await page.getByTestId('tf-secret').waitFor({ timeout: 8000 });
     record((await page.locator('img[alt*="QR"]').count()) === 1, 'QR image rendered');
     await shot('two-factor-setup');

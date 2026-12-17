@@ -69,6 +69,7 @@ export default function ApprovalQueue() {
         { key: 'department_id', type: 'select', label: t('lab.f.department'), options: [{ value: '', label: t('lab.f.any') }, ...departments.map((d) => ({ value: d.id, label: d.name }))] },
         { key: 'priority', type: 'select', label: t('lab.f.priority'), options: [{ value: '', label: t('lab.f.any') }, ...(['routine', 'urgent', 'stat'] as const).map((p) => ({ value: p, label: t(`lab.priority.${p}`) }))] },
         { key: 'overdue', type: 'boolean', label: t('lab.f.overdue') },
+        { key: 'stage', type: 'select', label: t('lab.f.stage'), options: [{ value: 'to_verify', label: t('lab.stage.to_verify') }, { value: 'to_approve', label: t('lab.stage.to_approve') }] },
     ], [t, departments]);
 
     const columns = useMemo<DataListColumn<WorklistItem>[]>(() => [

@@ -626,8 +626,8 @@ await step('receptionist: lands on New order; over-limit discount opens an appro
     await p3.getByTestId('needs-approval').waitFor({ timeout: 8000 });
     record(true, 'over-limit discount shows the approval notice');
     await p3.screenshot({ path: join(OUT, 'receptionist-needs-approval-1440.png') });
-    // card payment (the receptionist has no cash shift)
-    await p3.getByRole('button', { name: 'Card', exact: true }).click();
+    // payment switches to "pay later" by itself while the discount awaits approval
+    record(await p3.getByTestId('pay-later').isChecked(), 'payment is left due while the discount awaits approval');
     await p3.keyboard.press('Control+Enter');
     await p3.getByTestId('order-done').waitFor({ timeout: 15000 });
     record((await p3.getByRole('status').filter({ hasText: /approval/i }).count()) > 0, 'done screen says an approval request was opened');
@@ -642,7 +642,14 @@ await step('receptionist: lands on New order; over-limit discount opens an appro
     await p4.waitForLoadState('networkidle');
     await p4.getByTestId('approve').first().click();
     await p4.getByText('Approved').first().waitFor({ timeout: 8000 });
-    record(true, 'manager approved the discount');
+    await p4.waitForLoadState('networkidle');
+    record((await p4.getByRole('alert').count()) === 0, 'manager approved the discount without an error');
+    let disc = 0;
+    for (let i = 0; i < 20 && disc === 0; i++) {
+        disc = Number(psql("select coalesce(sum(amount),0) from discounts where source='manual' and approved_by is not null and reason='Staff relative'"));
+        if (disc === 0) await p4.waitForTimeout(250);
+    }
+    record(disc === 120, 'approved discount is applied to the invoice', String(disc));
     await ctx4.close();
 });
 
@@ -681,11 +688,14 @@ const loadBusyOrder = async () => {
     await page.getByRole('option', { name: /Ayesha Siddiqui/ }).first().waitFor();
     await page.keyboard.press('Enter');
     await page.getByTestId('patient-card').waitFor();
+    await page.waitForTimeout(200);
     record(await page.evaluate(() => document.activeElement?.getAttribute('data-testid') === 'test-search'), 'after picking the patient the focus moves to the test search');
+    let n = 0;
     for (const code of ['cbc', 'lipid', 'hb']) {
         await page.getByTestId('test-search').fill(code);
         await page.keyboard.press('Enter');
-        await page.waitForTimeout(250);
+        n += 1;
+        await page.waitForFunction((c) => document.querySelectorAll('[data-testid=basket] li').length === c, n);
     }
     await page.getByRole('button', { name: 'Coupon or discount' }).click();
     await page.getByRole('button', { name: /Collection centre, corporate/ }).click();

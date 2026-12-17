@@ -192,7 +192,7 @@ export default function ResultSheet({ sheet }: Props) {
                     </div>
                 </div>
                 {sections.length > 1 ? (
-                    <nav aria-label={t('lab.sheet.jump')} className="mt-2 flex flex-wrap gap-1.5">
+                    <nav aria-label={t('lab.sheet.jump')} className="mt-2 flex max-md:hidden flex-wrap gap-1.5">
                         {sections.map(({ s }) => <JumpChip key={s.order_item_id} store={store} s={s} onJump={jump} />)}
                     </nav>
                 ) : null}
@@ -266,8 +266,8 @@ function SectionCard({ store, dept, s, open, busy, canAmend, onToggle, onCall, o
                 <button onClick={onToggle} aria-expanded={open} className="flex min-w-0 flex-1 items-center gap-2 text-start">
                     <Chevron className="size-4 shrink-0 text-ink-3 rtl:rotate-180" aria-hidden />
                     <span className="min-w-0">
-                        <span className="block truncate text-[16px] font-semibold text-ink">{s.test.name}</span>
-                        <span className="block truncate text-[12px] text-ink-3">{dept}{s.test.method ? ` · ${s.test.method}` : ''}</span>
+                        <span className="block text-[16px] font-semibold text-ink sm:truncate">{s.test.name}</span>
+                        <span className="block text-[12px] text-ink-3 sm:truncate">{dept}{s.test.method ? ` · ${s.test.method}` : ''}</span>
                     </span>
                 </button>
                 <div className="flex flex-wrap items-center gap-2">

@@ -55,7 +55,7 @@ export default function TwoFactor({ enabled, pending }: Props) {
                             ) : <p className="text-sm text-ink-2">{t('ad.tf.pending')}</p>}
                             <form onSubmit={submitConfirm} className="flex max-w-sm flex-col gap-3" noValidate>
                                 <Input label={t('ad.tf.code')} inputMode="numeric" autoComplete="one-time-code" maxLength={12} value={confirm.data.code} onChange={(e) => confirm.setData('code', e.target.value)} error={confirm.errors.code} required data-testid="tf-code" />
-                                <div className="flex gap-2"><Button type="submit" variant="primary" loading={confirm.processing}>{t('ad.tf.confirm')}</Button>{!setup ? <Button loading={busy} onClick={begin}>{t('ad.tf.restart')}</Button> : null}</div>
+                                <div className="flex gap-2"><Button type="submit" variant="primary" loading={confirm.processing}>{t('ad.tf.confirm')}</Button>{!setup ? <Button loading={busy} onClick={begin} data-testid="tf-restart">{t('ad.tf.restart')}</Button> : null}</div>
                             </form>
                         </div>
                     ) : (

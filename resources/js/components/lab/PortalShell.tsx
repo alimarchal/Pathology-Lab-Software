@@ -14,17 +14,17 @@ export function PortalShell({ title, children, logout, width = 'max-w-[440px]' }
             <header className="flex h-14 items-center gap-2 px-4 sm:px-6">
                 <div className="flex items-center gap-2.5">
                     <div className="grid size-8 place-items-center rounded-[10px] bg-accent-solid text-sm font-semibold text-white" aria-hidden>P</div>
-                    <span className="text-[15px] font-semibold text-ink">{t('portal.brand')}</span>
+                    <span className="whitespace-nowrap text-[15px] font-semibold text-ink">{t('portal.brand')}</span>
                 </div>
                 <div className="flex-1" />
-                <button onClick={() => setLocale(locale === 'ur' ? 'en' : 'ur')} className="inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium text-ink-2 hover:bg-hover" aria-label={t('portal.language')}>
+                <button onClick={() => setLocale(locale === 'ur' ? 'en' : 'ur')} className="inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium text-ink-2 hover:bg-hover">
                     <Globe className="size-4" aria-hidden />{locale === 'ur' ? 'English' : 'اردو'}
                 </button>
                 <button onClick={toggle} aria-label={theme === 'dark' ? t('theme.light') : t('theme.dark')} className="grid size-9 place-items-center rounded-full text-ink-2 hover:bg-hover">
                     {theme === 'dark' ? <Sun className="size-[18px]" aria-hidden /> : <Moon className="size-[18px]" aria-hidden />}
                 </button>
                 {logout ? (
-                    <button onClick={() => router.post('/portal/logout')} className="inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium text-ink-2 hover:bg-hover">
+                    <button onClick={() => router.post('/portal/logout')} className="inline-flex h-9 whitespace-nowrap items-center gap-1.5 rounded-full px-3 text-[13px] font-medium text-ink-2 hover:bg-hover">
                         <LogOut className="size-4 rtl:rotate-180" aria-hidden />{t('portal.logout')}
                     </button>
                 ) : null}

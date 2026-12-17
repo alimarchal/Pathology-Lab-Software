@@ -170,15 +170,27 @@ export function AsyncSelect({ label, value, onChange, loader, placeholder, hint,
                             className={cn(controlClass, 'ps-9')}
                         />
                         {busy ? <Loader2 className="absolute end-3 top-1/2 size-4 -translate-y-1/2 animate-spin text-ink-3" aria-hidden /> : null}
-                        {open ? (
-                            <ul id={listId} role="listbox" aria-label={label} className="anim-pop absolute inset-x-0 top-full z-40 mt-1.5 max-h-64 overflow-auto rounded-xl bg-surface p-1 shadow-[var(--shadow-md)] ring-1 ring-line">
+                        {open && options.length === 0 ? (
+                            // no options: a plain status panel (a listbox must contain options, axe aria-required-children)
+                            <div id={listId} role="status" className="anim-pop absolute inset-x-0 top-full z-40 mt-1.5 max-h-64 overflow-auto rounded-xl bg-surface p-1 shadow-[var(--shadow-md)] ring-1 ring-line">
                                 {tooShort ? (
-                                    <li role="presentation" className="px-3 py-2.5 text-[13px] text-ink-3">{t('async.minChars', { n: minChars })}</li>
+                                    <p className="px-3 py-2.5 text-[13px] text-ink-3">{t('async.minChars', { n: minChars })}</p>
                                 ) : failed ? (
-                                    <li role="presentation" className="px-3 py-2.5 text-[13px] text-danger">{t('common.loadError')}</li>
-                                ) : options.length === 0 && !busy ? (
-                                    <li role="presentation" className="px-3 py-2.5 text-[13px] text-ink-3">{t('async.none')}</li>
+                                    <p className="px-3 py-2.5 text-[13px] text-danger">{t('common.loadError')}</p>
+                                ) : !busy ? (
+                                    <p className="px-3 py-2.5 text-[13px] text-ink-3">{t('async.none')}</p>
                                 ) : null}
+                                {footerAction ? (
+                                    <div className="mt-1 border-t border-line pt-1">
+                                        <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => { setOpen(false); footerAction.onClick(); }} className="w-full rounded-lg px-3 py-2 text-start text-[13px] font-medium text-accent hover:bg-hover">
+                                            {footerAction.label}
+                                        </button>
+                                    </div>
+                                ) : null}
+                            </div>
+                        ) : null}
+                        {open && options.length > 0 ? (
+                            <ul id={listId} role="listbox" aria-label={label} className="anim-pop absolute inset-x-0 top-full z-40 mt-1.5 max-h-64 overflow-auto rounded-xl bg-surface p-1 shadow-[var(--shadow-md)] ring-1 ring-line">
                                 {options.map((o, i) => (
                                     <li
                                         key={o.value}

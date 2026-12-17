@@ -61,6 +61,16 @@ class NarrativeReportTest extends TestCase
         $this->assertSame(0, $this->asSystem(fn () => DB::table('narrative_results')->count()));
     }
 
+    public function test_the_editor_payload_carries_patient_order_and_what_the_viewer_may_do(): void
+    {
+        $r = $this->as($this->lab['path'])->getJson("/lab/narrative/{$this->item}")->assertOk()->json('report');
+        $this->assertSame($this->order, $r['order']['id']);
+        $this->assertArrayHasKey('name', $r['patient']);
+        $this->assertArrayHasKey('requires_verification', $r);
+        $this->assertSame(['enter', 'verify', 'approve', 'amend', 'notify_critical'], array_keys($r['can']));
+        $this->assertTrue($r['can']['approve']);
+    }
+
     public function test_full_cycle_write_verify_sign_with_workflow_permissions(): void
     {
         $rad = $this->staff($this->lab, 'Radiologist');

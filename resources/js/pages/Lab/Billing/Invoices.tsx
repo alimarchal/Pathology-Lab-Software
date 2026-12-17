@@ -27,13 +27,13 @@ export default function Invoices({ invoices }: { invoices: Paginated<InvoiceRow>
         { key: 'overdue', type: 'boolean', label: t('cn.invoice.overdue') },
     ];
     const columns: DataListColumn<InvoiceRow>[] = [
-        { key: 'no', header: t('cn.invoice.no'), sortKey: 'invoice_no', required: true, card: 'title', cell: (i) => <span className="ltr-iso font-medium tabular-nums">{i.invoice_no}</span>, value: (i) => i.invoice_no },
+        { key: 'no', header: t('cn.invoice.no'), sortKey: 'invoice_no', required: true, card: 'title', cell: (i) => <span className="ltr-iso font-medium whitespace-nowrap tabular-nums">{i.invoice_no}</span>, value: (i) => i.invoice_no },
         { key: 'patient', header: t('cn.order.patient'), required: true, card: 'subtitle', cell: (i) => <span>{i.patient_name} <span className="ltr-iso text-ink-3">{i.patient_mrn}</span></span>, value: (i) => i.patient_name },
         { key: 'status', header: t('cn.col.status'), sortKey: 'status', card: 'badge', cell: (i) => <StatusBadge group="invoice" status={i.status} />, value: (i) => statusLabel(i.status) },
         { key: 'date', header: t('cn.order.date'), sortKey: 'created_at', cell: (i) => formatDate(i.created_at), value: (i) => formatDate(i.created_at) },
-        { key: 'due', header: t('cn.invoice.due'), sortKey: 'due_date', show: 'lg', cell: (i) => (i.due_date ? formatDate(i.due_date) : ''), value: (i) => (i.due_date ? formatDate(i.due_date) : '') },
+        { key: 'due', header: t('cn.invoice.due'), sortKey: 'due_date', show: 'xl', cell: (i) => (i.due_date ? formatDate(i.due_date) : ''), value: (i) => (i.due_date ? formatDate(i.due_date) : '') },
         { key: 'total', header: t('cn.order.total'), sortKey: 'total', align: 'end', cell: (i) => money(i.total), value: (i) => i.total },
-        { key: 'paid', header: t('cn.invoice.paid'), align: 'end', show: 'lg', cell: (i) => money(i.amount_paid), value: (i) => i.amount_paid },
+        { key: 'paid', header: t('cn.invoice.paid'), align: 'end', show: 'xl', cell: (i) => money(i.amount_paid), value: (i) => i.amount_paid },
         { key: 'balance', header: t('cn.invoice.balance'), sortKey: 'balance', align: 'end', cell: (i) => (Number(i.balance) > 0 ? <span className="font-medium text-danger">{money(i.balance)}</span> : money(i.balance)), value: (i) => i.balance },
     ];
     return (

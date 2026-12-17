@@ -3,15 +3,18 @@
 namespace App\Http\Controllers\Lab;
 
 use App\Models\Billing\Coupon;
+use App\Models\Billing\Discount;
 use App\Support\Lab\Money;
 use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Inertia\Response;
 use Spatie\QueryBuilder\AllowedFilter;
+use Spatie\QueryBuilder\AllowedSort;
 use Spatie\QueryBuilder\QueryBuilder;
 
 /** Coupon admin: list with usage, create, edit, switch off. Redemptions themselves are written by the order flow (append-only). */
@@ -120,7 +123,7 @@ class CouponController extends LabController
     {
         abort_unless($request->user()?->canAny(['invoices.view', 'discounts.approve', 'coupons.view']), 403);
 
-        $list = QueryBuilder::for(\App\Models\Billing\Discount::query()->join('invoices as i', 'i.id', '=', 'discounts.invoice_id')->leftJoin('patients as p', 'p.id', '=', 'i.patient_id')
+        $list = QueryBuilder::for(Discount::query()->join('invoices as i', 'i.id', '=', 'discounts.invoice_id')->leftJoin('patients as p', 'p.id', '=', 'i.patient_id')
             ->leftJoin('users as rq', 'rq.id', '=', 'discounts.requested_by')->leftJoin('users as ap', 'ap.id', '=', 'discounts.approved_by')->leftJoin('coupons as c', 'c.id', '=', 'discounts.coupon_id')
             ->where('discounts.company_id', (string) $this->tenant->companyId())
             ->select(['discounts.id', 'discounts.mode', 'discounts.value', 'discounts.amount', 'discounts.reason', 'discounts.source', 'discounts.created_at', 'discounts.approved_at', 'i.id as invoice_id', 'i.invoice_no', 'p.name as patient_name', 'p.mrn as patient_mrn', 'rq.name as requested_by_name', 'ap.name as approved_by_name', 'c.code as coupon_code']))
@@ -128,12 +131,12 @@ class CouponController extends LabController
                 AllowedFilter::exact('source', 'discounts.source'), AllowedFilter::exact('mode', 'discounts.mode'), AllowedFilter::exact('requested_by', 'discounts.requested_by'), AllowedFilter::exact('approved_by', 'discounts.approved_by'),
                 AllowedFilter::exact('coupon_id', 'discounts.coupon_id'), AllowedFilter::partial('invoice_no', 'i.invoice_no'), AllowedFilter::partial('patient_name', 'p.name'), AllowedFilter::partial('reason', 'discounts.reason'),
                 AllowedFilter::callback('from', fn ($q, $v) => $q->where('discounts.created_at', '>=', $v)),
-                AllowedFilter::callback('to', fn ($q, $v) => $q->where('discounts.created_at', '<', \Illuminate\Support\Carbon::parse($v)->addDay()->startOfDay())),
+                AllowedFilter::callback('to', fn ($q, $v) => $q->where('discounts.created_at', '<', Carbon::parse($v)->addDay()->startOfDay())),
                 AllowedFilter::callback('min_amount', fn ($q, $v) => $q->where('discounts.amount', '>=', (float) $v)),
                 AllowedFilter::callback('max_amount', fn ($q, $v) => $q->where('discounts.amount', '<=', (float) $v)),
                 AllowedFilter::callback('needs_approval', fn ($q, $v) => filter_var($v, FILTER_VALIDATE_BOOLEAN) ? $q->whereNull('discounts.approved_by') : $q),
             )
-            ->allowedSorts(\Spatie\QueryBuilder\AllowedSort::field('created_at', 'discounts.created_at'), \Spatie\QueryBuilder\AllowedSort::field('amount', 'discounts.amount'), \Spatie\QueryBuilder\AllowedSort::field('source', 'discounts.source'))
+            ->allowedSorts(AllowedSort::field('created_at', 'discounts.created_at'), AllowedSort::field('amount', 'discounts.amount'), AllowedSort::field('source', 'discounts.source'))
             ->defaultSort('-discounts.created_at')
             ->paginate($this->perPage($request))->withQueryString();
 

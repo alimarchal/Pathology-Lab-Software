@@ -65,6 +65,8 @@ const seed = () => {
 const browser = await chromium.launch({ executablePath: CHROME, args: ['--no-sandbox'] });
 const newCtx = (w = 1440, h = 900, extra = {}) => browser.newContext({ viewport: { width: w, height: h }, locale: 'en-GB', timezoneId: 'Asia/Karachi', acceptDownloads: true, ...extra });
 let context = await newCtx();
+// WhatsApp click-to-send opens wa.me in a new tab: never leave the box in a test
+await context.route(/\/\/wa\.me\//, (r) => r.fulfill({ status: 200, contentType: 'text/html', body: '<title>wa.me stub</title>' }));
 let page = await context.newPage();
 
 // the foundation's report-only CSP posts to /csp-report and the endpoint rate-limits it: not part of this gate
@@ -360,6 +362,8 @@ await step('approval queue', async () => {
     await login(page, 'path@demo-lab.test');
     await page.goto(`${BASE}/approvals/queue`);
     await settle();
+    await page.getByRole('tab', { name: /To verify/ }).click().catch(() => undefined);
+    await page.waitForTimeout(600);
     await shot('approvals-1440');
     await noOverflow('approvals');
     await axe('approvals');
@@ -391,7 +395,8 @@ await step('approval queue', async () => {
 
 // ================= reports =================
 await step('reports list + show + release', async () => {
-    await login(page, 'owner@demo-lab.test').catch(() => undefined);
+    await logout(page);
+    await login(page, 'owner@demo-lab.test');
     const gen = await call(page, 'POST', `/orders/${ids.order}/reports`, {});
     ids.report = gen.json?.data?.id ?? gen.json?.data?.report?.id ?? psql(`select id from reports where order_id='${ids.order}' order by created_at desc limit 1`);
     record(Boolean(ids.report), 'report exists for the approved order', `generate=${gen.status}`);
@@ -446,6 +451,7 @@ await step('portal login', async () => {
     const tmp = issue.json?.temp_password;
     const user = issue.json?.data?.username;
     await logout(page);
+    await page.goto('about:blank');
     const pctx = await newCtx(390, 844);
     const pp = await pctx.newPage();
     wire(pp);
@@ -460,9 +466,9 @@ await step('portal login', async () => {
         await pp.waitForLoadState('networkidle');
         await pp.screenshot({ path: join(OUT, 'portal-password-390.png'), fullPage: true });
         if (/password/.test(pp.url())) {
-            await pp.getByLabel('Current (temporary) password').fill(tmp);
-            await pp.getByLabel('New password').fill('Fresh-Passw0rd-2026');
-            await pp.getByLabel('Repeat new password').fill('Fresh-Passw0rd-2026');
+            await pp.getByTestId('pw-current').fill(tmp);
+            await pp.getByTestId('pw-new').fill('Fresh-Passw0rd-2026');
+            await pp.getByTestId('pw-confirm').fill('Fresh-Passw0rd-2026');
             await pp.getByRole('button', { name: 'Save password' }).click();
             await pp.waitForURL(/portal$/, { timeout: 8000 });
             await pp.waitForLoadState('networkidle');

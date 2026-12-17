@@ -52,9 +52,9 @@ export default function Coupons({ coupons, can }: { coupons: Paginated<CouponRow
         { key: 'code', header: t('cn.coupon.code'), sortKey: 'code', required: true, card: 'title', cell: (c) => <span className="ltr-iso font-semibold">{c.code}</span>, value: (c) => c.code },
         { key: 'name', header: t('cn.coupon.name'), sortKey: 'name', card: 'subtitle', cell: (c) => c.name, value: (c) => c.name },
         { key: 'value', header: t('cn.coupon.value'), sortKey: 'value', cell: valueText, value: valueText },
-        { key: 'valid', header: t('cn.coupon.valid'), sortKey: 'valid_to', show: 'lg', cell: (c) => (c.valid_from || c.valid_to ? `${c.valid_from ? formatDate(c.valid_from) : '…'} – ${c.valid_to ? formatDate(c.valid_to) : '…'}` : t('cn.coupon.always')), value: (c) => (c.valid_to ? formatDate(c.valid_to) : '') },
+        { key: 'valid', header: t('cn.coupon.valid'), sortKey: 'valid_to', show: 'xl', cell: (c) => (c.valid_from || c.valid_to ? `${c.valid_from ? formatDate(c.valid_from) : '…'} – ${c.valid_to ? formatDate(c.valid_to) : '…'}` : t('cn.coupon.always')), value: (c) => (c.valid_to ? formatDate(c.valid_to) : '') },
         { key: 'used', header: t('cn.coupon.used'), align: 'end', cell: (c) => `${c.times_used}${c.max_redemptions ? ` / ${c.max_redemptions}` : ''}`, value: (c) => `${c.times_used}${c.max_redemptions ? `/${c.max_redemptions}` : ''}` },
-        { key: 'given', header: t('cn.coupon.given'), align: 'end', show: 'lg', cell: (c) => money(c.discount_given), value: (c) => c.discount_given },
+        { key: 'given', header: t('cn.coupon.given'), align: 'end', show: 'xl', cell: (c) => money(c.discount_given), value: (c) => c.discount_given },
         { key: 'status', header: t('cn.col.status'), card: 'badge', cell: (c) => { const s = couponStatus(c); return <Badge tone={s === 'active' ? 'success' : s === 'upcoming' ? 'accent' : 'neutral'} dot>{t(`cn.coupon.s.${s}` as 'cn.coupon.s.active')}</Badge>; }, value: (c) => couponStatus(c) },
         { key: 'edit', header: t('cn.col.actions'), required: true, card: 'hidden', cell: (c) => can.manage ? <Button size="sm" aria-label={`${t('cn.edit')} ${c.code}`} icon={<Pencil className="size-4" aria-hidden />} onClick={() => setEditing(c)}>{t('cn.edit')}</Button> : null, value: () => '' },
     ];

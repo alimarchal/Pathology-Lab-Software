@@ -30,7 +30,7 @@ export default function Approvals({ approvals }: { approvals: Paginated<Approval
         { key: 'amount', header: t('cn.pay.amount'), align: 'end', cell: amount, value: amount },
         { key: 'reason', header: t('cn.refund.reason'), card: 'subtitle', cell: (a) => a.reason, value: (a) => a.reason },
         { key: 'status', header: t('cn.col.status'), sortKey: 'status', card: 'badge', cell: (a) => <StatusBadge group="approval" status={a.status} />, value: (a) => statusLabel(a.status) },
-        { key: 'created', header: t('cn.order.date'), sortKey: 'created_at', cell: (a) => formatDate(a.created_at, true), value: (a) => formatDate(a.created_at, true) },
+        { key: 'created', header: t('cn.order.date'), sortKey: 'created_at', show: 'xl', cell: (a) => <span className="whitespace-nowrap">{formatDate(a.created_at, true)}</span>, value: (a) => formatDate(a.created_at, true) },
         { key: 'actions', header: t('cn.col.actions'), required: true, cell: (a) => <ApprovalActions approval={a} onDone={() => router.reload()} />, value: () => '' },
     ];
     return (

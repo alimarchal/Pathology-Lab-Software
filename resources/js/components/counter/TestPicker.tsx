@@ -31,6 +31,7 @@ export function TestPicker({ selected, onAdd, priceListId, patientSex, userId }:
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(false);
     const [active, setActive] = useState(0);
+    const [moreDepts, setMoreDepts] = useState(false);
     const [favs, setFavs] = useState<string[]>(() => readJson<string[]>(`fav-tests:${userId}`, []));
     const [popular, setPopular] = useState<string[]>([]);
     const input = useRef<HTMLInputElement>(null);
@@ -97,13 +98,18 @@ export function TestPicker({ selected, onAdd, priceListId, patientSex, userId }:
     };
     addRef.current = add;
 
-    const chips: Array<{ id: Chip; label: string }> = [
+    const base: Array<{ id: Chip; label: string }> = [
         { id: 'all', label: t('cn.picker.all') },
         { id: 'fav', label: `${t('cn.picker.fav')} (${favs.length})` },
         { id: 'popular', label: t('cn.picker.popular') },
         { id: 'packages', label: t('cn.picker.packages') },
-        ...departments.map((d) => ({ id: d.id, label: d.name })),
     ];
+    // progressive disclosure: the first departments stay visible (plus the active one), the rest sit behind "More"
+    const DEPT_VISIBLE = 4;
+    const deptChips = departments.map((d) => ({ id: d.id, label: d.name }));
+    const shownDepts = moreDepts ? deptChips : deptChips.filter((d, i) => i < DEPT_VISIBLE || d.id === chip);
+    const hiddenCount = deptChips.length - shownDepts.length;
+    const chips = [...base, ...shownDepts];
 
     return (
         <div className="flex flex-col gap-3">
@@ -142,11 +148,16 @@ export function TestPicker({ selected, onAdd, priceListId, patientSex, userId }:
                         type="button"
                         aria-pressed={chip === c.id}
                         onClick={() => setChip(c.id)}
-                        className={cn('h-8 rounded-full px-3 text-[13px] font-medium transition', chip === c.id ? 'bg-accent-solid text-white' : 'bg-active text-ink-2 hover:text-ink')}
+                        className={cn('h-9 rounded-full px-3.5 text-[14px] font-medium transition', chip === c.id ? 'bg-accent-solid text-white' : 'bg-active text-ink-2 hover:text-ink')}
                     >
                         {c.label}
                     </button>
                 ))}
+                {hiddenCount > 0 || moreDepts ? (
+                    <button type="button" aria-expanded={moreDepts} onClick={() => setMoreDepts((m) => !m)} className="h-9 rounded-full px-3.5 text-[14px] font-medium text-accent hover:bg-hover" data-testid="picker-more">
+                        {moreDepts ? t('cn.picker.less') : t('cn.picker.more', { n: hiddenCount })}
+                    </button>
+                ) : null}
             </div>
             <div id={listId} aria-label={t('cn.picker.results')} aria-busy={loading} className="max-h-[22rem] overflow-y-auto rounded-xl bg-surface-2 p-1" data-testid="picker-results">
                 {error ? <p className="p-4 text-[14px] text-danger">{t('common.loadError')}</p> : null}

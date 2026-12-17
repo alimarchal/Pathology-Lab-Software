@@ -131,6 +131,18 @@ class AnalyzerIngestionTest extends TestCase
         $this->assertSame(0, $this->results()->count());
     }
 
+    public function test_queue_rows_name_the_instrument_and_barcode_and_parameters_can_be_searched(): void
+    {
+        $this->send($this->hl7([['XYZ', '1.0', 'N', 'F']]))->assertStatus(202);
+        $row = $this->as($this->lab['tech'])->getJson('/lab/analyzer/queue')->assertOk()->json('items.data.0');
+        $this->assertSame($this->barcode, $row['barcode']);
+        $this->assertNotEmpty($row['instrument']);
+
+        $hits = $this->as($this->lab['tech'])->getJson('/lab/analyzer/parameters?q=hemo')->assertOk()->json('data');
+        $this->assertContains('Hemoglobin', array_column($hits, 'name'));
+        $this->as($this->lab['tech'])->getJson('/lab/analyzer/parameters?q=h')->assertStatus(422);
+    }
+
     public function test_review_accept_creates_the_result_and_reject_closes_the_item(): void
     {
         $this->send($this->hl7([['WBC', '8.0', 'E', 'F'], ['WBC', '7.7', 'E', 'F']]))->assertStatus(202);

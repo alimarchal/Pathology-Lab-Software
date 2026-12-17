@@ -65,6 +65,7 @@ export const labUr: Record<keyof typeof labEn, string> = {
     'lab.f.mrn': 'ایم آر این',
     'lab.f.department': 'شعبہ',
     'lab.f.priority': 'ترجیح',
+    'lab.f.stage': 'مرحلہ',
     'lab.f.kind': 'ٹیسٹ کی قسم',
     'lab.f.modality': 'طریقہ کار',
     'lab.f.overdue': 'تاخیر شدہ',

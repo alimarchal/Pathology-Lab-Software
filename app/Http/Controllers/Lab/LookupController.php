@@ -6,10 +6,13 @@ use App\Models\Catalog\Package;
 use App\Models\Catalog\Test;
 use App\Models\Party\CollectionCentre;
 use App\Models\Party\CorporateClient;
+use App\Models\Party\Patient;
 use App\Models\Party\Referrer;
 use App\Services\Lab\PricingService;
 use App\Support\Lab\Money;
 use App\Support\Tenancy\CurrentTenant;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -140,7 +143,7 @@ class LookupController extends LabController
         return $this->simple($request, CorporateClient::query()->where('is_active', true), ['id', 'code', 'name']);
     }
 
-    /** @param  \Illuminate\Database\Eloquent\Builder<\Illuminate\Database\Eloquent\Model>  $query */
+    /** @param  Builder<Model>  $query */
     private function simple(Request $request, $query, array $columns): JsonResponse
     {
         $this->guard($request);
@@ -155,7 +158,7 @@ class LookupController extends LabController
     public function patientSummary(Request $request, string $patient): JsonResponse
     {
         abort_unless($request->user()?->can('patients.view'), 403);
-        $model = \App\Models\Party\Patient::query()->findOrFail($patient);
+        $model = Patient::query()->findOrFail($patient);
         $company = (string) $this->tenant->companyId();
         $inv = DB::table('invoices')->where('company_id', $company)->where('patient_id', $model->id)->where('status', '<>', 'void');
         $totals = (clone $inv)->selectRaw('COUNT(*) AS n, COALESCE(SUM(total),0) AS billed, COALESCE(SUM(amount_paid),0) AS paid, COALESCE(SUM(balance),0) AS due')->first();

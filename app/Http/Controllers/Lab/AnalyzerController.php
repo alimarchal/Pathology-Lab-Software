@@ -10,10 +10,12 @@ use App\Models\Result\AnalyzerMessage;
 use App\Models\Result\AnalyzerReviewItem;
 use App\Services\Analyzer\AnalyzerIngestionService;
 use App\Services\Analyzer\AnalyzerParseException;
+use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Inertia\Response;
 use Spatie\QueryBuilder\AllowedFilter;
 use Spatie\QueryBuilder\QueryBuilder;
@@ -81,8 +83,8 @@ class AnalyzerController extends LabController
         $q = trim((string) $request->query('q', ''));
         abort_if(mb_strlen($q) < 2, 422, 'Type at least 2 characters.');
         $like = '%'.addcslashes($q, '%_\\').'%';
-        $rows = \Illuminate\Support\Facades\DB::table('test_parameters as p')->join('tests as t', 't.id', '=', 'p.test_id')
-            ->where('p.company_id', app(\App\Support\Tenancy\CurrentTenant::class)->companyId())->whereNull('p.deleted_at')->where('p.kind', 'parameter')
+        $rows = DB::table('test_parameters as p')->join('tests as t', 't.id', '=', 'p.test_id')
+            ->where('p.company_id', app(CurrentTenant::class)->companyId())->whereNull('p.deleted_at')->where('p.kind', 'parameter')
             ->where(fn ($w) => $w->where('p.name', 'ilike', $like)->orWhere('p.code', 'ilike', $like))
             ->orderBy('p.name')->limit(15)->get(['p.id', 'p.name', 'p.code', 't.name as test']);
 

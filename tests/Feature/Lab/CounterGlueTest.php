@@ -3,6 +3,8 @@
 namespace Tests\Feature\Lab;
 
 use App\Models\Billing\Coupon;
+use App\Models\Billing\Invoice;
+use App\Services\Reports\Print\PrintDataBuilder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\BuildsLabFixtures;
@@ -222,8 +224,8 @@ class CounterGlueTest extends TestCase
         $patient = $this->patient($this->lab, ['phone' => '0300-7654321']);
         $o = $this->as($this->lab['reception'])->postJson('/lab/orders', ['patient_id' => $patient->id, 'items' => [['type' => 'test', 'id' => $this->lab['hb']->id]], 'payments' => [['method' => 'cash', 'amount' => 300]]])->assertCreated()->json('data');
 
-        $builder = app(\App\Services\Reports\Print\PrintDataBuilder::class);
-        $invoice = $this->asSystem(fn () => \App\Models\Billing\Invoice::query()->withoutGlobalScopes()->findOrFail($o['invoice']['id']));
+        $builder = app(PrintDataBuilder::class);
+        $invoice = $this->asSystem(fn () => Invoice::query()->withoutGlobalScopes()->findOrFail($o['invoice']['id']));
         $data = $this->inLab($this->lab, fn () => $builder->receipt($invoice, null));
 
         $this->assertSame($this->lab['reception']->name, $data['cashier']);

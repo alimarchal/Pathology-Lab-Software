@@ -30,9 +30,9 @@ export default function Commissions({ commissions }: { commissions: Paginated<Co
     ];
     const columns: DataListColumn<CommissionRow>[] = [
         { key: 'referrer', header: t('cn.order.referrer'), required: true, card: 'title', cell: (c) => c.referrer_name ?? '', value: (c) => c.referrer_name ?? '' },
-        { key: 'accrued', header: t('cn.comm.accrued'), sortKey: 'accrued_at', card: 'subtitle', cell: (c) => formatDate(c.accrued_at, true), value: (c) => formatDate(c.accrued_at, true) },
-        { key: 'basis', header: t('cn.comm.basis'), align: 'end', show: 'lg', cell: (c) => money(c.basis_amount), value: (c) => c.basis_amount },
-        { key: 'rate', header: t('cn.comm.rate'), align: 'end', show: 'lg', cell: (c) => (c.rate_type === 'percent' ? `${Number(c.rate)}%` : money(c.rate)), value: (c) => c.rate },
+        { key: 'accrued', header: t('cn.comm.accrued'), sortKey: 'accrued_at', card: 'subtitle', cell: (c) => <span className="whitespace-nowrap">{formatDate(c.accrued_at, true)}</span>, value: (c) => formatDate(c.accrued_at, true) },
+        { key: 'basis', header: t('cn.comm.basis'), align: 'end', show: 'xl', cell: (c) => money(c.basis_amount), value: (c) => c.basis_amount },
+        { key: 'rate', header: t('cn.comm.rate'), align: 'end', show: 'xl', cell: (c) => (c.rate_type === 'percent' ? `${Number(c.rate)}%` : money(c.rate)), value: (c) => c.rate },
         { key: 'amount', header: t('cn.comm.amount'), sortKey: 'commission_amount', align: 'end', cell: (c) => money(c.commission_amount), value: (c) => c.commission_amount },
         { key: 'status', header: t('cn.col.status'), sortKey: 'status', card: 'badge', cell: (c) => <Badge tone={c.status === 'paid' ? 'success' : 'warning'}>{statusLabel(c.status)}</Badge>, value: (c) => statusLabel(c.status) },
     ];

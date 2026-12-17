@@ -86,7 +86,7 @@ function Overview() {
             <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3" aria-label={t('ad.qc.materials')}>
                 {mats.map((m) => (
                     <li key={m.id}>
-                        <button type="button" aria-pressed={m.id === sel} onClick={() => setSel(m.id)} className={`w-full rounded-2xl p-4 text-start shadow-sm transition ${m.id === sel ? 'bg-accent-soft ring-2 ring-[var(--accent)]' : 'bg-surface hover:bg-hover'}`}>
+                        <button type="button" aria-pressed={m.id === sel} onClick={() => setSel(m.id)} className={`w-full rounded-2xl p-4 text-start shadow-sm transition ${m.id === sel ? 'bg-surface ring-2 ring-[var(--accent)]' : 'bg-surface hover:bg-hover'}`}>
                             <span className="flex items-start justify-between gap-2"><span className="min-w-0"><span className="block truncate text-[15px] font-semibold text-ink">{m.name}</span><span className="block text-[13px] text-ink-2">{t('ad.f.lot')} {m.lot_no}{m.level !== null ? ` · ${t('ad.f.level')} ${m.level}` : ''}</span></span><QcStatus status={m.last_status} /></span>
                             <span className="mt-2 block text-[13px] text-ink-2">{t('ad.qc.runs30', { n: m.runs_30d })}{m.last_run_at ? ` · ${formatDate(m.last_run_at, true)}` : ''}</span>
                             {m.needs_review ? <span className="mt-1 block text-[13px] font-medium text-warning">{t('ad.qc.needsReview')}</span> : null}
@@ -109,7 +109,7 @@ function Overview() {
                             <LeveyJennings points={chart.points} mean={chart.mean} sd={chart.sd} dateLabel={(iso) => formatDate(iso)} />
                             <dl className="mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
                                 {([['n', String(chart.stats.n)], ['ad.qc.obsMean', trimNumber(chart.stats.mean)], ['SD', trimNumber(chart.stats.sd)], ['CV %', trimNumber(chart.stats.cv_percent)]] as const).map(([k, v]) => (
-                                    <div key={k} className="rounded-xl bg-active px-3 py-2"><dt className="text-[12px] text-ink-3">{k.startsWith('ad.') ? t(k as MessageKey) : k}</dt><dd className="text-[16px] font-semibold tabular-nums text-ink">{v}</dd></div>
+                                    <div key={k} className="rounded-xl bg-active px-3 py-2"><dt className="text-[12px] text-ink-2">{k.startsWith('ad.') ? t(k as MessageKey) : k}</dt><dd className="text-[16px] font-semibold tabular-nums text-ink">{v}</dd></div>
                                 ))}
                             </dl>
                         </>
