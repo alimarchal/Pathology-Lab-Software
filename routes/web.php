@@ -1,12 +1,16 @@
 <?php
 
-use App\Http\Controllers\DashboardController;
 use Illuminate\Support\Facades\Route;
+use Inertia\Inertia;
 
-Route::get('/', function () {
-    return view('welcome');
-});
+Route::redirect('/', '/dashboard');
 
-Route::middleware(['auth:sanctum', config('jetstream.auth_session'), 'verified',])->group(function () {
-    Route::get('/dashboard', [DashboardController::class, 'dashboard'])->name('dashboard');
-});
+Route::get('/dashboard', fn () => Inertia::render('Dashboard'))->name('dashboard');
+
+// Stub: UI only. Real authentication (Fortify/Sanctum + tenancy) arrives in phase 1.
+Route::get('/login', fn () => Inertia::render('Auth/Login'))->name('login');
+
+// Placeholder module routes so sidebar links resolve; replaced as modules are built.
+foreach (['patients', 'orders', 'samples', 'results', 'reports', 'billing', 'inventory', 'catalog', 'settings'] as $module) {
+    Route::get("/{$module}", fn () => Inertia::render('ComingSoon', ['module' => ucfirst($module)]))->name($module);
+}

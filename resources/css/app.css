@@ -1,7 +1,152 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import 'tailwindcss';
 
-[x-cloak] {
-    display: none;
+@source '../js';
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ---------- Design tokens (light) ---------- */
+:root {
+    --bg: #f5f5f7;
+    --surface: #ffffff;
+    --surface-2: #f5f5f7;
+    --surface-glass: rgb(255 255 255 / 0.72);
+    --sidebar: rgb(246 246 248 / 0.78);
+    --text: #1d1d1f;
+    --text-2: #515154;
+    --text-3: #6e6e73;
+    --border: rgb(0 0 0 / 0.08);
+    --border-strong: rgb(0 0 0 / 0.16);
+    --hover: rgb(0 0 0 / 0.04);
+    --active: rgb(0 0 0 / 0.07);
+    --accent: #0067d6;
+    --accent-hover: #0058b8;
+    --accent-soft: rgb(0 103 214 / 0.1);
+    --accent-text: #ffffff;
+    --success: #1a7f37;
+    --success-soft: rgb(26 127 55 / 0.11);
+    --warning: #9a5b00;
+    --warning-soft: rgb(210 130 0 / 0.14);
+    --danger: #d70015;
+    --danger-soft: rgb(215 0 21 / 0.09);
+    --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.04), 0 0 0 1px rgb(0 0 0 / 0.04);
+    --shadow-md: 0 4px 16px rgb(0 0 0 / 0.07), 0 0 0 1px rgb(0 0 0 / 0.04);
+    --shadow-lg: 0 24px 64px rgb(0 0 0 / 0.18), 0 0 0 1px rgb(0 0 0 / 0.06);
+    --radius-sm: 8px;
+    --radius-md: 12px;
+    --radius-lg: 16px;
+    --ring: 0 0 0 4px rgb(0 103 214 / 0.28);
+    color-scheme: light;
+}
+
+.dark {
+    --bg: #000000;
+    --surface: #1c1c1e;
+    --surface-2: #2c2c2e;
+    --surface-glass: rgb(44 44 46 / 0.72);
+    --sidebar: rgb(28 28 30 / 0.78);
+    --text: #f5f5f7;
+    --text-2: #c7c7cc;
+    --text-3: #98989f;
+    --border: rgb(255 255 255 / 0.1);
+    --border-strong: rgb(255 255 255 / 0.2);
+    --hover: rgb(255 255 255 / 0.06);
+    --active: rgb(255 255 255 / 0.1);
+    --accent: #0a84ff;
+    --accent-hover: #3b9bff;
+    --accent-soft: rgb(10 132 255 / 0.18);
+    --accent-text: #ffffff;
+    --success: #32d74b;
+    --success-soft: rgb(50 215 75 / 0.16);
+    --warning: #ffb340;
+    --warning-soft: rgb(255 179 64 / 0.16);
+    --danger: #ff6961;
+    --danger-soft: rgb(255 105 97 / 0.16);
+    --shadow-sm: 0 0 0 1px rgb(255 255 255 / 0.08);
+    --shadow-md: 0 8px 24px rgb(0 0 0 / 0.5), 0 0 0 1px rgb(255 255 255 / 0.08);
+    --shadow-lg: 0 24px 64px rgb(0 0 0 / 0.7), 0 0 0 1px rgb(255 255 255 / 0.1);
+    --ring: 0 0 0 4px rgb(10 132 255 / 0.4);
+    color-scheme: dark;
+}
+
+@theme inline {
+    --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
+        sans-serif;
+    --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+    --color-bg: var(--bg);
+    --color-surface: var(--surface);
+    --color-surface-2: var(--surface-2);
+    --color-ink: var(--text);
+    --color-ink-2: var(--text-2);
+    --color-ink-3: var(--text-3);
+    --color-line: var(--border);
+    --color-line-strong: var(--border-strong);
+    --color-hover: var(--hover);
+    --color-active: var(--active);
+    --color-accent: var(--accent);
+    --color-accent-soft: var(--accent-soft);
+    --color-success: var(--success);
+    --color-success-soft: var(--success-soft);
+    --color-warning: var(--warning);
+    --color-warning-soft: var(--warning-soft);
+    --color-danger: var(--danger);
+    --color-danger-soft: var(--danger-soft);
+    --radius-sm: 8px;
+    --radius-md: 12px;
+    --radius-lg: 16px;
+    --shadow-sm: var(--shadow-sm);
+    --shadow-md: var(--shadow-md);
+    --shadow-lg: var(--shadow-lg);
+}
+
+html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+}
+
+body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.43;
+    letter-spacing: -0.008em;
+}
+
+:focus-visible {
+    outline: none;
+    box-shadow: var(--ring);
+}
+
+::selection {
+    background: var(--accent-soft);
+}
+
+@keyframes fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+@keyframes pop-in {
+    from { opacity: 0; transform: translateY(8px) scale(0.98); }
+    to { opacity: 1; transform: none; }
+}
+@keyframes slide-in-right {
+    from { transform: translateX(24px); opacity: 0; }
+    to { transform: none; opacity: 1; }
+}
+@keyframes shimmer {
+    to { background-position: -200% 0; }
+}
+
+.anim-fade { animation: fade-in 0.16s ease-out; }
+.anim-pop { animation: pop-in 0.2s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.anim-slide { animation: slide-in-right 0.24s cubic-bezier(0.2, 0.8, 0.2, 1); }
+
+.glass {
+    background: var(--surface-glass);
+    -webkit-backdrop-filter: saturate(180%) blur(24px);
+    backdrop-filter: saturate(180%) blur(24px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
