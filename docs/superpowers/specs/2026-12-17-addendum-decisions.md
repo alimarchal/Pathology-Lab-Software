@@ -147,3 +147,20 @@ Excluded (too heavy for the 2 vCPU/2 GB target, or already built here): payroll,
 refund; waiver; advance payment/unapplied credit; referrer commission accrual and payout; goods receipt (Dr inventory, Cr AP); supplier payment; reagent consumption (Dr reagent expense,
 Cr inventory); cashier shift close and day close (cash over/short); write-offs. Posting is idempotent, in the same DB transaction as the source event, and fails loud.
 Everything is per company, with branch on every line. Accountant role sees accounting; others do not (permission-driven menu).
+
+## 23. Information architecture and UI professionalism (owner: "grouped properly, not mixed up; decide yourself, keep going until complete")
+
+Standing rule: every agent decides professionally and records the decision; no waiting on the owner. Work continues until the whole product is complete, tested and deployed-checked.
+
+**Navigation (server-built, permission-driven, max 7 top-level groups, <= 7 items each; rarely used items live in Settings, not the sidebar):**
+1. **Front desk:** New order (primary action), Patients, Orders, Appointments/home collection.
+2. **Laboratory:** Samples, Worklist, Results, Approvals, Analyzer queue, Reports.
+3. **Finance:** Billing (invoices, payments, refunds), Shifts and day close, Commissions, Coupons and discounts.
+4. **Accounting:** Journal, Ledger, Reports (trial balance, income statement, balance sheet, cash flow), Periods, Chart of accounts.
+5. **Store:** Inventory, Purchase orders, Suppliers, Quality control.
+6. **Insights:** Dashboard, AI analysis (only when enabled), Notifications.
+7. **Settings (one hub page with cards, not a long sidebar list):** Catalog and ranges, Price lists, Masters, Instruments, Report design, Branches, Users and access, Roles, Company and plan, Storage and integrations, Security.
+Dashboard is home. A user sees only groups they may use; a small lab sees 3-4 groups.
+
+**Page patterns (use the shared kit, never one-off layouts):** List (title, primary action, hidden filters, saved views, table), Detail (summary header, tabs, activity/audit), Form (sections, inline validation, sticky save bar), Workbench (result sheet, New order). Same words, same icons, same button positions everywhere; breadcrumbs on Settings/Accounting pages; destructive actions need confirm sheets; empty states say what to do next; every table row has one obvious primary action.
+**Quality gates for every UI change:** nav payload test for each default role (no orphan or duplicate items), no horizontal scroll at the six desktop sizes + 125/150% zoom, console clean, axe AA, Urdu/RTL screenshot, A4 print for list pages, and a read-through by a "fresh user" agent that tries to complete the task from the menu alone and reports any place it got lost.
