@@ -13,6 +13,6 @@ class RolesAndPermissionsSeeder extends Seeder
     {
         DefaultRoles::ensurePermissions();
 
-        Company::query()->pluck('id')->each(fn (int $id) => DefaultRoles::provision($id));
+        Company::query()->pluck('id')->each(fn (string $id) => DefaultRoles::provision($id));
     }
 }

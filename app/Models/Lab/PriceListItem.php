@@ -6,13 +6,14 @@ use App\Models\Catalog\Package;
 use App\Models\Catalog\Test;
 use App\Models\Concerns\Auditable;
 use App\Models\Concerns\BelongsToCompany;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class PriceListItem extends Model
 {
-    use Auditable, BelongsToCompany, HasFactory;
+    use Auditable, BelongsToCompany, HasFactory, HasUuids;
 
     protected $table = 'price_list_items';
 

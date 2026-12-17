@@ -5,6 +5,7 @@ namespace App\Models\Lab;
 use App\Models\Catalog\ReferenceRange;
 use App\Models\Catalog\Test;
 use App\Models\Concerns\BelongsToCompany;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -12,7 +13,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Method extends Model
 {
-    use BelongsToCompany, HasFactory, SoftDeletes;
+    use BelongsToCompany, HasFactory, HasUuids, SoftDeletes;
 
     protected $table = 'methods';
 

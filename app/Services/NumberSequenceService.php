@@ -6,6 +6,7 @@ use App\Models\Branch;
 use App\Support\Tenancy\CurrentTenant;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 use LogicException;
 
@@ -16,7 +17,7 @@ use LogicException;
  */
 class NumberSequenceService
 {
-    public function next(string $type, Branch|int|null $branch = null, ?CarbonInterface $at = null, ?int $companyId = null): string
+    public function next(string $type, Branch|string|null $branch = null, ?CarbonInterface $at = null, ?string $companyId = null): string
     {
         if (DB::transactionLevel() < 1) {
             throw new LogicException('NumberSequenceService::next() must run inside a DB transaction (gapless numbers).');
@@ -44,7 +45,7 @@ class NumberSequenceService
         if ($row === null) {
             // First use: create the row; a concurrent creator simply wins and we lock theirs.
             DB::table('number_sequences')->insertOrIgnore([
-                'company_id' => $companyId, 'branch_id' => $branchId, 'type' => $type, 'year' => $year,
+                'id' => Str::uuid7()->toString(), 'company_id' => $companyId, 'branch_id' => $branchId, 'type' => $type, 'year' => $year,
                 'prefix' => $prefix, 'padding' => $config['padding'], 'next_value' => 1,
             ]);
             $row = $this->lockRow($companyId, $branchId, $type, $year);
@@ -55,12 +56,14 @@ class NumberSequenceService
         return $row->prefix.str_pad((string) $row->next_value, $row->padding, '0', STR_PAD_LEFT);
     }
 
-    private function lockRow(int $companyId, ?int $branchId, string $type, int $year): ?object
+    private function lockRow(string $companyId, ?string $branchId, string $type, int $year): ?object
     {
+        $nil = '00000000-0000-0000-0000-000000000000';
+
         return DB::selectOne(
-            'SELECT id, prefix, padding, next_value FROM number_sequences
-             WHERE company_id = ? AND COALESCE(branch_id, 0) = COALESCE(?, 0) AND type = ? AND year = ?
-             FOR UPDATE',
+            "SELECT id, prefix, padding, next_value FROM number_sequences
+             WHERE company_id = ? AND COALESCE(branch_id, '{$nil}'::uuid) = COALESCE(?::uuid, '{$nil}'::uuid) AND type = ? AND year = ?
+             FOR UPDATE",
             [$companyId, $branchId, $type, $year],
         );
     }

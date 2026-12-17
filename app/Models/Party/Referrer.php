@@ -9,6 +9,7 @@ use App\Models\Concerns\BelongsToCompany;
 use App\Models\Lab\PriceList;
 use App\Models\Order\Order;
 use Database\Factories\Party\ReferrerFactory;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -18,7 +19,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 class Referrer extends Model
 {
     /** @use HasFactory<ReferrerFactory> */
-    use Auditable, BelongsToCompany, HasFactory, SoftDeletes;
+    use Auditable, BelongsToCompany, HasFactory, HasUuids, SoftDeletes;
 
     protected $table = 'referrers';
 

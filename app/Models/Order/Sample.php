@@ -12,6 +12,7 @@ use App\Models\Lab\SampleType;
 use App\Models\Result\Result;
 use App\Models\User;
 use Database\Factories\Order\SampleFactory;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -21,7 +22,7 @@ use InvalidArgumentException;
 class Sample extends Model
 {
     /** @use HasFactory<SampleFactory> */
-    use Auditable, BelongsToBranch, BelongsToCompany, HasAttachments, HasFactory;
+    use Auditable, BelongsToBranch, BelongsToCompany, HasAttachments, HasFactory, HasUuids;
 
     protected $table = 'samples';
 

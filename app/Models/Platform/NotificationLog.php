@@ -5,6 +5,7 @@ namespace App\Models\Platform;
 use App\Models\Concerns\BelongsToBranch;
 use App\Models\Concerns\BelongsToCompany;
 use App\Models\Result\ReportDelivery;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -13,7 +14,7 @@ use Illuminate\Support\Str;
 
 class NotificationLog extends Model
 {
-    use BelongsToBranch, BelongsToCompany, HasFactory;
+    use BelongsToBranch, BelongsToCompany, HasFactory, HasUuids;
 
     protected $table = 'notification_logs';
 

@@ -24,7 +24,7 @@ trait BelongsToBranch
 
             if ($model->branch_id === null) {
                 $model->branch_id = $tenantBranch;
-            } elseif ($tenantBranch !== null && (int) $model->branch_id !== $tenantBranch) {
+            } elseif ($tenantBranch !== null && (string) $model->branch_id !== $tenantBranch) {
                 throw new TenantViolationException('Cannot create a row for a branch other than the current one.');
             }
 
@@ -46,7 +46,7 @@ trait BelongsToBranch
             // A signed-in user may only write into a branch they can access (the composite FK still pins it to the company).
             $user = $tenant->user();
 
-            if ($user !== null && ! in_array((int) $model->branch_id, $tenant->accessibleBranchIds($user), true)) {
+            if ($user !== null && ! in_array((string) $model->branch_id, $tenant->accessibleBranchIds($user), true)) {
                 throw new TenantViolationException('You do not have access to this branch.');
             }
         });

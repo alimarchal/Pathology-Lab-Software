@@ -2,8 +2,8 @@
 
 namespace App\Support\Rbac;
 
-use Spatie\Permission\Models\Permission;
-use Spatie\Permission\Models\Role;
+use App\Models\Rbac\Permission;
+use App\Models\Rbac\Role;
 use Spatie\Permission\PermissionRegistrar;
 
 class DefaultRoles
@@ -19,7 +19,7 @@ class DefaultRoles
     }
 
     /** Create/refresh the default roles of one company (team = company id). Safe to re-run. */
-    public static function provision(int $companyId): void
+    public static function provision(string $companyId): void
     {
         self::ensurePermissions();
 

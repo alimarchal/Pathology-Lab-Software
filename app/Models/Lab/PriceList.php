@@ -8,6 +8,7 @@ use App\Models\Order\Order;
 use App\Models\Party\CollectionCentre;
 use App\Models\Party\CorporateClient;
 use App\Models\Party\Referrer;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -15,7 +16,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class PriceList extends Model
 {
-    use Auditable, BelongsToCompany, HasFactory, SoftDeletes;
+    use Auditable, BelongsToCompany, HasFactory, HasUuids, SoftDeletes;
 
     protected $table = 'price_lists';
 

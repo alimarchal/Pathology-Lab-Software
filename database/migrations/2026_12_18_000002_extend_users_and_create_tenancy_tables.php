@@ -12,8 +12,8 @@ return new class extends Migration
         DB::unprepared(<<<'SQL'
 -- users stays one global table (login by e-mail). company_id is NULL only for platform super-admins.
 ALTER TABLE users
-    ADD COLUMN company_id        bigint REFERENCES companies (id),
-    ADD COLUMN default_branch_id bigint,
+    ADD COLUMN company_id        uuid REFERENCES companies (id),
+    ADD COLUMN default_branch_id uuid,
     ADD COLUMN phone             varchar(30),
     ADD COLUMN is_active         boolean NOT NULL DEFAULT true,
     ADD COLUMN last_login_at     timestamptz,
@@ -25,9 +25,9 @@ CREATE INDEX users_company_idx ON users (company_id) WHERE deleted_at IS NULL;
 
 -- which branches a user may work in (the "current branch" is picked from this set at login)
 CREATE TABLE branch_user (
-    company_id  bigint      NOT NULL,
-    user_id     bigint      NOT NULL,
-    branch_id   bigint      NOT NULL,
+    company_id  uuid      NOT NULL,
+    user_id     uuid      NOT NULL,
+    branch_id   uuid      NOT NULL,
     created_at  timestamptz NOT NULL DEFAULT now(),
     PRIMARY KEY (user_id, branch_id),
     FOREIGN KEY (company_id, user_id)   REFERENCES users (company_id, id)    ON DELETE CASCADE,
@@ -37,9 +37,9 @@ CREATE INDEX branch_user_branch_idx ON branch_user (company_id, branch_id);
 
 -- branch_id NULL = company-wide setting; a branch row overrides it.
 CREATE TABLE settings (
-    id          bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    company_id  bigint       NOT NULL REFERENCES companies (id),
-    branch_id   bigint,
+    id          uuid PRIMARY KEY,
+    company_id  uuid       NOT NULL REFERENCES companies (id),
+    branch_id   uuid,
     "group"     varchar(50)  NOT NULL,
     key         varchar(100) NOT NULL,
     value       jsonb        NOT NULL DEFAULT 'null'::jsonb,
@@ -47,7 +47,7 @@ CREATE TABLE settings (
     updated_at  timestamptz  NOT NULL DEFAULT now(),
     FOREIGN KEY (company_id, branch_id) REFERENCES branches (company_id, id) ON DELETE CASCADE
 );
-CREATE UNIQUE INDEX settings_scope_key_uq ON settings (company_id, COALESCE(branch_id, 0), key);
+CREATE UNIQUE INDEX settings_scope_key_uq ON settings (company_id, COALESCE(branch_id, '00000000-0000-0000-0000-000000000000'::uuid), key);
 CREATE INDEX settings_branch_idx ON settings (company_id, branch_id);
 SQL);
     }

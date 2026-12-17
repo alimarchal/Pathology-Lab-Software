@@ -1,0 +1,517 @@
+department,our_code,our_name,our_aliases,idc_match_name,idc_price_pkr,chughtai_match_name,chughtai_price_pkr,match_confidence,match_method,our_price_pkr
+chemistry,LFT,Liver Function Tests (LFT),LFTs|Liver profile|Liver function test|SGPT SGOT|Hepatic panel|Jaundice profile,,,Liver Function Test With GGT,2200,medium,chughtai code 1509; Chughtai LFT includes GGT; our panel content may differ,2200
+chemistry,LFT-BASIC,"LFT (Basic): Bilirubin, ALT, ALP",Basic LFT|Liver profile basic,,,,,,,
+chemistry,ALT,ALT (SGPT),SGPT|Alanine aminotransferase,,,Serum ALT (SGPT),800,high,chughtai code 1503,800
+chemistry,AST,AST (SGOT),SGOT|Aspartate aminotransferase,,,Serum AST (SGOT),750,high,chughtai code 1504,750
+chemistry,ALP,Alkaline Phosphatase (ALP),Alk phos|ALKP,,,Serum Alkaline Phosphatase,750,high,chughtai code 1505,750
+chemistry,GGT,Gamma GT (GGT),Gamma glutamyl transferase|GGTP,,,Serum GGT,750,high,chughtai code 1506,750
+chemistry,BIL,Bilirubin Total & Direct,Bilirubin|Serum bilirubin|Jaundice test,,,,,,,
+chemistry,TBIL,Bilirubin Total,T. Bilirubin,,,Serum Total Bilirubin,750,high,chughtai code 1501,750
+chemistry,ALB,Albumin,Serum albumin,,,Serum Albumin,750,high,chughtai code 1508,750
+chemistry,TP,Total Protein,Serum total protein,,,Serum Total Protein,850,high,chughtai code 1507,850
+chemistry,AMMONIA,Ammonia,NH3|Blood ammonia,,,Plasma Ammonia,2400,high,chughtai code 1710,2400
+chemistry,RFT,Renal Function Tests (RFT / KFT),KFT|Kidney function test|RFT|Renal profile|Urea creatinine electrolytes|U&E,,,Renal Function Tests,2100,medium,chughtai code 1628; panel content may differ,2100
+chemistry,UREA-CREAT,Urea & Creatinine,Urea creat|Renal basic,,,,,,,
+chemistry,UREA,Blood Urea,Urea|Serum urea,,,Serum Urea,900,high,chughtai code 1601,900
+chemistry,BUN,Blood Urea Nitrogen (BUN),Urea nitrogen|BUN level,,,Serum BUN,900,high,chughtai code 1602,900
+chemistry,CREAT,Serum Creatinine,Creatinine|S. Creat,,,Serum Creatinine,900,high,chughtai code 1603,900
+chemistry,URIC,Uric Acid,Serum uric acid|Gout test,,,Serum Uric Acid,900,high,chughtai code 2704,900
+chemistry,EGFR,eGFR (CKD-EPI 2021),GFR|Estimated GFR,,,eGFR,3450,high,chughtai code 1631,3450
+chemistry,EGFRP,eGFR - Paediatric (Bedside Schwartz),Schwartz eGFR|Paediatric GFR|Child GFR,,,,,,,
+chemistry,CYSC,Cystatin C,,,,,,,,
+chemistry,B2M,Beta-2 Microglobulin,,,,Serum Beta-2 Microglobulin,4900,high,chughtai code 4155,4900
+chemistry,ELEC,"Serum Electrolytes (Na, K, Cl, HCO3)",Electrolytes|Na K Cl|S. Electrolytes|Lytes,,,Electrolytes (Serum),1700,high,chughtai code 1700,1700
+chemistry,NA,Sodium (Na),Serum sodium,,,Serum Sodium,650,high,chughtai code 1701,650
+chemistry,K,Potassium (K),Serum potassium,,,Serum Potassium,650,high,chughtai code 1702,650
+chemistry,CL,Chloride (Cl),,,,Serum Chloride,650,high,chughtai code 1703,650
+chemistry,CA,Calcium (Total),Serum calcium,,,Serum Calcium (Total),900,high,chughtai code 1705,900
+chemistry,CAI,Calcium (Ionized),Ionised calcium|iCa,,,Serum Calcium (Ionized),1350,high,chughtai code 1547,1350
+chemistry,PHOS,Phosphorus (Inorganic Phosphate),Phosphate|Serum phosphorus,,,Serum Phosphate,850,high,chughtai code 1706,850
+chemistry,MG,Magnesium,Serum magnesium,,,Serum Magnesium,850,high,chughtai code 1707,850
+chemistry,CAPHOS,Calcium & Phosphorus (Bone Profile),Bone profile|Ca PO4|Calcium phosphate,,,,,,,
+chemistry,ZN,Zinc (Serum),,,,Plasma Zinc Level (AKU),4250,medium,"chughtai code 1252; plasma zinc, AKU outsource",4250
+chemistry,CU,Copper (Serum),,,,Serum Copper,2300,high,chughtai code 9878,2300
+chemistry,CERU,Ceruloplasmin,,,,Serum Ceruloplasmin,2300,high,chughtai code 4139,2300
+chemistry,LITH,Lithium (Serum),Lithium level,,,Serum Lithium,1600,high,chughtai code 1708,1600
+chemistry,LIPID,Lipid Profile,Lipids|Cholesterol profile|Lipid panel|Fasting lipid|TC TG HDL LDL,,,Lipid Profile,2700,high,chughtai code 1901,2700
+chemistry,CHOL,Cholesterol (Total),Total cholesterol|S. cholesterol,,,Serum Total Cholesterol,850,high,chughtai code 1902,850
+chemistry,TG,Triglycerides,TG|Triglyceride,,,Serum Triglycerides,850,high,chughtai code 1903,850
+chemistry,HDL,HDL Cholesterol,HDL|Good cholesterol,,,Serum HDL-Cholesterol,850,high,chughtai code 1904,850
+chemistry,LDL,LDL Cholesterol (Direct),LDL|Bad cholesterol,,,Direct LDL Cholesterol,850,high,chughtai code 1905,850
+chemistry,LPA,Lipoprotein (a),Lp(a),Lipoprotein(a) Test [regular price],2400,Serum Lipoprotein (a) | Serum Lipoprotein (a),2150,high,idc alias; chughtai code 8601+1911; two Chughtai entries,2280
+chemistry,APOAB,Apolipoprotein A1 & B,Apo A1|Apo B,,,,,,,
+chemistry,FBS,Glucose Fasting (FBS),FBS|FBG|Fasting blood sugar|Fasting sugar|Sugar fasting,,,Plasma Glucose (Fasting),600,high,chughtai code 1400,600
+chemistry,RBS,Glucose Random (RBS),RBS|Random blood sugar|Random sugar|Blood sugar|Sugar random|BSR,,,Plasma Glucose (Random),600,high,chughtai code 1401,600
+chemistry,PPBS,Glucose 2-hour Post Prandial (PPBS),PPBS|2hr PP|Post prandial sugar|Post meal sugar|BSPP,,,Plasma Glucose (2 hrs Postprandial),600,high,chughtai code 1402,600
+chemistry,BSFR,Blood Sugar Fasting & 2-hr Post Prandial (FBS + PPBS),BSF BSPP|Sugar fasting and post prandial,,,,,,,
+chemistry,HBA1C,HbA1c (Glycated Haemoglobin),HbA1c|A1c|Glycosylated haemoglobin|Glycated hemoglobin|Sugar average,,,Glycosylated Hemoglobin (HbA1c),2400,high,chughtai code 4802,2400
+chemistry,OGTT,"Oral Glucose Tolerance Test (OGTT, 75 g)",GTT|Glucose tolerance test|OGTT 75g|Sugar tolerance,,,,,,,
+chemistry,OGTT-GDM,"OGTT in Pregnancy (GDM, 75 g, 0/1/2 hr)",GDM test|GTT pregnancy|Gestational diabetes OGTT,,,,,,,
+chemistry,GCT,"Glucose Challenge Test (50 g, 1 hr)",GCT|GDM screening 50g,,,Plasma Glucose (1 hour after 50 g Glucose),600,medium,chughtai code 1420; 1 h after 50 g glucose,600
+chemistry,FRUCT,Fructosamine,,,,,,,,
+chemistry,KETB,Beta-Hydroxybutyrate (Ketones),BHB|Ketone bodies,,,,,,,
+chemistry,CPEP,C-Peptide (Fasting),C peptide,,,Serum C-Peptide,4400,high,chughtai code 4184; fasting not stated,4400
+chemistry,MALB,Microalbumin / ACR (Spot Urine),Urine microalbumin|ACR|Albumin creatinine ratio|Microalbuminuria,,,,,,,
+chemistry,CARDIAC,"Cardiac Enzymes Profile (CK, CK-MB, LDH, AST)",Cardiac profile|Cardiac enzymes|Heart attack profile|CPK CKMB,,,Cardiac Enzymes,3200,medium,chughtai code 1800; Cardiac Enzymes; content may differ,3200
+chemistry,TROPI,"Troponin I (hs-cTnI, Quantitative)",Trop I|Troponin|hs Troponin|Heart attack test,,,Plasma Troponin I (cTnI),3450,medium,chughtai code 4806; cTnI; hs not stated,3450
+chemistry,TROPT,Troponin T (hs-cTnT),Trop T|hs TnT,,,Plasma Troponin-T (cTnT),3100,medium,chughtai code 1807; cTnT; hs not stated,3100
+chemistry,TROPQ,Troponin I (Rapid Qualitative Card),Troponin card|Trop I card,,,,,,,
+chemistry,CK,"CPK (Creatine Kinase, Total)",CK|Creatine phosphokinase,,,Serum CK,1100,high,chughtai code 1801,1100
+chemistry,CKMB,"CK-MB (Activity, U/L)",CKMB|CK MB,,,Serum CK-MB,2300,high,chughtai code 1802,2300
+chemistry,CKMBM,CK-MB Mass (ng/mL),CK-MB mass|CKMB mass|CK MB ng/mL,,,,,,,
+chemistry,LDH,LDH (Lactate Dehydrogenase),LDH|Lactate dehydrogenase,,,Serum LDH,900,high,chughtai code 1803,900
+chemistry,PROBNP,NT-proBNP,BNP|Heart failure marker|NT pro BNP,,,Plasma NT-ProBNP,4500,high,chughtai code 1811,4500
+chemistry,MYO,Myoglobin,,,,,,,,
+chemistry,HSCRP,hs-CRP (Cardiac Risk),High sensitivity CRP|hsCRP,,,,,,,
+chemistry,HCY,Homocysteine,Homocysteine level,,,Serum Homocysteine,2850,high,chughtai code 4132,2850
+chemistry,AMY,Amylase,Serum amylase,,,Serum Amylase,1650,high,chughtai code 2700,1650
+chemistry,LIP,Lipase,Serum lipase,,,Serum Lipase,1750,high,chughtai code 2716,1750
+chemistry,PANC,Pancreatitis Profile (Amylase & Lipase),Amylase lipase,,,,,,,
+chemistry,IRON,"Iron Studies (Fe, TIBC, UIBC, TSAT)",Iron profile|Iron TIBC|Fe TIBC|Iron studies,,,Iron Status Profile,4550,medium,chughtai code 4423; Iron Status Profile; content may differ,4550
+chemistry,FE,Serum Iron,S. Iron|Serum iron level,,,Serum Iron,1250,high,chughtai code 2702,1250
+chemistry,TIBC,TIBC (Total Iron Binding Capacity),Total iron binding capacity,,,Serum TIBC,1600,high,chughtai code 2703,1600
+chemistry,FERR,Ferritin,Serum ferritin|Iron stores,,,Serum Ferritin,2500,high,chughtai code 4606,2500
+chemistry,TRF,Transferrin,,,,Serum Transferrin,1000,high,chughtai code 2819,1000
+chemistry,B12,Vitamin B12 (Cyanocobalamin),B12|Cobalamin|Vit B12,,,Serum Vitamin B12,2600,high,chughtai code 4111,2600
+chemistry,FOLATE,"Folate (Folic Acid, Serum)",Folic acid|Vit B9|Serum folate,,,Serum Folic Acid (Folate),2800,high,chughtai code 4110,2800
+chemistry,VITD,"Vitamin D, 25-Hydroxy (Total)",Vit D|25 OH Vit D|Vitamin D3|D3|25-hydroxy cholecalciferol,,,Serum 25-OH Vitamin D,4200,high,chughtai code 5050,4200
+chemistry,VITA,Vitamin A (Retinol),,,,Serum Vitamin A (Retinol),11500,high,chughtai code 9714,11500
+chemistry,VITE,Vitamin E (Alpha-tocopherol),,,,Serum Vitamin E (Alpha-Tocopherol),11500,high,chughtai code 9721,11500
+chemistry,VITB1,Vitamin B1 (Thiamine),,,,,,,,
+chemistry,VITC,Vitamin C (Ascorbic acid),,,,,,,,
+chemistry,CRPQ,"C-Reactive Protein (CRP, Quantitative)",CRP quantitative|CRP mg/L|C reactive protein quantitative,,,Serum CRP,2800,high,chughtai code 3407,2800
+chemistry,PCT,Procalcitonin,PCT|Sepsis marker,,,Serum Procalcitonin (PCT),5500,high,chughtai code 5042,5500
+chemistry,LACT,Lactate (Blood),Lactic acid,,,Plasma Lactate,2500,high,chughtai code 5023; plasma lactate,2500
+chemistry,OSMS,Serum Osmolality,,,,Serum Osmolality,1500,high,chughtai code 3602,1500
+chemistry,ADA,"ADA (Adenosine Deaminase) - Fluid, see cut-off",ADA fluid,,,Fluid for ADA,5250,high,chughtai code 4194; fluid,5250
+chemistry,ADA-PL,ADA - Pleural / Ascitic / Pericardial Fluid,Pleural ADA|Ascitic ADA,,,Fluid for ADA,5250,medium,chughtai code 4194; generic fluid ADA,5250
+chemistry,ADA-CSF,ADA - Cerebrospinal Fluid,CSF ADA,,,CSF for ADA,5250,high,chughtai code 4225,5250
+chemistry,SPEP,Serum Protein Electrophoresis,SPEP|Protein electrophoresis|M band|Myeloma screen,,,Protein Electrophoresis (Serum),3500,high,chughtai code 5010,3500
+chemistry,PHENYT,Phenytoin (Dilantin) Level,Epanutin level,,,Serum Phenytoin (Dilantin),2600,high,chughtai code 4404,2600
+chemistry,VALP,Valproic Acid Level,Epival level,,,Serum Valproic Acid (Epival),2600,high,chughtai code 4403,2600
+chemistry,CARBAM,Carbamazepine Level,Tegretol level,,,Serum Carbamazepine (Tegretol),2600,high,chughtai code 4401,2600
+chemistry,DIGOX,Digoxin Level,Digoxin,,,Serum Digoxin,2300,high,chughtai code 4400,2300
+chemistry,CYCLO,Cyclosporine (C0 Trough),Cyclosporin|CsA level|Neoral level,,,Cyclosporine (Whole Blood),8050,medium,chughtai code 4406; whole blood,8050
+chemistry,TACRO,Tacrolimus (FK506) Trough,FK506|Tacrolimus level|Prograf level|Tacrolimus,,,Tacrolimus (Whole Blood),8500,medium,chughtai code 4419; whole blood,8500
+chemistry,VANCO,Vancomycin Level,Vancomycin trough|Vancomycin,,,Serum Vancomycin,2600,high,chughtai code 4408,2600
+chemistry,GENTA,Gentamicin Level (Trough / Peak),Gentamicin|Gentamycin level,,,,,,,
+chemistry,AMIKA,Amikacin Level (Trough / Peak),Amikacin|Amikacin trough,,,,,,,
+chemistry,PHENOB,Phenobarbitone (Phenobarbital) Level,Phenobarbital level|Phenobarbitone|Luminal level,,,,,,,
+chemistry,DBIL,Bilirubin Direct,Direct bilirubin|D. Bilirubin|Conjugated bilirubin,,,Serum Conjugated Bilirubin,750,medium,chughtai code 1502; conjugated bilirubin,750
+chemistry,IBIL,"Bilirubin Indirect (Total, Direct & Calculated Indirect)",Indirect bilirubin|I. Bilirubin|Unconjugated bilirubin,,,,,,,
+chemistry,NBIL,Neonatal Bilirubin (Age-in-Hours Nomogram),Neonatal jaundice bilirubin|Baby bilirubin|Newborn bilirubin|Neonatal jaundice test,,,,,,,
+chemistry,BILEAC,Serum Bile Acids (Total),Bile acids|Fasting bile acids|Obstetric cholestasis test|ICP bile acids,,,,,,,
+chemistry,A1AT,Alpha-1 Antitrypsin,Alpha 1 antitrypsin|AAT|AAT level,,,Serum Alpha-1 Antitrypsin,2850,high,chughtai code 4810,2850
+chemistry,IL6,Interleukin-6 (IL-6),IL6|Interleukin 6,,,Serum IL-6 (Outsource AKU),5000,high,chughtai code 4316; AKU outsource,5000
+chemistry,ALDOLASE,Aldolase,,,,Serum Aldolase,2200,high,chughtai code 2706,2200
+chemistry,PREALB,Prealbumin (Transthyretin),Transthyretin,,,,,,,
+chemistry,SELEN,Selenium (Serum),Se|Serum selenium,,,,,,,
+chemistry,VITB6,Vitamin B6 (Pyridoxal Phosphate),Vit B6|Pyridoxine|PLP,,,,,,,
+chemistry,VITK,Vitamin K1 (Phylloquinone),Vit K|Phylloquinone,,,,,,,
+chemistry,CARNIT,"Carnitine (Free, Plasma)",Free carnitine|L-carnitine,,,,,,,
+chemistry,AMINOA,Plasma Amino Acid Profile (Quantitative),Amino acids|Amino acid chromatography|Metabolic screen amino acids,,,,,,,
+chemistry,NBS,Newborn Metabolic Screen (Dried Blood Spot),Newborn screening|Neonatal screening|Heel prick test|Guthrie test|Baby metabolic screen,,,,,,,
+chemistry,ABG,Arterial Blood Gases (ABG) with Electrolytes & Lactate,ABG|Blood gases|Arterial blood gas|ABGs,,,Arterial Blood Gases,2000,medium,chughtai code 3600; ours adds electrolytes & lactate,2000
+chemistry,VBG,Venous Blood Gases (VBG),VBG|Venous gas,,,Venous Blood Gases,2000,high,chughtai code 3601,2000
+endocrinology,TSH,TSH (Thyroid Stimulating Hormone),TSH|Thyroid stimulating hormone|Thyrotropin|Thyroid test,,,Serum TSH,2000,high,chughtai code 4103,2000
+endocrinology,FT4,Free T4 (FT4),FT4|Free thyroxine,,,Serum Free T4,3000,high,chughtai code 4106,3000
+endocrinology,FT3,Free T3 (FT3),FT3|Free triiodothyronine,,,Serum Free T3,3000,high,chughtai code 4109,3000
+endocrinology,T3,Total T3,T3|Triiodothyronine,,,Serum Total T3,1800,high,chughtai code 4101,1800
+endocrinology,T4,Total T4,T4|Thyroxine,,,Serum Total T4,1800,high,chughtai code 4102,1800
+endocrinology,TFT,"Thyroid Function Tests (T3, T4, TSH)",TFTs|Thyroid profile|T3 T4 TSH|Thyroid function test,,,"Thyroid Function Test-2 (T3, T4, TSH)",5000,high,"chughtai code 4100; Thyroid Function Test-2 (T3,T4,TSH)",5000
+endocrinology,TFT-FREE,"Thyroid Profile (FT3, FT4, TSH)",Free thyroid profile|FT3 FT4 TSH,,,"Thyroid Function Test-1 (FT3, FT4, TSH)",6500,high,"chughtai code 4133; Thyroid Function Test-1 (FT3,FT4,TSH)",6500
+endocrinology,TSH-T1,TSH - Pregnancy 1st Trimester,TSH first trimester|TSH pregnancy T1,,,,,,,
+endocrinology,TSH-T2,TSH - Pregnancy 2nd Trimester,TSH second trimester|TSH pregnancy T2,,,,,,,
+endocrinology,TSH-T3,TSH - Pregnancy 3rd Trimester,TSH third trimester|TSH pregnancy T3,,,,,,,
+endocrinology,THYROGLOB,Thyroglobulin,Thyroglobulin level,,,Serum Thyroglobulin (Tg),2600,high,chughtai code 4326,2600
+endocrinology,CALCITON,Calcitonin,,,,,,,,
+endocrinology,TRAB,TSH Receptor Antibody (TRAb),Graves antibody,,,Serum TSH Receptor Antibody,4800,high,chughtai code 4175,4800
+endocrinology,FSH,FSH (Follicle Stimulating Hormone),FSH|Follicular stimulating hormone,,,Serum FSH,2600,high,chughtai code 4105,2600
+endocrinology,LH,LH (Luteinizing Hormone),LH|Luteinising hormone,,,Serum LH,2400,high,chughtai code 4104,2400
+endocrinology,PRL,Prolactin,Prolactin|PRL|Milk hormone,,,Serum Total Prolactin,2900,high,chughtai code 4107,2900
+endocrinology,E2,Estradiol (E2),Estradiol|E2|Oestradiol,,,Serum Estradiol (E2),2700,high,chughtai code 4118,2700
+endocrinology,PROG,Progesterone,Progesterone|P4,,,Serum Progesterone,2700,high,chughtai code 4108,2700
+endocrinology,PROG-LUTEAL,Progesterone - Mid-Luteal (Day 21) Ovulation Confirmation,Day 21 progesterone|Progesterone day 21|Ovulation confirmation|Mid luteal progesterone,,,,,,,
+endocrinology,PROG-T1,Progesterone - Pregnancy 1st Trimester,,,,,,,,
+endocrinology,PROG-T2,Progesterone - Pregnancy 2nd Trimester,,,,,,,,
+endocrinology,PROG-T3,Progesterone - Pregnancy 3rd Trimester,,,,,,,,
+endocrinology,TESTO,Testosterone (Total),Testosterone|Total testosterone,,,Serum Total Testosterone,2400,high,chughtai code 4124,2400
+endocrinology,FTESTO,Free Testosterone,,,,Serum Free Testosterone,3450,high,chughtai code 4128,3450
+endocrinology,SHBG,SHBG,,,,Serum SHBG,2600,high,chughtai code 5030,2600
+endocrinology,DHEAS,DHEA-Sulphate (DHEA-S),DHEAS|DHEA,,,Serum DHEA-SO4,2950,high,chughtai code 4120; DHEA-SO4,2950
+endocrinology,17OHP,17-OH Progesterone,17 OHP|CAH screen,,,17-OH Progesterone,4600,high,chughtai code 4114,4600
+endocrinology,AMH,AMH (Anti-Mullerian Hormone),AMH|Ovarian reserve|Anti Mullerian hormone,,,Serum AMH,7200,high,chughtai code 4195,7200
+endocrinology,FERTW,"Female Fertility Profile (FSH, LH, Prolactin, E2, TSH)",Infertility profile female|Hormone profile female|Fertility hormones,,,Female Infertility Profile,25700,medium,chughtai code 4431; profile content may differ,25700
+endocrinology,FERTM,"Male Fertility Profile (FSH, LH, Testosterone, Prolactin)",Infertility profile male|Hormone profile male,,,Male Infertility Profile,15600,medium,chughtai code 4432; profile content may differ,15600
+endocrinology,PCOS,"PCOS Profile (FSH, LH, LH/FSH, Testosterone, Prolactin, TSH, DHEAS, Insulin)",PCO profile|PCOD profile|Polycystic ovary hormones,,,,,,,
+endocrinology,INHB,Inhibin B,,,,,,,,
+endocrinology,CORT,Cortisol (Serum),Cortisol|Serum cortisol|Cortisol AM PM,,,,,,,
+endocrinology,CORT-AM,Cortisol Morning (8 am) only,Morning cortisol,,,Serum Cortisol (Morning),3000,high,chughtai code 4112,3000
+endocrinology,DST,Dexamethasone Suppression Test (1 mg overnight),DST|Overnight dex suppression,,,Dexamethasone Suppression Test,2600,high,chughtai code 4246,2600
+endocrinology,ACTH,ACTH,,,,Plasma ACTH,4000,high,chughtai code 4119,4000
+endocrinology,GH,Growth Hormone (GH),HGH|GH|Somatotropin,,,Serum Growth Hormone,2600,high,chughtai code 4115,2600
+endocrinology,IGF1,IGF-1 (Somatomedin C),,,,Serum IGF-1,9900,high,chughtai code 4187,9900
+endocrinology,ALDO,Aldosterone,,,,Serum Aldosterone,4900,high,chughtai code 4171,4900
+endocrinology,RENIN,"Renin (Plasma, Direct)",,,,Plasma Direct Renin,4900,high,chughtai code 5041,4900
+endocrinology,ADH,ADH (Vasopressin),,,,,,,,
+endocrinology,METAN,Plasma Metanephrines,,,,,,,,
+endocrinology,INSF,Insulin (Fasting),Insulin|Fasting insulin|Serum insulin,,,Serum Insulin (Fasting),3950,high,chughtai code 4160,3950
+endocrinology,PTH,Parathyroid Hormone (Intact PTH),PTH|iPTH|Parathormone|Parathyroid,,,Serum Intact Parathyroid Hormone (iPTH),3800,high,chughtai code 4125,3800
+endocrinology,OSTEOC,Osteocalcin,,,,Serum Osteocalcin,3750,high,chughtai code 1483,3750
+endocrinology,CTX,Beta-CrossLaps (CTX),,,,,,,,
+endocrinology,P1NP,P1NP,,,,,,,,
+endocrinology,INSR,HOMA-IR (Fasting Glucose & Insulin),HOMA|Insulin resistance,,,HOMA-IR,3650,high,chughtai code 4470; HOMA-IR,3650
+endocrinology,UPT,Urine Pregnancy Test (UPT / hCG Card),UPT|Pregnancy test urine|Urine hCG|Pregnancy card,,,Pregnancy Test (Urine),650,high,chughtai code 3403,650
+endocrinology,BHCG,Beta-hCG Quantitative (Serum),Beta HCG|BHCG|Serum pregnancy test|hCG quantitative|Pregnancy test blood,,,Serum Beta hCG,2550,high,chughtai code 4303,2550
+endocrinology,BHCG-PREG,Beta-hCG Quantitative - Pregnancy Dating (Weeks from LMP),hCG pregnancy dating|Serial beta hCG|Ectopic pregnancy hCG,,,,,,,
+endocrinology,DOUBLE,"Double Marker (Dual Screen, 1st Trimester)",Dual marker|First trimester screening,,,,,,,
+endocrinology,TRIPLE,Triple / Quad Marker (2nd Trimester),Quad marker|Second trimester screen,,,,,,,
+endocrinology,AFPPREG,"AFP (Maternal Serum, MoM)",MSAFP,,,,,,,
+endocrinology,EPO,Erythropoietin (EPO),Erythropoietin|EPO level|Polycythaemia work-up,,,Serum Erythropoietin (EPO),9200,high,chughtai code 5077,9200
+endocrinology,GASTRIN,Gastrin (Fasting),Serum gastrin|Fasting gastrin,,,,,,,
+endocrinology,GAD65,Anti-GAD65 Antibody (Type 1 Diabetes),GAD antibody|Anti GAD|GAD Ab|Glutamic acid decarboxylase antibody|Type 1 diabetes antibodies,,,Serum Anti-GAD 65,8050,high,chughtai code 5567,8050
+endocrinology,IA2,Anti-IA-2 Antibody (Islet Antigen 2),IA-2 antibody|Islet cell antibody IA2|Anti IA2,,,Serum Anti-Islet Antibody (Anti IA2),8050,high,chughtai code 5083,8050
+hematology,CBC,Complete Blood Count (CBC) with Differential,CBC|Complete Blood Picture|CP|Blood CP|Haemogram|Full blood count|FBC|Blood complete picture|DLC TLC,,,"Blood C/E (Complete, CBC)",900,high,"chughtai code 1300; Blood C/E (Complete, CBC)",900
+hematology,CBC-BASIC,"Haemoglobin, TLC, Platelets (Basic CBC)",Hb TLC Platelets|Hb TLC PLT|Basic CBC,,,,,,,
+hematology,HB,Haemoglobin (Hb) only,Hb|Hemoglobin|Haemoglobin|Haemoglobin level,,,Hb,600,high,chughtai code 1301,600
+hematology,PLT,Platelet Count only,Platelets|PLT count,,,Platelet Count,600,high,chughtai code 1311,600
+hematology,TLC,Total Leucocyte Count (TLC) only,WBC count|TLC,,,WBC Count (TLC),600,high,chughtai code 1302,600
+hematology,PCV,Packed Cell Volume (PCV / Haematocrit),Hct|Haematocrit,,,HCT,650,high,chughtai code 1321; HCT,650
+hematology,ESR,Erythrocyte Sedimentation Rate (ESR),ESR|Sed rate,,,Erythrocyte Sedimentation Rate (ESR),600,high,chughtai code 1304,600
+hematology,RETIC,Reticulocyte Count,Retic count|Reticulocytes,,,Reticulocytes,850,high,chughtai code 1314,850
+hematology,PBF,Peripheral Blood Film (PBF) Examination,Blood film|Peripheral smear|PS|Blood picture|Film comment,,,,,,,
+hematology,DLC,Differential Leucocyte Count (DLC) only,DLC|Differential count,,,DLC,600,high,chughtai code 1303,600
+hematology,AEC,Absolute Eosinophil Count (AEC),Eosinophil count,,,Absolute Eosinophil Count,500,high,chughtai code 1354,500
+hematology,PT,Prothrombin Time (PT) with INR,PT INR|Prothrombin time|INR|Protime,,,Prothrombin Time (PT with INR),1300,high,chughtai code 1305,1300
+hematology,APTT,Activated Partial Thromboplastin Time (APTT),aPTT|PTTK|Partial thromboplastin time,,,APTT,1400,high,chughtai code 1306,1400
+hematology,BTCT,Bleeding Time & Clotting Time (BT/CT),BT CT|Bleeding time|Clotting time,,,,,,,
+hematology,DDIMER,D-Dimer (Quantitative),D dimer|DDimer,,,Plasma FDPs (D-Dimer),3000,medium,chughtai code 1309; Chughtai lists as Plasma FDPs (D-Dimer),3000
+hematology,FIBRINO,Fibrinogen,Fibrinogen level,,,Fibrinogen,2600,high,chughtai code 1308,2600
+hematology,TT,Thrombin Time (TT),,,,Thrombin Time (Plasma),1700,high,chughtai code 6723,1700
+hematology,MIXING,APTT Mixing Study,,,,,,,,
+hematology,FVIII,Factor VIII Assay,Factor 8|Haemophilia A,,,Factor VIII Level,5000,high,chughtai code 7001,5000
+hematology,FIX,Factor IX Assay,Factor 9|Haemophilia B,,,Factor IX Level,5000,high,chughtai code 7002,5000
+hematology,VWF,von Willebrand Factor Antigen,VWF|vWD|VWF Ag,,,von Willebrand Antigen,3450,high,chughtai code 7005,3450
+hematology,BG,Blood Group & Rh Factor,Blood group|ABO Rh|Blood type|Rh typing,,,Blood Group & Rh Factor,1200,high,chughtai code 2800,1200
+hematology,DCT,Direct Coombs Test (DAT),DCT|Direct antiglobulin test|DAT,,,,,,,
+hematology,ICT,Indirect Coombs Test (ICT),ICT|Indirect antiglobulin test|IAT|Antibody screening,,,Red Cell Antibody Screen / Indirect Coombs,2000,medium,chughtai code 1363; Red Cell Antibody Screen / Indirect Coombs,2000
+hematology,XMATCH,Cross-match (Compatibility Test),Cross match|Compatibility,,,,,,,
+hematology,SICKLE,Sickle Cell Test (Solubility / Sickling),Sickling test|HbS screen|Sickle cell screen,,,Sickling Test,650,high,chughtai code 1362,650
+hematology,HBEP,Haemoglobin Electrophoresis (HPLC / Capillary),Hb electrophoresis|Thalassemia screening|HPLC haemoglobin|Beta thal carrier|HbA2,,,HB. Electrophoresis,3500,medium,chughtai code 5103; method (HPLC/capillary) not stated by Chughtai,3500
+hematology,G6PD,G6PD Quantitative,G6PD|Glucose-6-phosphate dehydrogenase,,,Blood G6PDH (Quantitative),2200,high,chughtai code 0097; Blood G6PDH quantitative,2200
+hematology,G6PDQL,G6PD Screening (Qualitative),G6PD screen|Fluorescent spot test,,,,,,,
+hematology,OFT,Osmotic Fragility Test,OFT|Red cell fragility,,,,,,,
+hematology,HAMS,Ham Test / Sucrose Lysis (PNH screen),,,,,,,,
+hematology,HEINZ,Heinz Body Preparation,,,,,,,,
+hematology,MPICT,Malaria Parasite - Rapid Card (ICT),MP card|Malaria card|Malaria ICT|Malaria rapid test,,,Malarial Antigen / ICT Malaria (Whole Blood),1900,high,chughtai code 1335,1900
+hematology,MP,Malaria Parasite (MP) - Thick & Thin Film,MP|MP smear|Malarial parasite|Malaria film|Malaria parasite,,,Malarial Parasite (Thick & Thin),1050,high,chughtai code 1325; thick & thin,1050
+hematology,MFILARIA,Microfilaria (Blood Film),Filaria|Mf|Microfilariae,,,Blood for Microfilaria,700,high,chughtai code 1361,700
+hematology,LEISH,Leishmania (Blood / Marrow Smear),,,,,,,,
+hematology,BMA,Bone Marrow Aspirate Examination,BMA|Bone marrow|Marrow aspirate,,,,,,,
+hematology,BMB,Bone Marrow Trephine Biopsy,BM biopsy|Trephine|BMT,,,Bone Marrow Biopsy (Procedure & Reporting),10100,medium,chughtai code 3501; Bone Marrow Biopsy (procedure & reporting),10100
+hematology,FLOW,Flow Cytometry - Leukaemia / Lymphoma Panel,Immunophenotyping|Flow cytometry|Leukemia panel,,,,,,,
+hematology,CD4,CD4 / CD8 Count,CD4 count|T cell subsets,,,,,,,
+hematology,LA,Lupus Anticoagulant (dRVVT Screen / Confirm),LA screen|Lupus anticoagulant|dRVVT|Anti-phospholipid coagulation test,,,Lupus Anticoagulant,7500,medium,chughtai code 5026; dRVVT screen/confirm vs Lupus Anticoagulant,7500
+hematology,PROTC,Protein C Activity,Protein C,,,Protein C,6750,medium,chughtai code 1348; activity vs antigen not stated,6750
+hematology,PROTS,Protein S (Free Antigen),Protein S,,,Free Protein S,6750,high,chughtai code 1349; free protein S,6750
+hematology,ATIII,Antithrombin III Activity,AT III|Antithrombin|Thrombophilia antithrombin,,,,,,,
+hematology,FVII,Factor VII Assay,Factor 7,,,Factor VII Level,3450,high,chughtai code 7009,3450
+hematology,FXI,Factor XI Assay,Factor 11|Haemophilia C,,,,,,,
+hematology,FXII,Factor XII Assay,Factor 12|Hageman factor,,,,,,,
+hematology,FXIII,Factor XIII Screen (Clot Solubility),Factor 13|Clot solubility test,,,,,,,
+hematology,FIBMONO,Fibrin Monomer (Soluble Fibrin) - DIC Screen,Soluble fibrin monomer|Fibrin monomers|DIC screen,,,,,,,
+hematology,ANTIXA,Anti-Xa Assay (Heparin / LMWH),Anti Xa|Heparin level|LMWH level,,,,,,,
+hematology,PFA,Platelet Function Analyser (PFA-100 Closure Time),PFA-100|Platelet function test|Platelet function,,,,,,,
+hematology,VWFRCO,von Willebrand Factor Activity (Ristocetin Cofactor),Ristocetin cofactor|VWF activity|VWF RCo,,,Ristocetin Cofactor Activity,3300,high,chughtai code 1332,3300
+hematology,HAPTO,Haptoglobin,Haptoglobin level|Haemolysis work-up,,,Serum Haptoglobin,2050,high,chughtai code 4148,2050
+hematology,FREEHB,Plasma Free Haemoglobin,Free Hb|Plasma haemoglobin,,,,,,,
+hematology,WEAKD,Weak D (Du) Test,Du test|Weak D|Du,,,,,,,
+hematology,ABID,Red Cell Antibody Identification (Panel),Antibody identification|Red cell antibody panel|Antibody ID panel,,,Red Cell Antibody Identification,4000,high,chughtai code 1296,4000
+hematology,RHGENO,Rh Genotyping (RHD Zygosity / Weak D Genotype),RHD genotype|Rh genotype,,,,,,,
+histopathology,BX-SMALL,"Histopathology - Small Biopsy (up to 3 pieces, endoscopic / punch / core)",Biopsy small|Small biopsy|Endoscopic biopsy|Skin biopsy|Punch biopsy|Gastric biopsy|Core biopsy,,,Biopsy for H/P (Small Specimen) with History,6500,medium,chughtai code 3490; small specimen with history,6500
+histopathology,BX-MED,Histopathology - Medium Biopsy (excision / lump / lymph node / polyp),Biopsy medium|Medium biopsy|Lump biopsy|Excision biopsy|Lymph node biopsy|Appendix|Gallbladder,,,Biopsy for H/P (Medium Specimen) with History,6500,high,chughtai code 3479,6500
+histopathology,BX-LARGE,Histopathology - Large Specimen (hysterectomy / mastectomy / colectomy / nephrectomy etc.),Biopsy large|Large specimen|Hysterectomy|Mastectomy|Resection specimen|Colectomy|Gastrectomy,,,Biopsy for H/P (Large Specimen) with History,7500,medium,chughtai code 3489,7500
+histopathology,BX-XL,Histopathology - Complex Resection (radical / oncologic with margins & nodes),Radical resection|Whipple|Radical cystectomy|Cancer resection|Oncologic specimen,,,Biopsy for H/P (Extra Large Specimen) with History,8000,medium,chughtai code 3500; extra large specimen,8000
+histopathology,BX-PRODUCT,Histopathology - Products of Conception / D&C / Endometrial Curettage,POC|D&C|Curettage|Endometrial biopsy|Abortus,,,,,,,
+histopathology,BX-BONE,Histopathology - Bone / Decalcified Specimen,Bone biopsy|Decalcified specimen,,,,,,,
+histopathology,FROZEN,Frozen Section (Intra-operative Consultation),Frozen section|FS|Intra-operative consultation,,,Frozen Section (One Specimen) & Biopsy For H/P,7500,medium,chughtai code 3494; incl. biopsy for H/P,7500
+histopathology,SPSTAIN,Special Stains (PAS / ZN / Congo Red / Masson Trichrome / Reticulin / Perls),PAS stain|Congo red|Perls stain|Special stain,,,,,,,
+histopathology,DIF,Direct Immunofluorescence (Skin / Kidney),DIF|Kidney immunofluorescence|Skin IF,,,,,,,
+histopathology,REVIEW,Second Opinion / Slide & Block Review,Slide review|Block review|Second opinion,,,"Biopsy, Slide(s) & Block(s) for review",13500,medium,chughtai code 3492; slides & blocks review,13500
+histopathology,IHC-BREAST,"IHC Breast Panel (ER, PR, HER2/neu, Ki-67)",ER PR HER2|Breast IHC|Hormone receptors breast,,,,,,,
+histopathology,IHC-SINGLE,"IHC - Single Marker (add-on, per marker)",IHC marker|Immunohistochemistry add-on|IHC add on,,,,,,,
+histopathology,IHC-LYMPH,"IHC Lymphoma Panel (CD20, CD3, CD30, CD15, CD45, Ki-67 etc.)",Lymphoma panel|Lymphoma IHC,,,,,,,
+histopathology,IHC-PROSTATE,IHC Prostate Panel (p63 / 34betaE12 / AMACR),,,,,,,,
+histopathology,IHC-HER2,HER2/neu IHC (Gastric / Breast single marker),,,,,,,,
+histopathology,FISH-HER2,HER2 FISH,,,,HER2 Amplification Detection by FISH,37500,high,chughtai code 3485,37500
+histopathology,FNAC,Fine Needle Aspiration Cytology (FNAC),FNAC|FNA|Aspiration cytology|Thyroid FNAC|Breast FNAC|Lymph node FNAC|Neck lump FNAC,,,FNAC (Procedure & Reporting),5000,high,chughtai code 3502,5000
+histopathology,FNAC-US,FNAC - Image (Ultrasound / CT) Guided,USG guided FNAC|CT guided FNAC,,,USG Guided FNAC IR Proc,20000,medium,chughtai code 4575; IR procedure charge,20000
+histopathology,PAP,"Pap Smear (Cervical Cytology, Bethesda)",Pap smear|PAP test|Cervical smear|Cervical cancer screening|Papanicolaou,,,PAP Smear for Cytological Examination (Slides),1800,high,chughtai code 3503,1800
+histopathology,LBC,"Liquid-Based Cytology (LBC, Cervical)",ThinPrep|LBC pap,,,PAP Smear for LBC,5000,high,chughtai code 3529,5000
+histopathology,FLUID-CYT,Fluid Cytology (Pleural / Ascitic / Pericardial / CSF),Pleural fluid cytology|Ascitic fluid cytology|Malignant cells fluid|Cytology fluid|CSF cytology,,,Fluid for Analysis (Cytology),2500,medium,chughtai code 2289,2500
+histopathology,URINE-CYT,Urine Cytology (Malignant Cells),Urine for malignant cells|Urine cytology,,,,,,,
+histopathology,SPUTUM-CYT,Sputum Cytology,Sputum for malignant cells,,,,,,,
+histopathology,CYT-GEN,Cytology - Smears / Brushings / Washings (Other),Brush cytology|Bronchial wash cytology|Imprint cytology,,,,,,,
+histopathology,CELLBLOCK,Cell Block Preparation (add-on),Cell block,,,,,,,
+immunology,HBSAG,HBsAg (Hepatitis B Surface Antigen) - Screening Card,Hepatitis B|HBsAg|HBV screening|Australia antigen|Hep B card,,,Serum HBsAg,2150,low,chughtai code 4201; ours is rapid card; Chughtai serum HBsAg is lab immunoassay,
+immunology,HBSAGQ,HBsAg Quantitative,HBsAg titre,,,HBsAg (Quantitative),5150,high,chughtai code 4216,5150
+immunology,HBSAGC,HBsAg (CLIA / Confirmatory),HBsAg ELISA|HBsAg CLIA|Hepatitis B surface antigen quantitative index,,,Serum HBsAg,2150,medium,chughtai code 4201; CLIA vs Serum HBsAg,2150
+immunology,ANTIHCV,Anti-HCV (Hepatitis C Antibody) - Screening Card,HCV|Hepatitis C|Anti HCV|HCV Ab|Hep C card,,,Serum Anti-HCV,3000,low,chughtai code 4208; ours is rapid card,
+immunology,ANTIHCVC,Anti-HCV (CLIA / ELISA),Anti HCV ELISA|HCV CLIA,,,Serum Anti-HCV,3000,high,chughtai code 4208,3000
+immunology,HBVPROF,"Hepatitis B Profile (HBsAg, Anti-HBs, HBeAg, Anti-HBe, Anti-HBc Total / IgM)",HBV markers|Hepatitis B panel|Hepatitis B profile,,,Hepatitis “B” Profile,17400,medium,chughtai code 4212; profile content may differ,17400
+immunology,ANTIHBS,"Anti-HBs (Hepatitis B Surface Antibody, Quantitative)",HBs Ab|Hepatitis B immunity|Anti HBs titre|Post vaccination titre,,,Serum Anti-HBs,2650,high,chughtai code 4203,2650
+immunology,HBEAG,HBeAg,,,,Serum HBeAg,3600,high,chughtai code 4206,3600
+immunology,ANTIHBE,Anti-HBe,,,,Serum Anti-HBe,4200,high,chughtai code 4207,4200
+immunology,ANTIHBC,Anti-HBc Total,HBcAb|Core antibody,,,Serum Anti-HBc (Total),3200,high,chughtai code 4204,3200
+immunology,HBCIGM,Anti-HBc IgM,Acute hepatitis B,,,Serum Anti-HBc IgM,4250,high,chughtai code 4205,4250
+immunology,HAVIGM,Hepatitis A Virus IgM (Anti-HAV IgM),HAV IgM|Hepatitis A|HAV,,,Serum HAV IgM,3500,high,chughtai code 4202,3500
+immunology,HAVIGG,Hepatitis A Virus IgG / Total,HAV IgG,,,HAV IgG,3500,medium,chughtai code 4213; IgG vs IgG/total,3500
+immunology,HEVIGM,Hepatitis E Virus IgM (Anti-HEV IgM),HEV IgM|Hepatitis E|HEV,,,Anti-HEV IgM,4350,high,chughtai code 4214,4350
+immunology,HEVIGG,Hepatitis E Virus IgG,HEV IgG,,,Anti-HEV IgG,4400,high,chughtai code 4210,4400
+immunology,HDVAB,Hepatitis D (Delta) Total Antibody,HDV|Hepatitis D|Delta hepatitis,,,Anti-HDV,4200,medium,chughtai code 4209; Anti-HDV vs total antibody,4200
+immunology,HEPSCR,Hepatitis Screening (HBsAg + Anti-HCV),Hepatitis B & C|HBV HCV screening|Hep B C screen,,,,,,,
+immunology,HIV,HIV I & II Screening (Rapid Card),HIV|AIDS test|HIV card|Anti HIV|HIV 1/2,,,Serum Anti-HIV – 1 & 2,3700,low,chughtai code 4211; ours is rapid card,
+immunology,HIVC,"HIV I & II Antibody / p24 Antigen (4th Generation, CLIA)",HIV ELISA|HIV Ag/Ab|HIV combo|HIV 4th generation,,,Serum Anti-HIV – 1 & 2,3700,medium,chughtai code 4211; Chughtai Anti-HIV 1&2; generation not stated,3700
+immunology,HIVCONF,HIV Confirmatory (Western Blot / Line Immunoassay),HIV western blot,,,,,,,
+immunology,EBV,"EBV Serology (VCA IgM / IgG, EBNA IgG)",Epstein Barr virus|Infectious mononucleosis,,,,,,,
+immunology,MONOSPOT,Infectious Mononucleosis Rapid (Monospot),,,,Serum Monospot,1350,high,chughtai code 3408,1350
+immunology,VZV,Varicella Zoster Virus (VZV) IgM / IgG,Chickenpox serology|Chicken pox antibodies|Varicella,,,,,,,
+immunology,MEASLES,Measles IgM / IgG,Rubeola,,,,,,,
+immunology,MUMPS,Mumps IgM / IgG,,,,,,,,
+immunology,COVAG,COVID-19 Antigen (Rapid),Covid rapid antigen|SARS-CoV-2 antigen,,,,,,,
+immunology,COVAB,SARS-CoV-2 Antibody (IgG / IgM),Covid antibodies|Covid IgG IgM,,,,,,,
+immunology,VDRL,VDRL / RPR (Syphilis Screening),VDRL|RPR|Syphilis|Syphilis screening,,,Serum RPR/VDRL,2000,high,chughtai code 3409,2000
+immunology,VDRLT,VDRL / RPR Titre,RPR titre,,,,,,,
+immunology,TPHA,TPHA (Treponema pallidum Haemagglutination),TPHA|Syphilis confirmatory|TPPA,,,,,,,
+immunology,SYPHAB,"Syphilis Total Antibody (Treponemal, Rapid / CLIA)",Syphilis card|Treponemal antibody,,,,,,,
+immunology,CHLAMAB,Chlamydia trachomatis IgM / IgG,,,,,,,,
+immunology,HSV,Herpes Simplex Virus 1 & 2 IgM / IgG,Herpes|HSV,,,,,,,
+immunology,WIDAL,Widal Test (Slide / Tube),Widal|Typhoid test|Typhoid Widal|Enteric fever serology,,,,,,,
+immunology,TYPHIDOT,Typhidot IgM / IgG,Typhidot|Typhoid IgM|Typhoid IgG|Salmonella IgM,,,,,,,
+immunology,TUBEX,Typhoid IgM (Tubex),,,,,,,,
+immunology,DENNS1,Dengue NS1 Antigen,Dengue NS1|Dengue antigen|Dengue fever test|NS1 Ag,,,Dengue NS1 Antigen,3450,high,chughtai code 4189,3450
+immunology,DENGUE,Dengue IgM / IgG,Dengue antibodies|Dengue serology|Dengue IgM IgG,,,,,,,
+immunology,DENGUEC,Dengue Combo (NS1 + IgM + IgG),Dengue profile|Dengue panel,,,Dengue Profile,9800,medium,chughtai code 4462; Dengue Profile; content may differ,9800
+immunology,CHIKV,Chikungunya IgM,Chikungunya|CHIKV IgM,,,,,,,
+immunology,LEPTO,Leptospira IgM,,,,,,,,
+immunology,BRUCELLA,Brucella Antibody (Rose Bengal / Agglutination),Brucella|Brucellosis|Malta fever,,,,,,,
+immunology,SCRUB,Scrub Typhus / Rickettsia IgM,Weil Felix,,,,,,,
+immunology,TBAB,TB IgG / IgM (Serology),TB card|Tuberculosis antibody,,,,,,,
+immunology,QUANTI,QuantiFERON-TB Gold (IGRA),IGRA|TB gold|Quantiferon,,,Quantiferon TB Gold Plus/TB-IGRA (Qualitative),16000,medium,chughtai code 4613; Plus / qualitative,16000
+immunology,MANTOUX,Mantoux / Tuberculin Skin Test (reading),TST|PPD|Mantoux,,,Mantoux Test (PPD),1050,medium,chughtai code 2100; Mantoux (PPD),1050
+immunology,CRP,"C-Reactive Protein (CRP, Qualitative / Semi-quantitative)",CRP|CRP latex|CRP qualitative,,,Serum CRP,2800,low,chughtai code 3407; ours qualitative/semi-quant; Chughtai CRP is quantitative,
+immunology,RF,"Rheumatoid Factor (RF, Quantitative)",RA factor|RF|RA test|Rheumatoid arthritis factor,,,Serum RA Factor,1400,medium,chughtai code 3400; RA factor; quantitative not stated,1400
+immunology,RFQL,"Rheumatoid Factor (RF, Latex Qualitative)",RA latex|RF latex,,,,,,,
+immunology,ASO,"ASO Titre (Anti-Streptolysin O, Quantitative)",ASOT|ASO|Anti streptolysin|ASO titer,,,Serum ASO,1600,high,chughtai code 3405,1600
+immunology,ASOQL,ASO (Latex Qualitative),ASO latex,,,Serum ASO,1600,low,chughtai code 3405; ours latex qualitative,
+immunology,ANACCP,Anti-CCP (Cyclic Citrullinated Peptide Ab),CCP|Anti CCP|ACPA,,,Serum Anti-CCP,4300,high,chughtai code 4178,4300
+immunology,COMP3,Complement C3,,,,Serum Complement-3 (C3),2650,high,chughtai code 4600,2650
+immunology,COMP4,Complement C4,,,,Serum Complement-4 (C4),2650,high,chughtai code 4601,2650
+immunology,CRYO,Cryoglobulins,,,,,,,,
+immunology,ANA,"Antinuclear Antibodies (ANA, IFA / ELISA)",ANA|Antinuclear factor|ANF|Lupus screen,,,Antinuclear Antibodies by IFA,6000,medium,chughtai code 4667; IFA method,6000
+immunology,DSDNA,Anti-dsDNA Antibody,Anti ds DNA|dsDNA|SLE test,,,Serum Anti-dsDNA (Quantitative),6300,high,chughtai code 4805; quantitative,6300
+immunology,ENA,"ENA Profile (Sm, RNP, SS-A/Ro, SS-B/La, Scl-70, Jo-1)",ENA|Extractable nuclear antigens|ANA profile|Anti Ro La,,,,,,,
+immunology,APLAB,"Antiphospholipid Antibodies (Anticardiolipin IgG/IgM, B2GP1)",APLA|Anticardiolipin|APS profile|Lupus anticoagulant antibodies,,,,,,,
+immunology,ANCA,ANCA (c-ANCA / p-ANCA),Vasculitis screen,,,,,,,
+immunology,AMA,Anti-Mitochondrial Antibody (AMA),AMA|PBC antibody,,,,,,,
+immunology,ASMA,Anti-Smooth Muscle Antibody (ASMA),ASMA|Autoimmune hepatitis marker,,,,,,,
+immunology,LKM,Anti-LKM-1 Antibody,,,,Serum Anti-LKM-1 Antibodies,4250,high,chughtai code 4170,4250
+immunology,THYAB,"Thyroid Antibodies (Anti-TPO, Anti-Thyroglobulin)",Thyroid antibodies|TPO TG antibodies|Hashimoto test|ATA,,,Anti-Thyroid Antibodies Profile (ATA),7300,medium,chughtai code 4242; Anti-Thyroid Antibodies Profile,7300
+immunology,ATPO,Anti-TPO (Thyroid Peroxidase Antibody),TPO Ab|Anti TPO,,,Serum Anti Thyroid Peroxidase(Anti-TPO),2000,high,chughtai code 5057,2000
+immunology,CELIAC,"Celiac Disease Panel (tTG IgA / IgG, Total IgA)",Celiac|Coeliac|tTG|Gluten allergy test|Anti TTG,,,,,,,
+immunology,EMA,Anti-Endomysial / Anti-Gliadin (DGP) Antibodies,,,,,,,,
+immunology,HPAG,H. pylori Stool Antigen,H pylori stool|Helicobacter antigen|HP stool Ag|HPSA,,,Stool for Helicobacter Pylori Antigen,9000,high,chughtai code 4186; stool antigen,9000
+immunology,HPAB,"H. pylori Antibody (IgG, Serum Card)",H pylori IgG|HP antibody|H pylori card,,,Serum Helicobacter Pylori IgG,3200,low,chughtai code 4230; ours serum card; Chughtai IgG ELISA/CLIA,
+immunology,HPIGA,H. pylori IgG / IgA (ELISA),,,,,,,,
+immunology,UREABT,Urea Breath Test (H. pylori),,,,Urea Breath Test (Heliprobe),8050,medium,chughtai code 1424; Heliprobe urea breath test,8050
+immunology,CALPRO,Faecal Calprotectin,Calprotectin|IBD marker,,,Stool for Calprotectin,5700,high,chughtai code 5095,5700
+immunology,TIGE,Total IgE,IgE|Total IgE|Allergy IgE,,,Serum IgE,2800,high,chughtai code 4605,2800
+immunology,IGPROF,"Immunoglobulin Profile (IgG, IgA, IgM)",IgG IgA IgM|Immunoglobulins|Quantitative immunoglobulins,,,"Immunoglobulins (IgA,IgG,IgM)",4200,high,chughtai code 4611,4200
+immunology,ALLERGY-FOOD,Specific IgE - Food Allergy Panel,Food allergy panel|Food intolerance,,,,,,,
+immunology,ALLERGY-INH,Specific IgE - Inhalant Allergy Panel,Inhalant allergy|Allergy panel|Allergy test|Dust allergy,,,,,,,
+immunology,ECP,Eosinophil Cationic Protein (ECP),,,,,,,,
+immunology,TORCH,"TORCH Panel (Toxoplasma, Rubella, CMV, HSV 1&2 IgM / IgG)",TORCH|TORCH IgM|TORCH IgG|Pregnancy infections screen,,,Torch Profile with Herpes IgM,11000,medium,chughtai code 4700; Torch Profile with Herpes IgM; content may differ,11000
+immunology,TOXO,Toxoplasma IgM / IgG,Toxoplasmosis|Toxo,,,,,,,
+immunology,RUBELLA,Rubella IgM / IgG,German measles|Rubella antibodies,,,,,,,
+immunology,CMVAB,Cytomegalovirus (CMV) IgM / IgG,CMV,,,,,,,
+immunology,RUBGQ,Rubella IgG (Quantitative),Rubella immunity|Rubella titre,,,Rubella IgG,2800,high,chughtai code 4701,2800
+immunology,SFLC,Serum Free Light Chains (Kappa / Lambda),FLC|Free light chains|Kappa lambda ratio|Myeloma free light chain,,,,,,,
+immunology,IFES,Serum Immunofixation Electrophoresis,Serum IFE|Immunofixation|Serum immunofixation|Myeloma immunofixation,,,Immunofixation Electrophoresis / Immunotyping,8050,medium,chughtai code 5012; immunofixation / immunotyping,8050
+immunology,IFEU,Urine Immunofixation Electrophoresis,Urine IFE|Urine immunofixation,,,,,,,
+immunology,ANTIGBM,Anti-GBM (Glomerular Basement Membrane) Antibody,Anti GBM|Goodpasture antibody,,,Serum Anti-GBM,4900,high,chughtai code 5046,4900
+immunology,MYOSITIS,"Myositis Antibody Panel (Jo-1, Mi-2, PL-7, PL-12, SRP, PM-Scl)",Myositis panel|Anti Jo-1|Dermatomyositis antibodies|Polymyositis antibodies,,,,,,,
+immunology,ASCA,Anti-Saccharomyces cerevisiae Antibodies (ASCA IgA / IgG),ASCA|Crohn serology,,,,,,,
+immunology,LEISHRK39,Leishmania rK39 Rapid Test (Kala-azar),rK39|Kala azar test|Kala-azar serology|Leishmania antibody|Visceral leishmaniasis,,,,,,,
+immunology,HYDATID,Hydatid (Echinococcus) IgG,Echinococcus IgG|Hydatid cyst serology|Hydatid antibody,,,Serum Echinococcus IgG,4500,high,chughtai code 3879,4500
+immunology,EHISTIGG,Entamoeba histolytica IgG (Amoebiasis Serology),Amoebiasis serology|Amoebic liver abscess serology|E histolytica antibody,,,Entamoeba Histolytica Antibodies,4450,medium,chughtai code 3877; Entamoeba Ab (class not stated),4450
+immunology,MYCOIGM,Mycoplasma pneumoniae IgM,Mycoplasma IgM|Atypical pneumonia serology,,,Mycoplasma Pneumoniae IgM,3750,high,chughtai code 5053,3750
+immunology,PERTUSSIS,Bordetella pertussis IgM / IgG,Whooping cough serology|Pertussis antibodies,,,,,,,
+immunology,TETAB,Tetanus Antitoxin IgG (Vaccine Titre),Tetanus titre|Tetanus antibody|Tetanus immunity,,,,,,,
+immunology,DIPHAB,Diphtheria Antitoxin IgG (Vaccine Titre),Diphtheria titre|Diphtheria antibody|Diphtheria immunity,,,,,,,
+microbiology,CS-URINE,Urine Culture & Sensitivity,Urine C/S|Urine culture|Urine culture and sensitivity|Urine C&S,,,Urine for Bacterial C/S (Aerobic) with C/E,3500,medium,chughtai code 1101; Chughtai includes C/E,3500
+microbiology,CS-BLOOD,Blood Culture & Sensitivity,Blood C/S|Blood culture|BACTEC|Blood C&S,,,Blood for C/S (Aerobic & Anaerobic Two Bottles),6500,medium,chughtai code 1323; aerobic & anaerobic two bottles,6500
+microbiology,CS-SPUTUM,Sputum Culture & Sensitivity,Sputum C/S|Sputum culture|Sputum C&S,,,Sputum for Bacterial C/S (Aerobic),3100,high,chughtai code 1210,3100
+microbiology,CS-WOUND,Wound / Pus Culture & Sensitivity,Pus C/S|Wound swab C/S|Wound culture|Pus culture,,,,,,,
+microbiology,CS-STOOL,Stool Culture & Sensitivity,Stool C/S|Stool culture|Salmonella Shigella culture,,,Stool for C/S (Salmonella/Shigella/Vibrio spp.),3500,high,chughtai code 1201,3500
+microbiology,CS-SWAB,Swab Culture & Sensitivity (Throat / Ear / Eye / Nasal / HVS),Throat swab|HVS culture|Ear swab|Eye swab|Nasal swab|Vaginal swab C/S|Swab C/S,,,,,,,
+microbiology,CS-SEMEN,Semen Culture & Sensitivity,Semen C/S,,,Semen for Bacterial C/S (Aerobic) with Gram Stain,3100,medium,chughtai code 1208; includes Gram stain,3100
+microbiology,CS-FLUID,Body Fluid Culture & Sensitivity (Pleural / Ascitic / Synovial / CSF),Fluid C/S|Pleural fluid culture|Ascitic culture|CSF culture|Synovial culture,,,,,,,
+microbiology,CS-TIP,Catheter Tip / Device Culture & Sensitivity,CVP tip culture|Catheter tip C/S,,,,,,,
+microbiology,CS-GEN,Culture & Sensitivity (Other Specimen),C/S|Culture and sensitivity,,,,,,,
+microbiology,CS-CSF,CSF Examination & Culture,CSF DR|CSF analysis|Meningitis profile|CSF R/E,,,,,,,
+microbiology,CS-TB,"Mycobacterial Culture (AFB Culture, MGIT / LJ)",TB culture|MGIT|AFB C/S,,,AFB C/S (Sputum for Mycobacterium Tuberculosis),9850,medium,"chughtai code 1213; AFB C/S, specimen-specific but 9850 for all",9850
+microbiology,AFB,AFB Smear (Ziehl-Neelsen Stain) - Sputum,AFB|ZN stain|Ziehl Neelsen|Sputum for AFB|TB smear|Sputum AFB,,,Sputum for AFB Smear/ZN Stain,700,high,chughtai code 1211,700
+microbiology,AFB-OTH,AFB Smear (ZN Stain) - Other Specimen (Pus / Fluid / Tissue / Urine),ZN other|AFB pus|AFB urine,,,Urine for AFB Smear/ZN Stain,650,medium,chughtai code 6031; 650 for all specimens,650
+microbiology,GRAM,Gram Stain,Gram staining|Gram stain smear,,,Urine for Gram Stain,650,medium,chughtai code 6022; 650 for all specimens,650
+microbiology,KOH,KOH Mount (Fungal Elements),KOH|Fungal smear|Skin scraping KOH|Nail scraping KOH,,,Urine for Fungus Stain/Fungal Smear (KOH),900,medium,chughtai code 6071; 900 for all specimens,900
+microbiology,FUNGAL-C,Fungal Culture (Sabouraud Agar),Fungus culture|Mycology culture|Fungal C/S,,,Fungus C/S with Fungus Stain (KOH) (Specimen Name:,3100,medium,chughtai code 2238; includes KOH stain,3100
+microbiology,INDIA,India Ink / Cryptococcal Stain (CSF),India ink,,,India Ink Preparation,600,high,chughtai code 0001,600
+microbiology,CRAG,"Cryptococcal Antigen (CrAg, LFA)",CrAg|Cryptococcus antigen,,,,,,,
+microbiology,WETMOUNT,"Wet Mount / Saline Preparation (Trichomonas, Yeast, Clue cells)",HVS wet mount|Vaginal wet prep,,,,,,,
+microbiology,LEPROSY,Skin Smear for AFB (Leprosy / Slit Skin),Slit skin smear|Leprosy smear,,,,,,,
+microbiology,CDIFF,Clostridioides difficile Toxin A/B,C diff toxin|C difficile,,,Stool for Clostridium-Difficile Toxin,5150,high,chughtai code 4188,5150
+microbiology,GIARDIA,Giardia / Cryptosporidium Antigen (Stool),Giardia antigen,,,,,,,
+microbiology,ROTA,Rotavirus / Adenovirus Antigen (Stool),Rotavirus antigen|Rota card,,,Rotavirus & Adenovirus Antigen,3950,high,chughtai code 5093,3950
+microbiology,STREPA,Rapid Strep A Antigen (Throat Swab),Strep A card|Throat swab rapid,,,,,,,
+microbiology,CHLAMAG,Chlamydia / Gonorrhoea Antigen (Swab),Chlamydia|GC antigen,,,,,,,
+microbiology,INFLAG,Influenza A/B Rapid Antigen,Flu A B|Influenza card,,,,,,,
+microbiology,CS-VIBRIO,Stool Culture - Vibrio cholerae (TCBS) & Sensitivity,Cholera culture|Vibrio culture|Stool for cholera|Rice water stool culture,,,Stool for C/S (Salmonella/Shigella/Vibrio spp.),3500,medium,chughtai code 1201; Salmonella/Shigella/Vibrio combined,3500
+microbiology,CS-SALM,Stool Culture - Salmonella / Shigella (Selective Media) & Sensitivity,Salmonella stool culture|Typhoid stool culture|Shigella culture|Carrier stool culture,,,Stool for C/S (Salmonella/Shigella/Vibrio spp.),3500,medium,chughtai code 1201; Salmonella/Shigella/Vibrio combined,3500
+molecular,HCVQ,HCV RNA PCR - Quantitative (Viral Load),HCV PCR|HCV RNA quantitative|HCV viral load|Hepatitis C PCR quantitative,,,HCV PCR (Viral Load / Quantitation),11000,high,chughtai code 4610,11000
+molecular,HCVQL,HCV RNA PCR - Qualitative,HCV PCR qualitative|HCV RNA qualitative|HCV PCR detect,,,HCV PCR (Qualitative),8000,high,chughtai code 4607,8000
+molecular,HCVGT,HCV Genotyping,HCV genotype,,,HCV Genotyping By PCR,16950,high,chughtai code 4621,16950
+molecular,HBVQ,HBV DNA PCR - Quantitative (Viral Load),HBV PCR|HBV DNA quantitative|HBV viral load|Hepatitis B PCR,,,HBV PCR (Viral Load / Quantitation),14000,high,chughtai code 4617,14000
+molecular,HBVQL,HBV DNA PCR - Qualitative,HBV PCR qualitative,,,HBV PCR (Qualitative),8000,high,chughtai code 4609,8000
+molecular,HIVQ,HIV-1 RNA PCR - Quantitative (Viral Load),HIV viral load|HIV RNA|HIV PCR quantitative,,,HIV BY PCR (Viral Load / Quantitation),13000,high,chughtai code 4623,13000
+molecular,HIVDNA,HIV-1 DNA PCR (Early Infant Diagnosis),HIV DNA PCR|EID|Infant HIV PCR,,,,,,,
+molecular,COVPCR,COVID-19 (SARS-CoV-2) RT-PCR,Covid PCR|Coronavirus PCR|SARS-CoV-2 PCR|Covid test|Corona test,,,Covid-19 (CoronaVirus) by PCR Qualitative,4500,high,chughtai code 4675,4500
+molecular,RESPPANEL,Respiratory Pathogen Multiplex PCR Panel,Respiratory panel|Flu PCR|Influenza PCR,,,,,,,
+molecular,CMVQ,CMV DNA PCR - Quantitative,CMV PCR|CMV viral load,,,CMV by PCR (Viral Load / Quantitation),18400,high,chughtai code 2218,18400
+molecular,EBVQ,EBV DNA PCR - Quantitative,EBV PCR,,,EBV by PCR (Quantitative),9400,high,chughtai code 5055,9400
+molecular,HSVPCR,HSV 1 / 2 DNA PCR,,,,Herpes (HSV 1 & 2) PCR (Qualitative),9050,medium,chughtai code 2225; qualitative,9050
+molecular,DENPCR,Dengue RT-PCR (Serotyping),,,,Dengue RNA by PCR,7350,medium,chughtai code 2244; serotyping not stated,7350
+molecular,HPVDNA,HPV DNA (High-Risk Genotyping),HPV PCR|HPV test,,,HPV DNA Test,9200,high,chughtai code 4612,9200
+molecular,CTNG,Chlamydia trachomatis / Neisseria gonorrhoeae PCR,CT NG PCR|Chlamydia PCR|Gonorrhoea PCR,,,Chlamydia trachomatis and Neisseria gonorrhoeae (CTNG),13800,high,chughtai code 4657,13800
+molecular,HCVRESIST,HBV / HCV Drug Resistance Testing,,,,,,,,
+molecular,GXP,TB GeneXpert MTB/RIF (Ultra),GeneXpert|Xpert MTB RIF|TB PCR|MTB RIF|TB rapid molecular test,,,Gene Expert MTB-RIF Ultra,6900,high,chughtai code 1152,6900
+molecular,TBPCR,TB PCR (Non-sputum: Pus / Fluid / Tissue / CSF),TB PCR fluid|Extrapulmonary TB PCR,,,,,,,
+molecular,MTBLPA,MTB Line Probe Assay (INH / RIF Resistance),,,,,,,,
+molecular,BCRABL,BCR-ABL1 (p210) Quantitative RT-PCR,BCR ABL|Philadelphia chromosome PCR|CML PCR|BCR-ABL quantitative,,,BCR-ABL (p210) Quantitation by PCR,23000,high,chughtai code 4625,23000
+molecular,BCRQL,BCR-ABL1 Qualitative (p190 / p210),BCR ABL qualitative,,,,,,,
+molecular,JAK2,JAK2 V617F Mutation,JAK2|Polycythemia vera mutation|MPN mutation,,,JAK2-V617F Mutation Detection by PCR,10500,high,chughtai code 4150,10500
+molecular,CALR,CALR / MPL Mutations,,,,,,,,
+molecular,FLT3,FLT3 / NPM1 Mutation (AML),,,,,,,,
+molecular,PMLRARA,PML-RARA t(15;17) RT-PCR,APML|APL PCR,,,,,,,
+molecular,CYTOGEN,"Karyotyping (Cytogenetics, Blood / Marrow)",Karyotype|Chromosome analysis,,,Cytogenetic Study for Hematological Malignancies from Bone Marrow or Peripheral Blood,14000,medium,chughtai code 3528; hematological malignancy cytogenetics,14000
+molecular,EGFRMUT,"EGFR Mutation (Lung Carcinoma, Tissue)",,,,,,,,
+molecular,KRAS,KRAS / NRAS / BRAF Mutation (Colorectal),,,,,,,,
+molecular,BRCA,BRCA1 / BRCA2 Mutation Analysis,,,,,,,,
+molecular,HLAB27,HLA-B27 (Flow Cytometry / PCR),HLA B27|Ankylosing spondylitis marker,,,HLA-B27 Allele Detection by PCR,16500,medium,chughtai code 4646; PCR allele detection,16500
+molecular,HLATYPE,"HLA Typing (Class I & II, High Resolution)",HLA matching|Transplant typing,,,HLA Tissue Typing Class I & Class II (Patient),45000,medium,chughtai code 9001; patient typing,45000
+molecular,HLADQ,HLA-DQ2 / DQ8 (Celiac),,,,HLA-DQ2 & DQ8 Allele Detection for Celiac Disease,21000,high,chughtai code 9019,21000
+molecular,MTHFR,MTHFR Gene Mutation (C677T / A1298C),,,,,,,,
+molecular,FVL,Factor V Leiden / Prothrombin G20210A,,,,,,,,
+molecular,THALMUT,Beta-Thalassemia Mutation Analysis (ARMS-PCR),Thalassemia mutation|Beta thal DNA|Prenatal thalassemia,,,,,,,
+molecular,FRAGILEX,Fragile X (FMR1) Analysis,,,,,,,,
+molecular,Y-MICRO,Y-Chromosome Microdeletion (AZF),,,,Y-Chromosome Microdeletion,10000,high,chughtai code 2534,10000
+molecular,PATERN,DNA Paternity / Relationship Testing,,,,,,,,
+toxicology,UDS5,"Urine Drug Screen - 5 Panel (Opiates, Cannabis, Cocaine, Amphetamine, Benzodiazepines)",Drug screen|UDS|Urine drug test|Drug test urine|Addiction test|Nasha test,,,,,,,
+toxicology,UDS10,"Urine Drug Screen - 10 Panel (adds Methamphetamine, Barbiturates, Methadone, TCA, PCP)",10 panel drug test|Urine drug 10|Extended drug screen,,,,,,,
+toxicology,UD-CAN,Cannabis (THC) - Urine,Marijuana|Charas|Bhang,,,,,,,
+toxicology,UD-OPIATE,Opiates (Heroin / Morphine) - Urine,Heroin|Afeem|Opium,,,Opiates,2050,medium,chughtai code 1286; specimen not stated,2050
+toxicology,UD-BENZO,Benzodiazepines - Urine,,,,Benzodiazepines,2050,medium,chughtai code 1281; specimen not stated,2050
+toxicology,UD-METH,Methamphetamine (Ice) - Urine,Ice|Crystal meth,,,,,,,
+toxicology,COTININ,Cotinine (Nicotine / Smoking) - Urine,Nicotine test|Smoking test,,,Screening test for cotinine in Urine,2850,medium,chughtai code 3232; urine cotinine screen,2850
+toxicology,ETOH,Blood Alcohol (Ethanol) - Quantitative,Alcohol level|Ethanol|BAC,,,Blood Alcohol Concentration,3450,high,chughtai code 8967,3450
+toxicology,PARACET,Paracetamol (Acetaminophen) Level,Paracetamol level|Panadol overdose,,,,,,,
+toxicology,SALIC,Salicylate Level,Aspirin level,,,,,,,
+toxicology,COHB,"Carbon Monoxide (Carboxyhaemoglobin, COHb)",COHb|CO poisoning|Carbon monoxide level,,,Carbon Monoxide test in blood,4600,medium,chughtai code 3245,4600
+toxicology,CHE,Serum Cholinesterase (Organophosphate Poisoning),Cholinesterase|Pseudocholinesterase|OP poisoning|Organophosphate test,,,Cholinesterase (Serum) outsource AKU,5250,high,chughtai code 5073; AKU outsource,5250
+toxicology,LEAD,Lead (Blood),Blood lead level|BLL,,,Lead Levels in Blood,9200,high,chughtai code 1826,9200
+toxicology,ARSENIC,Arsenic (Urine),,,,,,,,
+toxicology,MERCURY,Mercury (Whole Blood),Blood mercury,,,,,,,
+toxicology,MERCURYU,Mercury (Urine),Urine mercury,,,,,,,
+toxicology,THEO,Theophylline Level,,,,,,,,
+tumor_markers,PSA,PSA Total (Prostate Specific Antigen),PSA|Prostate marker|Prostate specific antigen,,,Serum PSA,3800,high,chughtai code 4304,3800
+tumor_markers,FPSA,PSA Free & Free/Total Ratio,Free PSA|fPSA,,,,,,,
+tumor_markers,PSAPROF,PSA Total / Free Profile,Free total PSA,,,,,,,
+tumor_markers,CEA,CEA (Carcinoembryonic Antigen),CEA|Carcinoembryonic antigen|Colon cancer marker,,,Serum CEA,4400,high,chughtai code 4301,4400
+tumor_markers,CA125,CA-125 (Ovarian Cancer Marker),CA 125|CA125|Ovarian cancer marker,,,Serum CA 125,5500,high,chughtai code 4302,5500
+tumor_markers,CA199,CA 19-9 (Pancreatic / GI Marker),CA 19-9|CA19.9|Pancreatic cancer marker,,,Serum CA 19-9,5500,high,chughtai code 4306,5500
+tumor_markers,CA153,CA 15-3 (Breast Cancer Marker),CA 15-3|CA15.3|Breast cancer marker,,,Serum CA 15-3,4350,high,chughtai code 4305,4350
+tumor_markers,CA724,CA 72-4,,,,,,,,
+tumor_markers,AFP,AFP (Alpha Feto-Protein),AFP|Alpha fetoprotein|Liver cancer marker|Hepatoma marker,,,Serum Alpha Fetoprotein (AFP),3450,high,chughtai code 4300,3450
+tumor_markers,BHCGTM,Beta-hCG (Tumor Marker),hCG tumor marker|Germ cell tumor marker,,,Serum Beta hCG,2550,medium,"chughtai code 4303; same assay, tumor-marker use",2550
+tumor_markers,NSE,Neuron Specific Enolase (NSE),,,,,,,,
+tumor_markers,CYFRA,CYFRA 21-1,,,,,,,,
+tumor_markers,SCC,SCC Antigen,,,,,,,,
+tumor_markers,HE4,HE4,,,,,,,,
+tumor_markers,ROMA,ROMA Index (CA-125 + HE4),,,,,,,,
+tumor_markers,CHROMA,Chromogranin A,,,,,,,,
+tumor_markers,TM-MALE,"Tumor Markers Panel - Male (PSA, CEA, AFP)",Cancer screen male,,,,,,,
+tumor_markers,TM-FEM,"Tumor Markers Panel - Female (CA-125, CA 15-3, CEA, AFP)",Cancer screen female,,,,,,,
+tumor_markers,PROGRP,Pro-GRP (Pro-Gastrin-Releasing Peptide),ProGRP|Small cell lung cancer marker,,,,,,,
+tumor_markers,S100B,S-100B Protein,S100|S-100|Melanoma marker,,,,,,,
+tumor_markers,PIVKA2,"PIVKA-II (DCP, Des-gamma-carboxy Prothrombin)",PIVKA|DCP|Liver cancer marker PIVKA,,,Serum PIVKA – II Level,2850,high,chughtai code 4416,2850
+urine_stool,URE,Urine Complete Examination (Urine R/E),Urine R/E|Urine DR|Urine routine|Urine analysis|Urinalysis|Urine complete|Urine detail report|Urine RE|UCE,,,"Urine C/E (Complete, Analysis)",650,high,chughtai code 1100,650
+urine_stool,URS,"Urine Sugar (Qualitative, Benedict / Dipstick)",Urine glucose|Urine sugar,,,,,,,
+urine_stool,URA,Urine Albumin / Protein (Qualitative),Urine protein|Urine albumin,,,,,,,
+urine_stool,URK,Urine Ketones (Acetone),Urine acetone,,,,,,,
+urine_stool,URBS,Urine Bile Salts & Bile Pigments,Bile pigment|Urine bilirubin,,,Urine Bile Pigment,550,medium,chughtai code 5062; bile pigment,550
+urine_stool,BJP,Bence Jones Protein (Urine),BJP|Bence Jones,,,,,,,
+urine_stool,URRS,Urine Reducing Substances,Clinitest|Benedict,,,Reducing Substances (Urine),500,high,chughtai code 1134,500
+urine_stool,URMYO,Urine Myoglobin,,,,,,,,
+urine_stool,PCR-SPOT,Spot Urine Protein / Creatinine Ratio (PCR),UPCR|Urine PCR|Spot protein creatinine,,,Protein/Creatinine Ratio (Spot Urine),1750,high,chughtai code 1625,1750
+urine_stool,URLYTES,"Urine Electrolytes (Spot: Na, K, Cl)",Spot urine electrolytes,,,,,,,
+urine_stool,UROSM,Urine Osmolality,,,,Urine Osmolality,1600,high,chughtai code 1104,1600
+urine_stool,UCACR,Urine Calcium / Creatinine Ratio (Spot),Spot urine calcium,,,Urine Calcium (Spot),850,medium,chughtai code 3521; urine calcium spot,850
+urine_stool,UAMY,Urine Amylase (Spot),Urinary amylase|Urine diastase,,,Spot Urine Amylase,1650,high,chughtai code 1103,1650
+urine_stool,UCREAT,Urine Creatinine (Spot),Spot urine creatinine|Urinary creatinine,,,Urine Creatinine (Spot),900,high,chughtai code 1607,900
+urine_stool,UURIC,Urine Uric Acid (Spot),Spot urine uric acid,,,Uric Acid (Spot Urine),900,high,chughtai code 1612,900
+urine_stool,UUREA,Urine Urea (Spot),Spot urine urea,,,Spot Urine Urea,900,high,chughtai code 1614,900
+urine_stool,U24PRO,24-Hour Urine Protein,24 hr urine protein|24h urine protein|Proteinuria 24 hour,,,Urinary Protein (24 hours),900,high,chughtai code 1113,900
+urine_stool,U24CREAT,24-Hour Urine Creatinine & Creatinine Clearance,Creatinine clearance|24 hr urine creatinine|CrCl,,,Creatinine Clearance (24 Hrs Urine & Serum),1700,medium,chughtai code 1604; creatinine clearance,1700
+urine_stool,U24ELEC,"24-Hour Urine Electrolytes (Na, K, Cl)",24 hr urine electrolytes,,,,,,,
+urine_stool,U24CA,24-Hour Urine Calcium / Phosphate / Uric Acid / Oxalate / Citrate (Stone Profile),Stone profile|Kidney stone urine|Urinary calcium oxalate,,,,,,,
+urine_stool,U24UREA,24-Hour Urine Urea / Nitrogen,,,,,,,,
+urine_stool,U24ALB,24-Hour Urine Albumin (Microalbumin),,,,Microalbumin (24 Hrs Urine),1500,high,chughtai code 4804,1500
+urine_stool,U24CORT,24-Hour Urinary Free Cortisol,,,,Free Cortisol (24 Hrs Urine),3200,high,chughtai code 5058,3200
+urine_stool,U24VMA,24-Hour Urine VMA / Catecholamines / Metanephrines,,,,,,,,
+urine_stool,U5HIAA,24-Hour Urine 5-HIAA,,,,5 HIAA (24 Hrs Urine) (5-Hydroxyindoleacetic Acid),5500,high,chughtai code 4122,5500
+urine_stool,STRE,Stool Complete Examination (Stool R/E),Stool R/E|Stool DR|Stool routine|Stool analysis|Stool detail report|Stool examination|Stool complete,,,Stool for C/E With Occult Blood,1400,medium,chughtai code 1200; Chughtai includes occult blood,1400
+urine_stool,STOCC,Stool Occult Blood (FOBT / FIT),Occult blood|FOBT|FIT|Stool for blood|Hidden blood in stool,,,Stool for Occult Blood,600,high,chughtai code 1204,600
+urine_stool,STOP,Stool for Ova & Parasites (Concentration Technique),Stool O&P|Ova parasites|Stool for ova|Stool for worms|Stool parasites|Stool O/P|Giardia stool,,,,,,,
+urine_stool,STFAT,Stool Fat (Sudan III Stain),Fecal fat|Steatorrhoea,,,,,,,
+urine_stool,STRS,Stool Reducing Substances / pH,Stool sugar|Lactose intolerance stool,,,Reducing Substances (Stool),700,medium,chughtai code 1202; reducing substances only,700
+urine_stool,STELAS,Faecal Elastase-1,,,,Stool for Pancreatic Elastase-1,8050,high,chughtai code 5044,8050
+urine_stool,STHPYL,Stool for Helicobacter pylori Antigen,HP stool antigen,,,Stool for Helicobacter Pylori Antigen,9000,high,chughtai code 4186,9000
+urine_stool,STLEUK,Stool for Faecal Leucocytes,,,,,,,,
+urine_stool,SEMEN,Semen Analysis (WHO 6th Edition),Semen analysis|Semen DR|Semen R/E|Sperm count|Semen report|SFA|Semen complete,,,Semen for Analysis,3450,high,chughtai code 1207,3450
+urine_stool,SEMEN-PV,Post-Vasectomy Semen Analysis,,,,,,,,
+urine_stool,SEMFRUC,Semen Fructose,,,,Semen for Fructose (Qualitative),750,medium,chughtai code 2852; qualitative,750
+urine_stool,ASAB,Anti-Sperm Antibodies (MAR Test),,,,,,,,
+urine_stool,FLUID-RE,Body Fluid Routine Examination (Pleural / Ascitic / Synovial),Pleural fluid DR|Ascitic fluid DR|Ascitic fluid R/E|Fluid analysis|Pleural fluid analysis|Synovial fluid R/E,,,,,,,
+urine_stool,SAAG,Serum-Ascites Albumin Gradient (SAAG),SAAG,,,SAAG (Serum Ascites Albumin Gap),1150,high,chughtai code 1515,1150
+urine_stool,SYNOV,Synovial Fluid for Crystals,Gout crystals|Joint fluid crystals,,,Synovial Fluid for Analysis with Uric Acid Crystals,2500,medium,chughtai code 1214; crystals + uric acid,2500
+packages,PKG-BASIC,Basic Health Package,,Basic Health Profile Package [list price],6750,Basic Health Profile Fasting | Basic Health Profile Random,5550,low,"idc fuzzy, contents differ; chughtai code 8203+8202; Basic Health Profile fasting/random; contents differ",
+packages,PKG-EXEC,Executive Health Package,,Basic General Health Checkup [list price],27750,Executive Health Checkup,39800,low,"idc fuzzy, contents differ; chughtai code 4464; contents differ",
+packages,PKG-DIAB,Diabetes Package,,Metabolic Syndrome Screening [list price],21800,,,low,"idc fuzzy, contents differ",
+packages,PKG-CARD,Cardiac Risk Package,,Heart Screening Basic [list price],29150,,,low,"idc fuzzy, contents differ",
+packages,PKG-THY,Thyroid Package,,,,,,,,
+packages,PKG-LIVER,Liver Package,,,,,,,,
+packages,PKG-KIDNEY,Kidney Package,,,,,,,,
+packages,PKG-PREMAR,Pre-Marital Package,,,,Pre-Marital Profile,8650,low,chughtai code 4461; contents differ,
+packages,PKG-ANTE,Antenatal Package,,,,,,,,
+packages,PKG-FEVER,Fever Package,,,,,,,,
+packages,PKG-ARTH,Arthritis Package,,,,,,,,
+packages,PKG-WOMEN,Women's Wellness Package,,,,,,,,
+packages,PKG-MEN,Men's Wellness Package,,,,,,,,
+packages,PKG-ANAEMIA,Anaemia Package,,,,,,,,
+packages,PKG-PREOP,Pre-Operative Package,,,,,,,,
+packages,PKG-BONE,Bone Health Package,,"Bone Osteoporosis Profile [starts-at price, category entry]",13100,Bone Health Profile,8850,low,"idc fuzzy, contents differ; chughtai code 1489; contents differ",
+packages,PKG-STD,STD / Sexual Health Screen,,"Sexual Health Profile [starts-at price, category entry]",58500,,,low,"idc fuzzy, contents differ",
+packages,PKG-HEPB,Hepatitis Screening Package,,,,,,,,
+packages,PKG-PCOS,PCOS Package,,,,,,,,
+packages,PKG-NEOJ,Neonatal Jaundice Profile,,,,,,,,
+packages,PKG-THROMBO,Thrombophilia Screen,,,,,,,,
+packages,PKG-COUPLE,Infertility Couple Package,,,,,,,,

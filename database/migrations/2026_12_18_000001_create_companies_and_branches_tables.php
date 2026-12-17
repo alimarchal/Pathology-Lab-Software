@@ -12,7 +12,7 @@ return new class extends Migration
         DB::unprepared(<<<'SQL'
 -- companies = tenant root. One row for a single-lab install, many rows when sold as SaaS.
 CREATE TABLE companies (
-    id          bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    id          uuid PRIMARY KEY,
     name        varchar(150) NOT NULL,
     legal_name  varchar(200),
     slug        varchar(80)  NOT NULL,
@@ -36,8 +36,8 @@ CREATE UNIQUE INDEX companies_slug_uq ON companies (lower(slug)) WHERE deleted_a
 -- UNIQUE (company_id, id) on every tenant table is the target of child composite FKs,
 -- so a child row can never reference a parent belonging to another company.
 CREATE TABLE branches (
-    id          bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    company_id  bigint       NOT NULL REFERENCES companies (id),
+    id          uuid PRIMARY KEY,
+    company_id  uuid       NOT NULL REFERENCES companies (id),
     code        varchar(20)  NOT NULL,
     name        varchar(150) NOT NULL,
     phone       varchar(30),

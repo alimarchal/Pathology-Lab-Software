@@ -20,7 +20,7 @@ class SeedCatalogCommand extends Command
         $refresh = (bool) $this->option('refresh');
         $dry = (bool) $this->option('dry-run');
         $seeder = new TestCatalogSeeder;
-        $result = $arg === 'all' ? $seeder->run(null, $refresh, $dry) : [$arg => $seeder->seedCompany((int) $arg, $refresh, $dry)];
+        $result = $arg === 'all' ? $seeder->run(null, $refresh, $dry) : [$arg => $seeder->seedCompany($arg, $refresh, $dry)];
         foreach ($result as $id => $stats) {
             $this->info("Company {$id}:");
             foreach ($stats as $k => $v) {

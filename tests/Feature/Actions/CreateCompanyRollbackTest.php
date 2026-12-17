@@ -4,12 +4,12 @@ namespace Tests\Feature\Actions;
 
 use App\Actions\CreateCompanyWithDefaults;
 use App\Models\Company;
+use App\Models\Rbac\Role;
 use App\Models\User;
 use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
-use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
 /** Onboarding is one transaction: a failure on the last steps must leave nothing behind. */

@@ -8,6 +8,7 @@ use App\Models\Lab\Unit;
 use App\Models\Quality\QcResult;
 use App\Models\Quality\QcTarget;
 use App\Models\Result\Result;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -16,7 +17,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class TestParameter extends Model
 {
-    use Auditable, BelongsToCompany, HasFactory, SoftDeletes;
+    use Auditable, BelongsToCompany, HasFactory, HasUuids, SoftDeletes;
 
     protected $table = 'test_parameters';
 

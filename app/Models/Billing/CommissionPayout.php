@@ -7,6 +7,7 @@ use App\Models\Concerns\BelongsToBranch;
 use App\Models\Concerns\BelongsToCompany;
 use App\Models\Party\Referrer;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -14,7 +15,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class CommissionPayout extends Model
 {
-    use Auditable, BelongsToBranch, BelongsToCompany, HasFactory;
+    use Auditable, BelongsToBranch, BelongsToCompany, HasFactory, HasUuids;
 
     protected $table = 'commission_payouts';
 

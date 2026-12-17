@@ -12,11 +12,11 @@ return new class extends Migration
         DB::unprepared(<<<'SQL'
 -- Report layouts are created before tests so tests can point at a preferred template.
 CREATE TABLE report_templates (
-    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    company_id bigint NOT NULL REFERENCES companies (id),
-    branch_id bigint,
+    id uuid PRIMARY KEY,
+    company_id uuid NOT NULL REFERENCES companies (id),
+    branch_id uuid,
     name varchar(120) NOT NULL,
-    department_id bigint,
+    department_id uuid,
     paper_size varchar(10) NOT NULL DEFAULT 'A4' CHECK (paper_size IN ('A4','A5','Letter','thermal')),
     orientation varchar(10) NOT NULL DEFAULT 'portrait' CHECK (orientation IN ('portrait','landscape')),
     language varchar(5) NOT NULL DEFAULT 'en' CHECK (language IN ('en','ur','en_ur')),
@@ -31,23 +31,23 @@ CREATE TABLE report_templates (
     FOREIGN KEY (company_id, department_id) REFERENCES departments (company_id, id)
 );
 CREATE UNIQUE INDEX report_templates_name_uq ON report_templates (company_id, lower(name)) WHERE deleted_at IS NULL;
-CREATE UNIQUE INDEX report_templates_one_default_uq ON report_templates (company_id, COALESCE(department_id, 0)) WHERE is_default AND deleted_at IS NULL;
+CREATE UNIQUE INDEX report_templates_one_default_uq ON report_templates (company_id, COALESCE(department_id, '00000000-0000-0000-0000-000000000000'::uuid)) WHERE is_default AND deleted_at IS NULL;
 CREATE INDEX report_templates_branch_idx ON report_templates (company_id, branch_id);
 CREATE INDEX report_templates_department_idx ON report_templates (company_id, department_id);
 
 -- One catalog for everything orderable singly. base_price is the walk-in fallback; price_list_items override it.
 CREATE TABLE tests (
-    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    company_id bigint NOT NULL REFERENCES companies (id),
-    department_id bigint NOT NULL,
-    category_id bigint,
+    id uuid PRIMARY KEY,
+    company_id uuid NOT NULL REFERENCES companies (id),
+    department_id uuid NOT NULL,
+    category_id uuid,
     code varchar(30) NOT NULL,
     name varchar(200) NOT NULL,
     short_name varchar(60),
-    sample_type_id bigint,
-    container_id bigint,
-    method_id bigint,
-    report_template_id bigint,
+    sample_type_id uuid,
+    container_id uuid,
+    method_id uuid,
+    report_template_id uuid,
     applicable_sex varchar(6) NOT NULL DEFAULT 'any' CHECK (applicable_sex IN ('any','male','female')),
     sample_volume_ml numeric(7,2) CHECK (sample_volume_ml > 0),
     tat_hours integer NOT NULL DEFAULT 24 CHECK (tat_hours > 0),
@@ -78,9 +78,9 @@ CREATE INDEX tests_picker_idx ON tests (company_id, sort_order, name) INCLUDE (c
 
 -- synonyms / local names ("sugar" -> glucose) so reception search finds tests
 CREATE TABLE test_aliases (
-    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    company_id bigint NOT NULL,
-    test_id bigint NOT NULL,
+    id uuid PRIMARY KEY,
+    company_id uuid NOT NULL,
+    test_id uuid NOT NULL,
     alias varchar(200) NOT NULL,
     created_at timestamptz NOT NULL DEFAULT now(),
     FOREIGN KEY (company_id, test_id) REFERENCES tests (company_id, id) ON DELETE CASCADE
@@ -91,14 +91,14 @@ CREATE INDEX test_aliases_company_idx ON test_aliases (company_id, test_id);
 -- A parameter is either a printable heading/group (kind='heading') or a measurable analyte.
 -- parent_id builds the group tree inside one test (old schema had two overlapping catalogs).
 CREATE TABLE test_parameters (
-    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    company_id bigint NOT NULL REFERENCES companies (id),
-    test_id bigint NOT NULL,
-    parent_id bigint,
+    id uuid PRIMARY KEY,
+    company_id uuid NOT NULL REFERENCES companies (id),
+    test_id uuid NOT NULL,
+    parent_id uuid,
     kind varchar(10) NOT NULL DEFAULT 'parameter' CHECK (kind IN ('parameter','heading')),
     code varchar(30) NOT NULL,
     name varchar(200) NOT NULL,
-    unit_id bigint,
+    unit_id uuid,
     result_type varchar(10) CHECK (result_type IN ('numeric','text','option','formula')),
     decimals smallint CHECK (decimals BETWEEN 0 AND 6),
     formula text,
@@ -121,9 +121,9 @@ CREATE INDEX test_parameters_unit_idx   ON test_parameters (company_id, unit_id)
 
 -- choices for result_type='option' (Positive/Negative, Reactive...)
 CREATE TABLE parameter_options (
-    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    company_id bigint NOT NULL,
-    parameter_id bigint NOT NULL,
+    id uuid PRIMARY KEY,
+    company_id uuid NOT NULL,
+    parameter_id uuid NOT NULL,
     label varchar(120) NOT NULL,
     is_abnormal boolean NOT NULL DEFAULT false,
     sort_order integer NOT NULL DEFAULT 0,
@@ -136,9 +136,9 @@ CREATE UNIQUE INDEX parameter_options_label_uq ON parameter_options (parameter_i
 -- Age in days (not free text), one sex enum, critical limits. age_max_days NULL = no upper bound.
 -- Results copy these values (snapshot) so editing a range never rewrites old reports.
 CREATE TABLE reference_ranges (
-    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    company_id bigint NOT NULL,
-    parameter_id bigint NOT NULL,
+    id uuid PRIMARY KEY,
+    company_id uuid NOT NULL,
+    parameter_id uuid NOT NULL,
     sex varchar(6) NOT NULL DEFAULT 'any' CHECK (sex IN ('any','male','female')),
     age_min_days integer NOT NULL DEFAULT 0 CHECK (age_min_days >= 0),
     age_max_days integer,
@@ -146,7 +146,7 @@ CREATE TABLE reference_ranges (
     critical_low numeric(18,6), critical_high numeric(18,6),
     text_range varchar(255),
     condition varchar(60),
-    method_id bigint,
+    method_id uuid,
     effective_from date NOT NULL DEFAULT DATE '2000-01-01',
     effective_to date,
     created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(), deleted_at timestamptz,
@@ -168,7 +168,7 @@ DO $$
 BEGIN
     IF EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'btree_gist') THEN
         ALTER TABLE reference_ranges ADD CONSTRAINT reference_ranges_no_overlap EXCLUDE USING gist (
-            parameter_id WITH =, sex WITH =,
+            (parameter_id::text) WITH =, sex WITH =,
             int4range(age_min_days, COALESCE(age_max_days, 2147483647), '[)') WITH &&,
             daterange(effective_from, effective_to, '[)') WITH &&
         ) WHERE (deleted_at IS NULL);
@@ -177,8 +177,8 @@ END $$;
 
 -- profiles / panels sold at a package price
 CREATE TABLE packages (
-    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    company_id bigint NOT NULL REFERENCES companies (id),
+    id uuid PRIMARY KEY,
+    company_id uuid NOT NULL REFERENCES companies (id),
     code varchar(30) NOT NULL,
     name varchar(200) NOT NULL,
     description text,
@@ -190,10 +190,10 @@ CREATE TABLE packages (
 CREATE UNIQUE INDEX packages_code_uq ON packages (company_id, lower(code)) WHERE deleted_at IS NULL;
 
 CREATE TABLE package_items (
-    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    company_id bigint NOT NULL,
-    package_id bigint NOT NULL,
-    test_id bigint NOT NULL,
+    id uuid PRIMARY KEY,
+    company_id uuid NOT NULL,
+    package_id uuid NOT NULL,
+    test_id uuid NOT NULL,
     sort_order integer NOT NULL DEFAULT 0,
     FOREIGN KEY (company_id, package_id) REFERENCES packages (company_id, id) ON DELETE CASCADE,
     FOREIGN KEY (company_id, test_id) REFERENCES tests (company_id, id),
@@ -203,11 +203,11 @@ CREATE INDEX package_items_test_idx ON package_items (company_id, test_id);
 
 -- exactly one of test_id / package_id is priced per row; a tariff prices an item once
 CREATE TABLE price_list_items (
-    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    company_id bigint NOT NULL,
-    price_list_id bigint NOT NULL,
-    test_id bigint,
-    package_id bigint,
+    id uuid PRIMARY KEY,
+    company_id uuid NOT NULL,
+    price_list_id uuid NOT NULL,
+    test_id uuid,
+    package_id uuid,
     price numeric(14,2) NOT NULL CHECK (price >= 0),
     created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
     FOREIGN KEY (company_id, price_list_id) REFERENCES price_lists (company_id, id) ON DELETE CASCADE,
@@ -222,9 +222,9 @@ CREATE INDEX price_list_items_package_idx ON price_list_items (company_id, packa
 
 -- clinical interpretation text printed under a test (optionally a single parameter)
 CREATE TABLE interpretations (
-    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    company_id bigint NOT NULL,
-    test_id bigint NOT NULL,
+    id uuid PRIMARY KEY,
+    company_id uuid NOT NULL,
+    test_id uuid NOT NULL,
     title varchar(150) NOT NULL,
     body text NOT NULL,
     language varchar(2) NOT NULL DEFAULT 'en' CHECK (language IN ('en','ur')),
@@ -236,9 +236,9 @@ CREATE INDEX interpretations_test_idx ON interpretations (company_id, test_id) W
 
 -- reusable canned comments; test_id NULL = available for every test
 CREATE TABLE comments (
-    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    company_id bigint NOT NULL,
-    test_id bigint,
+    id uuid PRIMARY KEY,
+    company_id uuid NOT NULL,
+    test_id uuid,
     code varchar(30) NOT NULL,
     body text NOT NULL,
     language varchar(2) NOT NULL DEFAULT 'en' CHECK (language IN ('en','ur')),
@@ -251,10 +251,10 @@ CREATE INDEX comments_test_idx ON comments (company_id, test_id);
 
 -- fixed notes printed on reports; attach to a test, a template, or neither (= everywhere)
 CREATE TABLE print_notes (
-    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    company_id bigint NOT NULL,
-    test_id bigint,
-    report_template_id bigint,
+    id uuid PRIMARY KEY,
+    company_id uuid NOT NULL,
+    test_id uuid,
+    report_template_id uuid,
     placement varchar(15) NOT NULL DEFAULT 'footer' CHECK (placement IN ('header','after_results','footer')),
     body text NOT NULL,
     sort_order integer NOT NULL DEFAULT 0,

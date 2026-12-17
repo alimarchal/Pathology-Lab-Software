@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * Seeds the standard pathology test catalog for one company (or every company).
@@ -19,10 +20,10 @@ use Illuminate\Support\Facades\DB;
  */
 class TestCatalogSeeder extends Seeder
 {
-    /** @var array<string,int> */
+    /** @var array<string,mixed> */
     private array $stats = [];
 
-    private int $companyId;
+    private string $companyId;
 
     private array $cache = [];
 
@@ -33,20 +34,20 @@ class TestCatalogSeeder extends Seeder
     private array $retired = [];
 
     /** @return array<int,array> */
-    public function run(?int $companyId = null, bool $refresh = false, bool $dryRun = false): array
+    public function run(?string $companyId = null, bool $refresh = false, bool $dryRun = false): array
     {
         $this->refresh = $refresh;
         $this->dryRun = $dryRun;
         $ids = $companyId ? [$companyId] : DB::table('companies')->whereNull('deleted_at')->pluck('id')->all();
         $out = [];
         foreach ($ids as $id) {
-            $out[$id] = $this->seedCompany((int) $id, $refresh, $dryRun);
+            $out[$id] = $this->seedCompany($id, $refresh, $dryRun);
         }
 
         return $out;
     }
 
-    public function seedCompany(int $companyId, bool $refresh = false, bool $dryRun = false): array
+    public function seedCompany(string $companyId, bool $refresh = false, bool $dryRun = false): array
     {
         $this->refresh = $refresh;
         $this->dryRun = $dryRun;
@@ -85,6 +86,15 @@ class TestCatalogSeeder extends Seeder
         return $this->stats;
     }
 
+    /** insert one row with a fresh UUID v7 primary key (generated here, no DB default) and return that id */
+    private function insertRow(string $table, array $row): string
+    {
+        $id = Str::uuid7()->toString();
+        DB::table($table)->insert(['id' => $id] + $row);
+
+        return $id;
+    }
+
     private function bump(string $k): void
     {
         $this->stats[$k] = ($this->stats[$k] ?? 0) + 1;
@@ -106,7 +116,7 @@ class TestCatalogSeeder extends Seeder
     }
 
     /** refresh mode: update changed columns of a seeder-owned row in place; returns true if anything changed */
-    private function syncRow(string $table, int $id, array $attrs, string $stat): bool
+    private function syncRow(string $table, string $id, array $attrs, string $stat): bool
     {
         $row = DB::table($table)->where('id', $id)->first();
         $diff = [];
@@ -125,7 +135,7 @@ class TestCatalogSeeder extends Seeder
     }
 
     /** find-or-create a row on a lower(col) natural key within the company */
-    private function firstOrCreate(string $table, string $col, string $value, array $attrs, string $stat): int
+    private function firstOrCreate(string $table, string $col, string $value, array $attrs, string $stat): string
     {
         $key = "$table|".mb_strtolower($value);
         if (isset($this->cache[$key])) {
@@ -134,11 +144,11 @@ class TestCatalogSeeder extends Seeder
         $id = DB::table($table)->where('company_id', $this->companyId)->whereRaw("lower($col) = ?", [mb_strtolower($value)])
             ->whereNull('deleted_at')->value('id');
         if (! $id) {
-            $id = DB::table($table)->insertGetId(['company_id' => $this->companyId, $col => $value] + $attrs);
+            $id = $this->insertRow($table, ['company_id' => $this->companyId, $col => $value] + $attrs);
             $this->bump($stat);
         }
 
-        return $this->cache[$key] = (int) $id;
+        return $this->cache[$key] = $id;
     }
 
     private function seedMasters(array $m): void
@@ -164,7 +174,7 @@ class TestCatalogSeeder extends Seeder
     {
         $catKey = 'test_categories|'.mb_strtolower($t['cat']);
         $catId = $this->cache[$catKey] ?? throw new \RuntimeException("Unknown category {$t['cat']} for {$t['code']}");
-        $deptId = (int) DB::table('test_categories')->where('id', $catId)->value('department_id');
+        $deptId = DB::table('test_categories')->where('id', $catId)->value('department_id');
         $sampleId = $t['sample'] ? ($this->cache['sample_types|'.mb_strtolower($t['sample'])] ?? throw new \RuntimeException("Unknown sample {$t['sample']} for {$t['code']}")) : null;
         $contId = $t['cont'] ? ($this->cache['containers|'.mb_strtolower($t['cont'])] ?? throw new \RuntimeException("Unknown container {$t['cont']} for {$t['code']}")) : null;
         $methodId = ! empty($t['method']) ? $this->firstOrCreate('methods', 'name', $t['method'], [], 'methods') : null;
@@ -180,7 +190,7 @@ class TestCatalogSeeder extends Seeder
             ->whereNull('deleted_at')->value('id');
         $isNew = ! $testId;
         if ($isNew) {
-            $testId = DB::table('tests')->insertGetId([
+            $testId = $this->insertRow('tests', [
                 'company_id' => $this->companyId, 'code' => $t['code'], 'base_price' => 0,
                 'sort_order' => ++$this->cache['test_sort'] * 10,
             ] + $attrs);
@@ -194,17 +204,17 @@ class TestCatalogSeeder extends Seeder
                         unset($attrs[$keep]);
                     }
                 }
-                $this->syncRow('tests', (int) $testId, $attrs, 'tests_updated');
+                $this->syncRow('tests', $testId, $attrs, 'tests_updated');
             }
         }
-        $this->cache['test|'.mb_strtolower($t['code'])] = (int) $testId;
+        $this->cache['test|'.mb_strtolower($t['code'])] = $testId;
         $deptCode = $this->cache['dept_code|'.$deptId] ??= DB::table('departments')->where('id', $deptId)->value('code');
         $this->stats['tests_by_dept'][$deptCode] = ($this->stats['tests_by_dept'][$deptCode] ?? 0) + 1;
 
         foreach (array_unique($t['alias'] ?? []) as $alias) {
             $exists = DB::table('test_aliases')->where('test_id', $testId)->whereRaw('lower(alias) = ?', [mb_strtolower($alias)])->exists();
             if (! $exists) {
-                DB::table('test_aliases')->insert(['company_id' => $this->companyId, 'test_id' => $testId, 'alias' => $alias]);
+                $this->insertRow('test_aliases', ['company_id' => $this->companyId, 'test_id' => $testId, 'alias' => $alias]);
                 $this->bump('aliases');
             }
         }
@@ -221,11 +231,11 @@ class TestCatalogSeeder extends Seeder
 
         $order = 0;
         foreach ($t['params'] as $p) {
-            $this->seedParam((int) $testId, $p, null, $order, $t['code']);
+            $this->seedParam($testId, $p, null, $order, $t['code']);
         }
     }
 
-    private function seedParam(int $testId, array $p, ?int $parentId, int &$order, string $testCode): void
+    private function seedParam(string $testId, array $p, ?string $parentId, int &$order, string $testCode): void
     {
         $order += 10;
         $unitId = ! empty($p['unit']) ? $this->firstOrCreate('units', 'code', $p['unit'], [], 'units') : null;
@@ -238,14 +248,14 @@ class TestCatalogSeeder extends Seeder
         $id = DB::table('test_parameters')->where('test_id', $testId)->whereRaw('lower(code) = ?', [mb_strtolower($p['code'])])->whereNull('deleted_at')->value('id');
         $isNew = ! $id;
         if ($isNew) {
-            $id = DB::table('test_parameters')->insertGetId(['company_id' => $this->companyId, 'test_id' => $testId, 'code' => $p['code']] + $attrs);
+            $id = $this->insertRow('test_parameters', ['company_id' => $this->companyId, 'test_id' => $testId, 'code' => $p['code']] + $attrs);
             $this->bump($p['kind'] === 'heading' ? 'headings' : 'parameters');
         } elseif ($this->refresh) {
-            $this->syncRow('test_parameters', (int) $id, $attrs, $p['kind'] === 'heading' ? 'headings_updated' : 'parameters_updated');
+            $this->syncRow('test_parameters', $id, $attrs, $p['kind'] === 'heading' ? 'headings_updated' : 'parameters_updated');
         }
         if ($p['kind'] === 'heading') {
             foreach ($p['children'] as $c) {
-                $this->seedParam($testId, $c, (int) $id, $order, $testCode);
+                $this->seedParam($testId, $c, $id, $order, $testCode);
             }
 
             return;
@@ -253,11 +263,11 @@ class TestCatalogSeeder extends Seeder
         if (! $isNew && ! $this->refresh) {
             return;
         }
-        $this->seedOptions((int) $id, $p, $isNew, $testCode);
-        $this->seedRanges((int) $id, $p['ranges'], $isNew);
+        $this->seedOptions($id, $p, $isNew, $testCode);
+        $this->seedRanges($id, $p['ranges'], $isNew);
     }
 
-    private function seedOptions(int $paramId, array $p, bool $isNew, string $testCode): void
+    private function seedOptions(string $paramId, array $p, bool $isNew, string $testCode): void
     {
         $options = $p['type'] === 'option' ? ($p['options'] ?? []) : [];
         if (! $isNew) {
@@ -277,12 +287,12 @@ class TestCatalogSeeder extends Seeder
             $abn = str_starts_with($opt, '!');
             $row = $isNew ? null : DB::table('parameter_options')->where('parameter_id', $paramId)->whereRaw('lower(label) = ?', [mb_strtolower($label)])->first();
             if (! $row) {
-                DB::table('parameter_options')->insert([
+                $this->insertRow('parameter_options', [
                     'company_id' => $this->companyId, 'parameter_id' => $paramId, 'label' => $label, 'is_abnormal' => $abn, 'sort_order' => ($i + 1) * 10,
                 ]);
                 $this->bump($isNew ? 'options' : 'options_added');
             } else {
-                $this->syncRow('parameter_options', (int) $row->id, ['is_abnormal' => $abn, 'sort_order' => ($i + 1) * 10], 'options_updated');
+                $this->syncRow('parameter_options', $row->id, ['is_abnormal' => $abn, 'sort_order' => ($i + 1) * 10], 'options_updated');
             }
         }
     }
@@ -295,7 +305,7 @@ class TestCatalogSeeder extends Seeder
             $n($r['low']), $n($r['high']), $n($r['critical_low']), $n($r['critical_high']), (string) $r['text_range']]);
     }
 
-    private function seedRanges(int $paramId, array $ranges, bool $isNew): void
+    private function seedRanges(string $paramId, array $ranges, bool $isNew): void
     {
         $desired = array_map(fn ($r) => $this->parseRange($paramId, $r), $ranges);
         if (! $isNew) {
@@ -317,7 +327,7 @@ class TestCatalogSeeder extends Seeder
             $this->bump('ranges_replaced_params');
         }
         foreach ($desired as $r) {
-            DB::table('reference_ranges')->insert($r);
+            DB::table('reference_ranges')->insert(['id' => Str::uuid7()->toString()] + $r);
             $this->bump($isNew ? 'reference_ranges' : 'ranges_inserted');
         }
     }
@@ -334,7 +344,7 @@ class TestCatalogSeeder extends Seeder
         };
     }
 
-    private function parseRange(int $paramId, string $r): array
+    private function parseRange(string $paramId, string $r): array
     {
         [$spec, $text] = array_pad(explode('|', $r, 2), 2, null);
         $tok = preg_split('/\s+/', trim($spec));
@@ -356,16 +366,16 @@ class TestCatalogSeeder extends Seeder
         [$code, $name, $desc, $codes] = $pkg;
         $id = DB::table('packages')->where('company_id', $this->companyId)->whereRaw('lower(code) = ?', [mb_strtolower($code)])->whereNull('deleted_at')->value('id');
         if (! $id) {
-            $id = DB::table('packages')->insertGetId(['company_id' => $this->companyId, 'code' => $code, 'name' => $name, 'description' => $desc, 'price' => 0]);
+            $id = $this->insertRow('packages', ['company_id' => $this->companyId, 'code' => $code, 'name' => $name, 'description' => $desc, 'price' => 0]);
             $this->bump('packages');
         } elseif ($this->refresh) {
-            $this->syncRow('packages', (int) $id, ['name' => $name, 'description' => $desc], 'packages_updated');
+            $this->syncRow('packages', $id, ['name' => $name, 'description' => $desc], 'packages_updated');
         }
         foreach ($codes as $i => $tc) {
             $tid = $this->cache['test|'.mb_strtolower($tc)] ?? throw new \RuntimeException("Package $code references unknown test $tc");
             $item = DB::table('package_items')->where('package_id', $id)->where('test_id', $tid)->first();
             if (! $item) {
-                DB::table('package_items')->insert(['company_id' => $this->companyId, 'package_id' => $id, 'test_id' => $tid, 'sort_order' => ($i + 1) * 10]);
+                $this->insertRow('package_items', ['company_id' => $this->companyId, 'package_id' => $id, 'test_id' => $tid, 'sort_order' => ($i + 1) * 10]);
                 $this->bump('package_items');
             } elseif ($this->refresh && (int) $item->sort_order !== ($i + 1) * 10) {
                 DB::table('package_items')->where('id', $item->id)->update(['sort_order' => ($i + 1) * 10]);

@@ -31,7 +31,7 @@ $rolledBack = 0;
 for ($i = 1; $i <= (int) $count; $i++) {
     try {
         $number = DB::transaction(function () use ($service, $type, $companyId, $branchId, $holdMs, $rollbackEvery, $i) {
-            $n = $service->next($type, (int) $branchId, null, (int) $companyId);
+            $n = $service->next($type, $branchId, null, $companyId);
 
             if ((int) $holdMs > 0) {
                 usleep((int) $holdMs * 1000); // keep the row lock while "saving the document"

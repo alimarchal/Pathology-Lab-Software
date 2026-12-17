@@ -12,7 +12,7 @@ class ActingCompanyController extends Controller
 {
     public function store(Request $request, ActAsCompany $action): RedirectResponse
     {
-        $data = $request->validate(['company_id' => ['required', 'integer', 'exists:companies,id']]);
+        $data = $request->validate(['company_id' => ['required', 'uuid', 'exists:companies,id']]);
 
         $action->enter($request->user(), Company::query()->findOrFail($data['company_id']), $request->session());
 

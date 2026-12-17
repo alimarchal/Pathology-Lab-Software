@@ -13,11 +13,11 @@ use App\Jobs\Middleware\RunAsTenant;
  */
 trait TenantAware
 {
-    public ?int $tenantCompanyId = null;
+    public ?string $tenantCompanyId = null;
 
-    public ?int $tenantBranchId = null;
+    public ?string $tenantBranchId = null;
 
-    public function forTenant(int $companyId, ?int $branchId = null): static
+    public function forTenant(string $companyId, ?string $branchId = null): static
     {
         $this->tenantCompanyId = $companyId;
         $this->tenantBranchId = $branchId;

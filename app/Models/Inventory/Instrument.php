@@ -11,6 +11,7 @@ use App\Models\Lab\Department;
 use App\Models\Quality\QcRun;
 use App\Models\Quality\QcTarget;
 use App\Models\Result\Result;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -19,7 +20,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Instrument extends Model
 {
-    use Auditable, BelongsToBranch, BelongsToCompany, HasAttachments, HasFactory, SoftDeletes;
+    use Auditable, BelongsToBranch, BelongsToCompany, HasAttachments, HasFactory, HasUuids, SoftDeletes;
 
     protected $table = 'instruments';
 

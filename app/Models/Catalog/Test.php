@@ -12,6 +12,7 @@ use App\Models\Lab\SampleType;
 use App\Models\Order\OrderItem;
 use App\Models\Party\ReferrerCommissionRule;
 use Database\Factories\Catalog\TestFactory;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -21,7 +22,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 class Test extends Model
 {
     /** @use HasFactory<TestFactory> */
-    use Auditable, BelongsToCompany, HasFactory, SoftDeletes;
+    use Auditable, BelongsToCompany, HasFactory, HasUuids, SoftDeletes;
 
     protected $table = 'tests';
 

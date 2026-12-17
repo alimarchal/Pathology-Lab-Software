@@ -44,7 +44,7 @@ class ActAsCompany
 
         $companyId = $session->get(self::SESSION_KEY);
 
-        if (is_int($companyId)) {
+        if (is_string($companyId)) {
             $this->audit->custom($companyId, null, 'acting_company', $admin->getMorphClass(), $admin->id, null, ['action' => 'leave']);
         }
 

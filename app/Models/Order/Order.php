@@ -7,7 +7,6 @@ use App\Models\Concerns\Auditable;
 use App\Models\Concerns\BelongsToBranch;
 use App\Models\Concerns\BelongsToCompany;
 use App\Models\Concerns\HasAttachments;
-use App\Models\Concerns\HasUlid;
 use App\Models\Lab\PriceList;
 use App\Models\Party\CollectionCentre;
 use App\Models\Party\CorporateClient;
@@ -16,6 +15,7 @@ use App\Models\Party\Referrer;
 use App\Models\Result\Report;
 use App\Models\User;
 use Database\Factories\Order\OrderFactory;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -24,7 +24,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Order extends Model
 {
     /** @use HasFactory<OrderFactory> */
-    use Auditable, BelongsToBranch, BelongsToCompany, HasAttachments, HasFactory, HasUlid;
+    use Auditable, BelongsToBranch, BelongsToCompany, HasAttachments, HasFactory, HasUuids;
 
     protected $table = 'orders';
 

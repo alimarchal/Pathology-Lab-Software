@@ -6,13 +6,14 @@ use App\Models\Concerns\AppendOnly;
 use App\Models\Concerns\Auditable;
 use App\Models\Concerns\BelongsToCompany;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class ResultAmendment extends Model
 {
-    use AppendOnly, Auditable, BelongsToCompany, HasFactory;
+    use AppendOnly, Auditable, BelongsToCompany, HasFactory, HasUuids;
 
     protected $table = 'result_amendments';
 

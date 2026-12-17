@@ -4,13 +4,14 @@ namespace App\Models\Catalog;
 
 use App\Models\Concerns\BelongsToCompany;
 use App\Models\Inventory\Item;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class TestConsumable extends Model
 {
-    use BelongsToCompany, HasFactory;
+    use BelongsToCompany, HasFactory, HasUuids;
 
     protected $table = 'test_consumables';
 

@@ -17,7 +17,7 @@ class RunAsTenant
     {
         $companyId = $job->tenantCompanyId ?? null;
 
-        if (! is_int($companyId)) {
+        if (! is_string($companyId)) {
             throw new RuntimeException(get_class($job).' must be dispatched with a company id (use ->forTenant()).');
         }
 

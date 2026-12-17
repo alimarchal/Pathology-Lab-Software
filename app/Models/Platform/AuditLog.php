@@ -5,13 +5,14 @@ namespace App\Models\Platform;
 use App\Models\Concerns\AppendOnly;
 use App\Models\Concerns\BelongsToBranch;
 use App\Models\Concerns\BelongsToCompany;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 
 class AuditLog extends Model
 {
-    use AppendOnly, BelongsToBranch, BelongsToCompany, HasFactory;
+    use AppendOnly, BelongsToBranch, BelongsToCompany, HasFactory, HasUuids;
 
     protected $table = 'audit_logs';
 

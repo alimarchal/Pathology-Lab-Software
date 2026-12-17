@@ -33,7 +33,7 @@ trait BelongsToCompany
                 }
 
                 $model->company_id = $tenantCompany;
-            } elseif ($tenantCompany !== null && (int) $model->company_id !== $tenantCompany) {
+            } elseif ($tenantCompany !== null && (string) $model->company_id !== $tenantCompany) {
                 throw new TenantViolationException('Cannot create a row for another company.');
             }
         });
@@ -46,7 +46,7 @@ trait BelongsToCompany
                 throw new TenantViolationException('No tenant context: cannot modify tenant rows.');
             }
 
-            if ($tenantCompany !== null && (int) $model->getOriginal('company_id') !== $tenantCompany) {
+            if ($tenantCompany !== null && (string) $model->getOriginal('company_id') !== $tenantCompany) {
                 throw new TenantViolationException('Cannot modify a row of another company.');
             }
 

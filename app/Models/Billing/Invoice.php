@@ -5,12 +5,12 @@ namespace App\Models\Billing;
 use App\Models\Concerns\Auditable;
 use App\Models\Concerns\BelongsToBranch;
 use App\Models\Concerns\BelongsToCompany;
-use App\Models\Concerns\HasUlid;
 use App\Models\Order\Order;
 use App\Models\Party\CorporateClient;
 use App\Models\Party\Patient;
 use App\Models\User;
 use Database\Factories\Billing\InvoiceFactory;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -20,7 +20,7 @@ use InvalidArgumentException;
 class Invoice extends Model
 {
     /** @use HasFactory<InvoiceFactory> */
-    use Auditable, BelongsToBranch, BelongsToCompany, HasFactory, HasUlid;
+    use Auditable, BelongsToBranch, BelongsToCompany, HasFactory, HasUuids;
 
     protected $table = 'invoices';
 

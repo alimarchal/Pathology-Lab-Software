@@ -41,7 +41,7 @@ class ResolveTenant
         if ($user->company_id === null) {
             $acting = $request->session()->get(ActAsCompany::SESSION_KEY);
 
-            if (is_int($acting) && Company::query()->whereKey($acting)->where('is_active', true)->exists()) {
+            if (is_string($acting) && Company::query()->whereKey($acting)->where('is_active', true)->exists()) {
                 $this->tenant->setActingCompanyId($acting);
             } else {
                 $request->session()->forget(ActAsCompany::SESSION_KEY);
@@ -57,7 +57,7 @@ class ResolveTenant
 
             $current = match (true) {
                 $stored === null && $user->can('branches.view_all') => null,   // explicit "all branches"
-                is_int($stored) && in_array($stored, $allowed, true) => $stored,
+                is_string($stored) && in_array($stored, $allowed, true) => $stored,
                 in_array($user->default_branch_id, $allowed, true) => $user->default_branch_id,
                 default => $allowed[0] ?? null,
             };

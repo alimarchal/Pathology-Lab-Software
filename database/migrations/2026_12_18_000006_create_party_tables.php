@@ -11,11 +11,11 @@ return new class extends Migration
     {
         DB::unprepared(<<<'SQL'
 CREATE TABLE corporate_clients (
-    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    company_id bigint NOT NULL REFERENCES companies (id),
+    id uuid PRIMARY KEY,
+    company_id uuid NOT NULL REFERENCES companies (id),
     code varchar(30) NOT NULL, name varchar(200) NOT NULL,
     contact_person varchar(150), phone varchar(30), email varchar(190), address text,
-    price_list_id bigint,
+    price_list_id uuid,
     credit_limit numeric(14,2) NOT NULL DEFAULT 0 CHECK (credit_limit >= 0),
     payment_terms_days smallint NOT NULL DEFAULT 30 CHECK (payment_terms_days >= 0),
     is_active boolean NOT NULL DEFAULT true,
@@ -28,13 +28,13 @@ CREATE INDEX corporate_clients_price_list_idx ON corporate_clients (company_id, 
 
 -- referring doctors / hospitals / agents. Their negotiated tariff, if any, is default_price_list_id.
 CREATE TABLE referrers (
-    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    company_id bigint NOT NULL REFERENCES companies (id),
+    id uuid PRIMARY KEY,
+    company_id uuid NOT NULL REFERENCES companies (id),
     code varchar(30) NOT NULL, name varchar(200) NOT NULL,
     kind varchar(10) NOT NULL DEFAULT 'doctor' CHECK (kind IN ('doctor','hospital','clinic','agent')),
     specialization varchar(120), qualification varchar(150), pmdc_no varchar(40),
     phone varchar(30), email varchar(190), address text,
-    default_price_list_id bigint,
+    default_price_list_id uuid,
     is_active boolean NOT NULL DEFAULT true,
     created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(), deleted_at timestamptz,
     UNIQUE (company_id, id),
@@ -46,12 +46,12 @@ CREATE INDEX referrers_name_idx ON referrers (company_id, lower(name)) WHERE del
 
 -- Most specific matching rule wins (test > department > all). The applied rate is copied to referrer_commissions.
 CREATE TABLE referrer_commission_rules (
-    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    company_id bigint NOT NULL,
-    referrer_id bigint NOT NULL,
+    id uuid PRIMARY KEY,
+    company_id uuid NOT NULL,
+    referrer_id uuid NOT NULL,
     scope varchar(10) NOT NULL DEFAULT 'all' CHECK (scope IN ('all','department','test')),
-    department_id bigint,
-    test_id bigint,
+    department_id uuid,
+    test_id uuid,
     rate_type varchar(10) NOT NULL CHECK (rate_type IN ('percent','fixed')),
     rate numeric(10,4) NOT NULL CHECK (rate >= 0),
     basis varchar(5) NOT NULL DEFAULT 'net' CHECK (basis IN ('net','gross')),
@@ -75,12 +75,12 @@ CREATE INDEX referrer_commission_rules_test_idx ON referrer_commission_rules (co
 
 -- collection point that sends samples to a processing branch
 CREATE TABLE collection_centres (
-    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    company_id bigint NOT NULL REFERENCES companies (id),
-    branch_id bigint NOT NULL,
+    id uuid PRIMARY KEY,
+    company_id uuid NOT NULL REFERENCES companies (id),
+    branch_id uuid NOT NULL,
     code varchar(30) NOT NULL, name varchar(200) NOT NULL,
     contact_person varchar(150), phone varchar(30), address text, city varchar(100),
-    price_list_id bigint,
+    price_list_id uuid,
     is_active boolean NOT NULL DEFAULT true,
     created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(), deleted_at timestamptz,
     UNIQUE (company_id, id),
@@ -94,10 +94,9 @@ CREATE INDEX collection_centres_price_list_idx ON collection_centres (company_id
 -- dob is the source of truth; age is derived (never stored). dob_is_estimated covers "age 45" walk-ins.
 -- mrn comes from a company-wide number_sequence and is unique per company.
 CREATE TABLE patients (
-    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    ulid char(26) NOT NULL UNIQUE,
-    company_id bigint NOT NULL REFERENCES companies (id),
-    registered_branch_id bigint NOT NULL,
+    id uuid PRIMARY KEY,
+    company_id uuid NOT NULL REFERENCES companies (id),
+    registered_branch_id uuid NOT NULL,
     mrn varchar(30) NOT NULL,
     name varchar(200) NOT NULL,
     sex varchar(6) NOT NULL CHECK (sex IN ('male','female','other')),
@@ -114,7 +113,7 @@ CREATE TABLE patients (
     is_pregnant boolean NOT NULL DEFAULT false,
     is_difficult_draw boolean NOT NULL DEFAULT false,
     alert_note varchar(255),
-    created_by bigint,
+    created_by uuid,
     created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(), deleted_at timestamptz,
     UNIQUE (company_id, id),
     FOREIGN KEY (company_id, registered_branch_id) REFERENCES branches (company_id, id),

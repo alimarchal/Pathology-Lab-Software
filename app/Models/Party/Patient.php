@@ -8,10 +8,10 @@ use App\Models\Branch;
 use App\Models\Concerns\Auditable;
 use App\Models\Concerns\BelongsToCompany;
 use App\Models\Concerns\HasAttachments;
-use App\Models\Concerns\HasUlid;
 use App\Models\Order\Order;
 use App\Models\User;
 use Database\Factories\Party\PatientFactory;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -21,7 +21,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 class Patient extends Model
 {
     /** @use HasFactory<PatientFactory> */
-    use Auditable, BelongsToCompany, HasAttachments, HasFactory, HasUlid, SoftDeletes;
+    use Auditable, BelongsToCompany, HasAttachments, HasFactory, HasUuids, SoftDeletes;
 
     protected $table = 'patients';
 

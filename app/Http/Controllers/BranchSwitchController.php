@@ -12,7 +12,7 @@ class BranchSwitchController extends Controller
 {
     public function __invoke(Request $request, CurrentTenant $tenant, AuditLogger $audit): RedirectResponse
     {
-        $data = $request->validate(['branch_id' => ['present', 'nullable', 'integer']]);
+        $data = $request->validate(['branch_id' => ['present', 'nullable', 'uuid']]);
         $user = $request->user();
         $branchId = $data['branch_id'];
 

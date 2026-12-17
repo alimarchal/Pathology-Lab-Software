@@ -20,18 +20,18 @@ use Illuminate\Support\Facades\Auth;
  */
 class CurrentTenant
 {
-    private ?int $companyOverride = null;
+    private ?string $companyOverride = null;
 
     private bool $companyOverrideSet = false;
 
-    private ?int $branchId = null;
+    private ?string $branchId = null;
 
     private bool $branchSet = false;
 
     private int $bypass = 0;
 
     /** Company a platform admin explicitly entered (from the session); ignored for tenant users. */
-    private ?int $actingCompanyId = null;
+    private ?string $actingCompanyId = null;
 
     public function user(): ?User
     {
@@ -45,7 +45,7 @@ class CurrentTenant
         return $this->bypass > 0;
     }
 
-    public function companyId(): ?int
+    public function companyId(): ?string
     {
         if ($this->bypass > 0) {
             return null;
@@ -74,17 +74,17 @@ class CurrentTenant
         return $this->companyId() === null;
     }
 
-    public function actingCompanyId(): ?int
+    public function actingCompanyId(): ?string
     {
         return $this->actingCompanyId;
     }
 
-    public function setActingCompanyId(?int $companyId): void
+    public function setActingCompanyId(?string $companyId): void
     {
         $this->actingCompanyId = $companyId;
     }
 
-    public function branchId(): ?int
+    public function branchId(): ?string
     {
         if ($this->bypass > 0) {
             return null;
@@ -97,7 +97,7 @@ class CurrentTenant
         return $this->companyOverrideSet ? null : $this->user()?->default_branch_id;
     }
 
-    public function setBranchId(?int $branchId): void
+    public function setBranchId(?string $branchId): void
     {
         $this->branchId = $branchId;
         $this->branchSet = true;
@@ -124,7 +124,7 @@ class CurrentTenant
     }
 
     /** Run code as a given company (and optionally branch), e.g. in queue jobs, seeders and tests. */
-    public function runAs(int $companyId, ?int $branchId, Closure $callback): mixed
+    public function runAs(string $companyId, ?string $branchId, Closure $callback): mixed
     {
         $previous = [$this->companyOverride, $this->companyOverrideSet, $this->branchId, $this->branchSet];
         $this->companyOverride = $companyId;

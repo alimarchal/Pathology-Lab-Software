@@ -23,9 +23,9 @@ END $$;
 -- Gapless document numbers: the service does SELECT ... FOR UPDATE on one row, uses next_value, increments.
 -- year = 0 means "never resets"; branch_id NULL means company-wide (e.g. patient MRN).
 CREATE TABLE number_sequences (
-    id          bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    company_id  bigint      NOT NULL REFERENCES companies (id),
-    branch_id   bigint,
+    id          uuid PRIMARY KEY,
+    company_id  uuid      NOT NULL REFERENCES companies (id),
+    branch_id   uuid,
     type        varchar(30) NOT NULL,
     year        smallint    NOT NULL DEFAULT 0,
     prefix      varchar(20) NOT NULL DEFAULT '',
@@ -36,7 +36,7 @@ CREATE TABLE number_sequences (
     FOREIGN KEY (company_id, branch_id) REFERENCES branches (company_id, id),
     CHECK (next_value >= 1), CHECK (padding BETWEEN 0 AND 12), CHECK (year BETWEEN 0 AND 2999)
 );
-CREATE UNIQUE INDEX number_sequences_scope_uq ON number_sequences (company_id, COALESCE(branch_id, 0), type, year);
+CREATE UNIQUE INDEX number_sequences_scope_uq ON number_sequences (company_id, COALESCE(branch_id, '00000000-0000-0000-0000-000000000000'::uuid), type, year);
 CREATE INDEX number_sequences_branch_idx ON number_sequences (company_id, branch_id);
 
 -- Append-only audit trail. RANGE-partitioned by month/year on created_at (PK must contain the partition key).
@@ -48,15 +48,15 @@ CREATE INDEX number_sequences_branch_idx ON number_sequences (company_id, branch
 -- IMMUTABLE: a BEFORE UPDATE OR DELETE trigger rejects row changes. Partition maintenance (DETACH/DROP PARTITION, CREATE
 -- PARTITION) is DDL and does not fire row triggers, so retention and archiving still work; TRUNCATE is likewise DDL-level (revoke it from the app role).
 CREATE TABLE audit_logs (
-    id              bigint GENERATED ALWAYS AS IDENTITY,
+    id              uuid NOT NULL,
     created_at      timestamptz  NOT NULL DEFAULT now(),
-    company_id      bigint       NOT NULL REFERENCES companies (id),
-    branch_id       bigint,
-    user_id         bigint,
-    platform_user_id bigint REFERENCES users (id),
+    company_id      uuid       NOT NULL REFERENCES companies (id),
+    branch_id       uuid,
+    user_id         uuid,
+    platform_user_id uuid REFERENCES users (id),
     event           varchar(30)  NOT NULL,
     auditable_type  varchar(100) NOT NULL,
-    auditable_id    bigint       NOT NULL,
+    auditable_id    uuid       NOT NULL,
     old_values      jsonb,
     new_values      jsonb,
     ip_address      inet,
@@ -89,9 +89,9 @@ CREATE TRIGGER audit_logs_no_change BEFORE UPDATE OR DELETE ON audit_logs
     FOR EACH ROW EXECUTE FUNCTION audit_logs_immutable();
 
 CREATE TABLE notification_logs (
-    id              bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    company_id      bigint       NOT NULL REFERENCES companies (id),
-    branch_id       bigint,
+    id              uuid PRIMARY KEY,
+    company_id      uuid       NOT NULL REFERENCES companies (id),
+    branch_id       uuid,
     channel         varchar(15)  NOT NULL CHECK (channel IN ('sms','email','whatsapp','push')),
     recipient       varchar(190) NOT NULL,
     template        varchar(80),
@@ -101,7 +101,7 @@ CREATE TABLE notification_logs (
     provider_ref    varchar(120),
     error           text,
     notifiable_type varchar(100),
-    notifiable_id   bigint,
+    notifiable_id   uuid,
     sent_at         timestamptz,
     created_at      timestamptz  NOT NULL DEFAULT now(),
     updated_at      timestamptz  NOT NULL DEFAULT now(),
@@ -115,11 +115,11 @@ CREATE INDEX notification_logs_pending_idx ON notification_logs (company_id, cre
 
 -- Polymorphic (attachable_type, attachable_id): cannot carry an FK, integrity is enforced by the service layer.
 CREATE TABLE attachments (
-    id              bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    company_id      bigint       NOT NULL REFERENCES companies (id),
-    branch_id       bigint,
+    id              uuid PRIMARY KEY,
+    company_id      uuid       NOT NULL REFERENCES companies (id),
+    branch_id       uuid,
     attachable_type varchar(100) NOT NULL,
-    attachable_id   bigint       NOT NULL,
+    attachable_id   uuid       NOT NULL,
     collection      varchar(50)  NOT NULL DEFAULT 'default',
     disk            varchar(30)  NOT NULL DEFAULT 'local',
     path            varchar(500) NOT NULL,
@@ -127,7 +127,7 @@ CREATE TABLE attachments (
     mime_type       varchar(120) NOT NULL,
     size_bytes      bigint       NOT NULL CHECK (size_bytes >= 0),
     checksum_sha256 char(64),
-    uploaded_by     bigint,
+    uploaded_by     uuid,
     created_at      timestamptz  NOT NULL DEFAULT now(),
     updated_at      timestamptz  NOT NULL DEFAULT now(),
     deleted_at      timestamptz,

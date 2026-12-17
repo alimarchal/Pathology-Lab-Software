@@ -11,6 +11,7 @@ use App\Models\Order\Sample;
 use App\Models\Party\Patient;
 use App\Models\Platform\NotificationLog;
 use App\Models\Platform\Setting;
+use App\Models\Rbac\Role;
 use App\Models\User;
 use App\Services\AuditLogger;
 use App\Support\Tenancy\CurrentTenant;
@@ -20,7 +21,6 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
-use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
 use Tests\TestCase;
 
@@ -58,20 +58,20 @@ class AuditAndSchemaHardeningTest extends TestCase
     {
         $foreignUser = $this->b['owner'];
 
-        $this->assertDbRejects(fn () => DB::table('patients')->insert([
-            'ulid' => (string) Str::ulid(), 'company_id' => $this->a['company']->id,
+        $this->assertDbRejects(fn () => $this->ins('patients', [
+            'company_id' => $this->a['company']->id,
             'registered_branch_id' => $this->a['branch']->id, 'mrn' => 'MRN-X', 'name' => 'X', 'sex' => 'male', 'dob' => '1990-01-01',
             'created_by' => $foreignUser->id,
         ]), 'patients_created_by_user_fk');
 
-        $this->assertDbRejects(fn () => DB::table('audit_logs')->insert([
+        $this->assertDbRejects(fn () => $this->ins('audit_logs', [
             'company_id' => $this->a['company']->id, 'user_id' => $foreignUser->id,
-            'event' => 'custom', 'auditable_type' => 'x', 'auditable_id' => 1,
+            'event' => 'custom', 'auditable_type' => 'x', 'auditable_id' => (string) Str::uuid7(),
         ]), 'audit_logs_user_id_user_fk');
 
         // own company's user and NULL are fine
-        DB::table('audit_logs')->insert(['company_id' => $this->a['company']->id, 'user_id' => $this->a['owner']->id, 'event' => 'custom', 'auditable_type' => 'x', 'auditable_id' => 1]);
-        DB::table('audit_logs')->insert(['company_id' => $this->a['company']->id, 'user_id' => null, 'event' => 'custom', 'auditable_type' => 'x', 'auditable_id' => 1]);
+        $this->ins('audit_logs', ['company_id' => $this->a['company']->id, 'user_id' => $this->a['owner']->id, 'event' => 'custom', 'auditable_type' => 'x', 'auditable_id' => (string) Str::uuid7()]);
+        $this->ins('audit_logs', ['company_id' => $this->a['company']->id, 'user_id' => null, 'event' => 'custom', 'auditable_type' => 'x', 'auditable_id' => (string) Str::uuid7()]);
         $this->addToAssertionCount(1);
     }
 
@@ -91,35 +91,35 @@ class AuditAndSchemaHardeningTest extends TestCase
 
     public function test_spatie_tables_are_pinned_to_the_company(): void
     {
-        $this->assertDbRejects(fn () => DB::table('roles')->insert(['name' => 'Ghost', 'guard_name' => 'web', 'company_id' => null]), 'null value');
-        $this->assertDbRejects(fn () => DB::table('roles')->insert(['name' => 'Ghost', 'guard_name' => 'web', 'company_id' => 999999]), 'roles_company_id_foreign');
+        $this->assertDbRejects(fn () => $this->ins('roles', ['name' => 'Ghost', 'guard_name' => 'web', 'company_id' => null]), 'null value');
+        $this->assertDbRejects(fn () => $this->ins('roles', ['name' => 'Ghost', 'guard_name' => 'web', 'company_id' => (string) Str::uuid7()]), 'roles_company_id_foreign');
 
         $roleOfB = Role::query()->where('company_id', $this->b['company']->id)->first();
 
         // user of A + role of B (team A)
-        $this->assertDbRejects(fn () => DB::table('model_has_roles')->insert([
+        $this->assertDbRejects(fn () => $this->ins('model_has_roles', [
             'role_id' => $roleOfB->id, 'model_type' => User::class, 'model_id' => $this->a['owner']->id, 'company_id' => $this->a['company']->id,
         ]), 'model_has_roles_role_company_fk');
 
         // user of A assigned under team B
         $roleOfA = Role::query()->where('company_id', $this->a['company']->id)->first();
-        $this->assertDbRejects(fn () => DB::table('model_has_roles')->insert([
+        $this->assertDbRejects(fn () => $this->ins('model_has_roles', [
             'role_id' => $roleOfB->id, 'model_type' => User::class, 'model_id' => $this->a['owner']->id, 'company_id' => $this->b['company']->id,
         ]), 'model_has_roles_user_fk');
 
         // not a user
-        $this->assertDbRejects(fn () => DB::table('model_has_roles')->insert([
+        $this->assertDbRejects(fn () => $this->ins('model_has_roles', [
             'role_id' => $roleOfA->id, 'model_type' => 'App\\Models\\Branch', 'model_id' => $this->a['branch']->id, 'company_id' => $this->a['company']->id,
         ]), 'model_has_roles_model_type_chk');
 
         $permissionId = DB::table('permissions')->value('id');
-        $this->assertDbRejects(fn () => DB::table('model_has_permissions')->insert([
+        $this->assertDbRejects(fn () => $this->ins('model_has_permissions', [
             'permission_id' => $permissionId, 'model_type' => User::class, 'model_id' => $this->a['owner']->id, 'company_id' => $this->b['company']->id,
         ]), 'model_has_permissions_user_fk');
 
         // platform admins (company NULL) can never hold tenant roles
         $admin = User::factory()->create();
-        $this->assertDbRejects(fn () => DB::table('model_has_roles')->insert([
+        $this->assertDbRejects(fn () => $this->ins('model_has_roles', [
             'role_id' => $roleOfA->id, 'model_type' => User::class, 'model_id' => $admin->id, 'company_id' => $this->a['company']->id,
         ]), 'model_has_roles_user_fk');
     }
@@ -187,7 +187,7 @@ class AuditAndSchemaHardeningTest extends TestCase
         $log = NotificationLog::create(['channel' => 'sms', 'recipient' => '0300', 'body' => str_repeat('Your HIV result is positive. ', 60), 'branch_id' => null]);
 
         $this->assertLessThanOrEqual(203, mb_strlen($log->fresh()->body));
-        $this->assertDbRejects(fn () => DB::table('notification_logs')->insert([
+        $this->assertDbRejects(fn () => $this->ins('notification_logs', [
             'company_id' => $this->a['company']->id, 'channel' => 'sms', 'recipient' => 'x', 'body' => str_repeat('x', 501),
         ]), 'value too long');
     }
@@ -208,7 +208,7 @@ class AuditAndSchemaHardeningTest extends TestCase
 
     public function test_audit_logs_reject_update_and_delete_but_partitions_can_still_be_maintained(): void
     {
-        $id = DB::table('audit_logs')->insertGetId(['company_id' => $this->a['company']->id, 'event' => 'custom', 'auditable_type' => 'x', 'auditable_id' => 1]);
+        $id = $this->ins('audit_logs', ['company_id' => $this->a['company']->id, 'event' => 'custom', 'auditable_type' => 'x', 'auditable_id' => (string) Str::uuid7()]);
 
         $this->assertDbRejects(fn () => DB::table('audit_logs')->where('id', $id)->update(['event' => 'deleted']), 'append-only');
         $this->assertDbRejects(fn () => DB::table('audit_logs')->where('id', $id)->delete(), 'append-only');
@@ -216,7 +216,7 @@ class AuditAndSchemaHardeningTest extends TestCase
 
         // Retention workflow: detach an old partition (DDL, no row trigger) and drop it
         DB::statement("CREATE TABLE audit_logs_2099 PARTITION OF audit_logs FOR VALUES FROM ('2099-01-01+00') TO ('2100-01-01+00')");
-        DB::table('audit_logs')->insert(['created_at' => '2099-06-01+00', 'company_id' => $this->a['company']->id, 'event' => 'custom', 'auditable_type' => 'x', 'auditable_id' => 2]);
+        $this->ins('audit_logs', ['created_at' => '2099-06-01+00', 'company_id' => $this->a['company']->id, 'event' => 'custom', 'auditable_type' => 'x', 'auditable_id' => (string) Str::uuid7()]);
         DB::statement('ALTER TABLE audit_logs DETACH PARTITION audit_logs_2099');
         DB::statement('DROP TABLE audit_logs_2099');
         $this->assertSame(1, DB::table('audit_logs')->where('id', $id)->count());

@@ -6,6 +6,7 @@ use App\Models\Company;
 use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /** Writes append-only rows to audit_logs. Uses the query builder so it joins the caller's transaction and never recurses. */
 class AuditLogger
@@ -19,10 +20,10 @@ class AuditLogger
             return; // platform-level rows without a tenant are not audited here
         }
 
-        $this->write((int) $companyId, $model->getAttribute('branch_id') ?? $tenant->branchId(), $event, $model->getMorphClass(), (int) $model->getKey(), $old, $new);
+        $this->write((string) $companyId, $model->getAttribute('branch_id') ?? $tenant->branchId(), $event, $model->getMorphClass(), (string) $model->getKey(), $old, $new);
     }
 
-    public function custom(int $companyId, ?int $branchId, string $event, string $type, int $id, ?array $old = null, ?array $new = null): void
+    public function custom(string $companyId, ?string $branchId, string $event, string $type, string $id, ?array $old = null, ?array $new = null): void
     {
         $this->write($companyId, $branchId, $event, $type, $id, $old, $new);
     }
@@ -37,7 +38,7 @@ class AuditLogger
         $this->record($model, 'viewed', null, $context);
     }
 
-    private function write(int $companyId, ?int $branchId, string $event, string $type, int $id, ?array $old, ?array $new): void
+    private function write(string $companyId, ?string $branchId, string $event, string $type, string $id, ?array $old, ?array $new): void
     {
         $request = app()->bound('request') ? request() : null;
         $actor = app(CurrentTenant::class)->user();
@@ -47,6 +48,7 @@ class AuditLogger
         $platformUserId = $actor !== null && $actor->company_id === null ? $actor->getKey() : null;
 
         DB::table('audit_logs')->insert([
+            'id' => Str::uuid7()->toString(),
             'company_id' => $companyId,
             'branch_id' => $branchId,
             'user_id' => $userId,

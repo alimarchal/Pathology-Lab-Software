@@ -2,14 +2,15 @@
 
 namespace App\Listeners;
 
+use App\Models\Rbac\Permission;
+use App\Models\Rbac\Role;
 use App\Services\AuditLogger;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
 use Spatie\Permission\Events\PermissionAttachedEvent;
 use Spatie\Permission\Events\PermissionDetachedEvent;
 use Spatie\Permission\Events\RoleAttachedEvent;
 use Spatie\Permission\Events\RoleDetachedEvent;
-use Spatie\Permission\Models\Permission;
-use Spatie\Permission\Models\Role;
 
 /** Audits who got which role/permission (Spatie package events; enabled in config/permission.php). */
 class AuditRbacChanges
@@ -46,7 +47,7 @@ class AuditRbacChanges
             return;
         }
 
-        $this->audit->custom((int) $companyId, null, $event, $subject->getMorphClass(), (int) $subject->getKey(), null, [$key => $names]);
+        $this->audit->custom((string) $companyId, null, $event, $subject->getMorphClass(), (string) $subject->getKey(), null, [$key => $names]);
     }
 
     /**
@@ -56,7 +57,7 @@ class AuditRbacChanges
     private function names(string $class, mixed $items): array
     {
         $items = $items instanceof Model ? [$items] : (is_iterable($items) ? collect($items)->all() : [$items]);
-        $ids = collect($items)->map(fn ($i) => $i instanceof Model ? $i->getKey() : $i)->filter(fn ($i) => is_int($i) || ctype_digit((string) $i))->all();
+        $ids = collect($items)->map(fn ($i) => $i instanceof Model ? $i->getKey() : $i)->filter(fn ($i) => is_string($i) && Str::isUuid($i))->all();
         $named = collect($items)->filter(fn ($i) => $i instanceof Model)->map->name->values()->all();
 
         return $named !== [] ? $named : $class::query()->whereIn('id', $ids)->pluck('name')->all();

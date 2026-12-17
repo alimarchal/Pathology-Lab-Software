@@ -9,6 +9,8 @@ use App\Models\User;
 use App\Support\Tenancy\CurrentTenant;
 use Closure;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Spatie\Permission\PermissionRegistrar;
 
 abstract class TestCase extends BaseTestCase
@@ -33,6 +35,21 @@ abstract class TestCase extends BaseTestCase
     protected function inLab(array $lab, Closure $callback, ?Branch $branch = null): mixed
     {
         return app(CurrentTenant::class)->runAs($lab['company']->id, ($branch ?? $lab['branch'])->id, $callback);
+    }
+
+    /** Raw insert with a fresh UUID v7 primary key (the DB has no id default); returns the new id. Pivot tables have no id column. */
+    protected function ins(string $table, array $row): string
+    {
+        if (in_array($table, ['model_has_roles', 'model_has_permissions', 'role_has_permissions', 'branch_user'], true)) {
+            DB::table($table)->insert($row);
+
+            return '';
+        }
+
+        $id = $row['id'] ?? Str::uuid7()->toString();
+        DB::table($table)->insert(['id' => $id] + $row);
+
+        return $id;
     }
 
     /** Explicit system-level access across all companies (fixtures only). */

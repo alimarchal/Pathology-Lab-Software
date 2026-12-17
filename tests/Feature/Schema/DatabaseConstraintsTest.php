@@ -12,7 +12,6 @@ use Closure;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use Tests\TestCase;
 
 /**
@@ -48,20 +47,20 @@ class DatabaseConstraintsTest extends TestCase
         $this->fail('Expected PostgreSQL to reject the statement'.($constraint ? " via [{$constraint}]" : '').', but it was accepted.');
     }
 
-    private function parameter(?int $companyId = null): int
+    private function parameter(?string $companyId = null): string
     {
         $companyId ??= $this->lab['company']->id;
 
         return app(CurrentTenant::class)->withoutTenancy(function () use ($companyId) {
             $test = CatalogTest::factory()->create(['company_id' => $companyId]);
 
-            return DB::table('test_parameters')->insertGetId([
-                'company_id' => $companyId, 'test_id' => $test->id, 'code' => 'P'.$test->id, 'name' => 'Param', 'result_type' => 'numeric',
+            return $this->ins('test_parameters', [
+                'company_id' => $companyId, 'test_id' => $test->id, 'code' => 'P'.substr((string) $test->id, -12), 'name' => 'Param', 'result_type' => 'numeric',
             ]);
         });
     }
 
-    private function range(int $parameterId, array $override = []): array
+    private function range(string $parameterId, array $override = []): array
     {
         return $override + [
             'company_id' => $this->lab['company']->id, 'parameter_id' => $parameterId, 'sex' => 'any',
@@ -73,23 +72,23 @@ class DatabaseConstraintsTest extends TestCase
     public function test_overlapping_reference_ranges_are_rejected(): void
     {
         $p = $this->parameter();
-        DB::table('reference_ranges')->insert($this->range($p));
+        $this->ins('reference_ranges', $this->range($p));
 
         // overlapping age window, same sex, overlapping dates
-        $this->assertRejected(fn () => DB::table('reference_ranges')->insert($this->range($p, ['age_min_days' => 100, 'age_max_days' => 500])), 'reference_ranges_no_overlap');
+        $this->assertRejected(fn () => $this->ins('reference_ranges', $this->range($p, ['age_min_days' => 100, 'age_max_days' => 500])), 'reference_ranges_no_overlap');
         // open-ended range overlaps too
-        $this->assertRejected(fn () => DB::table('reference_ranges')->insert($this->range($p, ['age_min_days' => 300, 'age_max_days' => null])), 'reference_ranges_no_overlap');
+        $this->assertRejected(fn () => $this->ins('reference_ranges', $this->range($p, ['age_min_days' => 300, 'age_max_days' => null])), 'reference_ranges_no_overlap');
     }
 
     public function test_adjacent_or_different_sex_or_soft_deleted_ranges_are_allowed(): void
     {
         $p = $this->parameter();
-        DB::table('reference_ranges')->insert($this->range($p));
+        $this->ins('reference_ranges', $this->range($p));
 
-        DB::table('reference_ranges')->insert($this->range($p, ['age_min_days' => 365, 'age_max_days' => null])); // [0,365) then [365,inf)
-        DB::table('reference_ranges')->insert($this->range($p, ['sex' => 'male']));                                  // other sex
-        DB::table('reference_ranges')->insert($this->range($p, ['effective_from' => '2010-01-01', 'effective_to' => '2020-01-01'])); // earlier dates
-        DB::table('reference_ranges')->insert($this->range($p, ['deleted_at' => now()]));                              // soft-deleted ignored
+        $this->ins('reference_ranges', $this->range($p, ['age_min_days' => 365, 'age_max_days' => null])); // [0,365) then [365,inf)
+        $this->ins('reference_ranges', $this->range($p, ['sex' => 'male']));                                  // other sex
+        $this->ins('reference_ranges', $this->range($p, ['effective_from' => '2010-01-01', 'effective_to' => '2020-01-01'])); // earlier dates
+        $this->ins('reference_ranges', $this->range($p, ['deleted_at' => now()]));                              // soft-deleted ignored
 
         $this->assertSame(5, DB::table('reference_ranges')->where('parameter_id', $p)->count());
     }
@@ -98,17 +97,17 @@ class DatabaseConstraintsTest extends TestCase
     {
         $p = $this->parameter();
 
-        $this->assertRejected(fn () => DB::table('reference_ranges')->insert($this->range($p, ['low' => 9, 'high' => 1])), 'check constraint');
-        $this->assertRejected(fn () => DB::table('reference_ranges')->insert($this->range($p, ['age_min_days' => 10, 'age_max_days' => 10])), 'check constraint');
-        $this->assertRejected(fn () => DB::table('reference_ranges')->insert($this->range($p, ['low' => null, 'high' => null])), 'check constraint');
+        $this->assertRejected(fn () => $this->ins('reference_ranges', $this->range($p, ['low' => 9, 'high' => 1])), 'check constraint');
+        $this->assertRejected(fn () => $this->ins('reference_ranges', $this->range($p, ['age_min_days' => 10, 'age_max_days' => 10])), 'check constraint');
+        $this->assertRejected(fn () => $this->ins('reference_ranges', $this->range($p, ['low' => null, 'high' => null])), 'check constraint');
     }
 
-    private function item(?int $companyId = null): int
+    private function item(?string $companyId = null): string
     {
-        return DB::table('items')->insertGetId(['company_id' => $companyId ?? $this->lab['company']->id, 'sku' => 'SKU'.uniqid(), 'name' => 'Reagent']);
+        return $this->ins('items', ['company_id' => $companyId ?? $this->lab['company']->id, 'sku' => 'SKU'.uniqid(), 'name' => 'Reagent']);
     }
 
-    private function batch(int $item, array $override = []): array
+    private function batch(string $item, array $override = []): array
     {
         return $override + [
             'company_id' => $this->lab['company']->id, 'branch_id' => $this->lab['branch']->id, 'item_id' => $item,
@@ -119,17 +118,17 @@ class DatabaseConstraintsTest extends TestCase
     public function test_negative_stock_is_rejected(): void
     {
         $item = $this->item();
-        $this->assertRejected(fn () => DB::table('stock_batches')->insert($this->batch($item, ['quantity_on_hand' => -1])), 'quantity_on_hand');
+        $this->assertRejected(fn () => $this->ins('stock_batches', $this->batch($item, ['quantity_on_hand' => -1])), 'quantity_on_hand');
 
-        $id = DB::table('stock_batches')->insertGetId($this->batch($item));
+        $id = $this->ins('stock_batches', $this->batch($item));
         // issuing more than what is on hand must fail at the database
         $this->assertRejected(fn () => DB::table('stock_batches')->where('id', $id)->update(['quantity_on_hand' => DB::raw('quantity_on_hand - 11')]), 'quantity_on_hand');
         $this->assertSame('10.000', DB::table('stock_batches')->where('id', $id)->value('quantity_on_hand'));
     }
 
-    private function shift(User $user): int
+    private function shift(User $user): string
     {
-        return DB::table('cashier_shifts')->insertGetId([
+        return $this->ins('cashier_shifts', [
             'company_id' => $this->lab['company']->id, 'branch_id' => $this->lab['branch']->id, 'user_id' => $user->id,
         ]);
     }
@@ -152,10 +151,10 @@ class DatabaseConstraintsTest extends TestCase
 
     public function test_cash_payment_without_open_shift_is_rejected_but_card_is_fine(): void
     {
-        $this->assertRejected(fn () => DB::table('payments')->insert($this->payment(['method' => 'cash', 'shift_id' => null])), 'check constraint');
+        $this->assertRejected(fn () => $this->ins('payments', $this->payment(['method' => 'cash', 'shift_id' => null])), 'check constraint');
 
-        DB::table('payments')->insert($this->payment(['method' => 'card']));
-        DB::table('payments')->insert($this->payment(['method' => 'cash', 'shift_id' => $this->shift($this->lab['owner'])]));
+        $this->ins('payments', $this->payment(['method' => 'card']));
+        $this->ins('payments', $this->payment(['method' => 'cash', 'shift_id' => $this->shift($this->lab['owner'])]));
         $this->assertSame(2, DB::table('payments')->where('company_id', $this->lab['company']->id)->count());
     }
 
@@ -167,32 +166,32 @@ class DatabaseConstraintsTest extends TestCase
 
     public function test_refund_approver_must_differ_from_creator(): void
     {
-        $payment = DB::table('payments')->insertGetId($this->payment());
+        $payment = $this->ins('payments', $this->payment());
         $approver = $this->staff($this->lab, 'Owner');
 
-        $refund = fn (int $createdBy, int $approvedBy, string $no) => [
+        $refund = fn (string $createdBy, string $approvedBy, string $no) => [
             'company_id' => $this->lab['company']->id, 'branch_id' => $this->lab['branch']->id, 'refund_no' => $no,
             'payment_id' => $payment, 'method' => 'card', 'amount' => 50, 'reason' => 'Duplicate charge',
             'created_by' => $createdBy, 'approved_by' => $approvedBy,
         ];
 
-        $this->assertRejected(fn () => DB::table('refunds')->insert($refund($this->lab['owner']->id, $this->lab['owner']->id, 'RF-1')), 'check constraint');
+        $this->assertRejected(fn () => $this->ins('refunds', $refund($this->lab['owner']->id, $this->lab['owner']->id, 'RF-1')), 'check constraint');
 
-        DB::table('refunds')->insert($refund($this->lab['owner']->id, $approver->id, 'RF-2'));
+        $this->ins('refunds', $refund($this->lab['owner']->id, $approver->id, 'RF-2'));
         $this->assertSame(1, DB::table('refunds')->where('payment_id', $payment)->count());
     }
 
     public function test_cash_refund_requires_a_shift_and_a_reason(): void
     {
-        $payment = DB::table('payments')->insertGetId($this->payment());
+        $payment = $this->ins('payments', $this->payment());
         $approver = $this->staff($this->lab, 'Owner');
         $base = [
             'company_id' => $this->lab['company']->id, 'branch_id' => $this->lab['branch']->id, 'payment_id' => $payment,
             'amount' => 10, 'created_by' => $this->lab['owner']->id, 'approved_by' => $approver->id,
         ];
 
-        $this->assertRejected(fn () => DB::table('refunds')->insert($base + ['refund_no' => 'RF-C', 'method' => 'cash', 'reason' => 'x']), 'check constraint');
-        $this->assertRejected(fn () => DB::table('refunds')->insert($base + ['refund_no' => 'RF-R', 'method' => 'card', 'reason' => '   ']), 'check constraint');
+        $this->assertRejected(fn () => $this->ins('refunds', $base + ['refund_no' => 'RF-C', 'method' => 'cash', 'reason' => 'x']), 'check constraint');
+        $this->assertRejected(fn () => $this->ins('refunds', $base + ['refund_no' => 'RF-R', 'method' => 'card', 'reason' => '   ']), 'check constraint');
     }
 
     public function test_duplicate_mrn_per_company_is_rejected_but_allowed_across_companies(): void
@@ -212,34 +211,34 @@ class DatabaseConstraintsTest extends TestCase
         $foreignPatient = app(CurrentTenant::class)->withoutTenancy(fn () => Patient::factory()->forBranch($other['branch'])->create());
 
         // payment of company A pointing at a patient of company B
-        $this->assertRejected(fn () => DB::table('payments')->insert($this->payment(['patient_id' => $foreignPatient->id])), 'foreign key');
+        $this->assertRejected(fn () => $this->ins('payments', $this->payment(['patient_id' => $foreignPatient->id])), 'foreign key');
 
         // invoice of company A in a branch of company B
-        $this->assertRejected(fn () => DB::table('invoices')->insert([
-            'company_id' => $this->lab['company']->id, 'branch_id' => $other['branch']->id, 'ulid' => (string) Str::ulid(), 'invoice_no' => 'INV-X',
+        $this->assertRejected(fn () => $this->ins('invoices', [
+            'company_id' => $this->lab['company']->id, 'branch_id' => $other['branch']->id, 'invoice_no' => 'INV-X',
             'patient_id' => $this->patient()->id,
         ]), 'foreign key');
 
         // reference range of company A on a parameter of company B
         $foreignParam = $this->parameter($other['company']->id);
-        $this->assertRejected(fn () => DB::table('reference_ranges')->insert($this->range($foreignParam)), 'foreign key');
+        $this->assertRejected(fn () => $this->ins('reference_ranges', $this->range($foreignParam)), 'foreign key');
 
         // stock batch of company A for an item of company B
-        $this->assertRejected(fn () => DB::table('stock_batches')->insert($this->batch($this->item($other['company']->id))), 'foreign key');
+        $this->assertRejected(fn () => $this->ins('stock_batches', $this->batch($this->item($other['company']->id))), 'foreign key');
     }
 
     public function test_invoice_money_invariants(): void
     {
         $patient = $this->patient();
         $invoice = fn (array $o) => $o + [
-            'company_id' => $this->lab['company']->id, 'branch_id' => $this->lab['branch']->id, 'ulid' => (string) Str::ulid(), 'invoice_no' => 'INV-'.uniqid(),
+            'company_id' => $this->lab['company']->id, 'branch_id' => $this->lab['branch']->id, 'invoice_no' => 'INV-'.uniqid(),
             'patient_id' => $patient->id, 'status' => 'issued', 'issued_at' => now(), 'subtotal' => 100,
         ];
 
-        $this->assertRejected(fn () => DB::table('invoices')->insert($invoice(['discount_total' => 150])), 'check constraint');        // discount > subtotal
-        $this->assertRejected(fn () => DB::table('invoices')->insert($invoice(['amount_paid' => 500])), 'check constraint');          // overpaid
-        $this->assertRejected(fn () => DB::table('invoices')->insert($invoice(['status' => 'void'])), 'check constraint');            // void without voided_at
-        DB::table('invoices')->insert($invoice(['amount_paid' => 100]));
+        $this->assertRejected(fn () => $this->ins('invoices', $invoice(['discount_total' => 150])), 'check constraint');        // discount > subtotal
+        $this->assertRejected(fn () => $this->ins('invoices', $invoice(['amount_paid' => 500])), 'check constraint');          // overpaid
+        $this->assertRejected(fn () => $this->ins('invoices', $invoice(['status' => 'void'])), 'check constraint');            // void without voided_at
+        $this->ins('invoices', $invoice(['amount_paid' => 100]));
         $this->assertSame(1, DB::table('invoices')->where('company_id', $this->lab['company']->id)->count());
 
         // factories and models stay compatible with the schema

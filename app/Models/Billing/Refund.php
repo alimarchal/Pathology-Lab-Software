@@ -6,6 +6,7 @@ use App\Models\Concerns\Auditable;
 use App\Models\Concerns\BelongsToBranch;
 use App\Models\Concerns\BelongsToCompany;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -13,7 +14,7 @@ use InvalidArgumentException;
 
 class Refund extends Model
 {
-    use Auditable, BelongsToBranch, BelongsToCompany, HasFactory;
+    use Auditable, BelongsToBranch, BelongsToCompany, HasFactory, HasUuids;
 
     protected $table = 'refunds';
 

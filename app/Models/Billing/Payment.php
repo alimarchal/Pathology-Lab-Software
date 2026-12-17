@@ -9,6 +9,7 @@ use App\Models\Party\CorporateClient;
 use App\Models\Party\Patient;
 use App\Models\User;
 use Database\Factories\Billing\PaymentFactory;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -17,7 +18,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Payment extends Model
 {
     /** @use HasFactory<PaymentFactory> */
-    use Auditable, BelongsToBranch, BelongsToCompany, HasFactory;
+    use Auditable, BelongsToBranch, BelongsToCompany, HasFactory, HasUuids;
 
     protected $table = 'payments';
 

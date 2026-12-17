@@ -5,13 +5,13 @@ namespace Tests\Feature\Rbac;
 use App\Actions\CreateCompanyWithDefaults;
 use App\Models\Branch;
 use App\Models\Company;
+use App\Models\Rbac\Role;
 use App\Models\User;
 use App\Support\Rbac\PermissionCatalog;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
-use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
 use Tests\TestCase;
 

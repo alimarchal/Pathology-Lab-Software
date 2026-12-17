@@ -5,6 +5,7 @@ namespace App\Models\Lab;
 use App\Models\Catalog\TestParameter;
 use App\Models\Concerns\BelongsToCompany;
 use Database\Factories\Lab\UnitFactory;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -13,7 +14,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 class Unit extends Model
 {
     /** @use HasFactory<UnitFactory> */
-    use BelongsToCompany, HasFactory, SoftDeletes;
+    use BelongsToCompany, HasFactory, HasUuids, SoftDeletes;
 
     protected $table = 'units';
 

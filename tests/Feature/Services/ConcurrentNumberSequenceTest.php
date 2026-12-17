@@ -35,8 +35,9 @@ class ConcurrentNumberSequenceTest extends TestCase
         $startAt = microtime(true) + 1.5; // give every PHP process time to boot before the gun fires
 
         $env = array_merge(getenv(), $_ENV, [
-            'APP_ENV' => 'testing', 'DB_CONNECTION' => 'pgsql', 'DB_HOST' => '127.0.0.1', 'DB_PORT' => '5432',
-            'DB_DATABASE' => 'pathlab_test', 'DB_USERNAME' => 'lab', 'DB_PASSWORD' => 'lab', 'DB_URL' => '',
+            'APP_ENV' => 'testing', 'DB_CONNECTION' => 'pgsql', 'DB_HOST' => config('database.connections.pgsql.host'), 'DB_PORT' => (string) config('database.connections.pgsql.port'),
+            'DB_DATABASE' => config('database.connections.pgsql.database'), 'DB_USERNAME' => config('database.connections.pgsql.username'),
+            'DB_PASSWORD' => config('database.connections.pgsql.password'), 'DB_URL' => '',
             'CACHE_STORE' => 'array', 'SESSION_DRIVER' => 'array', 'QUEUE_CONNECTION' => 'sync',
         ]);
 
