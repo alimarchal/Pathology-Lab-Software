@@ -44,6 +44,64 @@ class ReportAccessService
         return ['token' => $token, 'link_key' => $token->getKey().'.'.$secret, 'pin' => $pin];
     }
 
+    /**
+     * Same as issue(), but the secret is derived from the token id and the application key (HMAC), so the link can be rebuilt later
+     * from the id alone: the QR printed on every page, and retried deliveries, never need the secret to be stored or queued.
+     * A database leak still yields nothing usable (only sha256 of the secret is stored), and rotating APP_KEY invalidates such links.
+     *
+     * @param  list<string>  $scopes
+     * @return array{token: ReportAccessToken, link_key: string, pin: ?string}
+     */
+    public function issueDerived(Report $report, array $scopes = ['verify'], ?CarbonInterface $expiresAt = null, bool $requireDob = false, bool $withPin = false, ?User $by = null, ?string $deliveryId = null): array
+    {
+        $id = (string) Str::uuid7();
+        $secret = $this->derivedSecret($id);
+        $pin = $withPin ? (string) random_int(100000, 999999) : null;
+
+        $token = (new ReportAccessToken([
+            'report_id' => $report->getKey(),
+            'delivery_id' => $deliveryId,
+            'scopes' => array_values(array_unique($scopes)),
+            'expires_at' => $expiresAt ?? now()->addDays(30),
+            'require_dob' => $requireDob,
+            'created_by' => $by?->getKey(),
+        ]))->forceFill(['id' => $id, 'token_hash' => hash('sha256', $secret), 'pin_hash' => $pin === null ? null : Hash::make($pin)]);
+        $token->save();
+
+        return ['token' => $token, 'link_key' => $id.'.'.$secret, 'pin' => $pin];
+    }
+
+    public function derivedSecret(string $tokenId): string
+    {
+        $key = app('encrypter')->getKey();
+
+        return substr(rtrim(strtr(base64_encode(hash_hmac('sha256', 'report-link|'.$tokenId, $key, true)), '+/', '-_'), '='), 0, 40);
+    }
+
+    /** The public link key of a token created with issueDerived(); null for tokens whose secret was random. */
+    public function linkKey(ReportAccessToken $token): ?string
+    {
+        $secret = $this->derivedSecret($token->getKey());
+
+        return hash_equals($token->token_hash, hash('sha256', $secret)) ? $token->getKey().'.'.$secret : null;
+    }
+
+    /** Like locate(), but also returns revoked / expired tokens so the public page can say "revoked" instead of "unknown". */
+    public function locateAny(string $linkKey): ?ReportAccessToken
+    {
+        if (substr_count($linkKey, '.') !== 1) {
+            return null;
+        }
+
+        [$id, $secret] = explode('.', $linkKey);
+
+        if (! Str::isUuid($id) || strlen($secret) < 32) {
+            return null;
+        }
+
+        return app(CurrentTenant::class)->withoutTenancy(fn () => ReportAccessToken::query()->whereKey($id)->where('token_hash', hash('sha256', $secret))->first());
+    }
+
     /** Find a live token from the public link key (system lookup: the visitor has no tenant). Returns null for anything unusable. */
     public function locate(string $linkKey): ?ReportAccessToken
     {

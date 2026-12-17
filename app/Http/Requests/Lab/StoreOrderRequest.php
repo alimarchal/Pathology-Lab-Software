@@ -1,0 +1,30 @@
+<?php
+
+namespace App\Http\Requests\Lab;
+
+use App\Services\Lab\PaymentService;
+use Illuminate\Validation\Rule;
+
+class StoreOrderRequest extends LabRequest
+{
+    public function rules(): array
+    {
+        return [
+            'patient_id' => ['required', 'uuid'],
+            'items' => ['required', 'array', 'min:1', 'max:200'],
+            'items.*.type' => ['required', 'in:test,package'], 'items.*.id' => ['required', 'uuid'],
+            'priority' => ['nullable', 'in:routine,urgent,stat'],
+            'referrer_id' => ['nullable', 'uuid'], 'corporate_client_id' => ['nullable', 'uuid'], 'collection_centre_id' => ['nullable', 'uuid'], 'price_list_id' => ['nullable', 'uuid'],
+            'clinical_notes' => ['nullable', 'string', 'max:2000'], 'collect_now' => ['boolean'],
+            'coupon_code' => ['nullable', 'string', 'max:40'],
+            'discount' => ['nullable', 'array'], 'discount.mode' => ['required_with:discount', 'in:percent,amount'], 'discount.value' => ['required_with:discount', 'numeric', 'gt:0', 'max:99999999'], 'discount.reason' => ['required_with:discount', 'string', 'min:3', 'max:255'],
+            'payments' => ['nullable', 'array', 'max:6'],
+            'payments.*.method' => ['required', Rule::in(PaymentService::METHODS)], 'payments.*.amount' => ['required', 'numeric', 'gt:0', 'max:99999999'], 'payments.*.reference' => ['nullable', 'string', 'max:80'],
+            'home_collection' => ['nullable', 'array'],
+            'home_collection.address' => ['required_with:home_collection', 'string', 'max:500'], 'home_collection.city' => ['nullable', 'string', 'max:100'],
+            'home_collection.scheduled_date' => ['required_with:home_collection', 'date', 'after_or_equal:today'], 'home_collection.slot_start' => ['nullable', 'date_format:H:i'], 'home_collection.slot_end' => ['nullable', 'date_format:H:i'],
+            'home_collection.phlebotomist_id' => ['nullable', 'uuid'], 'home_collection.contact_phone' => ['nullable', 'string', 'max:30'], 'home_collection.visit_charge' => ['nullable', 'numeric', 'min:0'],
+            'home_collection.latitude' => ['nullable', 'numeric', 'between:-90,90'], 'home_collection.longitude' => ['nullable', 'numeric', 'between:-180,180'], 'home_collection.notes' => ['nullable', 'string', 'max:500'],
+        ];
+    }
+}

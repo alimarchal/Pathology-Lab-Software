@@ -23,7 +23,7 @@ class Report extends Model
     protected $table = 'reports';
 
     /** Workflow/approval columns are written only by the transition methods below, never by mass assignment. */
-    protected $guarded = ['id', 'company_id', 'status', 'signed_by', 'signed_at', 'generated_by', 'generated_at', 'pdf_disk', 'pdf_path', 'pdf_sha256'];
+    protected $guarded = ['id', 'company_id', 'status', 'signed_by', 'signed_at', 'generated_by', 'generated_at', 'pdf_disk', 'pdf_path', 'pdf_sha256', 'report_no', 'amendment_reason', 'page_count', 'verify_token_id', 'released_at', 'released_by', 'released_unpaid', 'release_note'];
 
     /** Patient-portal users see only their own patient's rows (defence in depth, see PortalPatientScope). */
     protected static function booted(): void
@@ -36,6 +36,10 @@ class Report extends Model
         return [
             'is_partial' => 'boolean',
             'pdf_encrypted' => 'boolean',
+            'released_at' => 'datetime',
+            'released_unpaid' => 'boolean',
+            'page_count' => 'integer',
+            'version' => 'integer',
             'signed_at' => 'datetime',
             'generated_at' => 'datetime',
             'created_at' => 'datetime',
@@ -66,6 +70,11 @@ class Report extends Model
     public function signers(): HasMany
     {
         return $this->hasMany(ReportSigner::class, 'report_id')->orderBy('sort_order');
+    }
+
+    public function releasedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'released_by');
     }
 
     public function accessTokens(): HasMany

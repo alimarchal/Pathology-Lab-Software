@@ -25,6 +25,7 @@ class Branch extends Model
         return [
             'is_main' => 'boolean',
             'is_active' => 'boolean',
+            'closed_at' => 'datetime',
             'created_at' => 'datetime',
             'updated_at' => 'datetime',
             'deleted_at' => 'datetime',

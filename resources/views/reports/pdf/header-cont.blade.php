@@ -1,0 +1,8 @@
+@use('App\Services\Reports\Pdf\Text')
+<div style="border-bottom:0.25mm solid {{ $b['accent'] }}"><table><tr>
+    <td style="font-size:8.5pt; padding-bottom:1mm;">
+        <b>{!! Text::e($doc['patient']['name']) !!}</b>
+        <span class="grey"> &nbsp;{{ $doc['patient']['age_text'] }} / {{ $doc['patient']['sex_label'] }} &nbsp;|&nbsp; ID {{ $doc['patient']['mrn'] }} &nbsp;|&nbsp; Order {{ $doc['order']['order_no'] }}</span>
+    </td>
+    <td style="text-align:right; font-size:8pt; padding-bottom:1mm;"><span class="b" style="color:{{ $b['accent'] }}">{!! Text::e($b['lab_name']) !!}</span><br /><span class="grey">Report {{ $doc['meta']['report_no'] }}</span></td>
+</tr></table></div>

@@ -1,12 +1,20 @@
 <?php
 
 use App\Http\Middleware\AssignRequestId;
+use App\Http\Middleware\EnsurePasswordIsCurrent;
+use App\Http\Middleware\EnsurePortalAccount;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\ResolveApiTenant;
 use App\Http\Middleware\ResolveTenant;
+use App\Http\Middleware\SecurityHeaders;
+use App\Http\Middleware\TokenPermission;
+use App\Support\Api\ApiErrors;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Laravel\Sanctum\Http\Middleware\CheckAbilities;
+use Laravel\Sanctum\Http\Middleware\CheckForAnyAbility;
 use Spatie\Permission\Middleware\PermissionMiddleware;
 use Spatie\Permission\Middleware\RoleMiddleware;
 use Spatie\Permission\Middleware\RoleOrPermissionMiddleware;
@@ -14,6 +22,8 @@ use Spatie\Permission\Middleware\RoleOrPermissionMiddleware;
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
         web: __DIR__.'/../routes/web.php',
+        api: __DIR__.'/../routes/api.php',
+        apiPrefix: 'api',
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
     )
@@ -31,16 +41,29 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->web(append: [
             ResolveTenant::class,
+            EnsurePasswordIsCurrent::class,
+            SecurityHeaders::class,
             HandleInertiaRequests::class,
         ]);
+        $middleware->api(append: [SecurityHeaders::class]);
+
+        // The CSP violation sink is posted by the browser itself, without a CSRF token. Nothing else may be listed here
+        // (tests/Feature/Security/CsrfCoverageTest fails if it grows).
+        $middleware->validateCsrfTokens(except: ['csp-report']);
 
         $middleware->alias([
             'role' => RoleMiddleware::class,
             'permission' => PermissionMiddleware::class,
             'role_or_permission' => RoleOrPermissionMiddleware::class,
+            'ability' => CheckForAnyAbility::class,
+            'abilities' => CheckAbilities::class,
+            'token.permission' => TokenPermission::class,
+            'api.tenant' => ResolveApiTenant::class,
+            'portal.account' => EnsurePortalAccount::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        $exceptions->render(fn (Throwable $e, Request $request) => ApiErrors::render($e, $request));
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );

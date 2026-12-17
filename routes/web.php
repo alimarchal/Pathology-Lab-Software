@@ -10,7 +10,7 @@ Route::redirect('/', '/dashboard');
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthenticatedSessionController::class, 'create'])->name('login');
-    Route::post('/login', [AuthenticatedSessionController::class, 'store'])->middleware('throttle:30,1');
+    Route::post('/login', [AuthenticatedSessionController::class, 'store'])->middleware('throttle:login');
 });
 
 Route::middleware('auth')->group(function () {
@@ -35,3 +35,15 @@ Route::middleware('auth')->group(function () {
             ->name($module)->middleware("permission:{$permission}");
     }
 });
+
+// Users & Access, files, account security, patient portal session (see routes/access.php).
+require __DIR__.'/access.php';
+
+// Reports: QR verification, delivery, branding, prints, portal downloads (see routes/reports.php).
+require __DIR__.'/reports.php';
+
+// Lab operations: patients, orders, billing, samples, results, analyzer, notifications (see routes/lab.php).
+require __DIR__.'/lab.php';
+
+// Local-only UI kit + error-page previews (see routes/ui.php).
+require __DIR__.'/ui.php';

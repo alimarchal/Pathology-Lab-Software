@@ -27,6 +27,7 @@ class Attachment extends Model
     {
         return [
             'is_encrypted' => 'boolean',
+            'upload_expires_at' => 'datetime',
             'created_at' => 'datetime',
             'updated_at' => 'datetime',
             'deleted_at' => 'datetime',

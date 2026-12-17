@@ -135,7 +135,7 @@ export default function Dashboard() {
                         </div>
                     }
                 />
-                <Table columns={columns} rows={rows} rowKey={(o) => o.id} />
+                <Table columns={columns} rows={rows} rowKey={(o) => o.id} caption="Recent orders" />
             </Card>
         </AppLayout>
     );

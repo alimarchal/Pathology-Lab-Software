@@ -17,15 +17,17 @@
     --border-strong: rgb(0 0 0 / 0.16);
     --hover: rgb(0 0 0 / 0.04);
     --active: rgb(0 0 0 / 0.07);
-    --accent: #0067d6;
-    --accent-hover: #0058b8;
+    --accent: #005ec2;
+    --accent-solid: #005ec2; /* fills that carry white text */
+    --accent-hover: #004fa8;
     --accent-soft: rgb(0 103 214 / 0.1);
     --accent-text: #ffffff;
-    --success: #1a7f37;
+    --success: #116329;
     --success-soft: rgb(26 127 55 / 0.11);
-    --warning: #9a5b00;
+    --warning: #7a4500;
     --warning-soft: rgb(210 130 0 / 0.14);
-    --danger: #d70015;
+    --danger: #c4001a;
+    --danger-solid: #c4001a;
     --danger-soft: rgb(215 0 21 / 0.09);
     --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.04), 0 0 0 1px rgb(0 0 0 / 0.04);
     --shadow-md: 0 4px 16px rgb(0 0 0 / 0.07), 0 0 0 1px rgb(0 0 0 / 0.04);
@@ -50,15 +52,17 @@
     --border-strong: rgb(255 255 255 / 0.2);
     --hover: rgb(255 255 255 / 0.06);
     --active: rgb(255 255 255 / 0.1);
-    --accent: #0a84ff;
-    --accent-hover: #3b9bff;
+    --accent: #5cb0ff;
+    --accent-solid: #0a6fd6;
+    --accent-hover: #7cc0ff;
     --accent-soft: rgb(10 132 255 / 0.18);
     --accent-text: #ffffff;
     --success: #32d74b;
     --success-soft: rgb(50 215 75 / 0.16);
     --warning: #ffb340;
     --warning-soft: rgb(255 179 64 / 0.16);
-    --danger: #ff6961;
+    --danger: #ff8a82;
+    --danger-solid: #c9302c;
     --danger-soft: rgb(255 105 97 / 0.16);
     --shadow-sm: 0 0 0 1px rgb(255 255 255 / 0.08);
     --shadow-md: 0 8px 24px rgb(0 0 0 / 0.5), 0 0 0 1px rgb(255 255 255 / 0.08);
@@ -83,6 +87,8 @@
     --color-active: var(--active);
     --color-accent: var(--accent);
     --color-accent-soft: var(--accent-soft);
+    --color-accent-solid: var(--accent-solid);
+    --color-danger-solid: var(--danger-solid);
     --color-success: var(--success);
     --color-success-soft: var(--success-soft);
     --color-warning: var(--warning);
@@ -149,4 +155,102 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+
+/* ---------- i18n / RTL ---------- */
+:lang(ur) {
+    --font-sans: 'Noto Nastaliq Urdu', 'Jameel Noori Nastaleeq', 'Noto Naskh Arabic', 'Segoe UI', Tahoma, -apple-system, sans-serif;
+}
+:lang(ur) body {
+    font-family: var(--font-sans);
+    letter-spacing: 0;
+    line-height: 1.9;
+}
+/* Numbers, codes and MRNs stay left-to-right inside RTL text. */
+.ltr-iso {
+    direction: ltr;
+    unicode-bidi: isolate;
+    display: inline-block;
+}
+
+@keyframes slide-in-bottom {
+    from { transform: translateY(32px); opacity: 0; }
+    to { transform: none; opacity: 1; }
+}
+@keyframes slide-in-start {
+    from { transform: translateX(-24px); opacity: 0; }
+    to { transform: none; opacity: 1; }
+}
+[dir='rtl'] .anim-slide { animation-name: slide-in-start; }
+.anim-sheet { animation: slide-in-bottom 0.24s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.anim-drawer { animation: slide-in-start 0.22s cubic-bezier(0.2, 0.8, 0.2, 1); }
+[dir='rtl'] .anim-drawer { animation-name: slide-in-right; }
+
+/* ---------- Print kit ---------- */
+.print-only { display: none; }
+
+@page {
+    size: A4;
+    margin: 12mm;
+    @bottom-center {
+        content: 'Page ' counter(page) ' of ' counter(pages);
+        font: 8pt -apple-system, 'Segoe UI', Arial, sans-serif;
+        color: #555;
+    }
+}
+
+@media print {
+    html, body {
+        background: #fff !important;
+        color: #000 !important;
+        font-size: 10pt;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+    .no-print, [data-no-print] { display: none !important; }
+    .print-only { display: block !important; }
+    table.print-only { display: table !important; }
+    .print-shell-reset { padding: 0 !important; margin: 0 !important; max-width: none !important; }
+    .glass { background: transparent !important; backdrop-filter: none !important; }
+
+    .print-table {
+        width: 100%;
+        border-collapse: collapse;
+        table-layout: auto;
+        font-size: 8.5pt;
+        line-height: 1.3;
+    }
+    .print-table thead { display: table-header-group; }
+    .print-table tfoot { display: table-footer-group; }
+    .print-table tr { break-inside: avoid; page-break-inside: avoid; }
+    .print-table th, .print-table td {
+        border: 0.25pt solid #8a8a8e;
+        padding: 1.2mm 1.8mm;
+        text-align: start;
+        vertical-align: top;
+        overflow-wrap: break-word;
+        word-break: normal;
+    }
+    .print-table th { background: #efeff1 !important; font-weight: 600; }
+    .print-table td.num, .print-table th.num { text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    /* scoped print (DataList): hide everything that neither contains nor sits inside the print scope, flatten the wrappers */
+    html.printing-scoped body *:not(:has(.print-scope)):not(.print-scope):not(.print-scope *) { display: none !important; }
+    html.printing-scoped body *:has(.print-scope) {
+        display: block !important;
+        position: static !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        border: 0 !important;
+        box-shadow: none !important;
+        background: transparent !important;
+        overflow: visible !important;
+        max-width: none !important;
+        width: auto !important;
+        height: auto !important;
+        max-height: none !important;
+        inset: auto !important;
+    }
+    .print-head { margin-bottom: 4mm; }
+    .print-head h1 { font-size: 14pt; font-weight: 700; margin: 0; }
+    .print-head p { margin: 1mm 0 0; font-size: 8.5pt; color: #333; }
 }

@@ -1,0 +1,46 @@
+<?php
+
+namespace App\Services\Reports\Pdf;
+
+/** Escaping for the PDF templates. Arabic-script runs (Urdu names, narrative text) are wrapped so mPDF picks the Naskh font and RTL order. */
+final class Text
+{
+    public static function e(mixed $value): string
+    {
+        $s = htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+
+        if (! preg_match('/[\x{0600}-\x{06FF}\x{0750}-\x{077F}\x{FB50}-\x{FDFF}\x{FE70}-\x{FEFF}]/u', $s)) {
+            return $s;
+        }
+
+        // a run = Arabic-script letters, joined by spaces/digits/Arabic punctuation between them
+        return (string) preg_replace_callback(
+            '/[\x{0600}-\x{06FF}\x{0750}-\x{077F}\x{FB50}-\x{FDFF}\x{FE70}-\x{FEFF}\x{200C}\x{200D}]+(?:[\s\x{0660}-\x{0669}\x{06F0}-\x{06F9}\x{060C}\x{061B}\x{061F}\x{200C}\x{200D}]+[\x{0600}-\x{06FF}\x{0750}-\x{077F}\x{FB50}-\x{FDFF}\x{FE70}-\x{FEFF}\x{200C}\x{200D}]+)*/u',
+            fn (array $m) => '<span class="ur" dir="rtl">'.$m[0].'</span>',
+            $s,
+        );
+    }
+
+    /** Escape and keep line breaks. */
+    public static function nl2br(mixed $value): string
+    {
+        return nl2br(self::e($value), false);
+    }
+
+    /** Only a 6-digit #rrggbb colour ever reaches the CSS. */
+    public static function colour(?string $value, string $fallback = '#0B5FA5'): string
+    {
+        return is_string($value) && preg_match('/^#[0-9A-Fa-f]{6}$/', $value) ? strtoupper($value) : $fallback;
+    }
+
+    /** Mix a #rrggbb colour with white (0..1 = share of the original colour). */
+    public static function tint(string $hex, float $share): string
+    {
+        $r = hexdec(substr($hex, 1, 2));
+        $g = hexdec(substr($hex, 3, 2));
+        $b = hexdec(substr($hex, 5, 2));
+        $mix = fn (int $c) => (int) round($c * $share + 255 * (1 - $share));
+
+        return sprintf('#%02X%02X%02X', $mix($r), $mix($g), $mix($b));
+    }
+}

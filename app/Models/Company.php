@@ -26,6 +26,9 @@ class Company extends Model
     {
         return [
             'is_active' => 'boolean',
+            'max_branches' => 'integer',
+            'max_users' => 'integer',
+            'enabled_modules' => 'array',
             'created_at' => 'datetime',
             'updated_at' => 'datetime',
             'deleted_at' => 'datetime',

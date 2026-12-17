@@ -21,7 +21,7 @@ export default function Login() {
             </button>
             <div className="w-full max-w-[380px]">
                 <div className="mb-8 flex flex-col items-center text-center">
-                    <div className="mb-5 grid size-14 place-items-center rounded-[16px] bg-accent text-2xl font-semibold text-white shadow-md">P</div>
+                    <div className="mb-5 grid size-14 place-items-center rounded-[16px] bg-accent-solid text-2xl font-semibold text-white shadow-md">P</div>
                     <h1 className="text-[28px] leading-9 font-semibold tracking-tight text-ink">Sign in</h1>
                     <p className="mt-1 text-[15px] text-ink-3">to Pathology Lab ERP</p>
                 </div>

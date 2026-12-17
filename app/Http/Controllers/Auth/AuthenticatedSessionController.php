@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Services\AuditLogger;
+use App\Support\Access\NavBuilder;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -48,8 +49,9 @@ class AuthenticatedSessionController extends Controller
             ]);
         }
 
-        // is_active in the credentials makes the provider add it to the WHERE clause: disabled users cannot sign in.
-        if (! Auth::attempt(['email' => $credentials['email'], 'password' => $credentials['password'], 'is_active' => true], $request->boolean('remember'))) {
+        // is_active / account_type in the credentials make the provider add them to the WHERE clause: disabled users and patient
+        // (portal) logins cannot use the staff sign-in.
+        if (! Auth::attempt(['email' => $credentials['email'], 'password' => $credentials['password'], 'is_active' => true, 'account_type' => 'staff'], $request->boolean('remember'))) {
             RateLimiter::hit($throttleKey);
             RateLimiter::hit($emailKey, 900);
             $this->auditAttempt($audit, $credentials['email'], 'login_failed');
@@ -63,13 +65,23 @@ class AuthenticatedSessionController extends Controller
 
         /** @var User $user */
         $user = Auth::user();
+
+        // Second factor (optional per user): park the half-authenticated login until the TOTP / recovery code is entered.
+        if ($user->hasTwoFactorEnabled()) {
+            Auth::guard('web')->logout();
+            $request->session()->regenerate();
+            $request->session()->put('two_factor', ['user_id' => $user->getKey(), 'remember' => $request->boolean('remember'), 'expires' => now()->addMinutes(5)->timestamp]);
+
+            return redirect()->route('two-factor.challenge');
+        }
+
         $user->forceFill(['last_login_at' => now()])->saveQuietly();
 
         if ($user->company_id !== null) {
             $audit->custom($user->company_id, $user->default_branch_id, 'login', $user->getMorphClass(), $user->id);
         }
 
-        return redirect()->intended(route('dashboard'));
+        return redirect()->intended(app(NavBuilder::class)->landing($user)['href']);
     }
 
     /** Failed sign-ins are audited against the matching account's company (unknown e-mails have no tenant to log under). */

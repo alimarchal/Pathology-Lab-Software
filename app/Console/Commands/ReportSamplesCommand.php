@@ -1,0 +1,95 @@
+<?php
+
+namespace App\Console\Commands;
+
+use App\Services\Reports\Print\DocumentPrinter;
+use App\Services\Reports\Print\PrintableTable;
+use App\Services\Reports\ReportRenderer;
+use App\Services\Reports\SampleReports;
+use Illuminate\Console\Command;
+
+/** Writes sample PDFs (+ PNG previews through pdftoppm when it is installed) built from SYNTHETIC data only: docs and letterhead demos. */
+class ReportSamplesCommand extends Command
+{
+    protected $signature = 'lab:reports:samples {--dir=docs/screenshots/reports : output folder, relative to the project}';
+
+    protected $description = 'Render sample report PDFs and PNG previews from synthetic data (no database needed)';
+
+    public function handle(ReportRenderer $renderer, DocumentPrinter $printer, PrintableTable $table): int
+    {
+        $dir = base_path((string) $this->option('dir'));
+        @mkdir($dir, 0775, true);
+        $logo = $this->logo('#0B5FA5', 'SD');
+
+        $reports = [
+            'sample-cbc' => ['cbc', ['logo' => $logo, 'accent' => '#0B5FA5', 'header_style' => 'classic']],
+            'sample-lft' => ['lft', ['logo' => $logo, 'accent' => '#117A65', 'header_style' => 'band', 'footer_style' => 'band']],
+            'sample-ultrasound' => ['ultrasound', ['logo' => $logo, 'accent' => '#6C3483', 'header_style' => 'centered']],
+        ];
+
+        foreach ($reports as $name => [$kind, $style]) {
+            $out = $renderer->render(SampleReports::make($kind), SampleReports::style($style));
+            $this->write($dir, $name, $out['pdf']);
+            $this->line("{$name}.pdf ({$out['pages']} page(s))");
+        }
+
+        $long = $renderer->render(SampleReports::make('long'), SampleReports::style(['logo' => $logo]));
+        $this->write($dir, 'sample-3-page-report', $long['pdf'], png: false);
+        $this->write($dir, 'sample-culture', $renderer->render(SampleReports::make('culture'), SampleReports::style(['logo' => $logo]))['pdf'], png: false);
+
+        $this->write($dir, 'sample-receipt-80mm', $printer->receipt([
+            'lab' => ['name' => 'Sample Diagnostic Laboratory', 'address' => '12 Jinnah Avenue, Islamabad', 'phone' => '051-1234567'], 'receipt_no' => 'RC-000045', 'date' => '17-Dec-2026 10:15',
+            'order_no' => 'ORD-26-000123', 'patient' => 'Ayesha Khan', 'items' => [['name' => 'Complete Blood Count', 'amount' => 800], ['name' => 'Liver Function Test', 'amount' => 1400]],
+            'subtotal' => 2200, 'discount' => 200, 'total' => 2000, 'paid' => 1000, 'balance' => 1000, 'method' => 'cash', 'cashier' => 'Sara',
+        ])['pdf']);
+
+        $this->write($dir, 'sample-invoice-a4', $printer->invoice([
+            'lab' => ['name' => 'Sample Diagnostic Laboratory', 'address' => "12 Jinnah Avenue\nIslamabad", 'phone' => '051-1234567', 'tax_no' => 'NTN 1234567-8'], 'invoice_no' => 'INV-26-000456',
+            'date' => '17-Dec-2026', 'due_date' => '24-Dec-2026', 'status' => 'issued', 'patient' => ['name' => 'Ayesha Khan', 'mrn' => 'MRN-0001234', 'phone' => '0300-1234567'],
+            'items' => [['description' => 'Complete Blood Count', 'qty' => 1, 'unit_price' => 800, 'discount' => 0, 'total' => 800], ['description' => 'Liver Function Test', 'qty' => 1, 'unit_price' => 1400, 'discount' => 200, 'total' => 1200]],
+            'subtotal' => 2200, 'discount' => 200, 'tax' => 0, 'total' => 2000, 'paid' => 1000, 'balance' => 1000, 'notes' => 'Reports are released after payment.', 'accent' => '#0B5FA5',
+        ])['pdf']);
+
+        $this->write($dir, 'sample-sample-label', $printer->labels([['barcode' => 'S0000012345', 'patient' => 'Ayesha Khan', 'mrn' => 'MRN-0001234', 'order_no' => 'ORD-26-000123', 'sample_type' => 'EDTA', 'collected' => '17-Dec 09:40']])['pdf']);
+
+        $rows = [];
+        foreach (range(1, 60) as $n) {
+            $rows[] = ['order' => 'ORD-26-'.str_pad((string) $n, 6, '0', STR_PAD_LEFT), 'patient' => "Patient {$n}", 'tests' => 'CBC, LFT', 'status' => $n % 4 === 0 ? 'pending' : 'completed', 'total' => 2000 + $n * 10];
+        }
+        $this->write($dir, 'sample-printable-table', $table->render('Orders', ['Date' => '01-Dec-2026 to 17-Dec-2026', 'Status' => 'all'], [
+            ['key' => 'order', 'label' => 'Order', 'width' => 2], ['key' => 'patient', 'label' => 'Patient', 'width' => 3], ['key' => 'tests', 'label' => 'Tests', 'width' => 3],
+            ['key' => 'status', 'label' => 'Status'], ['key' => 'total', 'label' => 'Total', 'align' => 'right'],
+        ], $rows, ['lab_name' => 'Sample Diagnostic Laboratory'])['pdf'], png: false);
+
+        $this->info('Written to '.$dir);
+
+        return self::SUCCESS;
+    }
+
+    private function write(string $dir, string $name, string $pdf, bool $png = true): void
+    {
+        file_put_contents("{$dir}/{$name}.pdf", $pdf);
+
+        if ($png && trim((string) shell_exec('command -v pdftoppm')) !== '') {
+            shell_exec('pdftoppm -r 110 -png -f 1 -l 1 -singlefile '.escapeshellarg("{$dir}/{$name}.pdf").' '.escapeshellarg("{$dir}/{$name}"));
+        }
+    }
+
+    /** A made-up logo (coloured badge + initials) so the samples never use anybody's trademark. */
+    private function logo(string $hex, string $text): string
+    {
+        $im = imagecreatetruecolor(300, 100);
+        imagealphablending($im, false);
+        imagefill($im, 0, 0, imagecolorallocatealpha($im, 255, 255, 255, 127));
+        imagesavealpha($im, true);
+        [$r, $g, $b] = [hexdec(substr($hex, 1, 2)), hexdec(substr($hex, 3, 2)), hexdec(substr($hex, 5, 2))];
+        imagefilledellipse($im, 50, 50, 90, 90, imagecolorallocate($im, $r, $g, $b));
+        imagestring($im, 5, 38, 42, $text, imagecolorallocate($im, 255, 255, 255));
+        imagestring($im, 4, 110, 30, 'SAMPLE', imagecolorallocate($im, $r, $g, $b));
+        imagestring($im, 3, 110, 52, 'DIAGNOSTICS', imagecolorallocate($im, 90, 90, 90));
+        ob_start();
+        imagepng($im);
+
+        return 'data:image/png;base64,'.base64_encode((string) ob_get_clean());
+    }
+}

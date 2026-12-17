@@ -26,9 +26,16 @@ class Instrument extends Model
 
     protected $guarded = ['id', 'company_id'];
 
+    /** HMAC credentials never leave the server. */
+    protected $hidden = ['api_secret'];
+
+    protected array $auditExclude = ['api_secret'];
+
     protected function casts(): array
     {
         return [
+            'api_secret' => 'encrypted',
+            'last_message_at' => 'datetime',
             'installed_on' => 'date',
             'calibration_due_on' => 'date',
             'is_active' => 'boolean',

@@ -19,10 +19,19 @@ class ReportDelivery extends Model
 
     protected $guarded = ['id', 'company_id'];
 
+    /** The real recipient (phone / e-mail) is PHI: stored encrypted, never serialised. `recipient` holds a masked form for lists. */
+    protected $hidden = ['recipient_encrypted'];
+
+    protected array $auditExclude = ['recipient_encrypted'];
+
     protected function casts(): array
     {
         return [
+            'recipient_encrypted' => 'encrypted',
+            'attempts' => 'integer',
             'delivered_at' => 'datetime',
+            'last_attempt_at' => 'datetime',
+            'next_retry_at' => 'datetime',
             'created_at' => 'datetime',
             'updated_at' => 'datetime',
         ];

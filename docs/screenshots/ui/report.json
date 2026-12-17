@@ -1,0 +1,531 @@
+{
+  "results": [
+    {
+      "ok": true,
+      "name": "login succeeds",
+      "detail": "http://127.0.0.1:8800/dashboard"
+    },
+    {
+      "ok": true,
+      "name": "no horizontal overflow dashboard @375",
+      "detail": "scrollWidth=375 clientWidth=375"
+    },
+    {
+      "ok": true,
+      "name": "axe dashboard @375",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "no horizontal overflow ui-kit @375",
+      "detail": "scrollWidth=375 clientWidth=375"
+    },
+    {
+      "ok": true,
+      "name": "axe ui-kit @375",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "filters hidden by default @375",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "filters open on click @375",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "no horizontal overflow ui-kit filters open @375",
+      "detail": "scrollWidth=375 clientWidth=375"
+    },
+    {
+      "ok": true,
+      "name": "axe ui-kit filters open @375",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "filters close @375",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "responsive layout @375",
+      "detail": "phone"
+    },
+    {
+      "ok": true,
+      "name": "no horizontal overflow dashboard @768",
+      "detail": "scrollWidth=768 clientWidth=768"
+    },
+    {
+      "ok": true,
+      "name": "axe dashboard @768",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "no horizontal overflow ui-kit @768",
+      "detail": "scrollWidth=768 clientWidth=768"
+    },
+    {
+      "ok": true,
+      "name": "axe ui-kit @768",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "filters hidden by default @768",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "filters open on click @768",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "no horizontal overflow ui-kit filters open @768",
+      "detail": "scrollWidth=768 clientWidth=768"
+    },
+    {
+      "ok": true,
+      "name": "axe ui-kit filters open @768",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "filters close @768",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "responsive layout @768",
+      "detail": "tablet"
+    },
+    {
+      "ok": true,
+      "name": "no horizontal overflow dashboard @1024",
+      "detail": "scrollWidth=1024 clientWidth=1024"
+    },
+    {
+      "ok": true,
+      "name": "axe dashboard @1024",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "no horizontal overflow ui-kit @1024",
+      "detail": "scrollWidth=1024 clientWidth=1024"
+    },
+    {
+      "ok": true,
+      "name": "axe ui-kit @1024",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "filters hidden by default @1024",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "filters open on click @1024",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "no horizontal overflow ui-kit filters open @1024",
+      "detail": "scrollWidth=1024 clientWidth=1024"
+    },
+    {
+      "ok": true,
+      "name": "axe ui-kit filters open @1024",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "filters close @1024",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "responsive layout @1024",
+      "detail": "desktop"
+    },
+    {
+      "ok": true,
+      "name": "no horizontal overflow dashboard @1440",
+      "detail": "scrollWidth=1440 clientWidth=1440"
+    },
+    {
+      "ok": true,
+      "name": "axe dashboard @1440",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "no horizontal overflow ui-kit @1440",
+      "detail": "scrollWidth=1440 clientWidth=1440"
+    },
+    {
+      "ok": true,
+      "name": "axe ui-kit @1440",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "filters hidden by default @1440",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "filters open on click @1440",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "no horizontal overflow ui-kit filters open @1440",
+      "detail": "scrollWidth=1440 clientWidth=1440"
+    },
+    {
+      "ok": true,
+      "name": "axe ui-kit filters open @1440",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "filters close @1440",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "responsive layout @1440",
+      "detail": "desktop"
+    },
+    {
+      "ok": true,
+      "name": "filters are URL-synced",
+      "detail": "filter[status]=completed&filter[unpaid]=1&filter[priority]=urgent&sort=-ordered_at&per_page=10"
+    },
+    {
+      "ok": true,
+      "name": "active-filter count badge = 3",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "3 removable chips",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "chip removal removes the filter",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "Clear all removes every filter",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "async-select filter shows its label in the chip",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "sort is URL-synced",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "pagination is URL-synced",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "quick search is debounced into the URL",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "column chooser shows an extra column",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "density toggle",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "saved view re-applies filters",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "ArrowDown moves row focus",
+      "detail": "index=1"
+    },
+    {
+      "ok": true,
+      "name": "End jumps to the last row",
+      "detail": "index=9"
+    },
+    {
+      "ok": true,
+      "name": "Empty state renders",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "Error state renders",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "422 errors render under their fields",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "money input sanitises + pads",
+      "detail": "1250.50"
+    },
+    {
+      "ok": true,
+      "name": "phone input groups digits",
+      "detail": "0300-1234567"
+    },
+    {
+      "ok": true,
+      "name": "confirm dialog requires a reason",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "confirm dialog returns the reason + toast shown",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "optimistic toast loading -> success",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "patient quick-create surfaces real backend 422 errors",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "bell shows unread count from /lab/notifications/unread-count",
+      "detail": "2"
+    },
+    {
+      "ok": true,
+      "name": "axe bell open",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "mark all read clears the badge",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "axe user menu open",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "axe command palette open",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "sidebar is built from server nav",
+      "detail": "Dashboard |  | FRONT DESK |  | Patients | Orders |  | LABORATORY |  | Samples | Results | Reports |  | FINANCE |  | Billing |  | STORE |  | Inventory |  | SETUP |  | Catalog | Settings |  | ADMINISTRATION |  | Users & Access | Roles | Branches |  | PORTAL |  | My reports"
+    },
+    {
+      "ok": true,
+      "name": "branch switcher present",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "error page 403 status",
+      "detail": "403"
+    },
+    {
+      "ok": true,
+      "name": "axe error 403",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "error page 404 status",
+      "detail": "404"
+    },
+    {
+      "ok": true,
+      "name": "axe error 404",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "error page 419 status",
+      "detail": "419"
+    },
+    {
+      "ok": true,
+      "name": "axe error 419",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "error page 500 status",
+      "detail": "500"
+    },
+    {
+      "ok": true,
+      "name": "axe error 500",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "no horizontal overflow dark @375",
+      "detail": "scrollWidth=375 clientWidth=375"
+    },
+    {
+      "ok": true,
+      "name": "axe dark @375",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "dir=rtl in Urdu @375",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "no horizontal overflow urdu @375",
+      "detail": "scrollWidth=375 clientWidth=375"
+    },
+    {
+      "ok": true,
+      "name": "axe urdu @375",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "no horizontal overflow dark @1440",
+      "detail": "scrollWidth=1440 clientWidth=1440"
+    },
+    {
+      "ok": true,
+      "name": "axe dark @1440",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "dir=rtl in Urdu @1440",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "no horizontal overflow urdu @1440",
+      "detail": "scrollWidth=1440 clientWidth=1440"
+    },
+    {
+      "ok": true,
+      "name": "axe urdu @1440",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "usePrint calls window.print (portrait)",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "@page size set (portrait)",
+      "detail": "@page { size: a4; margin: 12mm; }"
+    },
+    {
+      "ok": true,
+      "name": "PDF is A4 portrait",
+      "detail": "594.96x841.92pt"
+    },
+    {
+      "ok": true,
+      "name": "print spans multiple pages (portrait)",
+      "detail": "pages=2"
+    },
+    {
+      "ok": true,
+      "name": "table header repeats on every page (portrait)",
+      "detail": "\"Patient\" x2 on 2 pages"
+    },
+    {
+      "ok": true,
+      "name": "page X of Y footer (portrait)",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "filter summary line (portrait)",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "text stays inside >=10 mm margins (portrait)",
+      "detail": "L34 T31 R39 B57 pt"
+    },
+    {
+      "ok": true,
+      "name": "usePrint calls window.print (landscape)",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "@page size set (landscape)",
+      "detail": "@page { size: a4 landscape; margin: 12mm; }"
+    },
+    {
+      "ok": true,
+      "name": "PDF is A4 landscape",
+      "detail": "841.92x594.96pt"
+    },
+    {
+      "ok": true,
+      "name": "print spans multiple pages (landscape)",
+      "detail": "pages=2"
+    },
+    {
+      "ok": true,
+      "name": "table header repeats on every page (landscape)",
+      "detail": "\"Patient\" x2 on 2 pages"
+    },
+    {
+      "ok": true,
+      "name": "page X of Y footer (landscape)",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "filter summary line (landscape)",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "text stays inside >=10 mm margins (landscape)",
+      "detail": "L34 T31 R40 B38 pt"
+    }
+  ],
+  "problems": [],
+  "log": []
+}

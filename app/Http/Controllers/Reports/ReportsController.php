@@ -1,0 +1,172 @@
+<?php
+
+namespace App\Http\Controllers\Reports;
+
+use App\Exceptions\ReportHeldException;
+use App\Http\Controllers\Controller;
+use App\Models\Order\Order;
+use App\Models\Result\Report;
+use App\Services\Reports\ReportAudit;
+use App\Services\Reports\ReportLifecycleService;
+use App\Services\Reports\VerificationLinks;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use InvalidArgumentException;
+use Spatie\QueryBuilder\AllowedFilter;
+use Spatie\QueryBuilder\QueryBuilder;
+
+/** Staff-facing reports: list, view, PDF, release, re-render, amend, QR link. Every lookup is tenant + branch scoped, so another lab's id is a plain 404. */
+class ReportsController extends Controller
+{
+    public function __construct(private readonly ReportLifecycleService $lifecycle, private readonly VerificationLinks $links, private readonly ReportAudit $audit) {}
+
+    /** Branch scope reaches reports through their order (reports have no branch column of their own). */
+    public static function find(string $id): Report
+    {
+        return Report::query()->whereHas('order')->with('order:id,order_no,patient_id,branch_id')->findOrFail($id);
+    }
+
+    public function index(Request $request): JsonResponse
+    {
+        $query = QueryBuilder::for(Report::query()->whereHas('order')->with(['order:id,order_no,patient_id,branch_id', 'order.patient:id,name,mrn']))
+            ->allowedFilters(
+                AllowedFilter::exact('status'), AllowedFilter::exact('version'), AllowedFilter::exact('is_partial'), AllowedFilter::exact('order_id'),
+                AllowedFilter::partial('report_no'),
+                AllowedFilter::callback('order_no', fn ($q, $v) => $q->whereHas('order', fn ($o) => $o->where('order_no', 'ilike', '%'.addcslashes((string) $v, '%_\\').'%'))),
+                AllowedFilter::callback('patient', fn ($q, $v) => $q->whereHas('order.patient', fn ($p) => $p->where('name', 'ilike', '%'.addcslashes((string) $v, '%_\\').'%')->orWhere('mrn', 'ilike', addcslashes((string) $v, '%_\\').'%'))),
+                AllowedFilter::callback('released', fn ($q, $v) => filter_var($v, FILTER_VALIDATE_BOOLEAN) ? $q->whereNotNull('released_at') : $q->whereNull('released_at')),
+                AllowedFilter::callback('held', fn ($q, $v) => filter_var($v, FILTER_VALIDATE_BOOLEAN) ? $q->where('status', 'final')->whereNull('released_at') : $q),
+                AllowedFilter::callback('from', fn ($q, $v) => $q->whereDate('generated_at', '>=', $v)),
+                AllowedFilter::callback('to', fn ($q, $v) => $q->whereDate('generated_at', '<=', $v)),
+            )
+            ->allowedSorts('generated_at', 'report_no', 'status', 'version', 'released_at')
+            ->defaultSort('-generated_at');
+
+        $page = $query->paginate(min(100, max(1, (int) $request->integer('per_page', 25))))->withQueryString();
+
+        return response()->json([
+            'data' => $page->getCollection()->map(fn (Report $r) => $this->row($r))->values(),
+            'meta' => ['current_page' => $page->currentPage(), 'last_page' => $page->lastPage(), 'per_page' => $page->perPage(), 'total' => $page->total()],
+        ]);
+    }
+
+    public function show(string $labReport): JsonResponse
+    {
+        $r = self::find($labReport);
+        $this->audit->viewed($r);
+
+        return response()->json(['data' => $this->row($r) + [
+            'amendment_reason' => $r->amendment_reason, 'release_note' => $r->release_note,
+            'verification_url' => $r->status === 'final' ? $this->links->verificationUrl($r) : null,
+            'versions' => Report::query()->where('order_id', $r->order_id)->orderByDesc('version')->get(['id', 'version', 'status', 'report_no', 'generated_at'])->map(fn ($v) => ['id' => $v->id, 'version' => $v->version, 'status' => $v->status, 'report_no' => $v->report_no, 'generated_at' => $v->generated_at?->toIso8601String()]),
+        ]]);
+    }
+
+    public function pdf(Request $request, string $labReport, bool $download = false): Response|JsonResponse
+    {
+        $r = self::find($labReport);
+
+        if ($r->status === 'final' && $r->released_at === null && ! $request->user()->can('reports.sign')) {
+            return $this->held($r);
+        }
+
+        $bytes = $this->lifecycle->pdf($r);
+        $this->audit->custom((string) $r->company_id, (string) $r->order->branch_id, $download ? 'report_downloaded' : 'report_viewed', $r->getMorphClass(), (string) $r->getKey());
+
+        return $this->pdfResponse($bytes, $r->report_no.'.pdf', $download);
+    }
+
+    public function download(Request $request, string $labReport): Response|JsonResponse
+    {
+        return $this->pdf($request, $labReport, true);
+    }
+
+    public function regenerate(string $labReport): JsonResponse
+    {
+        $r = self::find($labReport);
+
+        try {
+            $this->lifecycle->regenerate($r);
+        } catch (InvalidArgumentException $e) {
+            return response()->json(['message' => $e->getMessage(), 'code' => 'not_renderable'], 422);
+        }
+
+        return response()->json(['data' => $this->row($r->refresh())]);
+    }
+
+    public function release(Request $request, string $labReport): JsonResponse
+    {
+        $data = $request->validate(['reason' => ['nullable', 'string', 'max:500']]);
+        $r = self::find($labReport);
+
+        try {
+            $this->lifecycle->release($r, $request->user(), $data['reason'] ?? null);
+        } catch (ReportHeldException $e) {
+            return response()->json(['message' => $e->getMessage(), 'code' => 'report_held_unpaid', 'balance' => $e->balance], 409);
+        } catch (InvalidArgumentException $e) {
+            return response()->json(['message' => $e->getMessage(), 'code' => 'not_releasable'], 422);
+        }
+
+        return response()->json(['data' => $this->row($r->refresh())]);
+    }
+
+    /** Draft PDF of what would be printed right now (unapproved rows included, marked PRELIMINARY). Never stored. */
+    public function preview(string $order): Response
+    {
+        $o = Order::query()->findOrFail($order);
+        $bytes = $this->lifecycle->preview($o);
+        $this->audit->custom((string) $o->company_id, (string) $o->branch_id, 'report_previewed', $o->getMorphClass(), (string) $o->getKey());
+
+        return $this->pdfResponse($bytes, 'preview-'.$o->order_no.'.pdf', false);
+    }
+
+    /** Render + store a new version for an order (the orders/results flow normally calls the service itself on approval). */
+    public function generate(Request $request, string $order): JsonResponse
+    {
+        $data = $request->validate(['amendment_reason' => ['nullable', 'string', 'min:5', 'max:500'], 'is_partial' => ['nullable', 'boolean']]);
+        $o = Order::query()->findOrFail($order);
+
+        try {
+            $r = $this->lifecycle->finalize($o, $request->user(), array_filter($data, fn ($v) => $v !== null));
+        } catch (InvalidArgumentException $e) {
+            return response()->json(['message' => $e->getMessage(), 'code' => 'cannot_generate'], 422);
+        }
+
+        return response()->json(['data' => $this->row($r)], 201);
+    }
+
+    /** New QR / link (the old one stops working: use after a leak). */
+    public function reissueLink(Request $request, string $labReport): JsonResponse
+    {
+        $r = self::find($labReport);
+        abort_unless($r->status === 'final', 422, 'Only the current version has a verification link.');
+
+        return response()->json(['data' => ['verification_url' => $this->links->reissue($r, $request->user())]]);
+    }
+
+    private function held(Report $r): JsonResponse
+    {
+        return response()->json(['message' => 'This report is held until the invoice is paid.', 'code' => 'report_held_unpaid'], 409);
+    }
+
+    public static function pdfResponse(string $bytes, string $name, bool $download): Response
+    {
+        return response($bytes, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => ($download ? 'attachment' : 'inline').'; filename="'.preg_replace('/[^A-Za-z0-9._-]/', '_', $name).'"',
+            'Cache-Control' => 'private, no-store, max-age=0', 'Pragma' => 'no-cache', 'X-Content-Type-Options' => 'nosniff', 'Content-Length' => (string) strlen($bytes),
+        ]);
+    }
+
+    /** @return array<string, mixed> */
+    private function row(Report $r): array
+    {
+        return [
+            'id' => $r->id, 'report_no' => $r->report_no, 'order_id' => $r->order_id, 'order_no' => $r->order?->order_no, 'version' => $r->version, 'status' => $r->status,
+            'is_partial' => (bool) $r->is_partial, 'pages' => $r->page_count, 'generated_at' => $r->generated_at?->toIso8601String(),
+            'released_at' => $r->released_at?->toIso8601String(), 'released_unpaid' => (bool) $r->released_unpaid, 'held' => $r->status === 'final' && $r->released_at === null,
+            'patient' => $r->relationLoaded('order') && $r->order->relationLoaded('patient') ? ['id' => $r->order->patient?->id, 'name' => $r->order->patient?->name, 'mrn' => $r->order->patient?->mrn] : null,
+        ];
+    }
+}

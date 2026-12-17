@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\Auditable;
 use App\Models\Platform\DatabaseNotification;
+use App\Services\Access\EffectivePermissions;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -14,6 +15,8 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Laravel\Sanctum\HasApiTokens;
+use Spatie\Permission\Contracts\Permission;
 use Spatie\Permission\Traits\HasRoles;
 
 /**
@@ -21,16 +24,27 @@ use Spatie\Permission\Traits\HasRoles;
  * find the user before any tenant is known. Always query it through $company->users() or scopeForCompany().
  * company_id is NULL only for platform super-admins.
  */
-#[Hidden(['password', 'remember_token'])]
+#[Hidden(['password', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes'])]
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
-    use Auditable, HasFactory, HasRoles, HasUuids, Notifiable, SoftDeletes;
+    use Auditable, HasApiTokens, HasFactory, HasUuids, Notifiable, SoftDeletes;
 
-    protected $guarded = ['id', 'company_id', 'is_active', 'account_type'];
+    use HasRoles {
+        hasPermissionTo as protected spatieHasPermissionTo;
+    }
+
+    /** Anything that changes who the user is or what they may do is assigned explicitly by the access services, never mass-assigned. */
+    protected $guarded = [
+        'id', 'company_id', 'is_active', 'account_type', 'must_change_password', 'password_changed_at', 'temp_password_expires_at', 'discount_limit_percent', 'cash_shift_rule',
+        'two_factor_secret', 'two_factor_recovery_codes', 'two_factor_confirmed_at',
+    ];
 
     /** PHI/PII: the audit log records that these changed, never the values. */
     protected array $auditMask = ['phone'];
+
+    /** Secrets never reach the audit log, even masked. */
+    protected array $auditExclude = ['two_factor_secret', 'two_factor_recovery_codes'];
 
     protected function casts(): array
     {
@@ -39,6 +53,13 @@ class User extends Authenticatable
             'password' => 'hashed',
             'is_active' => 'boolean',
             'last_login_at' => 'datetime',
+            'must_change_password' => 'boolean',
+            'password_changed_at' => 'datetime',
+            'temp_password_expires_at' => 'datetime',
+            'discount_limit_percent' => 'decimal:2',
+            'two_factor_secret' => 'encrypted',
+            'two_factor_recovery_codes' => 'encrypted:array',
+            'two_factor_confirmed_at' => 'datetime',
             'created_at' => 'datetime',
             'updated_at' => 'datetime',
             'deleted_at' => 'datetime',
@@ -87,5 +108,25 @@ class User extends Authenticatable
         $this->branches()->syncWithoutDetaching(
             collect($branchIds)->mapWithKeys(fn ($id) => [$id => ['company_id' => $this->company_id]])->all()
         );
+    }
+
+    /**
+     * Single enforcement point for the per-user DENY list and the company plan (disabled modules): Spatie's Gate callback, the
+     * `permission:` middleware, can() and direct calls all end up here, so a denied permission can never slip through.
+     */
+    public function hasPermissionTo($permission, ?string $guardName = null): bool
+    {
+        $name = $permission instanceof Permission ? $permission->name : (is_string($permission) ? $permission : null);
+
+        if ($name !== null && app(EffectivePermissions::class)->isBlocked($this, $name)) {
+            return false;
+        }
+
+        return $this->spatieHasPermissionTo($permission, $guardName);
+    }
+
+    public function hasTwoFactorEnabled(): bool
+    {
+        return $this->two_factor_confirmed_at !== null && $this->two_factor_secret !== null;
     }
 }

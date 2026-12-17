@@ -12,10 +12,10 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const variants: Record<Variant, string> = {
-    primary: 'bg-accent text-white hover:brightness-110 active:brightness-95 shadow-sm',
+    primary: 'bg-accent-solid text-white hover:brightness-110 active:brightness-95 shadow-sm',
     secondary: 'bg-surface text-ink shadow-sm hover:bg-hover active:bg-active',
     ghost: 'text-ink-2 hover:bg-hover hover:text-ink active:bg-active',
-    danger: 'bg-danger text-white hover:brightness-110 active:brightness-95 shadow-sm',
+    danger: 'bg-danger-solid text-white hover:brightness-110 active:brightness-95 shadow-sm',
 };
 const sizes: Record<Size, string> = {
     sm: 'h-8 px-3 text-[13px] gap-1.5',

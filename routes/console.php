@@ -16,3 +16,10 @@ Schedule::job(new RefreshDailyStats(days: 7))->dailyAt('02:30')->withoutOverlapp
 
 // Read notifications older than LAB_NOTIFICATION_RETENTION_DAYS are removed.
 Schedule::command('model:prune', ['--model' => [DatabaseNotification::class]])->dailyAt('03:15');
+
+// Direct-to-S3 uploads that were never completed, and API tokens past their expiry.
+Schedule::command('lab:storage:prune-pending')->dailyAt('03:30');
+Schedule::command('sanctum:prune-expired', ['--hours' => 24])->dailyAt('03:45');
+
+// Overdue invoices, long-open shifts, low stock / expiring batches (see lab:notify-reminders).
+Schedule::command('lab:notify-reminders')->dailyAt('07:00');

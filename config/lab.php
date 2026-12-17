@@ -23,4 +23,24 @@ return [
 
     /* Delta check: a result moving more than this percent from the previous approved value is flagged for the technician. */
     'delta_check_percent' => (float) env('LAB_DELTA_CHECK_PERCENT', 50),
+    /*
+    | Real-time push (Laravel Reverb). Off by default: stored notifications + polling (GET /lab/notifications/unread-count) always work.
+    | Turn on only when a Reverb/Pusher-compatible server is running; the broadcast events then fire next to the stored ones.
+    */
+    'realtime' => (bool) env('LAB_REALTIME', false),
+
+    /* Result sheet: a value inside the normal range but within this percent of the range width from a limit is shown as "borderline". 0 = off. */
+    'borderline_percent' => (float) env('LAB_BORDERLINE_PERCENT', 5),
+
+    /* Turn-around cap (hours) by priority; the longer of this and the test TAT never applies, the shorter wins. null = test TAT only. */
+    'priority_tat_hours' => ['routine' => null, 'urgent' => 6, 'stat' => 2],
+
+    /* Orders/billing/results defaults; every key can be overridden per company/branch in the settings table. */
+    'defaults' => [
+        'results.allow_self_approval' => false,
+        'results.require_sample_collected' => false,
+        'orders.edit_hours' => 24,
+        'invoice.due_days' => 7,
+        'shift.max_open_hours' => 14,
+    ],
 ];
