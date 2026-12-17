@@ -8,7 +8,9 @@ use App\Models\Branch;
 use App\Models\Concerns\Auditable;
 use App\Models\Concerns\BelongsToCompany;
 use App\Models\Concerns\HasAttachments;
+use App\Models\Concerns\HasBlindIndex;
 use App\Models\Order\Order;
+use App\Models\Scopes\PortalPatientScope;
 use App\Models\User;
 use Database\Factories\Party\PatientFactory;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -21,18 +23,38 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 class Patient extends Model
 {
     /** @use HasFactory<PatientFactory> */
-    use Auditable, BelongsToCompany, HasAttachments, HasFactory, HasUuids, SoftDeletes;
+    use Auditable, BelongsToCompany, HasAttachments, HasBlindIndex, HasFactory, HasUuids, SoftDeletes;
 
     protected $table = 'patients';
 
-    protected $guarded = ['id', 'company_id'];
+    protected $guarded = ['id', 'company_id', 'cnic_bidx', 'phone_bidx', 'email_bidx'];
 
     /** PHI/PII: the audit log records that these changed, never the values. */
     protected array $auditMask = ['cnic', 'phone', 'email', 'dob', 'address', 'guardian_name', 'alert_note'];
 
+    /** Search hashes are derived data: never logged. */
+    protected array $auditExclude = ['cnic_bidx', 'phone_bidx', 'email_bidx'];
+
+    /** Encrypted attribute => blind-index column (exact-match search only, see HasBlindIndex). */
+    protected array $blindIndexes = ['cnic' => 'cnic_bidx', 'phone' => 'phone_bidx', 'email' => 'email_bidx'];
+
+    /** Hashes are maintained by HasBlindIndex only. */
+    protected $hidden = ['cnic_bidx', 'phone_bidx', 'email_bidx'];
+
+    /** Patient-portal users see only their own patient's rows (defence in depth, see PortalPatientScope). */
+    protected static function booted(): void
+    {
+        static::addGlobalScope(new PortalPatientScope('self'));
+    }
+
     protected function casts(): array
     {
         return [
+            'cnic' => 'encrypted',
+            'phone' => 'encrypted',
+            'email' => 'encrypted',
+            'address' => 'encrypted',
+            'guardian_name' => 'encrypted',
             'dob' => 'date',
             'dob_is_estimated' => 'boolean',
             'is_vip' => 'boolean',

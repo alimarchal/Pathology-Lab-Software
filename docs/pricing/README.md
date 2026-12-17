@@ -1,5 +1,7 @@
 # Competitor price research (PKR)
 
+> **REFERENCE PRICES ONLY - REVIEW BEFORE USE.** The `our_price_pkr` values are derived from Chughtai's public list prices (a single list price in almost every case, not a market median), matched by hand with `high`/`medium` confidence. They are a starting point so a new lab does not begin with an empty tariff. Every lab must review and adjust them (cost, margin, city, taxes) before charging patients. Nothing here is a recommendation or an official tariff of any laboratory.
+
 Fetched on **2026-12-17**. Raw downloads: `/tmp/scaf/pricing-raw/` (not committed). Parser scripts: `/tmp/scaf/pricing-scripts/` (`parse_idc.py`, `dump_catalog.php`, `build.py`).
 
 ## Files
@@ -46,3 +48,20 @@ The unmatched rows are mostly niche or send-out tests Chughtai does not list, ou
 - Panel vs single-test prices differ; collection / home-sampling fees and urgent surcharges are not captured.
 - Single-test prices now come from one competitor only (Chughtai); a second source (own costing, other labs' published lists) would make the median meaningful.
 - Chughtai list rates may include their processing/handling policy and differ between Lahore and other cities; outsourced tests (marked AKU/outsource in `match_method`) carry referral margins.
+
+## How the prices reach the software
+- `database/seeders/Catalog/prices.php` - test code => PKR, generated from the rows of `price-mapping.csv` that have `our_price_pkr` (283 tests; packages have no proposed price).
+- `php artisan lab:seed-catalog {company|all}` (also run by `DemoSeeder`) creates the company price list **"Standard (Chughtai-reference)"**, adds one `price_list_items` row per priced test and sets `tests.base_price` where it is still 0. It becomes the company's default list only when the company has none.
+- Idempotent. `--refresh` only fills what is missing or unpriced; a `base_price` or price-list row the lab has edited is never overwritten, and lab-added rows are never deleted.
+- Client's own tariff: `php artisan lab:import-prices {company} {file.csv} [--list="Name"] [--set-base] [--dry-run]`. CSV header `code,price` (test or package code, PKR, thousands separators allowed). Unknown codes and bad rows are reported and skipped; existing rows of that list are updated (an explicit import is an instruction, unlike the seeder). Without `--list` the company's default list is used (created if none).
+
+### Regenerating prices.php
+```bash
+python3 -I - <<'PY'
+import csv
+rows = [(r['our_code'], r['our_price_pkr']) for r in csv.DictReader(open('docs/pricing/price-mapping.csv')) if r['our_price_pkr'].strip()]
+body = ''.join(f"    '{c}' => {int(float(p))},\n" for c, p in sorted(rows))
+hdr = open('database/seeders/Catalog/prices.php').read().split('return [')[0]
+open('database/seeders/Catalog/prices.php', 'w').write(hdr + 'return [\n' + body + '];\n')
+PY
+```

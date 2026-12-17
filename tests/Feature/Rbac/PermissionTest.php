@@ -120,7 +120,7 @@ class PermissionTest extends TestCase
         $this->seed(RolesAndPermissionsSeeder::class);
         $this->seed(RolesAndPermissionsSeeder::class);
 
-        $this->assertSame(8, Role::where('company_id', $lab['company']->id)->count());
+        $this->assertSame(count(PermissionCatalog::defaultRoles()), Role::where('company_id', $lab['company']->id)->count());
         $this->assertSame(1, User::where('id', $lab['owner']->id)->count());
     }
 }

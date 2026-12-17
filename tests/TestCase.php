@@ -4,7 +4,12 @@ namespace Tests;
 
 use App\Actions\CreateCompanyWithDefaults;
 use App\Models\Branch;
+use App\Models\Catalog\Test;
+use App\Models\Catalog\TestParameter;
 use App\Models\Company;
+use App\Models\Order\Order;
+use App\Models\Order\OrderItem;
+use App\Models\Party\Patient;
 use App\Models\User;
 use App\Support\Tenancy\CurrentTenant;
 use Closure;
@@ -71,5 +76,20 @@ abstract class TestCase extends BaseTestCase
         $user->unsetRelation('roles')->unsetRelation('permissions');
 
         return $user;
+    }
+
+    /** An order line (test ordered for a patient) inside a lab, built as the system so no user/branch context is needed. */
+    protected function makeOrderItem(array $lab, ?Patient $patient = null, ?Test $test = null, ?Order $order = null): OrderItem
+    {
+        return $this->asSystem(function () use ($lab, $patient, $test, $order) {
+            $order ??= Order::factory()->forBranch($lab['branch'])->create($patient ? ['patient_id' => $patient->id] : []);
+
+            return OrderItem::factory()->state(['company_id' => $lab['company']->id, 'order_id' => $order->id] + ($test ? ['test_id' => $test->id] : []))->create();
+        });
+    }
+
+    protected function makeParameter(array $lab, ?Test $test = null, array $attrs = []): TestParameter
+    {
+        return $this->asSystem(fn () => TestParameter::factory()->state(['company_id' => $lab['company']->id] + ($test ? ['test_id' => $test->id] : []))->create($attrs));
     }
 }

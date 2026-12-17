@@ -18,6 +18,8 @@ class Discount extends Model
 
     protected $guarded = ['id', 'company_id'];
 
+    public const SOURCES = ['manual', 'coupon', 'waiver'];
+
     public const UPDATED_AT = null;
 
     protected function casts(): array
@@ -48,5 +50,15 @@ class Discount extends Model
     public function requestedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'requested_by');
+    }
+
+    public function coupon(): BelongsTo
+    {
+        return $this->belongsTo(Coupon::class, 'coupon_id');
+    }
+
+    public function waiver(): BelongsTo
+    {
+        return $this->belongsTo(Waiver::class, 'waiver_id');
     }
 }

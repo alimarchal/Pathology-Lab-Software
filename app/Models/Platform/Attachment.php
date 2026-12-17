@@ -26,6 +26,7 @@ class Attachment extends Model
     protected function casts(): array
     {
         return [
+            'is_encrypted' => 'boolean',
             'created_at' => 'datetime',
             'updated_at' => 'datetime',
             'deleted_at' => 'datetime',

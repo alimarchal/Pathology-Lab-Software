@@ -8,6 +8,7 @@ use App\Models\Concerns\BelongsToCompany;
 use App\Models\Order\Order;
 use App\Models\Party\CorporateClient;
 use App\Models\Party\Patient;
+use App\Models\Scopes\PortalPatientScope;
 use App\Models\User;
 use Database\Factories\Billing\InvoiceFactory;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -26,6 +27,12 @@ class Invoice extends Model
 
     /** Workflow/approval columns are written only by the transition methods below, never by mass assignment. */
     protected $guarded = ['id', 'company_id', 'total', 'balance', 'status', 'issued_at', 'amount_paid', 'voided_at', 'voided_by', 'void_reason', 'created_by'];
+
+    /** Patient-portal users see only their own patient's rows (defence in depth, see PortalPatientScope). */
+    protected static function booted(): void
+    {
+        static::addGlobalScope(new PortalPatientScope('patient_id'));
+    }
 
     protected function casts(): array
     {

@@ -121,4 +121,15 @@ class Test extends Model
     {
         return $this->hasMany(OrderItem::class, 'test_id');
     }
+
+    public function narrativeTemplate(): BelongsTo
+    {
+        return $this->belongsTo(NarrativeTemplate::class, 'narrative_template_id');
+    }
+
+    /** lab = analyte grid, imaging|narrative = structured narrative report (result sheet differs, billing does not). */
+    public function usesNarrativeReport(): bool
+    {
+        return $this->kind !== 'lab';
+    }
 }

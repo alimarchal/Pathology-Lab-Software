@@ -5,6 +5,7 @@ namespace App\Models\Catalog;
 use App\Models\Concerns\BelongsToBranch;
 use App\Models\Concerns\BelongsToCompany;
 use App\Models\Lab\Department;
+use App\Models\Platform\BrandingProfile;
 use App\Models\Result\Report;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -54,5 +55,10 @@ class ReportTemplate extends Model
     public function reports(): HasMany
     {
         return $this->hasMany(Report::class, 'report_template_id');
+    }
+
+    public function brandingProfile(): BelongsTo
+    {
+        return $this->belongsTo(BrandingProfile::class, 'branding_profile_id');
     }
 }

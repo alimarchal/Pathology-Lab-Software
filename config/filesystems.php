@@ -38,6 +38,17 @@ return [
             'report' => false,
         ],
 
+        // PHI (report PDFs, imaging, signatures): private, never served over HTTP. Use App\Support\Storage\EncryptedStorage to
+        // read/write so the bytes are encrypted at rest as well.
+        'phi' => [
+            'driver' => 'local',
+            'root' => storage_path('app/phi'),
+            'serve' => false,
+            'visibility' => 'private',
+            'throw' => true,
+            'report' => false,
+        ],
+
         'public' => [
             'driver' => 'local',
             'root' => storage_path('app/public'),

@@ -1,0 +1,49 @@
+<?php
+
+namespace App\Models\Party;
+
+use App\Models\Concerns\Auditable;
+use App\Models\Concerns\BelongsToCompany;
+use App\Models\User;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\SoftDeletes;
+
+class PatientPortalAccount extends Model
+{
+    use Auditable, BelongsToCompany, HasFactory, HasUuids, SoftDeletes;
+
+    protected $table = 'patient_portal_accounts';
+
+    protected $guarded = ['id', 'company_id'];
+
+    protected function casts(): array
+    {
+        return [
+            'must_change_password' => 'boolean',
+            'temp_password_expires_at' => 'datetime',
+            'last_login_at' => 'datetime',
+            'is_active' => 'boolean',
+            'created_at' => 'datetime',
+            'updated_at' => 'datetime',
+            'deleted_at' => 'datetime',
+        ];
+    }
+
+    public function patient(): BelongsTo
+    {
+        return $this->belongsTo(Patient::class, 'patient_id');
+    }
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'user_id');
+    }
+
+    public function createdBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by');
+    }
+}

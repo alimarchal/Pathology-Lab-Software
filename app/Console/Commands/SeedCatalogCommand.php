@@ -12,7 +12,7 @@ class SeedCatalogCommand extends Command
         {--refresh : Update seeder-owned rows in place (tests, parameters, options, aliases, packages, reference ranges still marked needs_review) so catalog corrections reach an already-seeded company; never deletes lab-added rows or signed-off ranges}
         {--dry-run : With --refresh (or without): run everything inside a transaction and roll it back, printing the counts only}';
 
-    protected $description = 'Seed the standard pathology test catalog (idempotent; create-if-missing by default, --refresh also corrects seeder-owned rows; no prices)';
+    protected $description = 'Seed the standard pathology test catalog (idempotent; create-if-missing by default, --refresh also corrects seeder-owned rows; reference prices only fill unpriced tests)';
 
     public function handle(): int
     {

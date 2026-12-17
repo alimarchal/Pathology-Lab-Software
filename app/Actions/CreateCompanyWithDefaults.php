@@ -4,6 +4,7 @@ namespace App\Actions;
 
 use App\Models\Branch;
 use App\Models\Company;
+use App\Models\Platform\BrandingProfile;
 use App\Models\User;
 use App\Support\Rbac\DefaultRoles;
 use App\Support\Tenancy\CurrentTenant;
@@ -49,6 +50,14 @@ class CreateCompanyWithDefaults
             $user->grantBranches([$branch->id]);
 
             DefaultRoles::provision($company->id);
+
+            // Sensible print + money defaults; both are editable by the lab afterwards.
+            (new BrandingProfile)->forceFill([
+                'company_id' => $company->id, 'name' => $company->name.' (default)',
+                'header_blocks' => ['left' => [$company->name], 'right' => array_values(array_filter([$branch->phone, $branch->address]))],
+                'footer_blocks' => ['center' => ['This report is electronically generated and valid without a signature unless stated otherwise.']],
+            ])->save();
+            DB::table('settings')->insert(['id' => Str::uuid7()->toString(), 'company_id' => $company->id, 'group' => 'commission', 'key' => 'commission.basis', 'value' => json_encode('net')]);
 
             $registrar = app(PermissionRegistrar::class);
             $previous = $registrar->getPermissionsTeamId();

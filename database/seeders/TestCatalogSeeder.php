@@ -14,8 +14,11 @@ use Illuminate\Support\Str;
  *  - rows the lab added itself (extra tests / parameters / options / aliases / ranges) are never deleted; only rows listed in Catalog/retired.php are removed;
  *  - reference ranges are replaced only for parameters whose live ranges are all still condition='needs_review'. If a pathologist has signed off
  *    (condition cleared) or edited any range of that parameter, the parameter's ranges are left alone and counted in ranges_skipped_signed_off;
- *  - replaced ranges are soft-deleted (results keep their FK snapshot), never hard-deleted; prices / is_active / sort_order are never touched.
- * Uses the query builder (no Eloquent models). Prices are NOT seeded (tests.base_price/packages.price stay 0, no price_list_items).
+ *  - replaced ranges are soft-deleted (results keep their FK snapshot), never hard-deleted; is_active / sort_order are never touched; prices are only filled in where unpriced.
+ * Prices (Catalog/prices.php, REFERENCE prices derived from public competitor list prices, to be reviewed by the lab): a company price list
+ * "Standard (Chughtai-reference)" gets one price_list_items row per priced test, and tests.base_price is set - but ONLY for tests that are still
+ * unpriced (base_price = 0) and only for list rows that do not exist yet. A price the lab typed is never overwritten, with or without --refresh.
+ * Uses the query builder (no Eloquent models). Packages are not priced (their contents differ between labs).
  * Every reference range is stored with condition='needs_review' - a pathologist must sign off (docs/catalog-review-checklist.md).
  */
 class TestCatalogSeeder extends Seeder
@@ -74,6 +77,7 @@ class TestCatalogSeeder extends Seeder
             foreach (require __DIR__.'/Catalog/packages.php' as $pkg) {
                 $this->seedPackage($pkg);
             }
+            $this->seedPrices(require __DIR__.'/Catalog/prices.php');
             $this->dryRun ? DB::rollBack() : DB::commit();
         } catch (\Throwable $e) {
             DB::rollBack();
@@ -208,6 +212,7 @@ class TestCatalogSeeder extends Seeder
             }
         }
         $this->cache['test|'.mb_strtolower($t['code'])] = $testId;
+        $this->cache['current_category'] = mb_strtolower($t['cat']);
         $deptCode = $this->cache['dept_code|'.$deptId] ??= DB::table('departments')->where('id', $deptId)->value('code');
         $this->stats['tests_by_dept'][$deptCode] = ($this->stats['tests_by_dept'][$deptCode] ?? 0) + 1;
 
@@ -247,11 +252,18 @@ class TestCatalogSeeder extends Seeder
         ];
         $id = DB::table('test_parameters')->where('test_id', $testId)->whereRaw('lower(code) = ?', [mb_strtolower($p['code'])])->whereNull('deleted_at')->value('id');
         $isNew = ! $id;
+        $default = $p['kind'] === 'parameter' ? $this->qualitativeDefault($p) : null;
         if ($isNew) {
-            $id = $this->insertRow('test_parameters', ['company_id' => $this->companyId, 'test_id' => $testId, 'code' => $p['code']] + $attrs);
+            $id = $this->insertRow('test_parameters', ['company_id' => $this->companyId, 'test_id' => $testId, 'code' => $p['code']] + $attrs
+                + ($default === null ? [] : ['allow_default' => true, 'default_value' => $default]));
             $this->bump($p['kind'] === 'heading' ? 'headings' : 'parameters');
+            $default === null || $this->bump('defaults');
         } elseif ($this->refresh) {
             $this->syncRow('test_parameters', $id, $attrs, $p['kind'] === 'heading' ? 'headings_updated' : 'parameters_updated');
+            // a default is only ever ADDED to a parameter that has none: a lab's own choice (or removal) is never overwritten
+            if ($default !== null && DB::table('test_parameters')->where('id', $id)->whereNull('default_value')->where('allow_default', false)->update(['allow_default' => true, 'default_value' => $default])) {
+                $this->bump('defaults');
+            }
         }
         if ($p['kind'] === 'heading') {
             foreach ($p['children'] as $c) {
@@ -265,6 +277,31 @@ class TestCatalogSeeder extends Seeder
         }
         $this->seedOptions($id, $p, $isNew, $testCode);
         $this->seedRanges($id, $p['ranges'], $isNew);
+    }
+
+    /**
+     * Prefilled "normal" text, only for urinalysis and stool option parameters whose printed normal is one of the options
+     * (e.g. Pale yellow, Clear, Negative). Serology, microbiology and drug screens are NEVER prefilled; numeric analytes never.
+     * The result sheet keeps a prefilled value as `draft` until the technician confirms the section.
+     */
+    private function qualitativeDefault(array $p): ?string
+    {
+        if (($p['type'] ?? null) !== 'option' || ! in_array($this->cache['current_category'] ?? '', ['urs-urn', 'urs-stl'], true) || count($p['ranges'] ?? []) !== 1) {
+            return null;
+        }
+
+        $normal = explode('|', $p['ranges'][0], 2)[1] ?? null;
+        if ($normal === null || $normal === '') {
+            return null;
+        }
+
+        foreach ($p['options'] ?? [] as $opt) {
+            if (! str_starts_with($opt, '!') && mb_strtolower($opt) === mb_strtolower($normal)) {
+                return ltrim($opt, '!');
+            }
+        }
+
+        return null;
     }
 
     private function seedOptions(string $paramId, array $p, bool $isNew, string $testCode): void
@@ -359,6 +396,42 @@ class TestCatalogSeeder extends Seeder
             'low' => $num($lo), 'high' => $num($hi), 'critical_low' => $num($cl), 'critical_high' => $num($ch),
             'text_range' => $text, 'condition' => 'needs_review',
         ];
+    }
+
+    public const PRICE_LIST_NAME = 'Standard (Chughtai-reference)';
+
+    /**
+     * @param  array<string,int|float>  $prices  test code => PKR
+     */
+    private function seedPrices(array $prices): void
+    {
+        $listId = DB::table('price_lists')->where('company_id', $this->companyId)->whereRaw('lower(name) = ?', [mb_strtolower(self::PRICE_LIST_NAME)])->whereNull('deleted_at')->value('id');
+        if (! $listId) {
+            // the walk-in default list is unique per company: take it only if the lab has none yet
+            $hasDefault = DB::table('price_lists')->where('company_id', $this->companyId)->where('is_default', true)->whereNull('deleted_at')->exists();
+            $listId = $this->insertRow('price_lists', ['company_id' => $this->companyId, 'name' => self::PRICE_LIST_NAME, 'kind' => 'walk_in', 'is_default' => ! $hasDefault, 'is_active' => true]);
+            $this->bump('price_list_created');
+        }
+
+        $listed = array_flip(DB::table('price_list_items')->where('price_list_id', $listId)->whereNotNull('test_id')->pluck('test_id')->all());
+
+        foreach ($prices as $code => $price) {
+            $testId = $this->cache['test|'.mb_strtolower((string) $code)] ?? null;
+            if ($testId === null) {
+                $this->bump('prices_unknown_test');
+
+                continue;
+            }
+
+            if (! isset($listed[$testId])) {
+                $this->insertRow('price_list_items', ['company_id' => $this->companyId, 'price_list_id' => $listId, 'test_id' => $testId, 'price' => $price]);
+                $this->bump('price_list_items');
+            }
+
+            if (DB::table('tests')->where('id', $testId)->where('base_price', 0)->update(['base_price' => $price, 'updated_at' => now()])) {
+                $this->bump('base_prices_filled');
+            }
+        }
     }
 
     private function seedPackage(array $pkg): void

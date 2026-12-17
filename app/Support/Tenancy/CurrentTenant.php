@@ -6,6 +6,7 @@ use App\Models\Branch;
 use App\Models\User;
 use Closure;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Resolves "who is the tenant right now": company from the authenticated user (or an explicit
@@ -30,6 +31,9 @@ class CurrentTenant
 
     private int $bypass = 0;
 
+    /** @var array{0: string, 1: ?string}|null [user id, patient id] */
+    private ?array $portalPatientCache = null;
+
     /** Company a platform admin explicitly entered (from the session); ignored for tenant users. */
     private ?string $actingCompanyId = null;
 
@@ -38,6 +42,30 @@ class CurrentTenant
         $user = Auth::user();
 
         return $user instanceof User ? $user : null;
+    }
+
+    /** True for a patient-portal login (users.account_type = 'patient'): such a user may only see their own patient's records. */
+    public function isPortalUser(): bool
+    {
+        return $this->bypass === 0 && $this->user()?->account_type === 'patient';
+    }
+
+    /** The patient a portal user belongs to (memoised per request); null for staff or when the account is missing/disabled. */
+    public function portalPatientId(): ?string
+    {
+        $user = $this->user();
+
+        if ($user === null || $user->account_type !== 'patient') {
+            return null;
+        }
+
+        if ($this->portalPatientCache === null || $this->portalPatientCache[0] !== $user->getKey()) {
+            $patientId = DB::table('patient_portal_accounts')
+                ->where('user_id', $user->getKey())->where('is_active', true)->whereNull('deleted_at')->value('patient_id');
+            $this->portalPatientCache = [$user->getKey(), $patientId];
+        }
+
+        return $this->portalPatientCache[1];
     }
 
     public function isBypassed(): bool

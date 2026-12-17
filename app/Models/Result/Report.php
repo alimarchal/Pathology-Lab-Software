@@ -7,6 +7,7 @@ use App\Models\Concerns\Auditable;
 use App\Models\Concerns\BelongsToCompany;
 use App\Models\Concerns\HasAttachments;
 use App\Models\Order\Order;
+use App\Models\Scopes\PortalPatientScope;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -24,10 +25,17 @@ class Report extends Model
     /** Workflow/approval columns are written only by the transition methods below, never by mass assignment. */
     protected $guarded = ['id', 'company_id', 'status', 'signed_by', 'signed_at', 'generated_by', 'generated_at', 'pdf_disk', 'pdf_path', 'pdf_sha256'];
 
+    /** Patient-portal users see only their own patient's rows (defence in depth, see PortalPatientScope). */
+    protected static function booted(): void
+    {
+        static::addGlobalScope(new PortalPatientScope('order_id'));
+    }
+
     protected function casts(): array
     {
         return [
             'is_partial' => 'boolean',
+            'pdf_encrypted' => 'boolean',
             'signed_at' => 'datetime',
             'generated_at' => 'datetime',
             'created_at' => 'datetime',
@@ -53,6 +61,16 @@ class Report extends Model
     public function signedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'signed_by');
+    }
+
+    public function signers(): HasMany
+    {
+        return $this->hasMany(ReportSigner::class, 'report_id')->orderBy('sort_order');
+    }
+
+    public function accessTokens(): HasMany
+    {
+        return $this->hasMany(ReportAccessToken::class, 'report_id');
     }
 
     public function reportDeliveries(): HasMany

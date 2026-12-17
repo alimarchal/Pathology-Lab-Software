@@ -30,4 +30,29 @@ class Setting extends Model
             'updated_at' => 'datetime',
         ];
     }
+
+    /** Effective value of a setting: the current branch's override if there is one, else the company-wide value, else $default. */
+    public static function lookup(string $key, mixed $default = null): mixed
+    {
+        $row = static::query()->where('key', $key)->orderByRaw('branch_id IS NULL')->first();
+
+        return $row === null || $row->value === null ? $default : $row->value;
+    }
+
+    /** Write a company-wide (or, with $branchId, branch) setting. Needs a tenant (or an explicit bypass with company_id known). */
+    public static function put(string $group, string $key, mixed $value, ?string $branchId = null): static
+    {
+        return static::query()->updateOrCreate(['key' => $key, 'branch_id' => $branchId], ['group' => $group, 'value' => $value]);
+    }
+
+    /**
+     * What referrer commission is calculated on. `net` (default) = the invoice line after discounts, coupons and waivers;
+     * `gross` = the list price. referrer_commissions.basis_amount snapshots the amount used.
+     */
+    public static function commissionBasis(): string
+    {
+        $basis = static::lookup('commission.basis', 'net');
+
+        return in_array($basis, ['net', 'gross'], true) ? $basis : 'net';
+    }
 }

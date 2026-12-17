@@ -7,6 +7,7 @@ use App\Models\Concerns\BelongsToBranch;
 use App\Models\Concerns\BelongsToCompany;
 use App\Models\Party\CorporateClient;
 use App\Models\Party\Patient;
+use App\Models\Scopes\PortalPatientScope;
 use App\Models\User;
 use Database\Factories\Billing\PaymentFactory;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -23,6 +24,12 @@ class Payment extends Model
     protected $table = 'payments';
 
     protected $guarded = ['id', 'company_id'];
+
+    /** Patient-portal users see only their own patient's rows (defence in depth, see PortalPatientScope). */
+    protected static function booted(): void
+    {
+        static::addGlobalScope(new PortalPatientScope('patient_id'));
+    }
 
     protected function casts(): array
     {

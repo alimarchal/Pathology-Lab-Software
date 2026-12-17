@@ -31,7 +31,8 @@ CREATE TABLE results (
     ref_low numeric(18,6), ref_high numeric(18,6),
     ref_critical_low numeric(18,6), ref_critical_high numeric(18,6),
     ref_text varchar(255),
-    status varchar(10) NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','entered','verified','approved')),
+    -- pending (no value) -> draft (prefilled defaults awaiting "Confirm section") -> entered -> verified -> approved; amended = corrected after release
+    status varchar(10) NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','draft','entered','verified','approved','amended')),
     remarks varchar(500),
     entered_by uuid,   entered_at timestamptz,
     verified_by uuid,  verified_at timestamptz,
@@ -48,9 +49,10 @@ CREATE TABLE results (
     FOREIGN KEY (company_id, instrument_id) REFERENCES instruments (company_id, id),
     FOREIGN KEY (company_id, reference_range_id) REFERENCES reference_ranges (company_id, id),
     CHECK (status = 'pending' OR (value_text IS NOT NULL OR value_numeric IS NOT NULL)),
-    CHECK (status = 'pending' OR (entered_by IS NOT NULL AND entered_at IS NOT NULL)),
-    CHECK (status NOT IN ('verified','approved') OR (verified_by IS NOT NULL AND verified_at IS NOT NULL)),
-    CHECK (status <> 'approved' OR (approved_by IS NOT NULL AND approved_at IS NOT NULL))
+    -- a draft is machine/system prefilled: nobody has taken responsibility for it yet
+    CHECK (status IN ('pending','draft') OR (entered_by IS NOT NULL AND entered_at IS NOT NULL)),
+    CHECK (status NOT IN ('verified','approved','amended') OR (verified_by IS NOT NULL AND verified_at IS NOT NULL)),
+    CHECK (status NOT IN ('approved','amended') OR (approved_by IS NOT NULL AND approved_at IS NOT NULL))
 );
 CREATE INDEX results_parameter_idx ON results (company_id, parameter_id);
 CREATE INDEX results_sample_idx ON results (company_id, sample_id) WHERE sample_id IS NOT NULL;
@@ -61,7 +63,7 @@ CREATE INDEX results_queue_idx ON results (company_id, status, entered_at) WHERE
 -- critical values not yet phoned through
 CREATE INDEX results_critical_idx ON results (company_id, entered_at) WHERE is_critical AND critical_notified_at IS NULL;
 -- patient trend charts: a parameter's numeric history, index-only
-CREATE INDEX results_trend_idx ON results (company_id, parameter_id, entered_at DESC) INCLUDE (value_numeric, flag) WHERE value_numeric IS NOT NULL AND status = 'approved';
+CREATE INDEX results_trend_idx ON results (company_id, parameter_id, entered_at DESC) INCLUDE (value_numeric, flag) WHERE value_numeric IS NOT NULL AND status IN ('approved','amended');
 CREATE INDEX results_entered_by_idx ON results (entered_by) WHERE entered_by IS NOT NULL;
 CREATE INDEX results_verified_by_idx ON results (verified_by) WHERE verified_by IS NOT NULL;
 CREATE INDEX results_approved_by_idx ON results (approved_by) WHERE approved_by IS NOT NULL;

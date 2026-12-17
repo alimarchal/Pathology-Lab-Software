@@ -13,6 +13,7 @@ return [
         'HISTO' => 'Histopathology & Cytology',
         'MOL' => 'Molecular & PCR',
         'TOX' => 'Toxicology & Drug Screen',
+        'RAD' => 'Radiology & Imaging',
     ],
     // code => [department, name]
     'categories' => [
