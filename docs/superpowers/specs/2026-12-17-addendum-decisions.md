@@ -107,3 +107,26 @@ Two layers, both self-hosted, no paid third party:
 - **Seeded ready to use:** after `migrate:fresh --seed` a company has the whole catalog (tests, parameters, units, SI pairs, ranges with provenance, packages, narrative templates for ultrasound/X-ray/ECG/echo/histopathology/cytology, qualitative defaults, instrument profiles, default roles, workflow settings, branding defaults) so result entry works at once, with no setup.
 - **Result entry modes per instrument (and per department):** `manual_only` (default for any test or lab with no machine), `auto_import_review` (machine values arrive in a review queue and need one click), `auto_import_direct` (applied as `entered` automatically, still subject to verification and auto-verify rules), `off` (instrument ignored; messages are logged but never applied). A lab with a machine attached can still type results manually at any time; if both a manual and a machine value exist for the same parameter, both are shown and the user must choose; the choice is audited. The mode is a simple switch in the instrument settings (and department default), changeable at any time without code.
 - **Standard machines:** HL7 v2 ORU^R01, ASTM E1394, CSV/file-drop, with editable **instrument profiles** for common analyzer families (haematology, chemistry, immunoassay, electrolytes, urinalysis, coagulation) giving typical code maps; each profile is labelled "verify against your analyzer's interface specification before use". Manual entry remains the primary, always-available path.
+
+## 21. Templates for every category, report splitting, history, multi-branch (owner request, Dec 2026)
+
+**Facts found before deciding:** one visit = one order = one invoice; one final report per order (`reports_one_final_uq`) with a section per
+department (`page_break_per_department` option) and partial/versioned reports. Previous result = only the LAST approved value per parameter for the
+patient across all orders (`PreviousResultLookup`), shown as a "previous" column and optional trend; no multi-date history. `narrative_templates` has
+0 rows: imaging/histopathology/cytology template CONTENT is not seeded.
+
+**Decisions:**
+1. **Invoice:** always ONE invoice per order (visit), however many tests. Unchanged.
+2. **Report split (new setting, company default + per-branch override + per-department override):** `combined` (default: one report, one section per department),
+   `by_department` (one report per department, each with its own signer), `per_test`. Imaging (radiology), histopathology and cytology default to their own separate
+   report because the signer differs and release times differ. Each separate report has its own number, QR, verification link, status and delivery; the portal and
+   WhatsApp send them as one bundle link. A report never prints another patient's or company's data. Partial release stays.
+3. **Templates:** every department gets ready-to-fill content seeded by `migrate:fresh --seed`: Hematology/Chemistry/Serology/etc. already have parameter sheets with defaults;
+   ADD narrative templates for ultrasound (abdomen, pelvis, KUB, obstetric 1st/2nd/3rd trimester, thyroid, breast, scrotal, doppler basics), X-ray (chest, spine, limbs, abdomen),
+   ECG, echo, histopathology (biopsy, resection, cytology FNAC, PAP), PBF, bone marrow, urine/stool microscopy, culture and sensitivity, semen, and imaging normal-variant defaults.
+   Each has normal-by-default sections so the user edits only the abnormal parts. All marked `needs_review` until a radiologist/pathologist signs off.
+4. **History:** keep the last value in the sheet, and ADD up to the last 5 previous approved values with dates ("history"): a compact trend column on the result sheet,
+   a history column/sparkline option on the printed report (`show_trend`), a per-parameter history drawer on the patient page, and a trend chart in the portal.
+   History is per patient across branches of the SAME company (a patient is company-level); never across companies.
+5. **Multi-branch:** patient is company-level, orders/samples/invoices/numbers are branch-level; a report prints the issuing branch's letterhead; a user sees only
+   their assigned branches; branch-to-branch referral of samples is allowed only inside one company and is audited. Needs end-to-end tests with 2 companies x 2 branches.
