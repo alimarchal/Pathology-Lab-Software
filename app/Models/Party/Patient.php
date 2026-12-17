@@ -1,0 +1,69 @@
+<?php
+
+namespace App\Models\Party;
+
+use App\Models\Billing\Invoice;
+use App\Models\Billing\Payment;
+use App\Models\Branch;
+use App\Models\Concerns\Auditable;
+use App\Models\Concerns\BelongsToCompany;
+use App\Models\Concerns\HasAttachments;
+use App\Models\Concerns\HasUlid;
+use App\Models\Order\Order;
+use App\Models\User;
+use Database\Factories\Party\PatientFactory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
+
+class Patient extends Model
+{
+    /** @use HasFactory<PatientFactory> */
+    use Auditable, BelongsToCompany, HasAttachments, HasFactory, HasUlid, SoftDeletes;
+
+    protected $table = 'patients';
+
+    protected $guarded = ['id', 'company_id'];
+
+    protected function casts(): array
+    {
+        return [
+            'dob' => 'date',
+            'dob_is_estimated' => 'boolean',
+            'is_vip' => 'boolean',
+            'is_infectious_risk' => 'boolean',
+            'is_pregnant' => 'boolean',
+            'is_difficult_draw' => 'boolean',
+            'created_at' => 'datetime',
+            'updated_at' => 'datetime',
+            'deleted_at' => 'datetime',
+        ];
+    }
+
+    public function registeredBranch(): BelongsTo
+    {
+        return $this->belongsTo(Branch::class, 'registered_branch_id');
+    }
+
+    public function createdBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by');
+    }
+
+    public function orders(): HasMany
+    {
+        return $this->hasMany(Order::class, 'patient_id');
+    }
+
+    public function invoices(): HasMany
+    {
+        return $this->hasMany(Invoice::class, 'patient_id');
+    }
+
+    public function payments(): HasMany
+    {
+        return $this->hasMany(Payment::class, 'patient_id');
+    }
+}

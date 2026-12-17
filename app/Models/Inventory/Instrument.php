@@ -1,0 +1,68 @@
+<?php
+
+namespace App\Models\Inventory;
+
+use App\Models\Catalog\AnalyzerTestMap;
+use App\Models\Concerns\BelongsToBranch;
+use App\Models\Concerns\BelongsToCompany;
+use App\Models\Concerns\HasAttachments;
+use App\Models\Lab\Department;
+use App\Models\Quality\QcRun;
+use App\Models\Quality\QcTarget;
+use App\Models\Result\Result;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
+
+class Instrument extends Model
+{
+    use BelongsToBranch, BelongsToCompany, HasAttachments, HasFactory, SoftDeletes;
+
+    protected $table = 'instruments';
+
+    protected $guarded = ['id', 'company_id'];
+
+    protected function casts(): array
+    {
+        return [
+            'installed_on' => 'date',
+            'calibration_due_on' => 'date',
+            'is_active' => 'boolean',
+            'created_at' => 'datetime',
+            'updated_at' => 'datetime',
+            'deleted_at' => 'datetime',
+        ];
+    }
+
+    public function department(): BelongsTo
+    {
+        return $this->belongsTo(Department::class, 'department_id');
+    }
+
+    public function analyzerTestMaps(): HasMany
+    {
+        return $this->hasMany(AnalyzerTestMap::class, 'instrument_id');
+    }
+
+    public function results(): HasMany
+    {
+        return $this->hasMany(Result::class, 'instrument_id');
+    }
+
+    public function maintenanceLogs(): HasMany
+    {
+        return $this->hasMany(MaintenanceLog::class, 'instrument_id');
+    }
+
+    public function qcTargets(): HasMany
+    {
+        return $this->hasMany(QcTarget::class, 'instrument_id');
+    }
+
+    public function qcRuns(): HasMany
+    {
+        return $this->hasMany(QcRun::class, 'instrument_id');
+    }
+}

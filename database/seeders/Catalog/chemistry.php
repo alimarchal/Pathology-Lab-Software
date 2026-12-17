@@ -1,0 +1,204 @@
+<?php
+
+require_once __DIR__.'/helpers.php';
+
+$ALT = ['M 18y- 0 41 - 1000', 'F 18y- 0 33 - 1000', 'A 0d-18y 0 40 - 1000'];
+$AST = ['M 18y- 0 40 - 1000', 'F 18y- 0 32 - 1000', 'A 0d-28d 0 100', 'A 28d-18y 0 50'];
+$ALP = ['A 0d-28d 90 273', 'A 28d-1y 134 518', 'A 1y-10y 156 369', 'A 10y-18y 141 460', 'A 18y- 40 129'];
+$BILT = ['A 0d-28d - - - -|Interpret with hour-specific neonatal nomogram; critical > 15 mg/dL', 'A 28d- 0.2 1.2 - 15'];
+$BILD = ['A 28d- 0.0 0.3'];
+$GGT = ['M 18y- 8 61', 'F 18y- 5 36', 'A 0d-18y 5 40'];
+$TP = ['A 0d-28d 4.6 7.0', 'A 28d-1y 5.1 7.3', 'A 1y-18y 6.0 8.0', 'A 18y- 6.4 8.3'];
+$ALB = ['A 0d-28d 2.8 4.4', 'A 28d-18y 3.8 5.4', 'A 18y- 3.5 5.2 1.5 -'];
+$UREA = ['A 0d-1y 5 35', 'A 1y-18y 10 38', 'A 18y- 15 45 - 200'];
+$CREAT = ['A 0d-28d 0.3 1.0', 'A 28d-1y 0.2 0.4', 'A 1y-12y 0.3 0.7', 'A 12y-18y 0.5 1.0', 'M 18y- 0.7 1.3 - 10', 'F 18y- 0.6 1.1 - 10'];
+$URIC = ['A 0d-18y 2.0 5.5', 'M 18y- 3.4 7.0 - 12', 'F 18y- 2.4 5.7 - 12'];
+$NA = ['A 0d- 136 145 120 160'];
+$K = ['A 0d-28d 3.7 5.9 2.5 7.5', 'A 28d- 3.5 5.1 2.5 6.5'];
+$CL = ['A 0d- 98 107 80 120'];
+$HCO3 = ['A 0d- 22 29 10 40'];
+$CA = ['A 0d-28d 7.6 10.4 6.0 14', 'A 28d-18y 8.8 10.8 6.5 13', 'A 18y- 8.6 10.2 6.5 13'];
+$PHOS = ['A 0d-1y 4.8 8.4', 'A 1y-12y 3.8 6.5', 'A 12y-18y 2.7 5.5', 'A 18y- 2.5 4.5 1.0 -'];
+$MG = ['A 0d- 1.6 2.6 1.0 4.7'];
+$TC = ['A 0d- 0 200'];
+$TG = ['A 0d- 0 150 - 1000'];
+$HDL = ['M 0d- 40 -', 'F 0d- 50 -'];
+$LDL = ['A 0d- 0 100'];
+$FBS = ['A 0d- 70 100 40 500'];
+$RBS = ['A 0d- 70 140 40 500'];
+$HBA1C = ['A 0d- 4.0 5.6 - 14'];
+$FE = ['M 18y- 65 175', 'F 18y- 50 170', 'A 0d-18y 50 175'];
+$TIBC = ['A 0d- 250 450'];
+$FERR = ['M 18y- 30 400', 'F 18y- 13 150', 'A 0d-28d 25 200', 'A 28d-6m 50 200', 'A 6m-18y 7 140'];
+$B12 = ['A 0d- 200 900 -'];
+$FOL = ['A 0d- 3.0 17.0'];
+$VITD = ['A 0d- 30 100 - 150'];
+$AMY = ['A 0d- 28 100'];
+$LIP = ['A 0d- 13 60'];
+$CK = ['M 18y- 39 308', 'F 18y- 26 192', 'A 0d-18y 24 400'];
+$CKMB = ['A 0d- 0 25'];
+$LDH = ['A 0d-28d 160 450', 'A 28d-18y 120 300', 'A 18y- 140 280'];
+$TNI = ['M 18y- 0 34.2 - 100', 'F 18y- 0 15.6 - 100'];
+
+return [
+    // ---- Liver ----
+    T('LFT', 'Liver Function Tests (LFT)', 'CHEM-LFT', 'SER', 'SST', 6, [
+        N('TBIL', 'Bilirubin Total', 'mg/dL', 2, $BILT), N('DBIL', 'Bilirubin Direct', 'mg/dL', 2, $BILD),
+        F('IBIL', 'Bilirubin Indirect', 'mg/dL', 2, '[TBIL]-[DBIL]', ['A 28d- 0.1 0.9']),
+        N('ALT', 'ALT (SGPT)', 'U/L', 0, $ALT), N('AST', 'AST (SGOT)', 'U/L', 0, $AST), N('ALP', 'Alkaline Phosphatase (ALP)', 'U/L', 0, $ALP),
+        N('GGT', 'GGT', 'U/L', 0, $GGT), N('TP', 'Total Protein', 'g/dL', 1, $TP), N('ALB', 'Albumin', 'g/dL', 1, $ALB),
+        F('GLOB', 'Globulin', 'g/dL', 1, '[TP]-[ALB]', ['A 18y- 2.0 3.5']), F('AGR', 'A/G Ratio', null, 2, '[ALB]/([TP]-[ALB])', ['A 18y- 1.1 2.2']),
+    ], ['alias' => ['LFTs', 'Liver profile', 'Liver function test', 'SGPT SGOT', 'Hepatic panel', 'Jaundice profile'], 'method' => 'Photometry (IFCC / colorimetric)']),
+    T('LFT-BASIC', 'LFT (Basic): Bilirubin, ALT, ALP', 'CHEM-LFT', 'SER', 'SST', 6, [
+        N('TBIL', 'Bilirubin Total', 'mg/dL', 2, $BILT), N('ALT', 'ALT (SGPT)', 'U/L', 0, $ALT), N('ALP', 'Alkaline Phosphatase (ALP)', 'U/L', 0, $ALP),
+    ], ['alias' => ['Basic LFT', 'Liver profile basic']]),
+    S('ALT', 'ALT (SGPT)', 'CHEM-LFT', 'SER', 'SST', 4, 'U/L', 0, $ALT, ['alias' => ['SGPT', 'Alanine aminotransferase']]),
+    S('AST', 'AST (SGOT)', 'CHEM-LFT', 'SER', 'SST', 4, 'U/L', 0, $AST, ['alias' => ['SGOT', 'Aspartate aminotransferase']]),
+    S('ALP', 'Alkaline Phosphatase (ALP)', 'CHEM-LFT', 'SER', 'SST', 4, 'U/L', 0, $ALP, ['alias' => ['Alk phos', 'ALKP']]),
+    S('GGT', 'Gamma GT (GGT)', 'CHEM-LFT', 'SER', 'SST', 4, 'U/L', 0, $GGT, ['alias' => ['Gamma glutamyl transferase', 'GGTP']]),
+    T('BIL', 'Bilirubin Total & Direct', 'CHEM-LFT', 'SER', 'SST', 4, [
+        N('TBIL', 'Bilirubin Total', 'mg/dL', 2, $BILT), N('DBIL', 'Bilirubin Direct', 'mg/dL', 2, $BILD), F('IBIL', 'Bilirubin Indirect', 'mg/dL', 2, '[TBIL]-[DBIL]', ['A 28d- 0.1 0.9']),
+    ], ['alias' => ['Bilirubin', 'Serum bilirubin', 'Jaundice test']]),
+    S('TBIL', 'Bilirubin Total', 'CHEM-LFT', 'SER', 'SST', 4, 'mg/dL', 2, $BILT, ['alias' => ['T. Bilirubin']]),
+    S('ALB', 'Albumin', 'CHEM-LFT', 'SER', 'SST', 4, 'g/dL', 1, $ALB, ['alias' => ['Serum albumin']]),
+    S('TP', 'Total Protein', 'CHEM-LFT', 'SER', 'SST', 4, 'g/dL', 1, $TP, ['alias' => ['Serum total protein']]),
+    S('AMMONIA', 'Ammonia', 'CHEM-LFT', 'PLS', 'EDTA', 2, 'umol/L', 0, ['A 28d- 15 45 - 100'], ['alias' => ['NH3', 'Blood ammonia'], 'prep' => 'Transport on ice; analyse within 30 minutes.']),
+
+    // ---- Renal ----
+    T('RFT', 'Renal Function Tests (RFT / KFT)', 'CHEM-RFT', 'SER', 'SST', 6, [
+        N('UREA', 'Blood Urea', 'mg/dL', 0, $UREA), F('BUN', 'Blood Urea Nitrogen (BUN)', 'mg/dL', 1, '[UREA]/2.14', ['A 18y- 7 21']),
+        N('CREAT', 'Serum Creatinine', 'mg/dL', 2, $CREAT), N('URIC', 'Uric Acid', 'mg/dL', 1, $URIC),
+        N('NA', 'Sodium (Na)', 'mmol/L', 0, $NA), N('K', 'Potassium (K)', 'mmol/L', 1, $K), N('CL', 'Chloride (Cl)', 'mmol/L', 0, $CL),
+    ], ['alias' => ['KFT', 'Kidney function test', 'RFT', 'Renal profile', 'Urea creatinine electrolytes', 'U&E', 'UCE']]),
+    T('UREA-CREAT', 'Urea & Creatinine', 'CHEM-RFT', 'SER', 'SST', 4, [
+        N('UREA', 'Blood Urea', 'mg/dL', 0, $UREA), N('CREAT', 'Serum Creatinine', 'mg/dL', 2, $CREAT), F('BUN', 'BUN', 'mg/dL', 1, '[UREA]/2.14', ['A 18y- 7 21']),
+    ], ['alias' => ['Urea creat', 'Renal basic']]),
+    S('UREA', 'Blood Urea', 'CHEM-RFT', 'SER', 'SST', 4, 'mg/dL', 0, $UREA, ['alias' => ['Urea', 'BUN']]),
+    S('CREAT', 'Serum Creatinine', 'CHEM-RFT', 'SER', 'SST', 4, 'mg/dL', 2, $CREAT, ['alias' => ['Creatinine', 'S. Creat']]),
+    S('URIC', 'Uric Acid', 'CHEM-RFT', 'SER', 'SST', 4, 'mg/dL', 1, $URIC, ['alias' => ['Serum uric acid', 'Gout test']]),
+    S('EGFR', 'eGFR (CKD-EPI)', 'CHEM-RFT', 'SER', 'SST', 6, 'mL/min/1.73m2', 0, ['A 18y- 90 - 15 -'], ['alias' => ['GFR', 'Estimated GFR']]),
+    S('CYSC', 'Cystatin C', 'CHEM-RFT', 'SER', 'SST', 48, 'mg/L', 2, ['A 18y- 0.53 0.95'], ['out' => true]),
+    S('B2M', 'Beta-2 Microglobulin', 'CHEM-RFT', 'SER', 'SST', 48, 'mg/L', 2, ['A 18y- 0.8 2.2'], ['out' => true]),
+
+    // ---- Electrolytes & minerals ----
+    T('ELEC', 'Serum Electrolytes (Na, K, Cl, HCO3)', 'CHEM-ELEC', 'SER', 'SST', 4, [
+        N('NA', 'Sodium (Na)', 'mmol/L', 0, $NA), N('K', 'Potassium (K)', 'mmol/L', 1, $K), N('CL', 'Chloride (Cl)', 'mmol/L', 0, $CL), N('HCO3', 'Bicarbonate (HCO3)', 'mmol/L', 0, $HCO3),
+        F('AG', 'Anion Gap', 'mmol/L', 0, '[NA]-[CL]-[HCO3]', ['A 18y- 8 16']),
+    ], ['alias' => ['Electrolytes', 'Na K Cl', 'S. Electrolytes', 'Lytes'], 'method' => 'Indirect ISE', 'prep' => 'Avoid haemolysed samples (falsely high K).']),
+    S('NA', 'Sodium (Na)', 'CHEM-ELEC', 'SER', 'SST', 4, 'mmol/L', 0, $NA, ['alias' => ['Serum sodium']]),
+    S('K', 'Potassium (K)', 'CHEM-ELEC', 'SER', 'SST', 4, 'mmol/L', 1, $K, ['alias' => ['Serum potassium']]),
+    S('CL', 'Chloride (Cl)', 'CHEM-ELEC', 'SER', 'SST', 4, 'mmol/L', 0, $CL),
+    S('CA', 'Calcium (Total)', 'CHEM-ELEC', 'SER', 'SST', 4, 'mg/dL', 1, $CA, ['alias' => ['Serum calcium']]),
+    S('CAI', 'Calcium (Ionized)', 'CHEM-ELEC', 'WB', 'HEP', 2, 'mmol/L', 2, ['A 0d- 1.12 1.32 0.8 1.6'], ['alias' => ['Ionised calcium', 'iCa']]),
+    S('PHOS', 'Phosphorus (Inorganic Phosphate)', 'CHEM-ELEC', 'SER', 'SST', 4, 'mg/dL', 1, $PHOS, ['alias' => ['Phosphate', 'Serum phosphorus']]),
+    S('MG', 'Magnesium', 'CHEM-ELEC', 'SER', 'SST', 4, 'mg/dL', 1, $MG, ['alias' => ['Serum magnesium']]),
+    T('CAPHOS', 'Calcium & Phosphorus (Bone Profile)', 'CHEM-ELEC', 'SER', 'SST', 6, [
+        N('CA', 'Calcium (Total)', 'mg/dL', 1, $CA), N('PHOS', 'Phosphorus', 'mg/dL', 1, $PHOS), N('ALP', 'Alkaline Phosphatase', 'U/L', 0, $ALP), N('ALB', 'Albumin', 'g/dL', 1, $ALB),
+    ], ['alias' => ['Bone profile', 'Ca PO4', 'Calcium phosphate']]),
+    S('ZN', 'Zinc (Serum)', 'CHEM-ELEC', 'SER', 'PLN', 72, 'ug/dL', 0, ['A 0d- 70 120'], ['out' => true, 'prep' => 'Use trace-element free (plain, no gel) tube.']),
+    S('CU', 'Copper (Serum)', 'CHEM-ELEC', 'SER', 'PLN', 72, 'ug/dL', 0, ['M 18y- 70 140', 'F 18y- 80 155'], ['out' => true, 'prep' => 'Use trace-element free (plain, no gel) tube.']),
+    S('CERU', 'Ceruloplasmin', 'CHEM-ELEC', 'SER', 'SST', 72, 'mg/dL', 0, ['A 18y- 20 60'], ['out' => true]),
+    S('LITH', 'Lithium (Serum)', 'CHEM-MISC', 'SER', 'PLN', 24, 'mmol/L', 2, ['A 18y- 0.6 1.2 - 2.0'], ['alias' => ['Lithium level'], 'prep' => '12 hours post-dose trough sample; plain tube (no lithium heparin).']),
+
+    // ---- Lipids ----
+    T('LIPID', 'Lipid Profile', 'CHEM-LIP', 'SER', 'SST', 6, [
+        N('TC', 'Total Cholesterol', 'mg/dL', 0, $TC), N('TG', 'Triglycerides', 'mg/dL', 0, $TG), N('HDL', 'HDL Cholesterol', 'mg/dL', 0, $HDL),
+        N('LDL', 'LDL Cholesterol', 'mg/dL', 0, $LDL), F('VLDL', 'VLDL Cholesterol', 'mg/dL', 0, '[TG]/5', ['A 0d- 5 40']),
+        F('NHDL', 'Non-HDL Cholesterol', 'mg/dL', 0, '[TC]-[HDL]', ['A 0d- 0 130']), F('CHR', 'Cholesterol / HDL Ratio', null, 1, '[TC]/[HDL]', ['A 0d- 0 5.0']),
+        F('LDLHDL', 'LDL / HDL Ratio', null, 1, '[LDL]/[HDL]', ['A 0d- 0 3.5']),
+    ], ['fast' => true, 'prep' => '10-12 hours fasting (water allowed). Avoid alcohol for 24 hours.', 'alias' => ['Lipids', 'Cholesterol profile', 'Lipid panel', 'Fasting lipid', 'TC TG HDL LDL'], 'method' => 'Enzymatic colorimetric (direct LDL / HDL)']),
+    S('CHOL', 'Cholesterol (Total)', 'CHEM-LIP', 'SER', 'SST', 4, 'mg/dL', 0, $TC, ['alias' => ['Total cholesterol', 'S. cholesterol'], 'fast' => true, 'prep' => '10-12 hours fasting preferred.']),
+    S('TG', 'Triglycerides', 'CHEM-LIP', 'SER', 'SST', 4, 'mg/dL', 0, $TG, ['alias' => ['TG', 'Triglyceride'], 'fast' => true, 'prep' => '10-12 hours fasting required.']),
+    S('HDL', 'HDL Cholesterol', 'CHEM-LIP', 'SER', 'SST', 4, 'mg/dL', 0, $HDL, ['alias' => ['HDL', 'Good cholesterol']]),
+    S('LDL', 'LDL Cholesterol (Direct)', 'CHEM-LIP', 'SER', 'SST', 4, 'mg/dL', 0, $LDL, ['alias' => ['LDL', 'Bad cholesterol'], 'fast' => true]),
+    S('LPA', 'Lipoprotein (a)', 'CHEM-LIP', 'SER', 'SST', 48, 'mg/dL', 0, ['A 18y- 0 30'], ['alias' => ['Lp(a)'], 'out' => true]),
+    T('APOAB', 'Apolipoprotein A1 & B', 'CHEM-LIP', 'SER', 'SST', 48, [
+        N('APOA1', 'Apolipoprotein A1', 'mg/dL', 0, ['M 18y- 104 202', 'F 18y- 108 225']), N('APOB', 'Apolipoprotein B', 'mg/dL', 0, ['M 18y- 66 133', 'F 18y- 60 117']),
+    ], ['alias' => ['Apo A1', 'Apo B'], 'out' => true]),
+
+    // ---- Diabetes & glucose ----
+    S('FBS', 'Glucose Fasting (FBS)', 'CHEM-GLU', 'PLS', 'FLU', 4, 'mg/dL', 0, $FBS, ['fast' => true, 'prep' => '8-12 hours fasting; water allowed. Fluoride tube prevents glycolysis.', 'alias' => ['FBS', 'FBG', 'Fasting blood sugar', 'Fasting sugar', 'Sugar fasting'], 'method' => 'Hexokinase / GOD-POD']),
+    S('RBS', 'Glucose Random (RBS)', 'CHEM-GLU', 'PLS', 'FLU', 2, 'mg/dL', 0, $RBS, ['alias' => ['RBS', 'Random blood sugar', 'Random sugar', 'Blood sugar', 'Sugar random', 'BSR'], 'method' => 'Hexokinase / GOD-POD']),
+    S('PPBS', 'Glucose 2-hour Post Prandial (PPBS)', 'CHEM-GLU', 'PLS', 'FLU', 4, 'mg/dL', 0, ['A 0d- 70 140 40 500'], ['alias' => ['PPBS', '2hr PP', 'Post prandial sugar', 'Post meal sugar', 'BSPP'], 'prep' => 'Sample exactly 2 hours after start of a regular meal.']),
+    T('BSFR', 'Blood Sugar Fasting & Random / 2-hr PP', 'CHEM-GLU', 'PLS', 'FLU', 4, [
+        N('FBS', 'Glucose Fasting', 'mg/dL', 0, $FBS), N('PPBS', 'Glucose 2-hr Post Prandial', 'mg/dL', 0, ['A 0d- 70 140 40 500']),
+    ], ['alias' => ['BSF BSPP', 'Sugar fasting and post prandial'], 'fast' => true]),
+    S('HBA1C', 'HbA1c (Glycated Haemoglobin)', 'CHEM-GLU', 'WB', 'EDTA', 6, '%', 1, $HBA1C, ['alias' => ['HbA1c', 'A1c', 'Glycosylated haemoglobin', 'Glycated hemoglobin', 'Sugar average'], 'method' => 'HPLC / Immunoturbidimetry (NGSP aligned)']),
+    T('OGTT', 'Oral Glucose Tolerance Test (OGTT, 75 g)', 'CHEM-GLU', 'PLS', 'FLU', 4, [
+        N('OG0', 'Glucose Fasting', 'mg/dL', 0, ['A 0d- 70 100 40 500']), N('OG1', 'Glucose 1 hour', 'mg/dL', 0, ['A 0d- 0 180']), N('OG2', 'Glucose 2 hour', 'mg/dL', 0, ['A 0d- 0 140 - 500']),
+    ], ['fast' => true, 'alias' => ['GTT', 'Glucose tolerance test', 'OGTT 75g', 'Sugar tolerance'], 'prep' => '8-12 h fasting after 3 days of unrestricted carbohydrate diet; 75 g anhydrous glucose in 250-300 mL water; remain seated, no smoking.']),
+    T('OGTT-GDM', 'OGTT in Pregnancy (GDM, 75 g, 0/1/2 hr)', 'CHEM-GLU', 'PLS', 'FLU', 4, [
+        N('GD0', 'Glucose Fasting', 'mg/dL', 0, ['F 18y- 0 92']), N('GD1', 'Glucose 1 hour', 'mg/dL', 0, ['F 18y- 0 180']), N('GD2', 'Glucose 2 hour', 'mg/dL', 0, ['F 18y- 0 153']),
+    ], ['sex' => 'female', 'fast' => true, 'alias' => ['GDM test', 'GTT pregnancy', 'Gestational diabetes OGTT'], 'prep' => '8-12 h fasting; 75 g glucose load (IADPSG/WHO). Any single abnormal value is diagnostic.']),
+    T('GCT', 'Glucose Challenge Test (50 g, 1 hr)', 'CHEM-GLU', 'PLS', 'FLU', 4, [N('GCT1', 'Glucose 1 hour post 50 g', 'mg/dL', 0, ['F 18y- 0 140'])], ['sex' => 'female', 'alias' => ['GCT', 'GDM screening 50g']]),
+    S('FRUCT', 'Fructosamine', 'CHEM-GLU', 'SER', 'SST', 24, 'umol/L', 0, ['A 18y- 205 285'], ['out' => true]),
+    S('KETB', 'Beta-Hydroxybutyrate (Ketones)', 'CHEM-GLU', 'SER', 'SST', 6, 'mmol/L', 2, ['A 0d- 0.02 0.27 - 3.0'], ['alias' => ['BHB', 'Ketone bodies']]),
+    S('CPEP', 'C-Peptide (Fasting)', 'ENDO-PAN', 'SER', 'SST', 48, 'ng/mL', 2, ['A 18y- 0.81 3.85'], ['fast' => true, 'alias' => ['C peptide'], 'method' => 'CLIA', 'out' => false]),
+    S('MALB', 'Microalbumin / ACR (Spot Urine)', 'URS-URN', 'URN', 'URC', 6, 'mg/g creat', 0, ['A 18y- 0 30'], ['alias' => ['Urine microalbumin', 'ACR', 'Albumin creatinine ratio', 'Microalbuminuria']]),
+
+    // ---- Cardiac ----
+    T('CARDIAC', 'Cardiac Enzymes Profile (CK, CK-MB, LDH, AST)', 'CHEM-CARD', 'SER', 'SST', 3, [
+        N('CK', 'CPK (Total)', 'U/L', 0, $CK), N('CKMB', 'CK-MB', 'U/L', 0, $CKMB), N('LDH', 'LDH', 'U/L', 0, $LDH), N('AST', 'AST (SGOT)', 'U/L', 0, $AST),
+    ], ['alias' => ['Cardiac profile', 'Cardiac enzymes', 'Heart attack profile', 'CPK CKMB']]),
+    S('TROPI', 'Troponin I (hs-cTnI, Quantitative)', 'CHEM-CARD', 'SER', 'SST', 2, 'ng/L', 1, $TNI, ['alias' => ['Trop I', 'Troponin', 'hs Troponin', 'Heart attack test'], 'method' => 'CLIA / ELFA', 'prep' => 'Serial sample at 0 and 3 hours (0/1-h or 0/3-h algorithm) as advised by clinician.']),
+    S('TROPT', 'Troponin T (hs-cTnT)', 'CHEM-CARD', 'SER', 'SST', 2, 'ng/L', 0, ['M 18y- 0 22 - 100', 'F 18y- 0 14 - 100'], ['alias' => ['Trop T', 'hs TnT']]),
+    Q('TROPQ', 'Troponin I (Rapid Qualitative Card)', 'CHEM-CARD', 'SER', 'SST', 1, ['Negative', '!Positive'], 'Negative', ['alias' => ['Troponin card', 'Trop I card']]),
+    S('CK', 'CPK (Creatine Kinase, Total)', 'CHEM-CARD', 'SER', 'SST', 3, 'U/L', 0, $CK, ['alias' => ['CK', 'Creatine phosphokinase']]),
+    S('CKMB', 'CK-MB', 'CHEM-CARD', 'SER', 'SST', 3, 'U/L', 0, $CKMB, ['alias' => ['CKMB', 'CK MB']]),
+    S('LDH', 'LDH (Lactate Dehydrogenase)', 'CHEM-CARD', 'SER', 'SST', 4, 'U/L', 0, $LDH, ['alias' => ['LDH', 'Lactate dehydrogenase']]),
+    S('PROBNP', 'NT-proBNP', 'CHEM-CARD', 'SER', 'SST', 6, 'pg/mL', 0, ['A 18y-75y 0 125', 'A 75y- 0 450'], ['alias' => ['BNP', 'Heart failure marker', 'NT pro BNP']]),
+    S('MYO', 'Myoglobin', 'CHEM-CARD', 'SER', 'SST', 3, 'ng/mL', 0, ['M 18y- 28 72', 'F 18y- 25 58']),
+    S('HSCRP', 'hs-CRP (Cardiac Risk)', 'CHEM-CARD', 'SER', 'SST', 6, 'mg/L', 2, ['A 18y- 0 3.0'], ['alias' => ['High sensitivity CRP', 'hsCRP']]),
+    S('HCY', 'Homocysteine', 'CHEM-CARD', 'PLS', 'EDTA', 24, 'umol/L', 1, ['A 18y- 5 15'], ['alias' => ['Homocysteine level'], 'fast' => true, 'prep' => 'Fasting; separate plasma within 1 hour.']),
+
+    // ---- Pancreatic ----
+    S('AMY', 'Amylase', 'CHEM-PANC', 'SER', 'SST', 4, 'U/L', 0, $AMY, ['alias' => ['Serum amylase']]),
+    S('LIP', 'Lipase', 'CHEM-PANC', 'SER', 'SST', 4, 'U/L', 0, $LIP, ['alias' => ['Serum lipase']]),
+    T('PANC', 'Pancreatitis Profile (Amylase & Lipase)', 'CHEM-PANC', 'SER', 'SST', 4, [N('AMY', 'Amylase', 'U/L', 0, $AMY), N('LIP', 'Lipase', 'U/L', 0, $LIP)], ['alias' => ['Amylase lipase']]),
+
+    // ---- Iron ----
+    T('IRON', 'Iron Studies (Fe, TIBC, UIBC, TSAT)', 'CHEM-IRON', 'SER', 'SST', 6, [
+        N('FE', 'Serum Iron', 'ug/dL', 0, $FE), N('TIBC', 'TIBC', 'ug/dL', 0, $TIBC), F('UIBC', 'UIBC', 'ug/dL', 0, '[TIBC]-[FE]', ['A 18y- 110 370']),
+        F('TSAT', 'Transferrin Saturation', '%', 0, '[FE]/[TIBC]*100', ['A 18y- 20 50']),
+    ], ['alias' => ['Iron profile', 'Iron TIBC', 'Fe TIBC', 'Iron studies'], 'fast' => true, 'prep' => 'Morning fasting sample preferred (diurnal variation); stop iron supplements 24-48 h.']),
+    S('FE', 'Serum Iron', 'CHEM-IRON', 'SER', 'SST', 6, 'ug/dL', 0, $FE, ['alias' => ['Iron', 'S. Iron'], 'fast' => true]),
+    S('TIBC', 'TIBC (Total Iron Binding Capacity)', 'CHEM-IRON', 'SER', 'SST', 6, 'ug/dL', 0, $TIBC, ['alias' => ['Total iron binding capacity']]),
+    S('FERR', 'Ferritin', 'CHEM-IRON', 'SER', 'SST', 8, 'ng/mL', 1, $FERR, ['alias' => ['Serum ferritin', 'Iron stores'], 'method' => 'CLIA / ELFA']),
+    S('TRF', 'Transferrin', 'CHEM-IRON', 'SER', 'SST', 24, 'mg/dL', 0, ['A 18y- 200 360']),
+
+    // ---- Vitamins ----
+    S('B12', 'Vitamin B12 (Cyanocobalamin)', 'CHEM-VIT', 'SER', 'SST', 8, 'pg/mL', 0, $B12, ['alias' => ['B12', 'Cobalamin', 'Vit B12'], 'method' => 'CLIA / ECLIA']),
+    S('FOLATE', 'Folate (Folic Acid, Serum)', 'CHEM-VIT', 'SER', 'SST', 8, 'ng/mL', 1, $FOL, ['alias' => ['Folic acid', 'Vit B9', 'Serum folate'], 'method' => 'CLIA / ECLIA']),
+    S('VITD', 'Vitamin D, 25-Hydroxy (Total)', 'CHEM-VIT', 'SER', 'SST', 12, 'ng/mL', 1, $VITD, ['alias' => ['Vit D', '25 OH Vit D', 'Vitamin D3', 'D3', '25-hydroxy cholecalciferol'], 'method' => 'CLIA / ECLIA']),
+    S('VITA', 'Vitamin A (Retinol)', 'CHEM-VIT', 'SER', 'PLN', 96, 'ug/dL', 1, ['A 18y- 30 80'], ['out' => true, 'prep' => 'Fasting; protect from light.']),
+    S('VITE', 'Vitamin E (Alpha-tocopherol)', 'CHEM-VIT', 'SER', 'PLN', 96, 'mg/L', 1, ['A 18y- 5.5 17'], ['out' => true]),
+    S('VITB1', 'Vitamin B1 (Thiamine)', 'CHEM-VIT', 'WB', 'EDTA', 120, 'nmol/L', 0, ['A 18y- 70 180'], ['out' => true]),
+    S('VITC', 'Vitamin C (Ascorbic acid)', 'CHEM-VIT', 'PLS', 'HEP', 120, 'mg/dL', 2, ['A 18y- 0.4 2.0'], ['out' => true]),
+
+    // ---- General chemistry ----
+    S('CRPQ', 'C-Reactive Protein (CRP, Quantitative)', 'CHEM-MISC', 'SER', 'SST', 6, 'mg/L', 1, ['A 0d- 0 6.0'], ['alias' => ['CRP', 'C reactive protein quantitative'], 'method' => 'Immunoturbidimetry']),
+    S('PCT', 'Procalcitonin', 'CHEM-MISC', 'SER', 'SST', 6, 'ng/mL', 2, ['A 0d- 0 0.5 - 10'], ['alias' => ['PCT', 'Sepsis marker']]),
+    S('LACT', 'Lactate (Blood)', 'CHEM-MISC', 'PLS', 'FLU', 2, 'mmol/L', 1, ['A 0d- 0.5 2.2 - 4.0'], ['alias' => ['Lactic acid'], 'prep' => 'Transport on ice, no tourniquet, analyse within 15 minutes.']),
+    S('OSMS', 'Serum Osmolality', 'CHEM-MISC', 'SER', 'SST', 6, 'mOsm/kg', 0, ['A 0d- 275 295 250 320']),
+    S('ADA', 'ADA (Adenosine Deaminase)', 'CHEM-MISC', 'FLD', 'SCN', 24, 'U/L', 1, ['A 0d- 0 30'], ['alias' => ['ADA fluid', 'Pleural ADA'], 'prep' => 'Pleural / ascitic / CSF fluid; interpret cut-off per fluid type.']),
+    T('SPEP', 'Serum Protein Electrophoresis', 'CHEM-MISC', 'SER', 'SST', 72, [
+        N('SP-ALB', 'Albumin', 'g/dL', 2, ['A 18y- 3.5 5.0']), N('SP-A1', 'Alpha-1 Globulin', 'g/dL', 2, ['A 18y- 0.1 0.4']), N('SP-A2', 'Alpha-2 Globulin', 'g/dL', 2, ['A 18y- 0.4 0.9']),
+        N('SP-B', 'Beta Globulin', 'g/dL', 2, ['A 18y- 0.6 1.1']), N('SP-G', 'Gamma Globulin', 'g/dL', 2, ['A 18y- 0.7 1.6']), X('SP-M', 'M-Band'), X('SP-I', 'Interpretation'),
+    ], ['alias' => ['SPEP', 'Protein electrophoresis', 'M band', 'Myeloma screen'], 'out' => true]),
+    S('PHENYT', 'Phenytoin (Dilantin) Level', 'CHEM-MISC', 'SER', 'PLN', 24, 'ug/mL', 1, ['A 0d- 10 20 - 30'], ['alias' => ['Epanutin level'], 'prep' => 'Trough sample before next dose.']),
+    S('VALP', 'Valproic Acid Level', 'CHEM-MISC', 'SER', 'PLN', 24, 'ug/mL', 0, ['A 0d- 50 100 - 150'], ['alias' => ['Epival level'], 'prep' => 'Trough sample before next dose.']),
+    S('CARBAM', 'Carbamazepine Level', 'CHEM-MISC', 'SER', 'PLN', 24, 'ug/mL', 1, ['A 0d- 4 12 - 15'], ['alias' => ['Tegretol level'], 'prep' => 'Trough sample before next dose.']),
+    S('DIGOX', 'Digoxin Level', 'CHEM-MISC', 'SER', 'PLN', 24, 'ng/mL', 2, ['A 0d- 0.8 2.0 - 2.5'], ['prep' => 'Collect at least 6-8 hours after last dose.']),
+    S('CYCLO', 'Cyclosporine / Tacrolimus Trough', 'CHEM-MISC', 'WB', 'EDTA', 48, 'ng/mL', 0, ['A 0d- 100 400'], ['out' => true, 'prep' => 'Trough (pre-dose) sample; target range depends on transplant type.']),
+
+    // ---- ABG ----
+    T('ABG', 'Arterial Blood Gases (ABG) with Electrolytes & Lactate', 'CHEM-ABG', 'ABG', 'ABGS', 1, [
+        N('PH', 'pH', null, 2, ['A 0d- 7.35 7.45 7.20 7.60']), N('PCO2', 'pCO2', 'mmHg', 1, ['A 0d- 35 45 20 60']), N('PO2', 'pO2', 'mmHg', 1, ['A 0d- 80 100 40 -']),
+        N('ABGHCO3', 'HCO3 (Actual)', 'mmol/L', 1, ['A 0d- 22 26 10 40']), N('BE', 'Base Excess', 'mmol/L', 1, ['A 0d- -2 2 -10 10']), N('SAO2', 'SaO2', '%', 1, ['A 0d- 95 100 75 -']),
+        N('ABGNA', 'Sodium', 'mmol/L', 0, $NA), N('ABGK', 'Potassium', 'mmol/L', 1, $K), N('ABGCAI', 'Ionized Calcium', 'mmol/L', 2, ['A 0d- 1.12 1.32 0.8 1.6']), N('ABGLAC', 'Lactate', 'mmol/L', 1, ['A 0d- 0.5 2.2 - 4.0']),
+        N('FIO2', 'FiO2', '%', 0, []), N('TEMP', 'Patient Temperature', 'C', 1, []),
+    ], ['alias' => ['ABG', 'Blood gases', 'Arterial blood gas', 'ABGs'], 'method' => 'Blood gas analyser (potentiometry / co-oximetry)', 'prep' => 'Heparinised syringe, air-free, on ice if not analysed within 15 min. Record FiO2 and temperature.']),
+    T('VBG', 'Venous Blood Gases (VBG)', 'CHEM-ABG', 'WB', 'ABGS', 1, [
+        N('VPH', 'pH', null, 2, ['A 0d- 7.31 7.41 7.15 7.55']), N('VPCO2', 'pCO2', 'mmHg', 1, ['A 0d- 41 51 - 70']), N('VHCO3', 'HCO3', 'mmol/L', 1, ['A 0d- 22 29 10 40']), N('VBE', 'Base Excess', 'mmol/L', 1, ['A 0d- -2 3']),
+    ], ['alias' => ['VBG', 'Venous gas']]),
+];

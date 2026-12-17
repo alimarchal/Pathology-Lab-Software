@@ -1,19 +1,16 @@
-import { useState, type FormEvent } from 'react';
-import { Head } from '@inertiajs/react';
+import { type FormEvent } from 'react';
+import { Head, useForm } from '@inertiajs/react';
 import { Moon, Sun } from 'lucide-react';
 import { Button, Input } from '@/components/ui';
 import { useTheme } from '@/lib/theme';
 
 export default function Login() {
     const { theme, toggle } = useTheme();
-    const [email, setEmail] = useState('');
-    const [password, setPassword] = useState('');
-    const [error, setError] = useState<string | undefined>();
+    const { data, setData, post, processing, errors } = useForm({ email: '', password: '', remember: false });
 
     const submit = (e: FormEvent) => {
         e.preventDefault();
-        // Backend auth is wired in phase 1.
-        setError('Sign-in is not connected yet.');
+        post('/login');
     };
 
     return (
@@ -29,15 +26,15 @@ export default function Login() {
                     <p className="mt-1 text-[15px] text-ink-3">to Pathology Lab ERP</p>
                 </div>
                 <form onSubmit={submit} className="flex flex-col gap-4 rounded-2xl bg-surface p-6 shadow-md">
-                    <Input label="Email" type="email" autoComplete="email" placeholder="you@lab.com" value={email} onChange={(e) => setEmail(e.target.value)} required />
-                    <Input label="Password" type="password" autoComplete="current-password" placeholder="••••••••" value={password} onChange={(e) => setPassword(e.target.value)} error={error} required />
+                    <Input label="Email" type="email" autoComplete="email" placeholder="you@lab.com" value={data.email} onChange={(e) => setData('email', e.target.value)} required />
+                    <Input label="Password" type="password" autoComplete="current-password" placeholder="••••••••" value={data.password} onChange={(e) => setData('password', e.target.value)} error={errors.email ?? errors.password} required />
                     <div className="flex items-center justify-between text-[13px]">
                         <label className="flex items-center gap-2 text-ink-2">
-                            <input type="checkbox" className="size-4 rounded accent-[var(--accent)]" /> Remember me
+                            <input type="checkbox" checked={data.remember} onChange={(e) => setData('remember', e.target.checked)} className="size-4 rounded accent-[var(--accent)]" /> Remember me
                         </label>
                         <a href="#" className="font-medium text-accent hover:underline">Forgot password?</a>
                     </div>
-                    <Button type="submit" variant="primary" size="lg" className="mt-1">
+                    <Button type="submit" variant="primary" size="lg" className="mt-1" disabled={processing}>
                         Continue
                     </Button>
                 </form>

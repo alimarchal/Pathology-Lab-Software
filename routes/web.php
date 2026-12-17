@@ -1,16 +1,32 @@
 <?php
 
+use App\Http\Controllers\Auth\AuthenticatedSessionController;
+use App\Http\Controllers\BranchSwitchController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
 Route::redirect('/', '/dashboard');
 
-Route::get('/dashboard', fn () => Inertia::render('Dashboard'))->name('dashboard');
+Route::middleware('guest')->group(function () {
+    Route::get('/login', [AuthenticatedSessionController::class, 'create'])->name('login');
+    Route::post('/login', [AuthenticatedSessionController::class, 'store'])->middleware('throttle:30,1');
+});
 
-// Stub: UI only. Real authentication (Fortify/Sanctum + tenancy) arrives in phase 1.
-Route::get('/login', fn () => Inertia::render('Auth/Login'))->name('login');
+Route::middleware('auth')->group(function () {
+    Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])->name('logout');
+    Route::post('/branch/switch', BranchSwitchController::class)->name('branch.switch');
 
-// Placeholder module routes so sidebar links resolve; replaced as modules are built.
-foreach (['patients', 'orders', 'samples', 'results', 'reports', 'billing', 'inventory', 'catalog', 'settings'] as $module) {
-    Route::get("/{$module}", fn () => Inertia::render('ComingSoon', ['module' => ucfirst($module)]))->name($module);
-}
+    Route::get('/dashboard', fn () => Inertia::render('Dashboard'))->name('dashboard')->middleware('permission:dashboard.view');
+
+    // Placeholder module routes so sidebar links resolve; replaced as modules are built.
+    $modules = [
+        'patients' => 'patients.view', 'orders' => 'orders.view', 'samples' => 'samples.view',
+        'results' => 'results.view', 'reports' => 'reports.view', 'billing' => 'invoices.view',
+        'inventory' => 'items.view', 'catalog' => 'tests.view', 'settings' => 'settings.view',
+    ];
+
+    foreach ($modules as $module => $permission) {
+        Route::get("/{$module}", fn () => Inertia::render('ComingSoon', ['module' => ucfirst($module)]))
+            ->name($module)->middleware("permission:{$permission}");
+    }
+});

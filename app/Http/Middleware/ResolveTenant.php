@@ -1,0 +1,57 @@
+<?php
+
+namespace App\Http\Middleware;
+
+use App\Support\Tenancy\CurrentTenant;
+use Closure;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Spatie\Permission\PermissionRegistrar;
+use Symfony\Component\HttpFoundation\Response;
+
+/**
+ * Runs on every web request after the session starts: binds the Spatie permission team (= company)
+ * and the current branch (kept in session, validated against the user's allowed branches).
+ */
+class ResolveTenant
+{
+    public function __construct(private CurrentTenant $tenant, private PermissionRegistrar $registrar) {}
+
+    public function handle(Request $request, Closure $next): Response
+    {
+        $user = $this->tenant->user();
+
+        if ($user === null) {
+            $this->registrar->setPermissionsTeamId(null);
+
+            return $next($request);
+        }
+
+        if (! $user->is_active) {
+            Auth::logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+
+            return redirect()->route('login');
+        }
+
+        $this->registrar->setPermissionsTeamId($user->company_id);
+
+        if ($user->company_id !== null) {
+            $allowed = $this->tenant->accessibleBranchIds($user);
+            $stored = $request->session()->get('current_branch_id', 'unset');
+
+            $current = match (true) {
+                $stored === null && $user->can('branches.view_all') => null,   // explicit "all branches"
+                is_int($stored) && in_array($stored, $allowed, true) => $stored,
+                in_array($user->default_branch_id, $allowed, true) => $user->default_branch_id,
+                default => $allowed[0] ?? null,
+            };
+
+            $request->session()->put('current_branch_id', $current);
+            $this->tenant->setBranchId($current);
+        }
+
+        return $next($request);
+    }
+}

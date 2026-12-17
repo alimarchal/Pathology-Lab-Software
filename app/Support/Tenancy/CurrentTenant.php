@@ -1,0 +1,131 @@
+<?php
+
+namespace App\Support\Tenancy;
+
+use App\Models\Branch;
+use App\Models\User;
+use Closure;
+use Illuminate\Support\Facades\Auth;
+
+/**
+ * Resolves "who is the tenant right now": company from the authenticated user (or an explicit
+ * override in jobs/seeders/tests), branch from the session (copied here by the ResolveTenant middleware).
+ *
+ * Scope states:
+ *  - bypassed            -> no filtering (withoutTenancy)
+ *  - company known       -> filter by company_id
+ *  - platform admin / console without a user -> no filtering
+ *  - HTTP request without a user -> fail closed (matches nothing)
+ */
+class CurrentTenant
+{
+    private ?int $companyOverride = null;
+
+    private bool $companyOverrideSet = false;
+
+    private ?int $branchId = null;
+
+    private bool $branchSet = false;
+
+    private int $bypass = 0;
+
+    public function user(): ?User
+    {
+        $user = Auth::user();
+
+        return $user instanceof User ? $user : null;
+    }
+
+    public function isBypassed(): bool
+    {
+        return $this->bypass > 0;
+    }
+
+    public function companyId(): ?int
+    {
+        if ($this->bypass > 0) {
+            return null;
+        }
+
+        if ($this->companyOverrideSet) {
+            return $this->companyOverride;
+        }
+
+        return $this->user()?->company_id;
+    }
+
+    /** True when a query on a tenant table must return nothing (unauthenticated web request). */
+    public function failClosed(): bool
+    {
+        if ($this->bypass > 0 || $this->companyOverrideSet) {
+            return false;
+        }
+
+        return $this->user() === null && ! app()->runningInConsole();
+    }
+
+    public function branchId(): ?int
+    {
+        if ($this->bypass > 0) {
+            return null;
+        }
+
+        if ($this->branchSet) {
+            return $this->branchId;
+        }
+
+        return $this->companyOverrideSet ? null : $this->user()?->default_branch_id;
+    }
+
+    public function setBranchId(?int $branchId): void
+    {
+        $this->branchId = $branchId;
+        $this->branchSet = true;
+    }
+
+    /** Branch ids the user may work in: all company branches with `branches.view_all`, else the branch_user rows. */
+    public function accessibleBranchIds(?User $user = null): array
+    {
+        $user ??= $this->user();
+
+        if ($user === null || $user->company_id === null) {
+            return [];
+        }
+
+        return $this->withoutTenancy(function () use ($user) {
+            if ($user->can('branches.view_all')) {
+                return Branch::query()->where('company_id', $user->company_id)->where('is_active', true)->pluck('id')->all();
+            }
+
+            return $user->branches()->where('branches.is_active', true)->pluck('branches.id')->all();
+        });
+    }
+
+    /** Run code as a given company (and optionally branch), e.g. in queue jobs, seeders and tests. */
+    public function runAs(int $companyId, ?int $branchId, Closure $callback): mixed
+    {
+        $previous = [$this->companyOverride, $this->companyOverrideSet, $this->branchId, $this->branchSet];
+        $this->companyOverride = $companyId;
+        $this->companyOverrideSet = true;
+        $this->branchId = $branchId;
+        $this->branchSet = true;
+
+        try {
+            return $callback();
+        } finally {
+            [$this->companyOverride, $this->companyOverrideSet, $this->branchId, $this->branchSet] = $previous;
+        }
+    }
+
+    /** Run code with all tenant scopes and write guards off (system tasks only). */
+    public function withoutTenancy(Closure $callback): mixed
+    {
+        $this->bypass++;
+
+        try {
+            return $callback();
+        } finally {
+            $this->bypass--;
+        }
+    }
+}
