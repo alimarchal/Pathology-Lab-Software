@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
+use Illuminate\Support\Str;
 
 class NotificationLog extends Model
 {
@@ -27,6 +28,12 @@ class NotificationLog extends Model
             'created_at' => 'datetime',
             'updated_at' => 'datetime',
         ];
+    }
+
+    /** PHI: only a short excerpt of the message is stored (column is varchar(500)). */
+    public function setBodyAttribute(?string $value): void
+    {
+        $this->attributes['body'] = $value === null ? null : Str::limit($value, 200, '...');
     }
 
     public function reportDeliveries(): HasMany

@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use InvalidArgumentException;
 
 class Invoice extends Model
 {
@@ -23,7 +24,8 @@ class Invoice extends Model
 
     protected $table = 'invoices';
 
-    protected $guarded = ['id', 'total', 'balance', 'company_id'];
+    /** Workflow/approval columns are written only by the transition methods below, never by mass assignment. */
+    protected $guarded = ['id', 'company_id', 'total', 'balance', 'status', 'issued_at', 'amount_paid', 'voided_at', 'voided_by', 'void_reason', 'created_by'];
 
     protected function casts(): array
     {
@@ -80,5 +82,42 @@ class Invoice extends Model
     public function discounts(): HasMany
     {
         return $this->hasMany(Discount::class, 'invoice_id');
+    }
+
+    public function issue(?User $by = null): static
+    {
+        $this->assertStatus(['draft'], 'issue');
+        $this->forceFill(['status' => 'issued', 'issued_at' => now(), 'created_by' => $this->created_by ?? $by?->getKey()])->save();
+
+        return $this;
+    }
+
+    /** Called by the payment service inside its transaction with the recomputed paid total. */
+    public function syncAmountPaid(string $amountPaid): static
+    {
+        $this->assertStatus(['issued', 'partially_paid', 'paid'], 'record a payment on');
+        // integer cents: no float drift, no bcmath dependency
+        $cents = fn ($v): int => (int) round(((float) $v) * 100);
+        $due = $cents($this->subtotal) - $cents($this->discount_total) + $cents($this->tax_total) - $cents($amountPaid);
+        $status = $cents($amountPaid) === 0 ? 'issued' : ($due <= 0 ? 'paid' : 'partially_paid');
+        $this->forceFill(['amount_paid' => $amountPaid, 'status' => $status])->save();
+
+        return $this;
+    }
+
+    public function void(User $by, string $reason): static
+    {
+        $this->assertStatus(['draft', 'issued', 'partially_paid'], 'void');
+        $this->forceFill(['status' => 'void', 'voided_at' => now(), 'voided_by' => $by->getKey(), 'void_reason' => $reason])->save();
+
+        return $this;
+    }
+
+    /** @param  list<string>  $allowed */
+    private function assertStatus(array $allowed, string $action): void
+    {
+        if (! in_array($this->status, $allowed, true)) {
+            throw new InvalidArgumentException("Cannot {$action} an invoice that is {$this->status}.");
+        }
     }
 }

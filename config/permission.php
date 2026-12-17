@@ -136,7 +136,7 @@ return [
      *
      * To enable, set to true, and then create listeners to watch these events.
      */
-    'events_enabled' => false,
+    'events_enabled' => true, // AuditRbacChanges listens to attach/detach events
 
     /*
      * Teams Feature.

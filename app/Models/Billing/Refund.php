@@ -9,6 +9,7 @@ use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use InvalidArgumentException;
 
 class Refund extends Model
 {
@@ -16,7 +17,8 @@ class Refund extends Model
 
     protected $table = 'refunds';
 
-    protected $guarded = ['id', 'company_id'];
+    /** Workflow/approval columns are written only by the transition methods below, never by mass assignment. */
+    protected $guarded = ['id', 'company_id', 'created_by', 'approved_by'];
 
     public const UPDATED_AT = null;
 
@@ -47,5 +49,18 @@ class Refund extends Model
     public function createdBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');
+    }
+
+    /** Maker-checker: a refund is only ever created with two different people (DB CHECK repeats this rule). */
+    public static function post(array $attributes, User $createdBy, User $approvedBy): static
+    {
+        if ($createdBy->is($approvedBy)) {
+            throw new InvalidArgumentException('A refund must be approved by someone other than its creator.');
+        }
+
+        $refund = new static($attributes);
+        $refund->forceFill(['created_by' => $createdBy->getKey(), 'approved_by' => $approvedBy->getKey()])->save();
+
+        return $refund;
     }
 }

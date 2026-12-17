@@ -2,6 +2,7 @@
 
 namespace App\Models\Catalog;
 
+use App\Models\Concerns\Auditable;
 use App\Models\Concerns\BelongsToCompany;
 use App\Models\Lab\Unit;
 use App\Models\Quality\QcResult;
@@ -15,7 +16,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class TestParameter extends Model
 {
-    use BelongsToCompany, HasFactory, SoftDeletes;
+    use Auditable, BelongsToCompany, HasFactory, SoftDeletes;
 
     protected $table = 'test_parameters';
 

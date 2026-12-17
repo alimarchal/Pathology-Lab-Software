@@ -80,7 +80,7 @@ class LoginTest extends TestCase
     {
         $lab = $this->createLab();
         $other = $this->createLab('Other');
-        $north = Branch::factory()->create(['company_id' => $lab['company']->id, 'code' => 'NORTH']);
+        $north = $this->asSystem(fn () => Branch::factory()->create(['company_id' => $lab['company']->id, 'code' => 'NORTH']));
 
         // Receptionist is limited to the branches in branch_user.
         $user = $this->staff($lab, 'Receptionist');
@@ -94,6 +94,7 @@ class LoginTest extends TestCase
         $this->get('/dashboard')->assertInertia(fn (Assert $page) => $page->where('auth.branch.current.id', $north->id));
 
         // The owner (branches.view_all) may pick "all branches".
+        $this->flushSession(); // different user, different password hash: AuthenticateSession would otherwise end the session
         $this->actingAs($lab['owner'])->post('/branch/switch', ['branch_id' => null])->assertSessionHasNoErrors();
         $this->get('/dashboard')->assertInertia(fn (Assert $page) => $page->where('auth.branch.current', null)->has('auth.branch.available', 2));
     }

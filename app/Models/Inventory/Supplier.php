@@ -2,6 +2,7 @@
 
 namespace App\Models\Inventory;
 
+use App\Models\Concerns\Auditable;
 use App\Models\Concerns\BelongsToCompany;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -10,11 +11,14 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Supplier extends Model
 {
-    use BelongsToCompany, HasFactory, SoftDeletes;
+    use Auditable, BelongsToCompany, HasFactory, SoftDeletes;
 
     protected $table = 'suppliers';
 
     protected $guarded = ['id', 'company_id'];
+
+    /** PHI/PII: the audit log records that these changed, never the values. */
+    protected array $auditMask = ['phone', 'email', 'address'];
 
     protected function casts(): array
     {

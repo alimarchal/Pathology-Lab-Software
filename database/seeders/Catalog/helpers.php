@@ -42,19 +42,19 @@ if (! function_exists('N')) {
     /**
      * test definition. $o keys: alias[], method, fast(bool), prep, sex(any|male|female), out(bool), vol(ml), short
      */
-    function T(string $code, string $name, string $cat, string $sample, ?string $cont, int $tat, array $params, array $o = []): array
+    function T(string $code, string $name, string $cat, ?string $sample, ?string $cont, int $tat, array $params, array $o = []): array
     {
         return ['code' => $code, 'name' => $name, 'cat' => $cat, 'sample' => $sample, 'cont' => $cont, 'tat' => $tat, 'params' => $params] + $o;
     }
 
     /** single-parameter test whose parameter shares the test code/name */
-    function S(string $code, string $name, string $cat, string $sample, ?string $cont, int $tat, ?string $unit, int $dec, array $ranges = [], array $o = []): array
+    function S(string $code, string $name, string $cat, ?string $sample, ?string $cont, int $tat, ?string $unit, int $dec, array $ranges = [], array $o = []): array
     {
         return T($code, $name, $cat, $sample, $cont, $tat, [N($code, $name, $unit, $dec, $ranges)], $o);
     }
 
     /** single option-result test (Reactive/Non-reactive, Positive/Negative ...) */
-    function Q(string $code, string $name, string $cat, string $sample, ?string $cont, int $tat, array $options, string $normal, array $o = []): array
+    function Q(string $code, string $name, string $cat, ?string $sample, ?string $cont, int $tat, array $options, string $normal, array $o = []): array
     {
         return T($code, $name, $cat, $sample, $cont, $tat, [O($code, $name, $options, $normal)], $o);
     }

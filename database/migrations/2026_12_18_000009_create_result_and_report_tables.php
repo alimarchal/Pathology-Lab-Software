@@ -33,12 +33,12 @@ CREATE TABLE results (
     ref_text varchar(255),
     status varchar(10) NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','entered','verified','approved')),
     remarks varchar(500),
-    entered_by bigint REFERENCES users (id),   entered_at timestamptz,
-    verified_by bigint REFERENCES users (id),  verified_at timestamptz,
-    approved_by bigint REFERENCES users (id),  approved_at timestamptz,
+    entered_by bigint,   entered_at timestamptz,
+    verified_by bigint,  verified_at timestamptz,
+    approved_by bigint,  approved_at timestamptz,
     critical_notified_to varchar(150),
     critical_notified_at timestamptz,
-    critical_notified_by bigint REFERENCES users (id),
+    critical_notified_by bigint,
     created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
     UNIQUE (company_id, id),
     UNIQUE (order_item_id, parameter_id),
@@ -75,9 +75,9 @@ CREATE TABLE result_amendments (
     old_value_text varchar(2000), old_value_numeric numeric(18,6), old_flag varchar(15),
     new_value_text varchar(2000), new_value_numeric numeric(18,6), new_flag varchar(15),
     reason varchar(500) NOT NULL,
-    amended_by bigint NOT NULL REFERENCES users (id),
+    amended_by bigint NOT NULL,
     amended_at timestamptz NOT NULL DEFAULT now(),
-    approved_by bigint REFERENCES users (id),
+    approved_by bigint,
     approved_at timestamptz,
     FOREIGN KEY (company_id, result_id) REFERENCES results (company_id, id),
     CHECK (length(btrim(reason)) > 0),
@@ -99,9 +99,9 @@ CREATE TABLE reports (
     is_partial boolean NOT NULL DEFAULT false,
     language varchar(5) NOT NULL DEFAULT 'en' CHECK (language IN ('en','ur','en_ur')),
     pdf_disk varchar(30), pdf_path varchar(500), pdf_sha256 char(64),
-    signed_by bigint REFERENCES users (id),
+    signed_by bigint,
     signed_at timestamptz,
-    generated_by bigint REFERENCES users (id),
+    generated_by bigint,
     generated_at timestamptz NOT NULL DEFAULT now(),
     created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
     UNIQUE (company_id, id),
@@ -128,7 +128,7 @@ CREATE TABLE report_deliveries (
     last_error text,
     notification_log_id bigint,
     delivered_at timestamptz,
-    created_by bigint REFERENCES users (id),
+    created_by bigint,
     created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
     FOREIGN KEY (company_id, report_id) REFERENCES reports (company_id, id),
     FOREIGN KEY (company_id, notification_log_id) REFERENCES notification_logs (company_id, id),
@@ -138,6 +138,16 @@ CREATE INDEX report_deliveries_report_idx ON report_deliveries (company_id, repo
 CREATE INDEX report_deliveries_notification_idx ON report_deliveries (company_id, notification_log_id) WHERE notification_log_id IS NOT NULL;
 CREATE INDEX report_deliveries_pending_idx ON report_deliveries (company_id, created_at) WHERE status IN ('queued','failed');
 CREATE INDEX report_deliveries_created_by_idx ON report_deliveries (created_by) WHERE created_by IS NOT NULL;
+-- Actor columns must belong to the same company as the row (MATCH SIMPLE: NULL actor = no check).
+ALTER TABLE results ADD CONSTRAINT results_entered_by_user_fk FOREIGN KEY (company_id, entered_by) REFERENCES users (company_id, id);
+ALTER TABLE results ADD CONSTRAINT results_verified_by_user_fk FOREIGN KEY (company_id, verified_by) REFERENCES users (company_id, id);
+ALTER TABLE results ADD CONSTRAINT results_approved_by_user_fk FOREIGN KEY (company_id, approved_by) REFERENCES users (company_id, id);
+ALTER TABLE results ADD CONSTRAINT results_critical_notified_by_user_fk FOREIGN KEY (company_id, critical_notified_by) REFERENCES users (company_id, id);
+ALTER TABLE result_amendments ADD CONSTRAINT result_amendments_amended_by_user_fk FOREIGN KEY (company_id, amended_by) REFERENCES users (company_id, id);
+ALTER TABLE result_amendments ADD CONSTRAINT result_amendments_approved_by_user_fk FOREIGN KEY (company_id, approved_by) REFERENCES users (company_id, id);
+ALTER TABLE reports ADD CONSTRAINT reports_signed_by_user_fk FOREIGN KEY (company_id, signed_by) REFERENCES users (company_id, id);
+ALTER TABLE reports ADD CONSTRAINT reports_generated_by_user_fk FOREIGN KEY (company_id, generated_by) REFERENCES users (company_id, id);
+ALTER TABLE report_deliveries ADD CONSTRAINT report_deliveries_created_by_user_fk FOREIGN KEY (company_id, created_by) REFERENCES users (company_id, id);
 SQL);
     }
 

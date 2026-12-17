@@ -26,6 +26,26 @@ We believe in the power of community-driven development. Contributions are welco
 
 To get started with Pathology Lab Software, please visit our [GitHub repository](https://github.com/alimarchal/Pathology-Lab-Software) for installation instructions, documentation, and support. Join us in revolutionizing the pathology lab industry with innovative technology made in Pakistan/Kashmir.
 
+## Local development and demo data
+
+Requires PostgreSQL (18/19). Copy `.env.example` to `.env`, then:
+
+```bash
+php artisan key:generate
+php artisan migrate:fresh --seed      # seeds permissions + (local/testing only) the "Demo Lab"
+```
+
+Demo login (local/testing only, `DemoSeeder` refuses to run elsewhere):
+
+| Email | Password | Role |
+| --- | --- | --- |
+| `owner@demo-lab.test` | `demo-password-123` | Owner of "Demo Lab" (main branch, default roles, standard test catalog) |
+
+Tenancy is fail-closed: queries on tenant tables return nothing unless a user is signed in, a job/seeder runs inside
+`CurrentTenant::runAs()`, or code explicitly opts out with `withoutTenancy()`. Queued jobs use `App\Jobs\Concerns\TenantAware`.
+Platform admins (no company) see no tenant data until they enter a company through the audited `ActAsCompany` action.
+Production: set `TRUSTED_PROXIES` and follow the checklist at the top of `.env.example`.
+
 ## License
 
 This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.

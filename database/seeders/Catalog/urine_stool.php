@@ -35,21 +35,28 @@ return [
     S('UROSM', 'Urine Osmolality', 'URS-URN', 'URN', 'URC', 6, 'mOsm/kg', 0, ['A 28d- 50 1200']),
     T('UCACR', 'Urine Calcium / Creatinine Ratio (Spot)', 'URS-URN', 'URN', 'URC', 12, [N('UCA', 'Urine Calcium', 'mg/dL', 1, []), N('UCRE', 'Urine Creatinine', 'mg/dL', 1, []), F('UCCR', 'Ca / Creatinine Ratio', null, 2, '[UCA]/[UCRE]', ['A 1y-18y 0 0.20'])], ['alias' => ['Spot urine calcium']]),
 
+    // ---- Added after domain review (section E) ----
+    S('UAMY', 'Urine Amylase (Spot)', 'URS-URN', 'URN', 'URC', 6, 'U/L', 0, ['A 28d- 0 450'], ['alias' => ['Urinary amylase', 'Urine diastase'], 'prep' => 'Interpret together with serum amylase and urine creatinine.']),
+    S('UCREAT', 'Urine Creatinine (Spot)', 'URS-URN', 'URN', 'URC', 6, 'mg/dL', 1, ['A 28d- - - - -|Random spot - interpret as ratio to the analyte of interest'], ['alias' => ['Spot urine creatinine', 'Urinary creatinine']]),
+    S('UURIC', 'Urine Uric Acid (Spot)', 'URS-URN', 'URN', 'URC', 12, 'mg/dL', 1, ['A 28d- - - - -|Random spot - use 24-hour collection (U24CA) for stone risk'], ['alias' => ['Spot urine uric acid']]),
+    S('UUREA', 'Urine Urea (Spot)', 'URS-URN', 'URN', 'URC', 6, 'mg/dL', 0, ['A 28d- - - - -|Random spot - use 24-hour collection (U24UREA) for nitrogen balance'], ['alias' => ['Spot urine urea']]),
+
     // 24-hour urine
     T('U24PRO', '24-Hour Urine Protein', 'URS-24H', 'URN24', 'U24', 24, [N('U24-VOL', 'Total Volume', 'mL/24h', 0, ['A 18y- 800 2000']), N('U24-PRO', 'Protein (24 h)', 'mg/24h', 0, ['A 18y- 0 150'])], ['alias' => ['24 hr urine protein', '24h urine protein', 'Proteinuria 24 hour'], 'prep' => $sample24]),
     T('U24CREAT', '24-Hour Urine Creatinine & Creatinine Clearance', 'URS-24H', 'URN24', 'U24', 24, [
         N('U24-VOL', 'Total Volume', 'mL/24h', 0, ['A 18y- 800 2000']), N('U24-CRE', 'Urine Creatinine (24 h)', 'mg/24h', 0, ['M 18y- 800 2000', 'F 18y- 600 1800']),
-        N('SCR', 'Serum Creatinine (paired)', 'mg/dL', 2, ['M 18y- 0.7 1.3', 'F 18y- 0.6 1.1']), F('CRCL', 'Creatinine Clearance', 'mL/min', 0, '([U24-CRE]/[SCR])/1.44', ['M 18y- 97 137', 'F 18y- 88 128']),
-    ], ['alias' => ['Creatinine clearance', '24 hr urine creatinine', 'CrCl'], 'prep' => $sample24.' Draw a serum creatinine during the collection.']),
+        N('SCR', 'Serum Creatinine (paired)', 'mg/dL', 2, ['M 18y- 0.7 1.3', 'F 18y- 0.6 1.1']), F('CRCL', 'Creatinine Clearance', 'mL/min', 0, '[U24-CRE]/[SCR]/14.4', ['M 18y- 97 137', 'F 18y- 88 128']),
+        N('BSA', 'Body Surface Area (optional)', 'm2', 2, []), F('CRCLN', 'Creatinine Clearance (normalised to 1.73 m2, needs BSA)', 'mL/min/1.73m2', 0, '[CRCL]*1.73/[BSA]', ['M 18y- 97 137', 'F 18y- 88 128']),
+    ], ['alias' => ['Creatinine clearance', '24 hr urine creatinine', 'CrCl'], 'prep' => $sample24.' Draw a serum creatinine during the collection. CrCl (mL/min) = urine creatinine (mg/24h) / (serum creatinine (mg/dL) x 14.4); normalised result needs body surface area.']),
     T('U24ELEC', '24-Hour Urine Electrolytes (Na, K, Cl)', 'URS-24H', 'URN24', 'U24', 24, [
         N('U24-VOL', 'Total Volume', 'mL/24h', 0, ['A 18y- 800 2000']), N('U24-NA', 'Sodium (24 h)', 'mmol/24h', 0, ['A 18y- 40 220']), N('U24-K', 'Potassium (24 h)', 'mmol/24h', 0, ['A 18y- 25 125']), N('U24-CL', 'Chloride (24 h)', 'mmol/24h', 0, ['A 18y- 110 250']),
     ], ['alias' => ['24 hr urine electrolytes'], 'prep' => $sample24]),
     T('U24CA', '24-Hour Urine Calcium / Phosphate / Uric Acid / Oxalate / Citrate (Stone Profile)', 'URS-24H', 'URN24', 'U24', 48, [
-        N('U24-VOL', 'Total Volume', 'mL/24h', 0, ['A 18y- 800 2000']), N('U24-CA', 'Calcium (24 h)', 'mg/24h', 0, ['M 18y- 0 300', 'F 18y- 0 250']), N('U24-PH', 'Phosphate (24 h)', 'g/24h', 2, ['A 18y- 0.4 1.3']),
+        N('U24-VOL', 'Total Volume', 'mL/24h', 0, ['A 18y- 800 2000']), N('U24-CA', 'Calcium (24 h)', 'mg/24h', 0, ['M 18y- 0 300', 'F 18y- 0 250']), N('U24-PH', 'Phosphate (24 h)', 'mg/24h', 0, ['A 18y- 400 1300']),
         N('U24-UA', 'Uric Acid (24 h)', 'mg/24h', 0, ['M 18y- 250 750', 'F 18y- 250 750']), N('U24-OX', 'Oxalate (24 h)', 'mg/24h', 0, ['A 18y- 0 40']), N('U24-CIT', 'Citrate (24 h)', 'mg/24h', 0, ['M 18y- 320 1240', 'F 18y- 400 1200']),
         N('U24-MG', 'Magnesium (24 h)', 'mg/24h', 0, ['A 18y- 73 122']),
     ], ['alias' => ['Stone profile', 'Kidney stone urine', 'Urinary calcium oxalate'], 'prep' => $sample24.' Acid preservative (HCl) as per lab instructions.']),
-    T('U24UREA', '24-Hour Urine Urea / Nitrogen', 'URS-24H', 'URN24', 'U24', 24, [N('U24-VOL', 'Total Volume', 'mL/24h', 0, ['A 18y- 800 2000']), N('U24-UREA', 'Urea (24 h)', 'g/24h', 1, ['A 18y- 12 20'])], ['prep' => $sample24]),
+    T('U24UREA', '24-Hour Urine Urea / Nitrogen', 'URS-24H', 'URN24', 'U24', 24, [N('U24-VOL', 'Total Volume', 'mL/24h', 0, ['A 18y- 800 2000']), N('U24-UREA', 'Urea (24 h)', 'mg/24h', 0, ['A 18y- 12000 20000'])], ['prep' => $sample24]),
     S('U24ALB', '24-Hour Urine Albumin (Microalbumin)', 'URS-24H', 'URN24', 'U24', 24, 'mg/24h', 1, ['A 18y- 0 30'], ['prep' => $sample24]),
     T('U24CORT', '24-Hour Urinary Free Cortisol', 'URS-24H', 'URN24', 'U24', 120, [N('U24C-VOL', 'Total Volume', 'mL/24h', 0, []), N('U24C', 'Urinary Free Cortisol', 'ug/24h', 1, ['A 18y- 3.5 45'])], ['out' => true, 'prep' => $sample24]),
     T('U24VMA', '24-Hour Urine VMA / Catecholamines / Metanephrines', 'URS-24H', 'URN24', 'U24', 120, [N('U24-VMA', 'VMA (24 h)', 'mg/24h', 1, ['A 18y- 0 6.8']), N('U24-MET', 'Total Metanephrines (24 h)', 'ug/24h', 0, ['A 18y- 0 1000'])], ['out' => true, 'prep' => $sample24.' Avoid caffeine, vanilla, bananas and certain drugs for 48 h; acid preservative required.']),

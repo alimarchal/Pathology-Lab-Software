@@ -42,13 +42,18 @@ CREATE INDEX number_sequences_branch_idx ON number_sequences (company_id, branch
 -- Append-only audit trail. RANGE-partitioned by month/year on created_at (PK must contain the partition key).
 -- Nothing references this table, so partitions can be detached/archived freely.
 -- Ops: create next year's partition before 1 January (scheduled command); rows outside any range land in audit_logs_default.
--- user_id has no FK on purpose: the log must outlive users, and it is written on every request.
+-- user_id is a composite FK (company_id, user_id) -> users (company_id, id) so an actor can never belong to another company;
+-- users are only ever soft-deleted, so the log still outlives them. Platform admins (company_id NULL) acting inside a tenant are
+-- recorded in platform_user_id instead (plain FK), because they cannot satisfy the composite key.
+-- IMMUTABLE: a BEFORE UPDATE OR DELETE trigger rejects row changes. Partition maintenance (DETACH/DROP PARTITION, CREATE
+-- PARTITION) is DDL and does not fire row triggers, so retention and archiving still work; TRUNCATE is likewise DDL-level (revoke it from the app role).
 CREATE TABLE audit_logs (
     id              bigint GENERATED ALWAYS AS IDENTITY,
     created_at      timestamptz  NOT NULL DEFAULT now(),
     company_id      bigint       NOT NULL REFERENCES companies (id),
     branch_id       bigint,
     user_id         bigint,
+    platform_user_id bigint REFERENCES users (id),
     event           varchar(30)  NOT NULL,
     auditable_type  varchar(100) NOT NULL,
     auditable_id    bigint       NOT NULL,
@@ -58,7 +63,8 @@ CREATE TABLE audit_logs (
     user_agent      varchar(255),
     request_id      varchar(40),
     PRIMARY KEY (id, created_at),
-    CHECK (event IN ('created','updated','deleted','restored','voided','login','logout','viewed','exported','custom'))
+    CHECK (event IN ('created','updated','deleted','restored','voided','login','logout','viewed','exported','custom',
+                      'login_failed','lockout','branch_switch','acting_company','role_assigned','role_revoked','permission_assigned','permission_revoked'))
 ) PARTITION BY RANGE (created_at);
 CREATE TABLE audit_logs_default PARTITION OF audit_logs DEFAULT;
 DO $$
@@ -73,6 +79,15 @@ CREATE INDEX audit_logs_entity_idx ON audit_logs (company_id, auditable_type, au
 CREATE INDEX audit_logs_user_idx   ON audit_logs (company_id, user_id, created_at DESC) WHERE user_id IS NOT NULL;
 CREATE INDEX audit_logs_time_idx   ON audit_logs (company_id, created_at DESC);
 
+CREATE OR REPLACE FUNCTION audit_logs_immutable() RETURNS trigger LANGUAGE plpgsql AS $fn$
+BEGIN
+    RAISE EXCEPTION 'audit_logs is append-only (% blocked)', TG_OP USING ERRCODE = 'restrict_violation';
+END
+$fn$;
+-- A trigger on the partitioned parent is cloned to every partition (existing and future), PG13+.
+CREATE TRIGGER audit_logs_no_change BEFORE UPDATE OR DELETE ON audit_logs
+    FOR EACH ROW EXECUTE FUNCTION audit_logs_immutable();
+
 CREATE TABLE notification_logs (
     id              bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     company_id      bigint       NOT NULL REFERENCES companies (id),
@@ -81,7 +96,7 @@ CREATE TABLE notification_logs (
     recipient       varchar(190) NOT NULL,
     template        varchar(80),
     subject         varchar(255),
-    body            text,
+    body            varchar(500), -- PHI: only a short excerpt is kept; the full message lives at the provider/template
     status          varchar(15)  NOT NULL DEFAULT 'queued' CHECK (status IN ('queued','sent','delivered','failed')),
     provider_ref    varchar(120),
     error           text,
@@ -112,7 +127,7 @@ CREATE TABLE attachments (
     mime_type       varchar(120) NOT NULL,
     size_bytes      bigint       NOT NULL CHECK (size_bytes >= 0),
     checksum_sha256 char(64),
-    uploaded_by     bigint REFERENCES users (id),
+    uploaded_by     bigint,
     created_at      timestamptz  NOT NULL DEFAULT now(),
     updated_at      timestamptz  NOT NULL DEFAULT now(),
     deleted_at      timestamptz,
@@ -122,6 +137,9 @@ CREATE TABLE attachments (
 CREATE INDEX attachments_attachable_idx ON attachments (company_id, attachable_type, attachable_id) WHERE deleted_at IS NULL;
 CREATE INDEX attachments_branch_idx ON attachments (company_id, branch_id);
 CREATE INDEX attachments_uploader_idx ON attachments (uploaded_by);
+-- Actor columns must belong to the same company as the row (MATCH SIMPLE: NULL actor = no check).
+ALTER TABLE attachments ADD CONSTRAINT attachments_uploaded_by_user_fk FOREIGN KEY (company_id, uploaded_by) REFERENCES users (company_id, id);
+ALTER TABLE audit_logs ADD CONSTRAINT audit_logs_user_id_user_fk FOREIGN KEY (company_id, user_id) REFERENCES users (company_id, id);
 SQL);
     }
 
@@ -130,5 +148,6 @@ SQL);
         foreach (['attachments', 'notification_logs', 'audit_logs', 'number_sequences'] as $table) {
             DB::statement("DROP TABLE IF EXISTS {$table} CASCADE");
         }
+        DB::statement('DROP FUNCTION IF EXISTS audit_logs_immutable()');
     }
 };

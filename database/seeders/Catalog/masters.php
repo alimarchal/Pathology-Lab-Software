@@ -40,6 +40,7 @@ return [
         'STL' => 'Stool', 'SPT' => 'Sputum', 'SWB' => 'Swab', 'PUS' => 'Pus / Wound exudate', 'CSF' => 'Cerebrospinal Fluid', 'FLD' => 'Body Fluid',
         'SMN' => 'Semen', 'TIS' => 'Tissue / Biopsy', 'CYT' => 'Cytology Specimen', 'BM' => 'Bone Marrow', 'ABG' => 'Arterial Blood',
         'SKN' => 'Skin / Nail scraping', 'BLC' => 'Blood (culture)', 'SLD' => 'Smear / Slides', 'NPS' => 'Nasopharyngeal Swab',
+        'BRTH' => 'Breath Sample', 'DBS' => 'Dried Blood Spot (filter card)', 'CTIP' => 'Catheter Tip / Device Segment',
     ],
     // code => [name, cap colour, additive, volume ml]
     'containers' => [
@@ -62,5 +63,8 @@ return [
         'VTM' => ['Viral Transport Medium', null, 'VTM', 3],
         'SLD' => ['Glass Slides', null, null, null],
         'SPC' => ['Sputum Container', null, null, null],
+        'QFT' => ['QuantiFERON Collection Tubes (Nil / TB1 / TB2 / Mitogen)', 'Grey / Green / Yellow / Purple', 'Lithium heparin (antigen-coated)', 1],
+        'BRB' => ['Breath Collection Bag / Kit', null, null, null],
+        'DBC' => ['Dried Blood Spot Card', null, null, null],
     ],
 ];

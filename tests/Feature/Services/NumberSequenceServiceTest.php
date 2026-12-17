@@ -17,7 +17,7 @@ class NumberSequenceServiceTest extends TestCase
     public function test_numbers_are_sequential_and_unique_per_branch_type_and_year(): void
     {
         $lab = $this->createLab();
-        $north = Branch::factory()->create(['company_id' => $lab['company']->id, 'code' => 'NORTH']);
+        $north = $this->asSystem(fn () => Branch::factory()->create(['company_id' => $lab['company']->id, 'code' => 'NORTH']));
         $svc = app(NumberSequenceService::class);
         $at = Carbon::parse('2026-12-17');
 

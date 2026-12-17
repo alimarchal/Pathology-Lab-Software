@@ -2,6 +2,7 @@
 
 namespace App\Models\Lab;
 
+use App\Models\Concerns\Auditable;
 use App\Models\Concerns\BelongsToCompany;
 use App\Models\Order\Order;
 use App\Models\Party\CollectionCentre;
@@ -14,7 +15,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class PriceList extends Model
 {
-    use BelongsToCompany, HasFactory, SoftDeletes;
+    use Auditable, BelongsToCompany, HasFactory, SoftDeletes;
 
     protected $table = 'price_lists';
 

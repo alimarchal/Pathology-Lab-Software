@@ -6,7 +6,8 @@ use App\Services\AuditLogger;
 
 /**
  * Writes created/updated/deleted/restored events to audit_logs inside the current transaction.
- * Add `protected array $auditExclude = [...]` to keep noisy or secret columns out of the log.
+ * Add `protected array $auditExclude = [...]` to keep noisy or secret columns out of the log entirely, and
+ * `protected array $auditMask = [...]` for PHI/PII columns: the log shows THAT they changed ("[masked]"), never the value.
  */
 trait Auditable
 {
@@ -27,8 +28,13 @@ trait Auditable
                 return;
             }
 
-            $old = array_intersect_key($model->getOriginal(), $changes);
-            app(AuditLogger::class)->record($model, 'updated', $model->auditValues($old), $model->auditValues($changes));
+            $new = $model->auditValues($changes);
+
+            if ($new === []) {
+                return; // only excluded columns (remember_token...) changed
+            }
+
+            app(AuditLogger::class)->record($model, 'updated', $model->auditValues(array_intersect_key($model->getOriginal(), $changes)), $new);
         });
 
         static::deleted(fn ($model) => app(AuditLogger::class)->record($model, 'deleted', $model->auditValues($model->getOriginal()), null));
@@ -41,6 +47,14 @@ trait Auditable
     /** @param  array<string, mixed>  $values */
     public function auditValues(array $values): array
     {
-        return array_diff_key($values, array_flip(array_merge(['updated_at', 'remember_token', 'password'], $this->auditExclude ?? [])));
+        $values = array_diff_key($values, array_flip(array_merge(['updated_at', 'remember_token'], $this->auditExclude ?? [])));
+
+        foreach (array_merge(['password'], $this->auditMask ?? []) as $column) {
+            if (array_key_exists($column, $values) && $values[$column] !== null && $values[$column] !== '') {
+                $values[$column] = '[masked]';
+            }
+        }
+
+        return $values;
     }
 }

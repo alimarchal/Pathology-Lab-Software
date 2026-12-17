@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\BranchSwitchController;
+use App\Http\Controllers\Platform\ActingCompanyController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
@@ -15,6 +16,10 @@ Route::middleware('guest')->group(function () {
 Route::middleware('auth')->group(function () {
     Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])->name('logout');
     Route::post('/branch/switch', BranchSwitchController::class)->name('branch.switch');
+
+    // Platform admins only (checked in ActAsCompany): explicitly enter / leave one company, audited.
+    Route::post('/platform/acting-company', [ActingCompanyController::class, 'store'])->name('platform.acting-company.store');
+    Route::delete('/platform/acting-company', [ActingCompanyController::class, 'destroy'])->name('platform.acting-company.destroy');
 
     Route::get('/dashboard', fn () => Inertia::render('Dashboard'))->name('dashboard')->middleware('permission:dashboard.view');
 

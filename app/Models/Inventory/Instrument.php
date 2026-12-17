@@ -3,6 +3,7 @@
 namespace App\Models\Inventory;
 
 use App\Models\Catalog\AnalyzerTestMap;
+use App\Models\Concerns\Auditable;
 use App\Models\Concerns\BelongsToBranch;
 use App\Models\Concerns\BelongsToCompany;
 use App\Models\Concerns\HasAttachments;
@@ -18,7 +19,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Instrument extends Model
 {
-    use BelongsToBranch, BelongsToCompany, HasAttachments, HasFactory, SoftDeletes;
+    use Auditable, BelongsToBranch, BelongsToCompany, HasAttachments, HasFactory, SoftDeletes;
 
     protected $table = 'instruments';
 

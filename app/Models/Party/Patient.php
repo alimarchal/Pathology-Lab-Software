@@ -27,6 +27,9 @@ class Patient extends Model
 
     protected $guarded = ['id', 'company_id'];
 
+    /** PHI/PII: the audit log records that these changed, never the values. */
+    protected array $auditMask = ['cnic', 'phone', 'email', 'dob', 'address', 'guardian_name', 'alert_note'];
+
     protected function casts(): array
     {
         return [

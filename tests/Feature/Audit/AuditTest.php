@@ -37,9 +37,9 @@ class AuditTest extends TestCase
     public function test_branch_and_request_metadata_are_recorded(): void
     {
         $lab = $this->createLab();
-        $order = Order::factory()->forBranch($lab['branch'])->create();
+        $order = $this->inLab($lab, fn () => Order::factory()->forBranch($lab['branch'])->create());
 
-        $log = AuditLog::where('auditable_type', Order::class)->where('auditable_id', $order->id)->first();
+        $log = $this->inLab($lab, fn () => AuditLog::where('auditable_type', Order::class)->where('auditable_id', $order->id)->first());
 
         $this->assertSame($lab['branch']->id, $log->branch_id);
         $this->assertSame('created', $log->event);
@@ -48,25 +48,25 @@ class AuditTest extends TestCase
     public function test_audit_row_rolls_back_with_the_business_transaction(): void
     {
         $lab = $this->createLab();
-        $before = AuditLog::count();
+        $before = DB::table('audit_logs')->count();
 
         try {
             DB::transaction(function () use ($lab) {
-                Patient::factory()->forBranch($lab['branch'])->create();
+                $this->inLab($lab, fn () => Patient::factory()->forBranch($lab['branch'])->create());
                 throw new \RuntimeException('boom');
             });
         } catch (\RuntimeException) {
         }
 
-        $this->assertSame($before, AuditLog::count());
+        $this->assertSame($before, DB::table('audit_logs')->count());
     }
 
     public function test_audit_log_is_append_only_and_tenant_scoped(): void
     {
         $a = $this->createLab('A');
         $b = $this->createLab('B');
-        Patient::factory()->forBranch($a['branch'])->create();
-        Patient::factory()->forBranch($b['branch'])->create();
+        $this->inLab($a, fn () => Patient::factory()->forBranch($a['branch'])->create());
+        $this->inLab($b, fn () => Patient::factory()->forBranch($b['branch'])->create());
 
         $this->actingAs($a['owner']);
         $this->assertSame([$a['company']->id], AuditLog::pluck('company_id')->unique()->values()->all());

@@ -6,6 +6,8 @@ use App\Actions\CreateCompanyWithDefaults;
 use App\Models\Branch;
 use App\Models\Company;
 use App\Models\User;
+use App\Support\Tenancy\CurrentTenant;
+use Closure;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Spatie\Permission\PermissionRegistrar;
 
@@ -27,11 +29,23 @@ abstract class TestCase extends BaseTestCase
         );
     }
 
+    /** Run test setup/assertions as one company (tenancy is fail-closed: nothing is visible or writable without a tenant). */
+    protected function inLab(array $lab, Closure $callback, ?Branch $branch = null): mixed
+    {
+        return app(CurrentTenant::class)->runAs($lab['company']->id, ($branch ?? $lab['branch'])->id, $callback);
+    }
+
+    /** Explicit system-level access across all companies (fixtures only). */
+    protected function asSystem(Closure $callback): mixed
+    {
+        return app(CurrentTenant::class)->withoutTenancy($callback);
+    }
+
     /** A staff member of the lab with one of the default roles and access to the given branch. */
     protected function staff(array $lab, string $role, ?Branch $branch = null): User
     {
         $branch ??= $lab['branch'];
-        $user = User::factory()->forCompany($lab['company'], $branch)->create();
+        $user = $this->asSystem(fn () => User::factory()->forCompany($lab['company'], $branch)->create());
 
         $registrar = app(PermissionRegistrar::class);
         $registrar->setPermissionsTeamId($lab['company']->id);

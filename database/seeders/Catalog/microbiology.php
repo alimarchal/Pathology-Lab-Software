@@ -10,7 +10,7 @@ $AST = fn (string $p) => [
 return [
     T('CS-URINE', 'Urine Culture & Sensitivity', 'MICRO-CS', 'URNMS', 'URS', 72, array_merge([
         X('UC-DIR', 'Direct Microscopy (pus cells / RBCs / bacteria)'), O('UC-GRO', 'Culture Result', ['No growth after 48 hours', '!Significant growth (>= 10^5 CFU/mL)', '!Insignificant growth (< 10^5 CFU/mL)', '!Mixed growth / contaminated'], 'No growth'),
-    ], $AST('UC')), ['alias' => ['Urine C/S', 'Urine culture', 'Urine DR', 'Urine culture and sensitivity', 'Urine C&S'], 'method' => 'Quantitative culture, disc diffusion (CLSI)', 'prep' => 'Clean-catch midstream urine in sterile container before antibiotics; deliver within 2 hours or refrigerate.']),
+    ], $AST('UC')), ['alias' => ['Urine C/S', 'Urine culture', 'Urine culture and sensitivity', 'Urine C&S'], 'method' => 'Quantitative culture, disc diffusion (CLSI)', 'prep' => 'Clean-catch midstream urine in sterile container before antibiotics; deliver within 2 hours or refrigerate.']),
     T('CS-BLOOD', 'Blood Culture & Sensitivity', 'MICRO-CS', 'BLC', 'BCB', 168, array_merge([
         O('BC-GRO', 'Culture Result', ['No growth after 5 days', '!Growth detected'], 'No growth after 5 days'),
     ], $AST('BC')), ['alias' => ['Blood C/S', 'Blood culture', 'BACTEC', 'Blood C&S'], 'method' => 'Automated continuous-monitoring culture (BACTEC / BacT/ALERT)', 'prep' => 'Two sets from separate venepunctures, skin antisepsis, before antibiotics; 8-10 mL adult / 1-3 mL paediatric per bottle.']),
@@ -32,7 +32,7 @@ return [
     T('CS-FLUID', 'Body Fluid Culture & Sensitivity (Pleural / Ascitic / Synovial / CSF)', 'MICRO-CS', 'FLD', 'SCN', 96, array_merge([
         X('FC-SITE', 'Fluid Type'), X('FC-GRAM', 'Gram Stain Smear'), O('FC-GRO', 'Culture Result', ['No growth after 5 days', '!Growth of organism'], 'No growth'),
     ], $AST('FC')), ['alias' => ['Fluid C/S', 'Pleural fluid culture', 'Ascitic culture', 'CSF culture', 'Synovial culture']]),
-    T('CS-TIP', 'Catheter Tip / Device Culture & Sensitivity', 'MICRO-CS', 'SWB', 'SCN', 96, array_merge([O('TIP-GRO', 'Culture Result', ['No growth', '!Growth of organism'], 'No growth')], $AST('TIP')), ['alias' => ['CVP tip culture', 'Catheter tip C/S']]),
+    T('CS-TIP', 'Catheter Tip / Device Culture & Sensitivity', 'MICRO-CS', 'CTIP', 'SCN', 96, array_merge([O('TIP-GRO', 'Culture Result', ['No growth', '!Growth of organism'], 'No growth')], $AST('TIP')), ['alias' => ['CVP tip culture', 'Catheter tip C/S'], 'prep' => '5 cm distal catheter segment cut aseptically into a sterile container; no transport medium.']),
     T('CS-GEN', 'Culture & Sensitivity (Other Specimen)', 'MICRO-CS', 'SWB', 'SCN', 72, array_merge([X('GEN-SITE', 'Specimen / Site'), O('GEN-GRO', 'Culture Result', ['No growth', '!Growth of organism'], 'No growth')], $AST('GEN')), ['alias' => ['C/S', 'Culture and sensitivity']]),
     T('CS-CSF', 'CSF Examination & Culture', 'MICRO-CS', 'CSF', 'SCN', 48, [
         X('CSF-APP', 'Appearance'), N('CSF-CELL', 'Total Cell Count', '/uL', 0, ['A 28d- 0 5']), X('CSF-DIFF', 'Differential (Neutrophils / Lymphocytes)'),
@@ -58,4 +58,12 @@ return [
     Q('STREPA', 'Rapid Strep A Antigen (Throat Swab)', 'MICRO-STAIN', 'SWB', 'SWT', 2, ['Negative', '!Positive'], 'Negative', ['alias' => ['Strep A card', 'Throat swab rapid']]),
     Q('CHLAMAG', 'Chlamydia / Gonorrhoea Antigen (Swab)', 'MICRO-STAIN', 'SWB', 'SWT', 24, ['Negative', '!Positive'], 'Negative', ['alias' => ['Chlamydia', 'GC antigen']]),
     Q('INFLAG', 'Influenza A/B Rapid Antigen', 'MICRO-STAIN', 'NPS', 'VTM', 2, ['Negative', '!Influenza A positive', '!Influenza B positive'], 'Negative', ['alias' => ['Flu A B', 'Influenza card']]),
+
+    // ---- Added after domain review (section E) ----
+    T('CS-VIBRIO', 'Stool Culture - Vibrio cholerae (TCBS) & Sensitivity', 'MICRO-CS', 'STL', 'STC', 72, array_merge([
+        O('VC-GRO', 'Culture Result', ['No Vibrio cholerae isolated', '!Vibrio cholerae isolated', '!Other Vibrio species isolated'], 'No Vibrio cholerae isolated'),
+    ], $AST('VC')), ['alias' => ['Cholera culture', 'Vibrio culture', 'Stool for cholera', 'Rice water stool culture'], 'prep' => 'Fresh watery stool or rectal swab in Cary-Blair / alkaline peptone water; transport promptly. Notifiable disease - report positive result to public health.']),
+    T('CS-SALM', 'Stool Culture - Salmonella / Shigella (Selective Media) & Sensitivity', 'MICRO-CS', 'STL', 'STC', 72, array_merge([
+        O('SAL-GRO', 'Culture Result', ['No Salmonella / Shigella isolated', '!Salmonella species isolated', '!Shigella species isolated'], 'No Salmonella / Shigella isolated'),
+    ], $AST('SAL')), ['alias' => ['Salmonella stool culture', 'Typhoid stool culture', 'Shigella culture', 'Carrier stool culture'], 'prep' => 'Fresh stool or rectal swab in transport medium before antibiotics; for typhoid carrier screening collect 3 consecutive samples.']),
 ];

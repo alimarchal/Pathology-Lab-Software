@@ -28,8 +28,8 @@ class TenantIsolationTest extends TestCase
 
     public function test_company_a_cannot_read_company_b_rows(): void
     {
-        $mine = Patient::factory()->forBranch($this->a['branch'])->create();
-        $theirs = Patient::factory()->forBranch($this->b['branch'])->create();
+        $mine = $this->asSystem(fn () => Patient::factory()->forBranch($this->a['branch'])->create());
+        $theirs = $this->asSystem(fn () => Patient::factory()->forBranch($this->b['branch'])->create());
 
         $this->actingAs($this->a['owner']);
 
@@ -41,7 +41,7 @@ class TenantIsolationTest extends TestCase
 
     public function test_company_a_cannot_update_or_delete_company_b_rows(): void
     {
-        $theirs = Patient::factory()->forBranch($this->b['branch'])->create(['name' => 'Original']);
+        $theirs = $this->asSystem(fn () => Patient::factory()->forBranch($this->b['branch'])->create(['name' => 'Original']));
 
         $this->actingAs($this->a['owner']);
 
@@ -73,7 +73,7 @@ class TenantIsolationTest extends TestCase
 
     public function test_composite_foreign_key_blocks_cross_company_parent(): void
     {
-        $patientOfB = Patient::factory()->forBranch($this->b['branch'])->create();
+        $patientOfB = $this->asSystem(fn () => Patient::factory()->forBranch($this->b['branch'])->create());
 
         // Bypass the Eloquent guards: the database itself must still refuse.
         $this->expectException(QueryException::class);
@@ -89,9 +89,9 @@ class TenantIsolationTest extends TestCase
 
     public function test_branch_scope_follows_current_branch_and_all_branches_view(): void
     {
-        $second = Branch::factory()->create(['company_id' => $this->a['company']->id, 'code' => 'NORTH']);
-        $o1 = Order::factory()->forBranch($this->a['branch'])->create();
-        $o2 = Order::factory()->forBranch($second)->create();
+        $second = $this->asSystem(fn () => Branch::factory()->create(['company_id' => $this->a['company']->id, 'code' => 'NORTH']));
+        $o1 = $this->asSystem(fn () => Order::factory()->forBranch($this->a['branch'])->create());
+        $o2 = $this->asSystem(fn () => Order::factory()->forBranch($second)->create());
 
         $this->actingAs($this->a['owner']);
         $tenant = app(CurrentTenant::class);
@@ -108,8 +108,8 @@ class TenantIsolationTest extends TestCase
 
     public function test_branch_id_is_filled_from_current_branch_and_other_branch_is_refused(): void
     {
-        $second = Branch::factory()->create(['company_id' => $this->a['company']->id, 'code' => 'NORTH']);
-        $patient = Patient::factory()->forBranch($this->a['branch'])->create();
+        $second = $this->asSystem(fn () => Branch::factory()->create(['company_id' => $this->a['company']->id, 'code' => 'NORTH']));
+        $patient = $this->asSystem(fn () => Patient::factory()->forBranch($this->a['branch'])->create());
 
         $this->actingAs($this->a['owner']);
         app(CurrentTenant::class)->setBranchId($this->a['branch']->id);
@@ -123,8 +123,8 @@ class TenantIsolationTest extends TestCase
 
     public function test_run_as_scopes_background_work_to_one_company(): void
     {
-        Patient::factory()->forBranch($this->a['branch'])->create();
-        Patient::factory()->forBranch($this->b['branch'])->create();
+        $this->asSystem(fn () => Patient::factory()->forBranch($this->a['branch'])->create());
+        $this->asSystem(fn () => Patient::factory()->forBranch($this->b['branch'])->create());
 
         $count = app(CurrentTenant::class)->runAs($this->b['company']->id, null, fn () => Patient::count());
 

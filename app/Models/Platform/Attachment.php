@@ -2,6 +2,7 @@
 
 namespace App\Models\Platform;
 
+use App\Models\Concerns\Auditable;
 use App\Models\Concerns\BelongsToBranch;
 use App\Models\Concerns\BelongsToCompany;
 use App\Models\User;
@@ -13,7 +14,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Attachment extends Model
 {
-    use BelongsToBranch, BelongsToCompany, HasFactory, SoftDeletes;
+    use Auditable, BelongsToBranch, BelongsToCompany, HasFactory, SoftDeletes;
 
     protected $table = 'attachments';
 

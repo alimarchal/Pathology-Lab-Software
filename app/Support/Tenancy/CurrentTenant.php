@@ -11,11 +11,12 @@ use Illuminate\Support\Facades\Auth;
  * Resolves "who is the tenant right now": company from the authenticated user (or an explicit
  * override in jobs/seeders/tests), branch from the session (copied here by the ResolveTenant middleware).
  *
- * Scope states:
- *  - bypassed            -> no filtering (withoutTenancy)
- *  - company known       -> filter by company_id
- *  - platform admin / console without a user -> no filtering
- *  - HTTP request without a user -> fail closed (matches nothing)
+ * Scope states (FAIL CLOSED by default, in web, console and queue alike):
+ *  - bypassed (withoutTenancy)            -> no filtering, for system tasks only
+ *  - company override (runAs)             -> filter by that company
+ *  - authenticated tenant user            -> filter by the user's company
+ *  - platform admin with an acting company -> filter by that company (set through ActAsCompany, audited)
+ *  - anything else (guest, console, queue job without company, platform admin without acting company) -> matches nothing
  */
 class CurrentTenant
 {
@@ -28,6 +29,9 @@ class CurrentTenant
     private bool $branchSet = false;
 
     private int $bypass = 0;
+
+    /** Company a platform admin explicitly entered (from the session); ignored for tenant users. */
+    private ?int $actingCompanyId = null;
 
     public function user(): ?User
     {
@@ -51,17 +55,33 @@ class CurrentTenant
             return $this->companyOverride;
         }
 
-        return $this->user()?->company_id;
+        $user = $this->user();
+
+        if ($user === null) {
+            return null;
+        }
+
+        return $user->company_id ?? $this->actingCompanyId;
     }
 
-    /** True when a query on a tenant table must return nothing (unauthenticated web request). */
+    /** True when a query on a tenant table must return nothing: no bypass and no resolvable company. */
     public function failClosed(): bool
     {
-        if ($this->bypass > 0 || $this->companyOverrideSet) {
+        if ($this->bypass > 0) {
             return false;
         }
 
-        return $this->user() === null && ! app()->runningInConsole();
+        return $this->companyId() === null;
+    }
+
+    public function actingCompanyId(): ?int
+    {
+        return $this->actingCompanyId;
+    }
+
+    public function setActingCompanyId(?int $companyId): void
+    {
+        $this->actingCompanyId = $companyId;
     }
 
     public function branchId(): ?int
@@ -88,13 +108,15 @@ class CurrentTenant
     {
         $user ??= $this->user();
 
-        if ($user === null || $user->company_id === null) {
+        $companyId = $user?->company_id ?? ($user !== null ? $this->actingCompanyId : null);
+
+        if ($user === null || $companyId === null) {
             return [];
         }
 
-        return $this->withoutTenancy(function () use ($user) {
-            if ($user->can('branches.view_all')) {
-                return Branch::query()->where('company_id', $user->company_id)->where('is_active', true)->pluck('id')->all();
+        return $this->withoutTenancy(function () use ($user, $companyId) {
+            if ($user->company_id === null || $user->can('branches.view_all')) {
+                return Branch::query()->where('company_id', $companyId)->where('is_active', true)->pluck('id')->all();
             }
 
             return $user->branches()->where('branches.is_active', true)->pluck('branches.id')->all();

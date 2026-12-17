@@ -4,6 +4,7 @@ namespace App\Models\Party;
 
 use App\Models\Billing\ReferrerCommission;
 use App\Models\Catalog\Test;
+use App\Models\Concerns\Auditable;
 use App\Models\Concerns\BelongsToCompany;
 use App\Models\Lab\Department;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -14,7 +15,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class ReferrerCommissionRule extends Model
 {
-    use BelongsToCompany, HasFactory, SoftDeletes;
+    use Auditable, BelongsToCompany, HasFactory, SoftDeletes;
 
     protected $table = 'referrer_commission_rules';
 

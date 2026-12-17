@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use InvalidArgumentException;
 
 class Report extends Model
 {
@@ -20,7 +21,8 @@ class Report extends Model
 
     protected $table = 'reports';
 
-    protected $guarded = ['id', 'company_id'];
+    /** Workflow/approval columns are written only by the transition methods below, never by mass assignment. */
+    protected $guarded = ['id', 'company_id', 'status', 'signed_by', 'signed_at', 'generated_by', 'generated_at', 'pdf_disk', 'pdf_path', 'pdf_sha256'];
 
     protected function casts(): array
     {
@@ -56,5 +58,41 @@ class Report extends Model
     public function reportDeliveries(): HasMany
     {
         return $this->hasMany(ReportDelivery::class, 'report_id');
+    }
+
+    /** draft -> final: needs the rendered PDF and the signing pathologist (DB CHECK repeats this). */
+    public function finalize(User $signer, string $pdfDisk, string $pdfPath, string $pdfSha256): static
+    {
+        $this->assertStatus(['draft'], 'finalize');
+        $this->forceFill([
+            'status' => 'final', 'signed_by' => $signer->getKey(), 'signed_at' => now(),
+            'pdf_disk' => $pdfDisk, 'pdf_path' => $pdfPath, 'pdf_sha256' => $pdfSha256,
+        ])->save();
+
+        return $this;
+    }
+
+    public function supersede(): static
+    {
+        $this->assertStatus(['final'], 'supersede');
+        $this->forceFill(['status' => 'superseded'])->save();
+
+        return $this;
+    }
+
+    public function cancel(): static
+    {
+        $this->assertStatus(['draft', 'final'], 'cancel');
+        $this->forceFill(['status' => 'cancelled'])->save();
+
+        return $this;
+    }
+
+    /** @param  list<string>  $allowed */
+    private function assertStatus(array $allowed, string $action): void
+    {
+        if (! in_array($this->status, $allowed, true)) {
+            throw new InvalidArgumentException("Cannot {$action} a report that is {$this->status}.");
+        }
     }
 }

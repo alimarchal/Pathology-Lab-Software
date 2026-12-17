@@ -24,8 +24,9 @@ return [
     S('SALIC', 'Salicylate Level', 'TOX-DRG', 'SER', 'SST', 6, 'mg/dL', 1, ['A 0d- 0 30 - 50'], ['alias' => ['Aspirin level']]),
     S('COHB', 'Carbon Monoxide (Carboxyhaemoglobin, COHb)', 'TOX-DRG', 'WB', 'HEP', 2, '%', 1, ['A 0d- 0 3 - 20'], ['alias' => ['COHb', 'CO poisoning', 'Carbon monoxide level'], 'prep' => 'Co-oximetry; smokers up to 10%.']),
     S('CHE', 'Serum Cholinesterase (Organophosphate Poisoning)', 'TOX-DRG', 'SER', 'SST', 6, 'U/L', 0, ['M 18y- 4620 11500 3000 -', 'F 18y- 3930 10800 3000 -'], ['alias' => ['Cholinesterase', 'Pseudocholinesterase', 'OP poisoning', 'Organophosphate test']]),
-    S('LEAD', 'Lead (Blood)', 'TOX-DRG', 'WB', 'EDTA', 120, 'ug/dL', 1, ['A 0d-18y 0 3.5', 'A 18y- 0 5.0'], ['out' => true, 'prep' => 'Trace-element free EDTA (royal blue) tube preferred.']),
-    S('ARSENIC', 'Arsenic (Urine / Blood)', 'TOX-DRG', 'URN', 'URC', 120, 'ug/L', 1, ['A 0d- 0 50'], ['out' => true]),
-    S('MERCURY', 'Mercury (Blood / Urine)', 'TOX-DRG', 'WB', 'EDTA', 120, 'ug/L', 1, ['A 0d- 0 10'], ['out' => true]),
+    S('LEAD', 'Lead (Blood)', 'TOX-DRG', 'WB', 'EDTA', 120, 'ug/dL', 1, ['A 0d-18y 0 3.5 - 45', 'A 18y- 0 5.0 - 80'], ['out' => true, 'alias' => ['Blood lead level', 'BLL'], 'prep' => 'Trace-element free EDTA (royal blue) tube preferred. Call limits: children 45 ug/dL, adults 80 ug/dL (chelation thresholds are clinical).']),
+    S('ARSENIC', 'Arsenic (Urine)', 'TOX-DRG', 'URN', 'URC', 120, 'ug/L', 1, ['A 0d- 0 50'], ['out' => true, 'prep' => 'Spot or 24-hour urine; avoid seafood for 48 hours before collection (organic arsenic).']),
+    S('MERCURY', 'Mercury (Whole Blood)', 'TOX-DRG', 'WB', 'EDTA', 120, 'ug/L', 1, ['A 0d- 0 10'], ['out' => true, 'alias' => ['Blood mercury']]),
+    S('MERCURYU', 'Mercury (Urine)', 'TOX-DRG', 'URN', 'URC', 120, 'ug/L', 1, ['A 0d- 0 10'], ['out' => true, 'alias' => ['Urine mercury']]),
     S('THEO', 'Theophylline Level', 'TOX-DRG', 'SER', 'SST', 8, 'ug/mL', 1, ['A 18y- 10 20 - 25']),
 ];

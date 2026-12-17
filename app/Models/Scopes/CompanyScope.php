@@ -22,5 +22,6 @@ class CompanyScope implements Scope
         if (($companyId = $tenant->companyId()) !== null) {
             $builder->where($model->qualifyColumn('company_id'), $companyId);
         }
+        // else: explicit withoutTenancy() bypass (failClosed() handled every other case above)
     }
 }

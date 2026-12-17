@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use InvalidArgumentException;
 
 class Result extends Model
 {
@@ -21,7 +22,8 @@ class Result extends Model
 
     protected $table = 'results';
 
-    protected $guarded = ['id', 'is_critical', 'company_id'];
+    /** Workflow/approval columns are written only by the transition methods below, never by mass assignment. */
+    protected $guarded = ['id', 'company_id', 'is_critical', 'status', 'entered_by', 'entered_at', 'verified_by', 'verified_at', 'approved_by', 'approved_at', 'critical_notified_by', 'critical_notified_at'];
 
     protected function casts(): array
     {
@@ -89,5 +91,39 @@ class Result extends Model
     public function resultAmendments(): HasMany
     {
         return $this->hasMany(ResultAmendment::class, 'result_id');
+    }
+
+    /** pending -> entered (value must be present; DB CHECK also enforces it). */
+    public function markEntered(User $by): static
+    {
+        return $this->advance('pending', 'entered', 'entered', $by);
+    }
+
+    public function markVerified(User $by): static
+    {
+        return $this->advance('entered', 'verified', 'verified', $by);
+    }
+
+    public function markApproved(User $by): static
+    {
+        return $this->advance('verified', 'approved', 'approved', $by);
+    }
+
+    public function markCriticalNotified(User $by, string $notifiedTo): static
+    {
+        $this->forceFill(['critical_notified_by' => $by->getKey(), 'critical_notified_to' => $notifiedTo, 'critical_notified_at' => now()])->save();
+
+        return $this;
+    }
+
+    private function advance(string $from, string $to, string $prefix, User $by): static
+    {
+        if ($this->status !== $from) {
+            throw new InvalidArgumentException("Result is {$this->status}, expected {$from} before {$to}.");
+        }
+
+        $this->forceFill(['status' => $to, "{$prefix}_by" => $by->getKey(), "{$prefix}_at" => now()])->save();
+
+        return $this;
     }
 }

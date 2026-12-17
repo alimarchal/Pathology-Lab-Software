@@ -114,7 +114,7 @@ CREATE TABLE patients (
     is_pregnant boolean NOT NULL DEFAULT false,
     is_difficult_draw boolean NOT NULL DEFAULT false,
     alert_note varchar(255),
-    created_by bigint REFERENCES users (id),
+    created_by bigint,
     created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(), deleted_at timestamptz,
     UNIQUE (company_id, id),
     FOREIGN KEY (company_id, registered_branch_id) REFERENCES branches (company_id, id),
@@ -132,6 +132,8 @@ BEGIN
         CREATE INDEX patients_name_trgm_idx ON patients USING gin (name gin_trgm_ops);
     END IF;
 END $$;
+-- Actor columns must belong to the same company as the row (MATCH SIMPLE: NULL actor = no check).
+ALTER TABLE patients ADD CONSTRAINT patients_created_by_user_fk FOREIGN KEY (company_id, created_by) REFERENCES users (company_id, id);
 SQL);
     }
 

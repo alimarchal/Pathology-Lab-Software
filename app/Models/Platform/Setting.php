@@ -2,6 +2,7 @@
 
 namespace App\Models\Platform;
 
+use App\Models\Concerns\Auditable;
 use App\Models\Concerns\BelongsToBranch;
 use App\Models\Concerns\BelongsToCompany;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -9,11 +10,14 @@ use Illuminate\Database\Eloquent\Model;
 
 class Setting extends Model
 {
-    use BelongsToBranch, BelongsToCompany, HasFactory;
+    use Auditable, BelongsToBranch, BelongsToCompany, HasFactory;
 
     protected $table = 'settings';
 
     protected $guarded = ['id', 'company_id'];
+
+    /** PHI/PII: the audit log records that these changed, never the values. */
+    protected array $auditMask = ['value'];
 
     public bool $branchOptional = true;
 

@@ -2,6 +2,7 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
@@ -38,8 +39,11 @@ return new class extends Migration
         Schema::create($tableNames['roles'], static function (Blueprint $table) use ($teams, $columnNames) {
             $table->id(); // role id
             if ($teams || config('permission.testing')) { // permission.testing is a fix for sqlite testing
-                $table->unsignedBigInteger($columnNames['team_foreign_key'])->nullable();
+                // Roles always belong to exactly one company (team): NULL-team roles would be shared across tenants.
+                $table->unsignedBigInteger($columnNames['team_foreign_key']);
                 $table->index($columnNames['team_foreign_key'], 'roles_team_foreign_key_index');
+                $table->foreign($columnNames['team_foreign_key'])->references('id')->on('companies');
+                $table->unique([$columnNames['team_foreign_key'], 'id'], 'roles_company_id_id_uq');
             }
             $table->string('name');
             $table->string('guard_name');
@@ -113,6 +117,26 @@ return new class extends Migration
 
             $table->primary([$pivotPermission, $pivotRole], 'role_has_permissions_permission_id_role_id_primary');
         });
+
+        if ($teams) {
+            // The package stores assignees as a morph (model_type, model_id), which cannot carry an FK on its own. Only users
+            // hold roles/permissions, so pin model_type to User and add composite FKs: an assignment can never point at a user
+            // or role of another company, and platform admins (users.company_id NULL) can never be assigned tenant roles.
+            // If a morph map is ever enforced for User, update the CHECK constraints below.
+            $team = $columnNames['team_foreign_key'];
+            $model = $columnNames['model_morph_key'];
+            DB::unprepared(<<<SQL
+ALTER TABLE {$tableNames['model_has_roles']}
+    ADD CONSTRAINT model_has_roles_company_fk FOREIGN KEY ({$team}) REFERENCES companies (id),
+    ADD CONSTRAINT model_has_roles_user_fk FOREIGN KEY ({$team}, {$model}) REFERENCES users (company_id, id) ON DELETE CASCADE,
+    ADD CONSTRAINT model_has_roles_role_company_fk FOREIGN KEY ({$team}, {$pivotRole}) REFERENCES {$tableNames['roles']} ({$team}, id) ON DELETE CASCADE,
+    ADD CONSTRAINT model_has_roles_model_type_chk CHECK (model_type = 'App\\Models\\User');
+ALTER TABLE {$tableNames['model_has_permissions']}
+    ADD CONSTRAINT model_has_permissions_company_fk FOREIGN KEY ({$team}) REFERENCES companies (id),
+    ADD CONSTRAINT model_has_permissions_user_fk FOREIGN KEY ({$team}, {$model}) REFERENCES users (company_id, id) ON DELETE CASCADE,
+    ADD CONSTRAINT model_has_permissions_model_type_chk CHECK (model_type = 'App\\Models\\User');
+SQL);
+        }
 
         app('cache')
             ->store(config('permission.cache.store') != 'default' ? config('permission.cache.store') : null)

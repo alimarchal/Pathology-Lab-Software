@@ -4,6 +4,7 @@ namespace App\Models\Party;
 
 use App\Models\Billing\CommissionPayout;
 use App\Models\Billing\ReferrerCommission;
+use App\Models\Concerns\Auditable;
 use App\Models\Concerns\BelongsToCompany;
 use App\Models\Lab\PriceList;
 use App\Models\Order\Order;
@@ -17,11 +18,14 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 class Referrer extends Model
 {
     /** @use HasFactory<ReferrerFactory> */
-    use BelongsToCompany, HasFactory, SoftDeletes;
+    use Auditable, BelongsToCompany, HasFactory, SoftDeletes;
 
     protected $table = 'referrers';
 
     protected $guarded = ['id', 'company_id'];
+
+    /** PHI/PII: the audit log records that these changed, never the values. */
+    protected array $auditMask = ['phone', 'email', 'address'];
 
     protected function casts(): array
     {

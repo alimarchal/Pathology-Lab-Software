@@ -19,9 +19,19 @@ trait BelongsToCompany
         static::addGlobalScope(new CompanyScope);
 
         static::creating(function ($model): void {
-            $tenantCompany = app(CurrentTenant::class)->companyId();
+            $tenant = app(CurrentTenant::class);
+            $tenantCompany = $tenant->companyId();
+
+            // Fail closed on writes too: without a resolved tenant (and no explicit bypass) nothing may be created.
+            if ($tenantCompany === null && ! $tenant->isBypassed()) {
+                throw new TenantViolationException('No tenant context: use an authenticated user, runAs() or withoutTenancy().');
+            }
 
             if ($model->company_id === null) {
+                if ($tenantCompany === null) {
+                    throw new TenantViolationException('company_id is required when creating without a tenant.');
+                }
+
                 $model->company_id = $tenantCompany;
             } elseif ($tenantCompany !== null && (int) $model->company_id !== $tenantCompany) {
                 throw new TenantViolationException('Cannot create a row for another company.');
@@ -29,7 +39,12 @@ trait BelongsToCompany
         });
 
         static::updating(function ($model): void {
-            $tenantCompany = app(CurrentTenant::class)->companyId();
+            $tenant = app(CurrentTenant::class);
+            $tenantCompany = $tenant->companyId();
+
+            if ($tenantCompany === null && ! $tenant->isBypassed()) {
+                throw new TenantViolationException('No tenant context: cannot modify tenant rows.');
+            }
 
             if ($tenantCompany !== null && (int) $model->getOriginal('company_id') !== $tenantCompany) {
                 throw new TenantViolationException('Cannot modify a row of another company.');

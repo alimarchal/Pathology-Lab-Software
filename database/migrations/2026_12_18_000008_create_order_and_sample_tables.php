@@ -27,9 +27,9 @@ CREATE TABLE orders (
     priority varchar(8) NOT NULL DEFAULT 'routine' CHECK (priority IN ('routine','urgent','stat')),
     clinical_notes text,
     ordered_at timestamptz NOT NULL DEFAULT now(),
-    created_by bigint REFERENCES users (id),
+    created_by bigint,
     cancelled_at timestamptz,
-    cancelled_by bigint REFERENCES users (id),
+    cancelled_by bigint,
     cancel_reason varchar(255),
     created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
     UNIQUE (company_id, id),
@@ -101,9 +101,9 @@ CREATE TABLE samples (
     status varchar(10) NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','collected','received','rejected','stored','disposed')),
     volume_ml numeric(7,2) CHECK (volume_ml > 0),
     collected_at timestamptz,
-    collected_by bigint REFERENCES users (id),
+    collected_by bigint,
     received_at timestamptz,
-    received_by bigint REFERENCES users (id),
+    received_by bigint,
     rejected_at timestamptz,
     rejection_reason_id bigint,
     rejection_note varchar(255),
@@ -144,7 +144,7 @@ CREATE TABLE home_collection_visits (
     id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     company_id bigint NOT NULL,
     order_id bigint NOT NULL,
-    phlebotomist_id bigint REFERENCES users (id),
+    phlebotomist_id bigint,
     address text NOT NULL,
     city varchar(100),
     latitude numeric(9,6) CHECK (latitude BETWEEN -90 AND 90),
@@ -167,6 +167,12 @@ CREATE TABLE home_collection_visits (
 CREATE UNIQUE INDEX home_collection_visits_live_uq ON home_collection_visits (order_id) WHERE status NOT IN ('failed','cancelled');
 CREATE INDEX home_collection_visits_day_idx ON home_collection_visits (company_id, scheduled_date, status);
 CREATE INDEX home_collection_visits_phleb_idx ON home_collection_visits (phlebotomist_id, scheduled_date);
+-- Actor columns must belong to the same company as the row (MATCH SIMPLE: NULL actor = no check).
+ALTER TABLE orders ADD CONSTRAINT orders_created_by_user_fk FOREIGN KEY (company_id, created_by) REFERENCES users (company_id, id);
+ALTER TABLE orders ADD CONSTRAINT orders_cancelled_by_user_fk FOREIGN KEY (company_id, cancelled_by) REFERENCES users (company_id, id);
+ALTER TABLE samples ADD CONSTRAINT samples_collected_by_user_fk FOREIGN KEY (company_id, collected_by) REFERENCES users (company_id, id);
+ALTER TABLE samples ADD CONSTRAINT samples_received_by_user_fk FOREIGN KEY (company_id, received_by) REFERENCES users (company_id, id);
+ALTER TABLE home_collection_visits ADD CONSTRAINT home_collection_visits_phlebotomist_id_user_fk FOREIGN KEY (company_id, phlebotomist_id) REFERENCES users (company_id, id);
 SQL);
     }
 

@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Models\Branch;
+use App\Models\Company;
 use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
@@ -53,14 +54,16 @@ class HandleInertiaRequests extends Middleware
         }
 
         $tenant = app(CurrentTenant::class);
-        $available = $user->company_id === null ? collect() : $tenant->withoutTenancy(
+        $companyId = $tenant->companyId();
+        $available = $companyId === null ? collect() : $tenant->withoutTenancy(
             fn () => Branch::query()->whereIn('id', $tenant->accessibleBranchIds($user))->orderByDesc('is_main')->orderBy('name')->get(['id', 'code', 'name', 'is_main'])
         );
         $currentId = $tenant->branchId();
 
         return [
             'user' => ['id' => $user->id, 'name' => $user->name, 'email' => $user->email],
-            'company' => $user->company?->only(['id', 'name', 'currency', 'timezone', 'locale']),
+            'company' => ($companyId === null ? null : Company::query()->find($companyId))?->only(['id', 'name', 'currency', 'timezone', 'locale']),
+            'acting_company' => $user->company_id === null && $companyId !== null,
             'roles' => $user->getRoleNames()->values(),
             'permissions' => $user->getAllPermissions()->pluck('name')->sort()->values(),
             'branch' => [

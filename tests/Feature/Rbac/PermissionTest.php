@@ -26,7 +26,7 @@ class PermissionTest extends TestCase
         $this->assertTrue($lab['branch']->is_main);
         $this->assertSame($lab['company']->id, $lab['owner']->company_id);
         $this->assertSame($lab['branch']->id, $lab['owner']->default_branch_id);
-        $this->assertSame([$lab['branch']->id], $lab['owner']->branches()->pluck('branches.id')->all());
+        $this->assertSame([$lab['branch']->id], $this->asSystem(fn () => $lab['owner']->branches()->pluck('branches.id')->all()));
 
         $roles = Role::where('company_id', $lab['company']->id)->pluck('name')->all();
         $this->assertEqualsCanonicalizing(array_keys(PermissionCatalog::defaultRoles()), $roles);
@@ -100,6 +100,7 @@ class PermissionTest extends TestCase
         $this->actingAs($receptionist)->get('/patients')->assertOk();
         $this->actingAs($receptionist)->get('/results')->assertForbidden();
         $this->actingAs($phlebotomist)->get('/billing')->assertForbidden();
+        $this->flushSession(); // a different user in the same test session would be logged out by AuthenticateSession (password hash differs)
         $this->actingAs($lab['owner'])->get('/billing')->assertOk();
     }
 

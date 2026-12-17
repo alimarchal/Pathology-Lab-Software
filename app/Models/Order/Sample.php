@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use InvalidArgumentException;
 
 class Sample extends Model
 {
@@ -24,7 +25,8 @@ class Sample extends Model
 
     protected $table = 'samples';
 
-    protected $guarded = ['id', 'company_id'];
+    /** Workflow/approval columns are written only by the transition methods below, never by mass assignment. */
+    protected $guarded = ['id', 'company_id', 'status', 'collected_at', 'collected_by', 'received_at', 'received_by', 'rejected_at', 'rejection_reason_id'];
 
     protected function casts(): array
     {
@@ -76,5 +78,37 @@ class Sample extends Model
     public function results(): HasMany
     {
         return $this->hasMany(Result::class, 'sample_id');
+    }
+
+    public function markCollected(User $by): static
+    {
+        $this->assertStatus(['pending'], 'collect');
+        $this->forceFill(['status' => 'collected', 'collected_at' => now(), 'collected_by' => $by->getKey()])->save();
+
+        return $this;
+    }
+
+    public function markReceived(User $by): static
+    {
+        $this->assertStatus(['collected'], 'receive');
+        $this->forceFill(['status' => 'received', 'received_at' => now(), 'received_by' => $by->getKey()])->save();
+
+        return $this;
+    }
+
+    public function reject(RejectionReason $reason, ?string $note = null): static
+    {
+        $this->assertStatus(['pending', 'collected', 'received'], 'reject');
+        $this->forceFill(['status' => 'rejected', 'rejected_at' => now(), 'rejection_reason_id' => $reason->getKey(), 'rejection_note' => $note])->save();
+
+        return $this;
+    }
+
+    /** @param  list<string>  $allowed */
+    private function assertStatus(array $allowed, string $action): void
+    {
+        if (! in_array($this->status, $allowed, true)) {
+            throw new InvalidArgumentException("Cannot {$action} a sample that is {$this->status}.");
+        }
     }
 }

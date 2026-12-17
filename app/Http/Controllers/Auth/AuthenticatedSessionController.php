@@ -24,30 +24,41 @@ class AuthenticatedSessionController extends Controller
 
     public function store(Request $request, AuditLogger $audit): RedirectResponse
     {
+        // normalise before validating/throttling so Foo@x.com and foo@x.com share one bucket
+        $request->merge(['email' => Str::lower(trim((string) $request->input('email')))]);
+
         $credentials = $request->validate([
-            'email' => ['required', 'string', 'email'],
-            'password' => ['required', 'string'],
+            'email' => ['required', 'string', 'email', 'max:255'],
+            'password' => ['required', 'string', 'max:1000'],
             'remember' => ['sometimes', 'boolean'],
         ]);
 
-        $throttleKey = Str::transliterate(Str::lower($credentials['email']).'|'.$request->ip());
+        // Two limiters: per email+IP (5/min) and per email alone (10/15 min) so spreading attempts over many IPs does not help.
+        $throttleKey = Str::transliterate($credentials['email'].'|'.$request->ip());
+        $emailKey = 'login-email:'.sha1($credentials['email']);
 
-        if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
+        if (RateLimiter::tooManyAttempts($throttleKey, 5) || RateLimiter::tooManyAttempts($emailKey, 10)) {
             event(new Lockout($request));
+            $this->auditAttempt($audit, $credentials['email'], 'lockout');
+
+            $seconds = max(RateLimiter::availableIn($throttleKey), RateLimiter::availableIn($emailKey));
 
             throw ValidationException::withMessages([
-                'email' => __('auth.throttle', ['seconds' => RateLimiter::availableIn($throttleKey), 'minutes' => ceil(RateLimiter::availableIn($throttleKey) / 60)]),
+                'email' => __('auth.throttle', ['seconds' => $seconds, 'minutes' => ceil($seconds / 60)]),
             ]);
         }
 
         // is_active in the credentials makes the provider add it to the WHERE clause: disabled users cannot sign in.
         if (! Auth::attempt(['email' => $credentials['email'], 'password' => $credentials['password'], 'is_active' => true], $request->boolean('remember'))) {
             RateLimiter::hit($throttleKey);
+            RateLimiter::hit($emailKey, 900);
+            $this->auditAttempt($audit, $credentials['email'], 'login_failed');
 
             throw ValidationException::withMessages(['email' => __('auth.failed')]);
         }
 
         RateLimiter::clear($throttleKey);
+        RateLimiter::clear($emailKey);
         $request->session()->regenerate();
 
         /** @var User $user */
@@ -59,6 +70,16 @@ class AuthenticatedSessionController extends Controller
         }
 
         return redirect()->intended(route('dashboard'));
+    }
+
+    /** Failed sign-ins are audited against the matching account's company (unknown e-mails have no tenant to log under). */
+    private function auditAttempt(AuditLogger $audit, string $email, string $event): void
+    {
+        $user = User::query()->where('email', $email)->first();
+
+        if ($user?->company_id !== null) {
+            $audit->custom($user->company_id, null, $event, $user->getMorphClass(), $user->id);
+        }
     }
 
     public function destroy(Request $request, AuditLogger $audit): RedirectResponse

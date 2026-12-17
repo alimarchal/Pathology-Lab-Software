@@ -29,7 +29,7 @@ return [
 
     T('GXP', 'TB GeneXpert MTB/RIF (Ultra)', 'MOL-TB', 'SPT', 'SPC', 6, [
         O('GXP-MTB', 'M. tuberculosis DNA', ['Not detected', '!Detected - very low', '!Detected - low', '!Detected - medium', '!Detected - high', '!Trace', '!Invalid'], 'Not detected'),
-        O('GXP-RIF', 'Rifampicin Resistance', ['Not detected', '!Detected', 'Indeterminate', 'Not applicable'], 'Not detected'),
+        O('GXP-RIF', 'Rifampicin Resistance', ['Not detected', '!Detected', '!Indeterminate', 'Not applicable'], 'Not detected'),
     ], ['alias' => ['GeneXpert', 'Xpert MTB RIF', 'TB PCR', 'MTB RIF', 'TB rapid molecular test'], 'method' => 'Cartridge-based nucleic acid amplification (CBNAAT)']),
     T('TBPCR', 'TB PCR (Non-sputum: Pus / Fluid / Tissue / CSF)', 'MOL-TB', 'FLD', 'SCN', 72, [O('TBPCR-R', 'M. tuberculosis DNA', $dn, 'Not detected')], ['alias' => ['TB PCR fluid', 'Extrapulmonary TB PCR'], 'method' => $PCRM]),
     T('MTBLPA', 'MTB Line Probe Assay (INH / RIF Resistance)', 'MOL-TB', 'SPT', 'SPC', 168, [X('LPA-R', 'Rifampicin / Isoniazid Resistance Result')], ['out' => true]),

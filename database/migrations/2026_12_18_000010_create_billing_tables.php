@@ -15,7 +15,7 @@ CREATE TABLE cashier_shifts (
     id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     company_id bigint NOT NULL REFERENCES companies (id),
     branch_id bigint NOT NULL,
-    user_id bigint NOT NULL REFERENCES users (id),
+    user_id bigint NOT NULL,
     status varchar(6) NOT NULL DEFAULT 'open' CHECK (status IN ('open','closed')),
     opened_at timestamptz NOT NULL DEFAULT now(),
     opening_cash numeric(14,2) NOT NULL DEFAULT 0 CHECK (opening_cash >= 0),
@@ -54,9 +54,9 @@ CREATE TABLE invoices (
     balance numeric(14,2) GENERATED ALWAYS AS (subtotal - discount_total + tax_total - amount_paid) STORED,
     notes text,
     voided_at timestamptz,
-    voided_by bigint REFERENCES users (id),
+    voided_by bigint,
     void_reason varchar(255),
-    created_by bigint REFERENCES users (id),
+    created_by bigint,
     created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
     UNIQUE (company_id, id),
     FOREIGN KEY (company_id, branch_id) REFERENCES branches (company_id, id),
@@ -110,8 +110,8 @@ CREATE TABLE discounts (
     value numeric(14,4) NOT NULL CHECK (value > 0),
     amount numeric(14,2) NOT NULL CHECK (amount > 0),
     reason varchar(255) NOT NULL CHECK (length(btrim(reason)) > 0),
-    requested_by bigint NOT NULL REFERENCES users (id),
-    approved_by bigint REFERENCES users (id),
+    requested_by bigint NOT NULL,
+    approved_by bigint,
     approved_at timestamptz,
     created_at timestamptz NOT NULL DEFAULT now(),
     FOREIGN KEY (company_id, invoice_id) REFERENCES invoices (company_id, id) ON DELETE CASCADE,
@@ -139,9 +139,9 @@ CREATE TABLE payments (
     status varchar(6) NOT NULL DEFAULT 'posted' CHECK (status IN ('posted','void')),
     reference varchar(100),
     received_at timestamptz NOT NULL DEFAULT now(),
-    received_by bigint NOT NULL REFERENCES users (id),
+    received_by bigint NOT NULL,
     voided_at timestamptz,
-    voided_by bigint REFERENCES users (id),
+    voided_by bigint,
     void_reason varchar(255),
     created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
     UNIQUE (company_id, id),
@@ -174,8 +174,8 @@ CREATE TABLE refunds (
     amount numeric(14,2) NOT NULL CHECK (amount > 0),
     reason varchar(255) NOT NULL CHECK (length(btrim(reason)) > 0),
     refunded_at timestamptz NOT NULL DEFAULT now(),
-    created_by bigint NOT NULL REFERENCES users (id),
-    approved_by bigint NOT NULL REFERENCES users (id),
+    created_by bigint NOT NULL,
+    approved_by bigint NOT NULL,
     created_at timestamptz NOT NULL DEFAULT now(),
     UNIQUE (company_id, id),
     FOREIGN KEY (company_id, branch_id) REFERENCES branches (company_id, id),
@@ -204,7 +204,7 @@ CREATE TABLE commission_payouts (
     method varchar(15) NOT NULL CHECK (method IN ('cash','card','bank_transfer','cheque','wallet','online')),
     status varchar(6) NOT NULL DEFAULT 'draft' CHECK (status IN ('draft','paid','void')),
     paid_at timestamptz,
-    paid_by bigint REFERENCES users (id),
+    paid_by bigint,
     reference varchar(100),
     notes text,
     created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
@@ -246,6 +246,17 @@ CREATE UNIQUE INDEX referrer_commissions_item_uq ON referrer_commissions (invoic
 CREATE INDEX referrer_commissions_unpaid_idx ON referrer_commissions (company_id, referrer_id, accrued_at) INCLUDE (commission_amount) WHERE status IN ('accrued','approved');
 CREATE INDEX referrer_commissions_rule_idx ON referrer_commissions (company_id, rule_id) WHERE rule_id IS NOT NULL;
 CREATE INDEX referrer_commissions_payout_idx ON referrer_commissions (company_id, payout_id) WHERE payout_id IS NOT NULL;
+-- Actor columns must belong to the same company as the row (MATCH SIMPLE: NULL actor = no check).
+ALTER TABLE cashier_shifts ADD CONSTRAINT cashier_shifts_user_id_user_fk FOREIGN KEY (company_id, user_id) REFERENCES users (company_id, id);
+ALTER TABLE invoices ADD CONSTRAINT invoices_voided_by_user_fk FOREIGN KEY (company_id, voided_by) REFERENCES users (company_id, id);
+ALTER TABLE invoices ADD CONSTRAINT invoices_created_by_user_fk FOREIGN KEY (company_id, created_by) REFERENCES users (company_id, id);
+ALTER TABLE discounts ADD CONSTRAINT discounts_requested_by_user_fk FOREIGN KEY (company_id, requested_by) REFERENCES users (company_id, id);
+ALTER TABLE discounts ADD CONSTRAINT discounts_approved_by_user_fk FOREIGN KEY (company_id, approved_by) REFERENCES users (company_id, id);
+ALTER TABLE payments ADD CONSTRAINT payments_received_by_user_fk FOREIGN KEY (company_id, received_by) REFERENCES users (company_id, id);
+ALTER TABLE payments ADD CONSTRAINT payments_voided_by_user_fk FOREIGN KEY (company_id, voided_by) REFERENCES users (company_id, id);
+ALTER TABLE refunds ADD CONSTRAINT refunds_created_by_user_fk FOREIGN KEY (company_id, created_by) REFERENCES users (company_id, id);
+ALTER TABLE refunds ADD CONSTRAINT refunds_approved_by_user_fk FOREIGN KEY (company_id, approved_by) REFERENCES users (company_id, id);
+ALTER TABLE commission_payouts ADD CONSTRAINT commission_payouts_paid_by_user_fk FOREIGN KEY (company_id, paid_by) REFERENCES users (company_id, id);
 SQL);
     }
 

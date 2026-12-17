@@ -54,8 +54,8 @@ CREATE TABLE purchase_orders (
     ordered_at date NOT NULL DEFAULT CURRENT_DATE,
     expected_at date,
     notes text,
-    created_by bigint REFERENCES users (id),
-    approved_by bigint REFERENCES users (id),
+    created_by bigint,
+    approved_by bigint,
     created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
     UNIQUE (company_id, id),
     FOREIGN KEY (company_id, branch_id) REFERENCES branches (company_id, id),
@@ -90,7 +90,7 @@ CREATE TABLE goods_receipts (
     supplier_id bigint NOT NULL,
     supplier_invoice_no varchar(60),
     received_at timestamptz NOT NULL DEFAULT now(),
-    received_by bigint REFERENCES users (id),
+    received_by bigint,
     notes text,
     created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
     UNIQUE (company_id, id),
@@ -207,7 +207,7 @@ CREATE TABLE maintenance_logs (
     instrument_id bigint NOT NULL,
     kind varchar(12) NOT NULL CHECK (kind IN ('preventive','corrective','calibration','verification')),
     performed_on date NOT NULL,
-    performed_by bigint REFERENCES users (id),
+    performed_by bigint,
     vendor varchar(150),
     description text,
     cost numeric(14,2) NOT NULL DEFAULT 0 CHECK (cost >= 0),
@@ -278,9 +278,9 @@ CREATE TABLE qc_runs (
     material_id bigint NOT NULL,
     instrument_id bigint,
     run_at timestamptz NOT NULL DEFAULT now(),
-    performed_by bigint REFERENCES users (id),
+    performed_by bigint,
     status varchar(10) NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','pass','warning','fail')),
-    reviewed_by bigint REFERENCES users (id),
+    reviewed_by bigint,
     reviewed_at timestamptz,
     corrective_action text,
     created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
@@ -312,6 +312,14 @@ CREATE TABLE qc_results (
     UNIQUE (qc_run_id, parameter_id)
 );
 CREATE INDEX qc_results_parameter_idx ON qc_results (company_id, parameter_id);
+-- Actor columns must belong to the same company as the row (MATCH SIMPLE: NULL actor = no check).
+ALTER TABLE purchase_orders ADD CONSTRAINT purchase_orders_created_by_user_fk FOREIGN KEY (company_id, created_by) REFERENCES users (company_id, id);
+ALTER TABLE purchase_orders ADD CONSTRAINT purchase_orders_approved_by_user_fk FOREIGN KEY (company_id, approved_by) REFERENCES users (company_id, id);
+ALTER TABLE goods_receipts ADD CONSTRAINT goods_receipts_received_by_user_fk FOREIGN KEY (company_id, received_by) REFERENCES users (company_id, id);
+ALTER TABLE stock_movements ADD CONSTRAINT stock_movements_user_id_user_fk FOREIGN KEY (company_id, user_id) REFERENCES users (company_id, id);
+ALTER TABLE maintenance_logs ADD CONSTRAINT maintenance_logs_performed_by_user_fk FOREIGN KEY (company_id, performed_by) REFERENCES users (company_id, id);
+ALTER TABLE qc_runs ADD CONSTRAINT qc_runs_performed_by_user_fk FOREIGN KEY (company_id, performed_by) REFERENCES users (company_id, id);
+ALTER TABLE qc_runs ADD CONSTRAINT qc_runs_reviewed_by_user_fk FOREIGN KEY (company_id, reviewed_by) REFERENCES users (company_id, id);
 SQL);
     }
 

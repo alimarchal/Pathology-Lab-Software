@@ -2,6 +2,8 @@
 
 namespace App\Http\Middleware;
 
+use App\Actions\ActAsCompany;
+use App\Models\Company;
 use App\Support\Tenancy\CurrentTenant;
 use Closure;
 use Illuminate\Http\Request;
@@ -35,9 +37,21 @@ class ResolveTenant
             return redirect()->route('login');
         }
 
-        $this->registrar->setPermissionsTeamId($user->company_id);
+        // Platform admins have no company of their own: they only get one through the audited ActAsCompany action.
+        if ($user->company_id === null) {
+            $acting = $request->session()->get(ActAsCompany::SESSION_KEY);
 
-        if ($user->company_id !== null) {
+            if (is_int($acting) && Company::query()->whereKey($acting)->where('is_active', true)->exists()) {
+                $this->tenant->setActingCompanyId($acting);
+            } else {
+                $request->session()->forget(ActAsCompany::SESSION_KEY);
+            }
+        }
+
+        $companyId = $this->tenant->companyId();
+        $this->registrar->setPermissionsTeamId($companyId);
+
+        if ($companyId !== null) {
             $allowed = $this->tenant->accessibleBranchIds($user);
             $stored = $request->session()->get('current_branch_id', 'unset');
 
