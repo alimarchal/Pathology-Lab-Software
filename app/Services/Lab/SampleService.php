@@ -5,9 +5,13 @@ namespace App\Services\Lab;
 use App\Exceptions\LabRuleViolation;
 use App\Models\Lab\RejectionReason;
 use App\Models\Order\Sample;
+use App\Models\Order\SampleTransfer;
+use App\Models\Scopes\BranchScope;
+use App\Models\Scopes\TransferScope;
 use App\Models\User;
 use App\Notifications\SampleRejected;
 use App\Services\NumberSequenceService;
+use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -53,6 +57,7 @@ class SampleService
     {
         return DB::transaction(function () use ($sample, $by) {
             $sample = $this->lock($sample);
+            $this->assertHandledHere($sample);
             $this->guarded(fn () => $sample->markCollected($by));
             $this->moveItems($sample->id, 'pending', 'sample_collected');
 
@@ -60,10 +65,12 @@ class SampleService
         });
     }
 
-    public function receive(Sample $sample, User $by): Sample
+    /** @param  bool  $viaTransfer  true only from SampleTransferService: the receiving branch's scan of a tube that was sent to it */
+    public function receive(Sample $sample, User $by, bool $viaTransfer = false): Sample
     {
-        return DB::transaction(function () use ($sample, $by) {
-            $sample = $this->lock($sample);
+        return DB::transaction(function () use ($sample, $by, $viaTransfer) {
+            $sample = $this->lock($sample, $viaTransfer);
+            $viaTransfer || $this->assertHandledHere($sample);
             $this->guarded(fn () => $sample->markReceived($by));
             $this->moveItems($sample->id, 'sample_collected', 'in_progress');
 
@@ -76,6 +83,7 @@ class SampleService
     {
         return DB::transaction(function () use ($sample, $reason, $note, $by) {
             $sample = $this->lock($sample);
+            $this->assertHandledHere($sample);
             $this->guarded(fn () => $sample->reject($reason, $note));
 
             $itemIds = DB::table('sample_order_items')->where('sample_id', $sample->id)->pluck('order_item_id');
@@ -100,9 +108,26 @@ class SampleService
         });
     }
 
-    private function lock(Sample $sample): Sample
+    /**
+     * A tube on a transfer is handled through Samples > Transfers only (send, receive, reject = return to sender), and only its own branch
+     * may collect or reject it; otherwise a branch could receive or discard a tube that is in somebody else's hands.
+     */
+    private function assertHandledHere(Sample $sample): void
     {
-        return Sample::query()->whereKey($sample->getKey())->lockForUpdate()->firstOrFail();
+        $branch = app(CurrentTenant::class)->branchId();
+
+        if ($branch !== null && (string) $sample->branch_id !== $branch) {
+            throw new LabRuleViolation('This tube belongs to another branch.', 'sample_other_branch', 409);
+        }
+
+        if (SampleTransfer::query()->withoutGlobalScopes([TransferScope::class])->where('sample_id', $sample->id)->whereIn('status', SampleTransfer::LIVE)->exists()) {
+            throw new LabRuleViolation('This tube is on a branch transfer: use Samples > Transfers.', 'sample_in_transfer', 409);
+        }
+    }
+
+    private function lock(Sample $sample, bool $anyBranch = false): Sample
+    {
+        return Sample::query()->when($anyBranch, fn ($q) => $q->withoutGlobalScope(BranchScope::class))->whereKey($sample->getKey())->lockForUpdate()->firstOrFail();
     }
 
     private function moveItems(string $sampleId, string $from, string $to): void

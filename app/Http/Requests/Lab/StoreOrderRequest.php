@@ -15,7 +15,7 @@ class StoreOrderRequest extends LabRequest
             'items.*.type' => ['required', 'in:test,package'], 'items.*.id' => ['required', 'uuid'],
             'priority' => ['nullable', 'in:routine,urgent,stat'],
             'referrer_id' => ['nullable', 'uuid'], 'corporate_client_id' => ['nullable', 'uuid'], 'collection_centre_id' => ['nullable', 'uuid'], 'price_list_id' => ['nullable', 'uuid'],
-            'clinical_notes' => ['nullable', 'string', 'max:2000'], 'collect_now' => ['boolean'],
+            'clinical_notes' => ['nullable', 'string', 'max:2000'], 'collect_now' => ['boolean'], 'repeat_note' => ['nullable', 'string', 'max:255'],
             'coupon_code' => ['nullable', 'string', 'max:40'],
             'discount' => ['nullable', 'array'], 'discount.mode' => ['required_with:discount', 'in:percent,amount'], 'discount.value' => ['required_with:discount', 'numeric', 'gt:0', 'max:99999999'], 'discount.reason' => ['required_with:discount', 'string', 'min:3', 'max:255'],
             'payments' => ['nullable', 'array', 'max:6'],

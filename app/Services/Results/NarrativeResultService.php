@@ -12,6 +12,7 @@ use App\Models\Result\NarrativeResult;
 use App\Models\User;
 use App\Notifications\ResultReadyToApprove;
 use App\Notifications\ResultReadyToVerify;
+use App\Services\AuditLogger;
 use App\Services\Lab\LabNotifier;
 use App\Services\Lab\OrderStatusSync;
 use App\Support\Storage\EncryptedStorage;
@@ -22,8 +23,13 @@ use Illuminate\Support\Str;
 use InvalidArgumentException;
 
 /**
- * Ultrasound / X-ray / ECG / echo / histopathology style reports: load the ready template (defaults = "normal" text), edit only what differs,
+ * Ultrasound / X-ray / ECG / echo / histopathology style reports: load the ready template (defaults = proposed "normal" text), edit what differs,
  * add measurements and images, impression, sign (enter -> verify -> approve with the department's permissions), amend with reason.
+ *
+ * Default text is a proposal, never a result: every section that still holds untouched template text is flagged `is_default` until the
+ * reporter confirms it (per section or "confirm all as normal", both audited, or by editing it). The impression is never prefilled; the template's
+ * normal impression is inserted only by an explicit, logged action. Submit / verify / approve are blocked server-side while a section is
+ * unconfirmed or a required field is empty. Amendments keep the confirmations (they live in the sections snapshot).
  */
 class NarrativeResultService
 {
@@ -44,8 +50,10 @@ class NarrativeResultService
         $sections = $result?->sections ?? $this->templateSections($template);
 
         return [
-            'order_item_id' => $item->id, 'test' => ['id' => $line->test_id, 'name' => $line->name, 'kind' => $line->kind], 'template' => ['id' => $template->id, 'name' => $template->name, 'modality' => $template->modality, 'version' => $template->version],
-            'status' => $result?->status ?? 'not_started', 'sections' => $sections, 'impression' => $result?->impression ?? $template->impression_default, 'recommendation' => $result?->recommendation,
+            'order_item_id' => $item->id, 'test' => ['id' => $line->test_id, 'name' => $line->name, 'kind' => $line->kind], 'template' => ['id' => $template->id, 'name' => $template->name, 'modality' => $template->modality, 'version' => $template->version, 'review_status' => $template->review_status],
+            'status' => $result?->status ?? 'not_started', 'sections' => $sections, 'impression' => $result?->impression, 'normal_impression' => $template->impression_default,
+            'impression_source' => $result?->impression_source, 'impression_inserted_at' => $result?->impression_inserted_at?->toIso8601String(), 'confirm_all_at' => $result?->confirm_all_at?->toIso8601String(),
+            'unconfirmed' => count($this->unconfirmed($sections)), 'recommendation' => $result === null ? $template->recommendation_default : $result->recommendation,
             'is_critical' => (bool) $result?->is_critical, 'critical_called' => $result?->critical_notified_at !== null,
             'images' => $result === null ? [] : $result->attachments()->orderBy('sort_order')->get(['id', 'original_name', 'mime_type', 'size_bytes', 'caption', 'sort_order'])->all(),
             'id' => $result?->id,
@@ -68,15 +76,19 @@ class NarrativeResultService
                 throw new LabRuleViolation('A verified or released report can only be changed through an amendment.', 'use_amend', 409);
             }
 
-            $sections = $this->mergeValues($result->sections, $values);
-            $result->forceFill(['sections' => $sections, 'impression' => $impression ?? $result->impression, 'recommendation' => $recommendation ?? $result->recommendation, 'is_critical' => $critical])->save();
+            $sections = $this->mergeValues($result->sections, $values, $by);
+            $newImpression = $impression ?? $result->impression;
+            $result->forceFill([
+                'sections' => $sections, 'impression' => $newImpression, 'recommendation' => $recommendation ?? $result->recommendation, 'is_critical' => $critical,
+                'impression_source' => trim((string) $newImpression) === '' ? null : ($newImpression === $result->impression ? $result->impression_source : 'typed'),
+            ])->save();
             $this->touchItem($item->id, 'in_progress', ['pending', 'sample_collected']);
 
             return $result->refresh();
         });
     }
 
-    /** Hand the report over for verification (draft -> entered). Required sections and the impression must be filled. */
+    /** Hand the report over for verification (draft -> entered). Required sections must be filled, default text confirmed and the impression written. */
     public function submit(OrderItem $item, User $by): NarrativeResult
     {
         return DB::transaction(function () use ($item, $by) {
@@ -84,14 +96,7 @@ class NarrativeResultService
             $this->guard($by, $wf['enter_permission'], $line->name);
             $result = $this->lockedOrStart($item->id, $template);
 
-            foreach ($result->sections as $s) {
-                if (($s['required'] ?? false) && trim((string) ($s['value'] ?? '')) === '') {
-                    throw new LabRuleViolation("\"{$s['title']}\" is required.", 'section_required', 422, ['key' => $s['key']]);
-                }
-            }
-            if (trim((string) $result->impression) === '') {
-                throw new LabRuleViolation('The impression is required before the report can be submitted.', 'impression_required');
-            }
+            $this->assertReportable($result);
 
             $this->wrap(fn () => $result->markEntered($by));
             $this->touchItem($item->id, 'resulted');
@@ -109,6 +114,7 @@ class NarrativeResultService
             [$line, , $wf] = $this->context($item->id);
             $this->guard($by, $wf['verify_permission'], $line->name);
             $result = NarrativeResult::query()->where('order_item_id', $item->id)->lockForUpdate()->firstOrFail();
+            $this->assertReportable($result);
 
             if (! $wf['requires_verification']) {
                 throw new LabRuleViolation('This department does not use a verification step.', 'verification_not_required');
@@ -131,6 +137,7 @@ class NarrativeResultService
             [$line, , $wf] = $this->context($item->id);
             $this->guard($by, $wf['approve_permission'], $line->name);
             $result = NarrativeResult::query()->where('order_item_id', $item->id)->lockForUpdate()->firstOrFail();
+            $this->assertReportable($result);
 
             if ($result->status === 'entered' && $wf['requires_verification']) {
                 throw new LabRuleViolation('The report must be verified before it is signed.', 'not_verified');
@@ -187,14 +194,103 @@ class NarrativeResultService
 
         return DB::transaction(function () use ($item, $values, $impression, $recommendation, $reason, $by) {
             $result = NarrativeResult::query()->where('order_item_id', $item->id)->lockForUpdate()->firstOrFail();
-            $sections = $this->mergeValues($result->sections, $values);
+            $sections = $this->mergeValues($result->sections, $values, $by);
             $newImpression = $impression ?? $result->impression;
             if (trim((string) $newImpression) === '') {
                 throw new LabRuleViolation('The impression cannot be empty.', 'impression_required');
             }
+            $this->assertSectionsReady($sections);
+            $oldImpression = $result->impression;
             $this->wrap(fn () => $result->amend($sections, $newImpression, $reason, $by, $recommendation ?? $result->recommendation));
+            if ($newImpression !== $oldImpression) {
+                $result->forceFill(['impression_source' => 'typed'])->save();
+            }
             $orderId = (string) DB::table('order_items')->where('id', $item->id)->value('order_id');
             event(new ResultAmended($orderId, $item->id, $result->id, $result->id, $reason));
+
+            return $result->refresh();
+        });
+    }
+
+    /** Confirm one section's default text as the reporter's finding (audited). */
+    public function confirmSection(OrderItem $item, string $key, User $by): NarrativeResult
+    {
+        return DB::transaction(function () use ($item, $key, $by) {
+            [$line, $template, $wf] = $this->context($item->id);
+            $this->guard($by, $wf['enter_permission'], $line->name);
+            $result = $this->lockedOrStart($item->id, $template);
+            $this->assertEditable($result);
+
+            $sections = $result->sections;
+            $found = false;
+            foreach ($sections as $i => $s) {
+                if ($s['key'] === $key) {
+                    $found = true;
+                    if (! empty($s['is_default'])) {
+                        $sections[$i] = $this->confirmed($s, $by, 'confirmed');
+                        $this->audit($result, 'narrative.section_confirmed', ['section' => $key, 'by' => $by->getKey()]);
+                    }
+                }
+            }
+            if (! $found) {
+                throw new LabRuleViolation("Unknown report section \"{$key}\".", 'unknown_section', 422);
+            }
+            $result->forceFill(['sections' => $sections])->save();
+            $this->touchItem($item->id, 'in_progress', ['pending', 'sample_collected']);
+
+            return $result->refresh();
+        });
+    }
+
+    /** "Confirm all sections as normal": every section still holding default text is confirmed in one audited action (who / when / which sections). */
+    public function confirmAll(OrderItem $item, User $by): NarrativeResult
+    {
+        return DB::transaction(function () use ($item, $by) {
+            [$line, $template, $wf] = $this->context($item->id);
+            $this->guard($by, $wf['enter_permission'], $line->name);
+            $result = $this->lockedOrStart($item->id, $template);
+            $this->assertEditable($result);
+
+            $keys = [];
+            $sections = array_map(function (array $s) use ($by, &$keys) {
+                if (empty($s['is_default'])) {
+                    return $s;
+                }
+                $keys[] = $s['key'];
+
+                return $this->confirmed($s, $by, 'confirm_all');
+            }, $result->sections);
+
+            $result->forceFill(['sections' => $sections, 'confirm_all_by' => $by->getKey(), 'confirm_all_at' => now()])->save();
+            $this->audit($result, 'narrative.confirm_all', ['sections' => $keys, 'by' => $by->getKey()]);
+            $this->touchItem($item->id, 'in_progress', ['pending', 'sample_collected']);
+
+            return $result->refresh();
+        });
+    }
+
+    /**
+     * The impression is never prefilled. This one-click action inserts the template's normal impression (when it has one) and logs who did it.
+     * Allowed only after every section is confirmed, and never over text the reporter already wrote.
+     */
+    public function insertNormalImpression(OrderItem $item, User $by): NarrativeResult
+    {
+        return DB::transaction(function () use ($item, $by) {
+            [$line, $template, $wf] = $this->context($item->id);
+            $this->guard($by, $wf['enter_permission'], $line->name);
+            if (trim((string) $template->impression_default) === '') {
+                throw new LabRuleViolation('This template has no normal impression: write the impression.', 'no_normal_impression', 422);
+            }
+            $result = $this->lockedOrStart($item->id, $template);
+            $this->assertEditable($result);
+            if (trim((string) $result->impression) !== '' && $result->impression !== $template->impression_default) {
+                throw new LabRuleViolation('An impression has already been written; clear it first to insert the normal text.', 'impression_not_empty', 409);
+            }
+            $this->assertSectionsReady($result->sections, 'before the normal impression can be inserted');
+
+            $result->forceFill(['impression' => $template->impression_default, 'impression_source' => 'normal_inserted', 'impression_inserted_by' => $by->getKey(), 'impression_inserted_at' => now()])->save();
+            $this->audit($result, 'narrative.normal_impression', ['by' => $by->getKey()]);
+            $this->touchItem($item->id, 'in_progress', ['pending', 'sample_collected']);
 
             return $result->refresh();
         });
@@ -263,6 +359,7 @@ class NarrativeResultService
     {
         return $template->sections->map(fn ($s) => [
             'key' => $s->key, 'title' => $s->title, 'field_type' => $s->field_type, 'unit' => $s->unit, 'options' => $s->options, 'required' => (bool) $s->required, 'value' => $s->default_text,
+            'is_default' => trim((string) $s->default_text) !== '', 'confirmed_by' => null, 'confirmed_at' => null, 'confirm_method' => null,
             'normal_low' => $s->normal_low, 'normal_high' => $s->normal_high,
         ])->values()->all();
     }
@@ -272,7 +369,7 @@ class NarrativeResultService
      * @param  array<string, mixed>  $values  section key => new value
      * @return list<array<string, mixed>>
      */
-    private function mergeValues(array $sections, array $values): array
+    private function mergeValues(array $sections, array $values, User $by): array
     {
         $keys = array_column($sections, 'key');
         foreach (array_keys($values) as $k) {
@@ -281,7 +378,7 @@ class NarrativeResultService
             }
         }
 
-        return array_map(function (array $s) use ($values) {
+        return array_map(function (array $s) use ($values, $by) {
             if (! array_key_exists($s['key'], $values)) {
                 return $s;
             }
@@ -293,10 +390,63 @@ class NarrativeResultService
             if ($v !== null && $s['field_type'] === 'select' && trim($v) !== '' && ! empty($s['options']) && ! in_array($v, (array) $s['options'], true)) {
                 throw new LabRuleViolation("\"{$v}\" is not an option for \"{$s['title']}\".", 'invalid_option', 422);
             }
-            $s['value'] = $v === null ? null : mb_substr($v, 0, 20000);
+            $new = $v === null ? null : mb_substr($v, 0, 20000);
+            // changing a section that still held default text is an explicit act of the reporter: the default flag is cleared and the edit is the confirmation
+            if (! empty($s['is_default']) && (string) ($s['value'] ?? '') !== (string) ($new ?? '')) {
+                $s = $this->confirmed($s, $by, 'edited');
+            }
+            $s['value'] = $new;
 
             return $s;
         }, $sections);
+    }
+
+    /** @param  array<string, mixed>  $s */
+    private function confirmed(array $s, User $by, string $method): array
+    {
+        return ['is_default' => false, 'confirmed_by' => $by->getKey(), 'confirmed_at' => now()->toIso8601String(), 'confirm_method' => $method] + $s;
+    }
+
+    /** Sections that still hold unconfirmed default text. @return list<array<string, mixed>> */
+    private function unconfirmed(array $sections): array
+    {
+        return array_values(array_filter($sections, fn ($s) => ! empty($s['is_default']) && trim((string) ($s['value'] ?? '')) !== ''));
+    }
+
+    /** Server-side gate for submit / verify / approve: required fields filled, default text confirmed, impression written. */
+    private function assertReportable(NarrativeResult $result): void
+    {
+        $this->assertSectionsReady($result->sections);
+        if (trim((string) $result->impression) === '') {
+            throw new LabRuleViolation('The impression is required before the report can be submitted.', 'impression_required');
+        }
+    }
+
+    private function assertSectionsReady(array $sections, string $when = 'before the report can be submitted, verified or signed'): void
+    {
+        foreach ($sections as $s) {
+            $v = $s['value'] ?? '';
+            if (($s['required'] ?? false) && (is_array($v) ? $v === [] : trim((string) $v) === '')) {
+                throw new LabRuleViolation("\"{$s['title']}\" is required.", 'section_required', 422, ['key' => $s['key']]);
+            }
+        }
+        $open = $this->unconfirmed($sections);
+        if ($open !== []) {
+            $titles = implode(', ', array_map(fn ($s) => $s['title'], array_slice($open, 0, 6))).(count($open) > 6 ? ' ...' : '');
+            throw new LabRuleViolation(count($open).' section(s) still hold default text that has not been confirmed ('.$titles.'). Review and confirm each section, or use "Confirm all sections as normal", '.$when.'.', 'sections_unconfirmed', 422, ['keys' => array_column($open, 'key')]);
+        }
+    }
+
+    private function assertEditable(NarrativeResult $result): void
+    {
+        if (! in_array($result->status, ['draft', 'entered'], true)) {
+            throw new LabRuleViolation('A verified or released report can only be changed through an amendment.', 'use_amend', 409);
+        }
+    }
+
+    private function audit(NarrativeResult $result, string $event, array $new): void
+    {
+        app(AuditLogger::class)->custom((string) $result->company_id, DB::table('orders as o')->join('order_items as oi', 'oi.order_id', '=', 'o.id')->where('oi.id', $result->order_item_id)->value('o.branch_id'), $event, $result->getMorphClass(), (string) $result->getKey(), null, $new);
     }
 
     private function guard(User $by, string $permission, string $testName): void

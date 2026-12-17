@@ -7,7 +7,11 @@ use App\Exceptions\ReportHeldException;
 use App\Models\Order\Order;
 use App\Models\Result\Report;
 use App\Models\User;
+use App\Services\Ai\AiAnalysisPresenter;
 use App\Services\ReportAccessService;
+use App\Services\Reports\Split\ReportGroup;
+use App\Services\Reports\Split\ReportGrouper;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -20,6 +24,10 @@ use Spatie\Permission\PermissionRegistrar;
  *  pdf():      the stored copy is the cache; a missing / corrupted file is re-rendered transparently.
  *  regenerate(): force a re-render (e.g. the lab changed its letterhead); same version, same verification QR.
  *  release():  lets the report leave the lab; held while unpaid unless the user holds reports.release_unpaid and gives a reason.
+ *
+ * Report groups (addendum 21.2): an order prints as one report ('all') or as several (per department / per test, see ReportGrouper). Every group
+ * has its OWN report number, version chain (amendment / partial -> complete), QR link, release gate, signer(s) and delivery. One final per
+ * (order, group). The invoice is untouched: still one per order.
  */
 class ReportLifecycleService
 {
@@ -30,39 +38,99 @@ class ReportLifecycleService
         private readonly ReportAccessService $access,
         private readonly ReportAudit $audit,
         private readonly VerificationLinks $links,
+        private readonly ReportGrouper $grouper,
     ) {}
 
     /**
-     * @param  array{is_partial?: bool, amendment_reason?: string, language?: string}  $opts
+     * Issue the report(s) of an order. Returns the first one (the only one in `combined` mode); use finalizeAll() for the whole visit.
+     *
+     * @param  array{is_partial?: bool, amendment_reason?: string, language?: string, groups?: list<string>, only_changed?: bool}  $opts
      */
     public function finalize(Order $order, User $signer, array $opts = []): Report
     {
-        $report = DB::transaction(function () use ($order, $signer, $opts) {
+        return $this->finalizeAll($order, $signer, $opts)[0];
+    }
+
+    /**
+     * One report per report group that has approved results. A group is skipped (not an error) when it has nothing approved yet; with
+     * `only_changed` a group whose final report is still up to date is skipped too, so approving the radiology report never amends the CBC.
+     *
+     * @param  array{is_partial?: bool, amendment_reason?: string, language?: string, groups?: list<string>, only_changed?: bool}  $opts
+     * @return non-empty-list<Report>
+     */
+    public function finalizeAll(Order $order, User $signer, array $opts = []): array
+    {
+        $all = $this->grouper->groupsFor($order);
+        $wanted = isset($opts['groups']) ? array_flip($opts['groups']) : null;
+        $reports = [];
+
+        foreach ($all as $group) {
+            if ($wanted !== null && ! isset($wanted[$group->key])) {
+                continue;
+            }
+
+            if (! $this->hasApprovedContent($order, $group->itemIds)) {
+                continue;
+            }
+
+            if (($opts['only_changed'] ?? false) && ! $this->isStale($order, $group)) {
+                continue;
+            }
+
+            $reports[] = $this->finalizeGroup($order, $signer, $group, $opts + ['_primary' => $group->key === $all[0]->key]);
+        }
+
+        if ($reports === []) {
+            throw new InvalidArgumentException('There are no approved results to print for this order.');
+        }
+
+        // the lab switched the split mode: finals of groups that no longer exist were re-issued under the new groups
+        if ($wanted === null) {
+            $this->supersedeOrphans($order, array_map(fn (ReportGroup $g) => $g->key, $all));
+        }
+
+        foreach ($reports as $report) {
+            ReportFinalized::dispatch($report, $report->released_at !== null);
+        }
+
+        return $reports;
+    }
+
+    /** @param  array<string, mixed>  $opts */
+    private function finalizeGroup(Order $order, User $signer, ReportGroup $group, array $opts): Report
+    {
+        return DB::transaction(function () use ($order, $signer, $group, $opts) {
             // serialise concurrent approvals of the same order
             Order::query()->whereKey($order->getKey())->lockForUpdate()->firstOrFail();
 
-            $previous = Report::query()->where('order_id', $order->getKey())->where('status', 'final')->lockForUpdate()->first();
-            $version = ((int) Report::query()->where('order_id', $order->getKey())->max('version')) + 1;
+            $previous = Report::query()->where('order_id', $order->getKey())->where('group_key', $group->key)->where('status', 'final')->lockForUpdate()->first();
+            $version = ((int) Report::query()->where('order_id', $order->getKey())->where('group_key', $group->key)->max('version')) + 1;
 
             if ($version > 1 && empty($opts['amendment_reason']) && $previous !== null && ! ($opts['supersede_partial'] ?? false) && ! $previous->is_partial) {
                 throw new InvalidArgumentException('An amendment needs a reason.');
             }
 
-            $partial = $opts['is_partial'] ?? $this->hasPendingItems($order);
+            $partial = $opts['is_partial'] ?? $this->hasPendingItems($order, $group->itemIds);
 
             $report = new Report(['order_id' => $order->getKey(), 'version' => $version, 'is_partial' => $partial, 'language' => $opts['language'] ?? 'en']);
             $report->forceFill([
-                'status' => 'draft', 'report_no' => $this->reportNo($order, $version), 'amendment_reason' => $version > 1 ? ($opts['amendment_reason'] ?? 'Updated results') : null,
+                'status' => 'draft', 'report_no' => $this->reportNo($order, $version, $group), 'amendment_reason' => $version > 1 ? ($opts['amendment_reason'] ?? 'Updated results') : null,
+                'group_key' => $group->key, 'group_label' => $group->label, 'department_id' => $group->departmentId,
                 'generated_by' => $signer->getKey(), 'generated_at' => now(),
             ]);
+            $ai = $this->aiPayload($order, $group, (bool) ($opts['_primary'] ?? true), $opts);
+            $report->forceFill(['ai_print' => $ai]);
             $report->save();
 
+            DB::table('report_items')->insert(array_map(fn (string $id) => ['company_id' => $order->company_id, 'report_id' => $report->getKey(), 'order_item_id' => $id, 'created_at' => now()], $group->itemIds));
+
             $verifyUrl = $this->links->ensureVerificationLink($report, $signer);
-            $this->snapshotSigners($report, $order, $signer);
+            $this->snapshotSigners($report, $order, $signer, $group->itemIds, ! $group->isCombined());
 
             $out = $this->engine->render($order, [
                 'report_id' => $report->getKey(), 'report_no' => $report->report_no, 'version' => $version, 'is_partial' => $partial,
                 'status' => 'final', 'amendment_reason' => $report->amendment_reason, 'verify_url' => $verifyUrl,
+                'item_ids' => $group->itemIds, 'group_label' => $group->label, 'ai' => $ai,
             ]);
 
             if ($out['doc']['sections'] === []) {
@@ -75,26 +143,85 @@ class ReportLifecycleService
             $report->finalize($signer, $stored['disk'], $stored['path'], $stored['sha256']);
             $report->forceFill(['pdf_encrypted' => true, 'page_count' => $out['pages']])->save();
 
-            $gate = $this->gate->status($order);
+            $gate = $this->gate->status($order, $group->itemIds);
 
             if (! $gate['held']) {
                 $report->forceFill(['released_at' => now()])->save();
             }
 
-            $this->audit->custom((string) $order->company_id, (string) $order->branch_id, 'report_finalized', $report->getMorphClass(), (string) $report->getKey(), null, ['version' => $version, 'released' => ! $gate['held']]);
+            $this->audit->custom((string) $order->company_id, (string) $order->branch_id, 'report_finalized', $report->getMorphClass(), (string) $report->getKey(), null, ['version' => $version, 'group' => $group->key, 'released' => ! $gate['held']]);
 
             return $report;
         });
+    }
 
-        ReportFinalized::dispatch($report, $report->released_at !== null);
+    /**
+     * The accepted AI interpretation to print at the very end of THIS report, frozen into the report (reports.ai_print) so a re-render never
+     * swaps in a newer analysis. Needs the company / branch setting `reports.print_ai_interpretation` (default off) or opts['print_ai'];
+     * an analysis tied to one test prints on the report that carries that test, an order-level one on the first report of the visit.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function aiPayload(Order $order, ReportGroup $group, bool $primary, array $opts): ?array
+    {
+        $on = $opts['print_ai'] ?? $this->settingOn((string) $order->company_id, $order->branch_id, 'reports.print_ai_interpretation');
 
-        return $report;
+        if (! $on || ($payload = app(AiAnalysisPresenter::class)->printable($order)) === null) {
+            return null;
+        }
+
+        $item = DB::table('ai_analyses')->where('company_id', $order->company_id)->where('id', $payload['analysis_id'])->value('order_item_id');
+
+        return ($item === null ? $primary : in_array($item, $group->itemIds, true)) ? $payload : null;
+    }
+
+    private function settingOn(string $companyId, ?string $branchId, string $key): bool
+    {
+        $v = DB::table('settings')->where('company_id', $companyId)->where('key', $key)
+            ->where(fn ($q) => $q->whereNull('branch_id')->when($branchId, fn ($w) => $w->orWhere('branch_id', $branchId)))->orderByRaw('branch_id IS NULL')->value('value');
+
+        return $v !== null && (bool) json_decode((string) $v, true);
+    }
+
+    /** @param  list<string>  $liveGroupKeys */
+    private function supersedeOrphans(Order $order, array $liveGroupKeys): void
+    {
+        DB::transaction(function () use ($order, $liveGroupKeys) {
+            $orphans = Report::query()->where('order_id', $order->getKey())->where('status', 'final')->whereNotIn('group_key', $liveGroupKeys)->lockForUpdate()->get();
+
+            foreach ($orphans as $old) {
+                $old->supersede();
+                $this->audit->custom((string) $order->company_id, (string) $order->branch_id, 'report_superseded_by_split_change', $old->getMorphClass(), (string) $old->getKey());
+            }
+        });
+    }
+
+    /** The report groups of an order as the UI lists them: group, its current final report (if any) and what is still missing. */
+    public function groupsOverview(Order $order): array
+    {
+        $finals = Report::query()->where('order_id', $order->getKey())->where('status', 'final')->get()->keyBy('group_key');
+
+        return array_map(function (ReportGroup $g) use ($order, $finals) {
+            $r = $finals->get($g->key);
+
+            return $g->toArray() + [
+                'has_approved' => $this->hasApprovedContent($order, $g->itemIds), 'pending' => $this->hasPendingItems($order, $g->itemIds),
+                'report_id' => $r?->getKey(), 'report_no' => $r?->report_no, 'released' => $r?->released_at !== null, 'stale' => $this->isStale($order, $g),
+            ];
+        }, $this->grouper->groupsFor($order));
     }
 
     /** Draft (PRELIMINARY) PDF of whatever is entered so far; never stored. */
-    public function preview(Order $order): string
+    public function preview(Order $order, ?string $groupKey = null): string
     {
-        return $this->engine->render($order, ['status' => 'draft', 'include_unapproved' => true, 'verify_url' => null])['pdf'];
+        $extra = [];
+
+        if ($groupKey !== null) {
+            $group = collect($this->grouper->groupsFor($order))->firstWhere('key', $groupKey) ?? throw new InvalidArgumentException('Unknown report group.');
+            $extra = ['item_ids' => $group->itemIds, 'group_label' => $group->label];
+        }
+
+        return $this->engine->render($order, ['status' => 'draft', 'include_unapproved' => true, 'verify_url' => null] + $extra)['pdf'];
     }
 
     /** PDF bytes of a stored version (decrypted). Self-healing: missing or altered files are re-rendered. */
@@ -134,11 +261,12 @@ class ReportLifecycleService
         }
 
         $order = $report->order()->withoutGlobalScopes()->where('company_id', $report->company_id)->firstOrFail();
+        $items = $this->itemIdsOf($report);
         $out = $this->engine->render($order, [
             'report_id' => $report->getKey(), 'report_no' => $report->report_no, 'version' => $report->version, 'is_partial' => $report->is_partial,
             'status' => 'final', 'amendment_reason' => $report->amendment_reason, 'verify_url' => $this->links->verificationUrl($report),
-            'generated_at' => $report->generated_at,
-        ]);
+            'generated_at' => $report->generated_at, 'group_label' => $report->group_label, 'ai' => $report->ai_print,
+        ] + ($items === null ? [] : ['item_ids' => $items]));
 
         if ($rewrite) {
             $path = $report->pdf_path ?: $this->storage->pdfPath((string) $report->company_id, (string) $order->branch_id, (string) $report->getKey());
@@ -166,7 +294,7 @@ class ReportLifecycleService
         }
 
         $order = $report->order()->withoutGlobalScopes()->where('company_id', $report->company_id)->firstOrFail();
-        $gate = $this->gate->status($order);
+        $gate = $this->gate->status($order, $this->itemIdsOf($report));
 
         if (! $gate['held']) {
             $report->forceFill(['released_at' => now(), 'released_by' => $by?->getKey()])->save();
@@ -229,29 +357,111 @@ class ReportLifecycleService
         }
     }
 
-    public function reportNo(Order $order, int $version): string
+    /** "{branch}-{order no}" for the combined report, "{branch}-{order no}-{DEPT or TEST code}" for a split one, "-R{n}" from the 2nd version. */
+    public function reportNo(Order $order, int $version, ?ReportGroup $group = null): string
     {
         $code = (string) DB::table('branches')->where('company_id', $order->company_id)->where('id', $order->branch_id)->value('code');
+        $base = strtoupper($code).'-'.$order->order_no;
+        $suffix = $group === null || $group->isCombined() ? '' : '-'.preg_replace('/[^A-Z0-9]+/', '', $group->suffix);
 
-        return strtoupper($code).'-'.$order->order_no.($version > 1 ? '-R'.$version : '');
+        if ($group !== null && $group->mode === 'per_test') {
+            // the same test twice on one visit must still get two numbers
+            $n = 1;
+            $candidate = $suffix;
+
+            while (DB::table('reports')->where('company_id', $order->company_id)->where('order_id', $order->getKey())->where('group_key', '<>', $group->key)
+                ->where(fn ($q) => $q->where('report_no', $base.$candidate)->orWhere('report_no', 'like', $base.$candidate.'-R%'))->exists()) {
+                $candidate = $suffix.'-'.(++$n);
+            }
+
+            $suffix = $candidate;
+        }
+
+        return $base.$suffix.($version > 1 ? '-R'.$version : '');
     }
 
-    private function hasPendingItems(Order $order): bool
+    /** @return list<string>|null the order lines this report prints (null = legacy report: every line of the order) */
+    public function itemIdsOf(Report $report): ?array
     {
-        return DB::table('order_items')->where('company_id', $order->company_id)->where('order_id', $order->getKey())
+        $ids = DB::table('report_items')->where('company_id', $report->company_id)->where('report_id', $report->getKey())->pluck('order_item_id')->all();
+
+        return $ids === [] ? null : $ids;
+    }
+
+    /** @param  list<string>  $itemIds */
+    private function hasPendingItems(Order $order, array $itemIds): bool
+    {
+        return DB::table('order_items')->where('company_id', $order->company_id)->where('order_id', $order->getKey())->whereIn('id', $itemIds)
             ->where('item_type', 'test')->whereNotIn('status', ['approved', 'cancelled'])->exists();
     }
 
-    /** Freeze who signed: name / qualification / registration / signature image are copied, a later profile edit never changes a printed report. */
-    private function snapshotSigners(Report $report, Order $order, User $signer): void
+    /** @param  list<string>  $itemIds */
+    private function hasApprovedContent(Order $order, array $itemIds): bool
+    {
+        return $this->approvalStamp($order, $itemIds)['count'] > 0;
+    }
+
+    /** @param  list<string>  $itemIds @return array{count: int, latest: ?string} */
+    private function approvalStamp(Order $order, array $itemIds): array
+    {
+        if ($itemIds === []) {
+            return ['count' => 0, 'latest' => null];
+        }
+
+        $in = implode(',', array_fill(0, count($itemIds), '?'));
+        $row = DB::selectOne(
+            "SELECT sum(n) AS n, max(t) AS t FROM (
+                SELECT count(*) AS n, max(updated_at) AS t FROM results WHERE company_id = ? AND order_item_id IN ({$in}) AND status IN ('approved','amended')
+                UNION ALL
+                SELECT count(*), max(updated_at) FROM narrative_results WHERE company_id = ? AND order_item_id IN ({$in}) AND status IN ('approved','amended')
+             ) x",
+            [$order->company_id, ...$itemIds, $order->company_id, ...$itemIds],
+        );
+
+        return ['count' => (int) $row->n, 'latest' => $row->t];
+    }
+
+    /** True when the group has no final report yet, prints other lines than the final did, or has results approved / amended after it was issued. */
+    private function isStale(Order $order, ReportGroup $group): bool
+    {
+        $final = Report::query()->where('order_id', $order->getKey())->where('group_key', $group->key)->where('status', 'final')->first();
+
+        if ($final === null) {
+            return true;
+        }
+
+        $printed = $this->itemIdsOf($final) ?? [];
+        $now = $group->itemIds;
+        sort($printed);
+        sort($now);
+
+        if ($printed !== $now) {
+            return true;
+        }
+
+        $latest = $this->approvalStamp($order, $now)['latest'];
+
+        return $latest !== null && CarbonImmutable::parse($latest)->greaterThan($final->generated_at);
+    }
+
+    /**
+     * Freeze who signed: name / qualification / registration / signature image are copied, a later profile edit never changes a printed report.
+     * A split report is signed by the people who approved ITS lines (radiology -> the radiologist), plus the finalizing user only when nobody else did.
+     *
+     * @param  list<string>  $itemIds
+     */
+    private function snapshotSigners(Report $report, Order $order, User $signer, array $itemIds, bool $onlyOwnApprovers): void
     {
         $cid = (string) $order->company_id;
         $ids = DB::table('results as r')->join('order_items as oi', fn ($j) => $j->on('oi.company_id', '=', 'r.company_id')->on('oi.id', '=', 'r.order_item_id'))
-            ->where('r.company_id', $cid)->where('oi.order_id', $order->getKey())->whereIn('r.status', ['approved', 'amended'])->whereNotNull('r.approved_by')->distinct()->pluck('r.approved_by')->all();
+            ->where('r.company_id', $cid)->where('oi.order_id', $order->getKey())->whereIn('oi.id', $itemIds)->whereIn('r.status', ['approved', 'amended'])->whereNotNull('r.approved_by')->distinct()->pluck('r.approved_by')->all();
         $narr = DB::table('narrative_results as n')->join('order_items as oi', fn ($j) => $j->on('oi.company_id', '=', 'n.company_id')->on('oi.id', '=', 'n.order_item_id'))
-            ->where('n.company_id', $cid)->where('oi.order_id', $order->getKey())->whereIn('n.status', ['approved', 'amended'])->whereNotNull('n.approved_by')->distinct()->pluck('n.approved_by')->all();
+            ->where('n.company_id', $cid)->where('oi.order_id', $order->getKey())->whereIn('oi.id', $itemIds)->whereIn('n.status', ['approved', 'amended'])->whereNotNull('n.approved_by')->distinct()->pluck('n.approved_by')->all();
 
-        $userIds = array_slice(array_values(array_unique([...$ids, ...$narr, $signer->getKey()])), 0, 5);
+        $own = array_values(array_unique([...$ids, ...$narr]));
+        $userIds = $onlyOwnApprovers && $own !== [] ? $own : array_values(array_unique([...$own, $signer->getKey()]));
+        $userIds = array_slice($userIds, 0, 5);
+        $primary = in_array($signer->getKey(), $userIds, true) ? $signer->getKey() : ($userIds[0] ?? $signer->getKey());
         $profiles = DB::table('user_signatures')->where('company_id', $cid)->where('is_active', true)->whereNull('deleted_at')->whereIn('user_id', $userIds)->get()->keyBy('user_id');
         $names = DB::table('users')->where('company_id', $cid)->whereIn('id', $userIds)->pluck('name', 'id');
 
@@ -259,7 +469,7 @@ class ReportLifecycleService
             $p = $profiles->get($uid);
             DB::table('report_signers')->insert([
                 'id' => (string) Str::uuid7(), 'company_id' => $cid, 'report_id' => $report->getKey(), 'user_id' => $uid, 'signature_id' => $p?->id,
-                'role' => $uid === $signer->getKey() ? 'approver' : 'co_signer', 'sort_order' => $i,
+                'role' => $uid === $primary ? 'approver' : 'co_signer', 'sort_order' => $i,
                 'signer_name' => $p->display_name ?? $names[$uid] ?? 'Authorised signatory', 'qualification' => $p->qualification ?? null, 'designation' => $p->designation ?? null,
                 'registration_no' => ($p->registration_no ?? null) ? trim(($p->registration_body ?: 'Reg.').' No. '.$p->registration_no) : null,
                 'signature_disk' => $p->signature_disk ?? null, 'signature_path' => $p->signature_path ?? null, 'signed_at' => now(),

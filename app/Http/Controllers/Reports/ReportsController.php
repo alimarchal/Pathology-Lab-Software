@@ -31,7 +31,7 @@ class ReportsController extends Controller
     {
         $query = QueryBuilder::for(Report::query()->whereHas('order')->with(['order:id,order_no,patient_id,branch_id', 'order.patient:id,name,mrn']))
             ->allowedFilters(
-                AllowedFilter::exact('status'), AllowedFilter::exact('version'), AllowedFilter::exact('is_partial'), AllowedFilter::exact('order_id'),
+                AllowedFilter::exact('status'), AllowedFilter::exact('version'), AllowedFilter::exact('is_partial'), AllowedFilter::exact('order_id'), AllowedFilter::exact('group_key'), AllowedFilter::exact('department_id'),
                 AllowedFilter::partial('report_no'),
                 AllowedFilter::callback('order_no', fn ($q, $v) => $q->whereHas('order', fn ($o) => $o->where('order_no', 'ilike', '%'.addcslashes((string) $v, '%_\\').'%'))),
                 AllowedFilter::callback('patient', fn ($q, $v) => $q->whereHas('order.patient', fn ($p) => $p->where('name', 'ilike', '%'.addcslashes((string) $v, '%_\\').'%')->orWhere('mrn', 'ilike', addcslashes((string) $v, '%_\\').'%'))),
@@ -59,7 +59,9 @@ class ReportsController extends Controller
         return response()->json(['data' => $this->row($r) + [
             'amendment_reason' => $r->amendment_reason, 'release_note' => $r->release_note,
             'verification_url' => $r->status === 'final' ? $this->links->verificationUrl($r) : null,
-            'versions' => Report::query()->where('order_id', $r->order_id)->orderByDesc('version')->get(['id', 'version', 'status', 'report_no', 'generated_at'])->map(fn ($v) => ['id' => $v->id, 'version' => $v->version, 'status' => $v->status, 'report_no' => $v->report_no, 'generated_at' => $v->generated_at?->toIso8601String()]),
+            'bundle' => Report::query()->where('order_id', $r->order_id)->where('status', 'final')->orderBy('report_no')->get(['id', 'report_no', 'group_key', 'group_label', 'released_at', 'is_partial', 'page_count'])
+                ->map(fn ($b) => ['id' => $b->id, 'report_no' => $b->report_no, 'group_key' => $b->group_key, 'group_label' => $b->group_label, 'released' => $b->released_at !== null, 'is_partial' => (bool) $b->is_partial, 'pages' => $b->page_count]),
+            'versions' => Report::query()->where('order_id', $r->order_id)->where('group_key', $r->group_key)->orderByDesc('version')->get(['id', 'version', 'status', 'report_no', 'generated_at'])->map(fn ($v) => ['id' => $v->id, 'version' => $v->version, 'status' => $v->status, 'report_no' => $v->report_no, 'generated_at' => $v->generated_at?->toIso8601String()]),
         ]]);
     }
 
@@ -112,28 +114,46 @@ class ReportsController extends Controller
     }
 
     /** Draft PDF of what would be printed right now (unapproved rows included, marked PRELIMINARY). Never stored. */
-    public function preview(string $order): Response
+    public function preview(Request $request, string $order): Response
     {
         $o = Order::query()->findOrFail($order);
-        $bytes = $this->lifecycle->preview($o);
+
+        try {
+            $bytes = $this->lifecycle->preview($o, $request->query('group'));
+        } catch (InvalidArgumentException $e) {
+            abort(404, $e->getMessage());
+        }
+
         $this->audit->custom((string) $o->company_id, (string) $o->branch_id, 'report_previewed', $o->getMorphClass(), (string) $o->getKey());
 
         return $this->pdfResponse($bytes, 'preview-'.$o->order_no.'.pdf', false);
     }
 
-    /** Render + store a new version for an order (the orders/results flow normally calls the service itself on approval). */
+    /** The printed reports this visit produces (one per report group) and the state of each. */
+    public function groups(string $order): JsonResponse
+    {
+        return response()->json(['data' => $this->lifecycle->groupsOverview(Order::query()->findOrFail($order))]);
+    }
+
+    /**
+     * Render + store a new version for every report group of the order that has approved results (`groups` limits it to some, `only_changed`
+     * skips groups whose final report is up to date). `data` is the first report, `reports` all of them.
+     */
     public function generate(Request $request, string $order): JsonResponse
     {
-        $data = $request->validate(['amendment_reason' => ['nullable', 'string', 'min:5', 'max:500'], 'is_partial' => ['nullable', 'boolean']]);
+        $data = $request->validate([
+            'amendment_reason' => ['nullable', 'string', 'min:5', 'max:500'], 'is_partial' => ['nullable', 'boolean'], 'only_changed' => ['nullable', 'boolean'],
+            'groups' => ['nullable', 'array', 'max:50'], 'groups.*' => ['string', 'max:80', 'regex:/^(all|(dept|item):[0-9a-f-]{36})$/'],
+        ]);
         $o = Order::query()->findOrFail($order);
 
         try {
-            $r = $this->lifecycle->finalize($o, $request->user(), array_filter($data, fn ($v) => $v !== null));
+            $made = $this->lifecycle->finalizeAll($o, $request->user(), array_filter($data, fn ($v) => $v !== null));
         } catch (InvalidArgumentException $e) {
             return response()->json(['message' => $e->getMessage(), 'code' => 'cannot_generate'], 422);
         }
 
-        return response()->json(['data' => $this->row($r)], 201);
+        return response()->json(['data' => $this->row($made[0]), 'reports' => array_map(fn (Report $r) => $this->row($r), $made)], 201);
     }
 
     /** New QR / link (the old one stops working: use after a leak). */
@@ -163,7 +183,7 @@ class ReportsController extends Controller
     private function row(Report $r): array
     {
         return [
-            'id' => $r->id, 'report_no' => $r->report_no, 'order_id' => $r->order_id, 'order_no' => $r->order?->order_no, 'version' => $r->version, 'status' => $r->status,
+            'id' => $r->id, 'report_no' => $r->report_no, 'group_key' => $r->group_key, 'group_label' => $r->group_label, 'department_id' => $r->department_id, 'order_id' => $r->order_id, 'order_no' => $r->order?->order_no, 'version' => $r->version, 'status' => $r->status,
             'is_partial' => (bool) $r->is_partial, 'pages' => $r->page_count, 'generated_at' => $r->generated_at?->toIso8601String(),
             'released_at' => $r->released_at?->toIso8601String(), 'released_unpaid' => (bool) $r->released_unpaid, 'held' => $r->status === 'final' && $r->released_at === null,
             'patient' => $r->relationLoaded('order') && $r->order->relationLoaded('patient') ? ['id' => $r->order->patient?->id, 'name' => $r->order->patient?->name, 'mrn' => $r->order->patient?->mrn] : null,

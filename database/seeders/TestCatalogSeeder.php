@@ -2,6 +2,9 @@
 
 namespace Database\Seeders;
 
+use App\Support\Lab\RangeProvenance;
+use App\Support\Lab\RepeatWindows;
+use Database\Seeders\Narrative\NarrativeTemplateSeeder;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -20,9 +23,14 @@ use Illuminate\Support\Str;
  * unpriced (base_price = 0) and only for list rows that do not exist yet. A price the lab typed is never overwritten, with or without --refresh.
  * Uses the query builder (no Eloquent models). Packages are not priced (their contents differ between labs).
  * Every reference range is stored with condition='needs_review' - a pathologist must sign off (docs/catalog-review-checklist.md).
+ * Every range also carries provenance (source_type / citation / source_year, verified_from_primary_source = false) from App\Support\Lab\RangeProvenance::classify;
+ * no citation is invented. SI/conventional conversions come from Catalog/unit_conversions.php.
  */
 class TestCatalogSeeder extends Seeder
 {
+    /** department data files of the catalog expansion (Catalog/expansion/*.php) */
+    public const EXPANSION_FILES = ['hematology', 'chemistry', 'immunology', 'endocrinology', 'tumor_markers', 'microbiology', 'urine_stool', 'histopathology', 'molecular', 'toxicology'];
+
     /** @var array<string,mixed> */
     private array $stats = [];
 
@@ -62,8 +70,9 @@ class TestCatalogSeeder extends Seeder
         $this->cache = ['test_sort' => 0];
 
         require_once __DIR__.'/Catalog/helpers.php';
-        $this->retired = require __DIR__.'/Catalog/retired.php';
-        $masters = require __DIR__.'/Catalog/masters.php';
+        $x = __DIR__.'/Catalog/expansion';
+        $this->retired = array_merge_recursive(require __DIR__.'/Catalog/retired.php', require "$x/retired.php");
+        $masters = array_merge_recursive(require __DIR__.'/Catalog/masters.php', require "$x/masters.php");
         $files = ['hematology', 'chemistry', 'immunology', 'endocrinology', 'tumor_markers', 'microbiology', 'urine_stool', 'histopathology', 'molecular', 'toxicology'];
 
         DB::beginTransaction();
@@ -74,10 +83,24 @@ class TestCatalogSeeder extends Seeder
                     $this->seedTest($test);
                 }
             }
-            foreach (require __DIR__.'/Catalog/packages.php' as $pkg) {
+            // catalog expansion (docs/research/full-gap-resolution.csv): one file per department, same rules, new tests only (+ extra aliases on existing tests)
+            foreach (self::EXPANSION_FILES as $f) {
+                foreach (require "$x/{$f}.php" as $test) {
+                    $this->seedTest($test);
+                }
+            }
+            $this->seedAliasAdditions(require "$x/aliases.php");
+            foreach ([...require __DIR__.'/Catalog/packages.php', ...require "$x/packages.php"] as $pkg) {
                 $this->seedPackage($pkg);
             }
+            $this->seedUnitConversions([...require __DIR__.'/Catalog/unit_conversions.php', ...require "$x/unit_conversions.php"]);
             $this->seedPrices(require __DIR__.'/Catalog/prices.php');
+            // repeat-test warning windows (addendum 26): only fills tests whose window was never set, so the lab's own values survive
+            if (! $dryRun) {
+                RepeatWindows::applyDefaults($companyId);
+            }
+            // narrative templates (ultrasound, X-ray, ECG, echo, histopathology, cytology, PBF, culture ...) + the Radiology & Imaging tests; same create-if-missing / --refresh rules
+            $this->stats += (new NarrativeTemplateSeeder)->seedCompany($companyId, $refresh, $dryRun);
             $this->dryRun ? DB::rollBack() : DB::commit();
         } catch (\Throwable $e) {
             DB::rollBack();
@@ -213,6 +236,7 @@ class TestCatalogSeeder extends Seeder
         }
         $this->cache['test|'.mb_strtolower($t['code'])] = $testId;
         $this->cache['current_category'] = mb_strtolower($t['cat']);
+        $this->cache['current_test'] = $t['code'];
         $deptCode = $this->cache['dept_code|'.$deptId] ??= DB::table('departments')->where('id', $deptId)->value('code');
         $this->stats['tests_by_dept'][$deptCode] = ($this->stats['tests_by_dept'][$deptCode] ?? 0) + 1;
 
@@ -237,6 +261,20 @@ class TestCatalogSeeder extends Seeder
         $order = 0;
         foreach ($t['params'] as $p) {
             $this->seedParam($testId, $p, null, $order, $t['code']);
+        }
+    }
+
+    /** extra aliases for tests defined in the main catalog files: create-if-missing, never removes */
+    private function seedAliasAdditions(array $map): void
+    {
+        foreach ($map as $code => $aliases) {
+            $testId = $this->cache['test|'.mb_strtolower($code)] ?? throw new \RuntimeException("Alias additions reference unknown test $code");
+            foreach (array_unique($aliases) as $alias) {
+                if (! DB::table('test_aliases')->where('test_id', $testId)->whereRaw('lower(alias) = ?', [mb_strtolower($alias)])->exists()) {
+                    $this->insertRow('test_aliases', ['company_id' => $this->companyId, 'test_id' => $testId, 'alias' => $alias]);
+                    $this->bump('aliases');
+                }
+            }
         }
     }
 
@@ -355,6 +393,8 @@ class TestCatalogSeeder extends Seeder
             $liveKeys = $live->map(fn ($r) => $this->rangeKey((array) $r))->sort()->values()->all();
             $wantKeys = collect($desired)->map(fn ($r) => $this->rangeKey($r))->sort()->values()->all();
             if ($liveKeys === $wantKeys) {
+                $this->retagProvenance($live);
+
                 return;
             }
             if ($live->isNotEmpty()) {
@@ -366,6 +406,42 @@ class TestCatalogSeeder extends Seeder
         foreach ($desired as $r) {
             DB::table('reference_ranges')->insert(['id' => Str::uuid7()->toString()] + $r);
             $this->bump($isNew ? 'reference_ranges' : 'ranges_inserted');
+        }
+    }
+
+    /** same ranges, corrected provenance: update only unsigned, unverified rows (never touch what a pathologist confirmed or the lab typed) */
+    private function retagProvenance($live): void
+    {
+        $prov = RangeProvenance::classify($this->cache['current_test'] ?? '', $this->cache['current_category'] ?? '');
+        $ids = $live->filter(fn ($r) => ! $r->verified_from_primary_source && ($r->source_type !== $prov['source_type'] || $r->citation !== $prov['citation'] || $r->source_year !== $prov['source_year']))->pluck('id');
+        if ($ids->isNotEmpty()) {
+            DB::table('reference_ranges')->whereIn('id', $ids)->update($prov + ['updated_at' => now()]);
+            $this->stats['ranges_retagged'] = ($this->stats['ranges_retagged'] ?? 0) + $ids->count();
+        }
+    }
+
+    /** SI/conventional pairs: only for analytes whose live parameter really uses the conventional unit (units + conversions stay in the DB, offline) */
+    private function seedUnitConversions(array $rows): void
+    {
+        foreach ($rows as [$code, $conv, $si, $factor, $offset, $dec]) {
+            $convId = DB::table('units')->where('company_id', $this->companyId)->whereRaw('lower(code) = ?', [mb_strtolower($conv)])->whereNull('deleted_at')->value('id');
+            $used = $convId && DB::table('test_parameters')->where('company_id', $this->companyId)->whereRaw('lower(code) = ?', [mb_strtolower($code)])->where('unit_id', $convId)->whereNull('deleted_at')->exists();
+            if (! $used) {
+                $this->bump('unit_conversions_skipped');
+
+                continue;
+            }
+            $siId = $this->firstOrCreate('units', 'code', $si, ['name' => $si], 'units');
+            $row = DB::table('unit_conversions')->where('company_id', $this->companyId)->whereRaw('lower(analyte_code) = ?', [mb_strtolower($code)])->where('conventional_unit_id', $convId)->whereNull('deleted_at')->first();
+            if (! $row) {
+                $this->insertRow('unit_conversions', ['company_id' => $this->companyId, 'analyte_code' => $code, 'conventional_unit_id' => $convId, 'si_unit_id' => $siId,
+                    'factor' => $factor, 'offset_value' => $offset, 'si_decimals' => $dec]);
+                $this->bump('unit_conversions');
+            } elseif ($this->refresh) {
+                $this->syncRow('unit_conversions', $row->id, ['si_unit_id' => $siId, 'factor' => $factor, 'offset_value' => $offset, 'si_decimals' => $dec], 'unit_conversions_updated');
+            }
+            DB::table('units')->where('id', $convId)->where('unit_system', 'neutral')->update(['unit_system' => 'conventional']);
+            DB::table('units')->where('id', $siId)->where('unit_system', 'neutral')->update(['unit_system' => 'si']);
         }
     }
 
@@ -395,7 +471,7 @@ class TestCatalogSeeder extends Seeder
             'age_min_days' => $this->age($amin) ?? 0, 'age_max_days' => $this->age($amax),
             'low' => $num($lo), 'high' => $num($hi), 'critical_low' => $num($cl), 'critical_high' => $num($ch),
             'text_range' => $text, 'condition' => 'needs_review',
-        ];
+        ] + RangeProvenance::classify($this->cache['current_test'] ?? '', $this->cache['current_category'] ?? '') + ['verified_from_primary_source' => false];
     }
 
     public const PRICE_LIST_NAME = 'Standard (Chughtai-reference)';

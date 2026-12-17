@@ -25,7 +25,8 @@ class CsrfCoverageTest extends TestCase
         foreach (Route::getRoutes() as $route) {
             $methods = array_diff($route->methods(), ['GET', 'HEAD', 'OPTIONS']);
 
-            if ($methods === [] || str_starts_with($route->uri(), 'api/') || $route->uri() === 'up') {
+            // webhooks/whatsapp: machine-to-machine, no cookie; protected by the HMAC signature (see WhatsAppWebhookTest), not CSRF
+            if ($methods === [] || str_starts_with($route->uri(), 'api/') || in_array($route->uri(), ['up', 'webhooks/whatsapp'], true)) {
                 continue;
             }
 

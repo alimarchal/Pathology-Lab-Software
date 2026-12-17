@@ -32,6 +32,7 @@
         <div class="small grey" style="padding-top:0.8mm">S = Sensitive &nbsp; I = Intermediate &nbsp; R = Resistant</div>
     @endif
 @endforeach
+@if (! empty($tailK) && ! empty($s['impression']))<pagebreak />@endif
 @if (! empty($s['impression']))
     <div class="impr"><div class="nar-h">{{ $s['impression_label'] ?? 'Comments' }} :</div><div class="nar-t">{!! Text::nl2br($s['impression']) !!}</div></div>
 @endif

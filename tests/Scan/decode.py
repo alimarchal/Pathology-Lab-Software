@@ -34,9 +34,9 @@ def dec_aruco(img):
 
 
 def framed(img):
-    # what a scanner app sees once the user points at the code: the footer corner with a little white around it
+    # what a scanner app sees once the user points at the code: the header corner (top-right, every page) with a little white around it
     h, w = img.shape
-    crop = img[int(h * 0.72):, : int(w * 0.5)]
+    crop = img[: int(h * 0.28), int(w * 0.5):]
     return cv2.copyMakeBorder(crop, 40, 40, 40, 40, cv2.BORDER_CONSTANT, value=255)
 
 

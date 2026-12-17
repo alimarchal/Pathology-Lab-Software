@@ -6,11 +6,13 @@ use App\Exceptions\ReportHeldException;
 use App\Http\Controllers\Controller;
 use App\Models\Result\ReportAccessToken;
 use App\Models\Result\ReportDelivery;
+use App\Services\Messaging\WhatsApp\AutoReportSender;
 use App\Services\ReportAccessService;
 use App\Services\Reports\Delivery\ReportDeliveryService;
 use App\Services\Reports\ReportAudit;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use InvalidArgumentException;
 
 /** Sending a report: print / e-mail / SMS / WhatsApp (wa.me link or Cloud API) / portal; delivery history; retry; revoke a shared link. */
@@ -21,10 +23,14 @@ class DeliveryController extends Controller
     public function index(string $labReport): JsonResponse
     {
         $report = ReportsController::find($labReport);
-        $rows = ReportDelivery::query()->where('report_id', $report->getKey())->orderByDesc('created_at')->limit(100)->get();
+        $rows = ReportDelivery::query()->with('notificationLog:id,read_at,provider_status')->where('report_id', $report->getKey())->orderByDesc('created_at')->limit(100)->get();
         $tokens = ReportAccessToken::query()->where('report_id', $report->getKey())->whereIn('delivery_id', $rows->pluck('id'))->get()->keyBy('delivery_id');
 
-        return response()->json(['data' => $rows->map(fn (ReportDelivery $d) => $this->row($d, $tokens->get($d->id)))->values()]);
+        return response()->json([
+            'data' => $rows->map(fn (ReportDelivery $d) => $this->row($d, $tokens->get($d->id)))->values(),
+            // WhatsApp banner: Cloud API connected? automatic sending on? messages waiting because WhatsApp is offline? (addendum 25)
+            'whatsapp' => app(AutoReportSender::class)->statusFor($report) + ['waiting' => $rows->where('channel', 'whatsapp')->where('status', 'queued')->count()],
+        ]);
     }
 
     public function store(Request $request, string $labReport): JsonResponse
@@ -37,11 +43,15 @@ class DeliveryController extends Controller
             'pin' => ['nullable', 'boolean'],
             'require_dob' => ['nullable', 'boolean'],
             'expires_days' => ['nullable', 'integer', 'min:1', 'max:365'],
+            'bundle' => ['nullable', 'boolean'], // send every released report of the visit behind one link
         ]);
         $report = ReportsController::find($labReport);
 
         try {
-            $out = $this->deliveries->send($report, $data['channel'], $data['recipient'] ?? null, $data, $request->user());
+            $bundle = ($data['bundle'] ?? false) && in_array($data['channel'], ['email', 'sms', 'whatsapp'], true);
+            $out = $bundle
+                ? $this->deliveries->sendBundle($report->order, $data['channel'], $data['recipient'] ?? null, $data, $request->user())
+                : $this->deliveries->send($report, $data['channel'], $data['recipient'] ?? null, $data, $request->user());
         } catch (ReportHeldException $e) {
             return response()->json(['message' => $e->getMessage(), 'code' => 'report_held_unpaid', 'balance' => $e->balance], 409);
         } catch (InvalidArgumentException $e) {
@@ -84,7 +94,7 @@ class DeliveryController extends Controller
     {
         return [
             'id' => $d->id, 'report_id' => $d->report_id, 'channel' => $d->channel, 'mode' => $d->mode, 'recipient' => $d->recipient, 'status' => $d->status, 'attempts' => $d->attempts,
-            'last_error' => $d->last_error, 'next_retry_at' => $d->next_retry_at?->toIso8601String(), 'delivered_at' => $d->delivered_at?->toIso8601String(), 'created_at' => $d->created_at?->toIso8601String(),
+            'last_error' => $d->last_error, 'read_at' => ($ra = $d->notificationLog?->read_at) ? Carbon::parse($ra)->toIso8601String() : null, 'auto' => $d->created_by === null && $d->channel === 'whatsapp', 'next_retry_at' => $d->next_retry_at?->toIso8601String(), 'delivered_at' => $d->delivered_at?->toIso8601String(), 'created_at' => $d->created_at?->toIso8601String(),
             'token' => $t ? ['id' => $t->id, 'expires_at' => $t->expires_at?->toIso8601String(), 'revoked' => $t->revoked_at !== null, 'locked' => $t->locked_until?->isFuture() ?? false, 'access_count' => $t->access_count] : null,
         ];
     }

@@ -52,7 +52,11 @@ export interface DuplicateCandidate {
     name: string;
     sex: string | null;
     dob: string | null;
-    strength: 'cnic' | 'name_dob' | 'phone_name' | 'phone';
+    /** likely (same name + birth date: blocks until confirmed), possible (warns), family (same phone / CNIC only: a family member, never a blocker) */
+    strength: 'likely' | 'possible' | 'family';
+    blocking: boolean;
+    household_id: string | null;
+    relation: string | null;
 }
 
 export type OrderStatus = 'registered' | 'sample_collected' | 'in_progress' | 'completed' | 'cancelled' | string;

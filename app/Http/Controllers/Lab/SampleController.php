@@ -123,9 +123,12 @@ class SampleController extends LabController
             ->join('orders', 'orders.id', '=', 'order_items.order_id')->join('patients', 'patients.id', '=', 'orders.patient_id')
             ->join('tests', 'tests.id', '=', 'order_items.test_id')->join('departments', 'departments.id', '=', 'tests.department_id')
             ->leftJoin('narrative_templates', 'narrative_templates.id', '=', 'tests.narrative_template_id')
-            ->whereIn('orders.branch_id', $branches)->whereNotIn('order_items.status', ['cancelled'])->where('orders.status', '<>', 'cancelled')
+            ->where(fn ($b) => $b->whereIn('orders.branch_id', $branches)->orWhereExists(fn ($e) => $e->select(DB::raw(1))->from('sample_order_items as soi')->join('sample_transfers as st', fn ($j) => $j->on('st.sample_id', '=', 'soi.sample_id')->on('st.company_id', '=', 'soi.company_id'))->whereColumn('soi.order_item_id', 'order_items.id')->whereIn('st.to_branch_id', $branches)->whereIn('st.status', ['in_transit', 'received'])))->whereNotIn('order_items.status', ['cancelled'])->where('orders.status', '<>', 'cancelled')
             ->where('order_items.item_type', 'test')
             ->select(['order_items.id', 'order_items.order_id', 'order_items.status', 'order_items.tat_due_at', 'orders.order_no', 'orders.priority', 'orders.ordered_at', 'patients.name as patient_name', 'patients.mrn as patient_mrn', 'patients.sex', 'tests.id as test_id', 'tests.name as test_name', 'tests.code as test_code', 'tests.kind', 'departments.id as department_id', 'departments.name as department', 'narrative_templates.modality', 'narrative_templates.name as template_name'])
+            // referral: the branch that owns the order, and whether this line reached us on a live transfer from another branch
+            ->selectRaw('(SELECT b.name FROM branches b WHERE b.id = orders.branch_id) AS ordering_branch')
+            ->selectRaw('(orders.branch_id NOT IN (SELECT unnest(?::uuid[]))) AS referred_in', ['{'.implode(',', $branches).'}'])
             ->selectRaw('(order_items.tat_due_at IS NOT NULL AND order_items.tat_due_at < now() AND order_items.status NOT IN (\'approved\', \'cancelled\')) AS tat_overdue')
             // queue triage for the approval screen: how many values on the line are abnormal / critical (lab results and narrative findings)
             ->selectRaw('(SELECT count(*) FROM results r WHERE r.order_item_id = order_items.id AND r.flag IS NOT NULL AND r.flag <> \'normal\') AS abnormal_count')

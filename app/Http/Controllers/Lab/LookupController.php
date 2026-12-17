@@ -8,13 +8,16 @@ use App\Models\Party\CollectionCentre;
 use App\Models\Party\CorporateClient;
 use App\Models\Party\Patient;
 use App\Models\Party\Referrer;
+use App\Services\AuditLogger;
 use App\Services\Lab\PricingService;
+use App\Services\Lab\RepeatTestLookup;
 use App\Support\Lab\Money;
 use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -25,7 +28,7 @@ class LookupController extends LabController
 {
     private const ANY = ['orders.view', 'orders.create', 'orders.update', 'invoices.view', 'tests.view', 'referrers.view', 'commissions.view', 'coupons.view', 'coupons.manage'];
 
-    public function __construct(private PricingService $pricing, private CurrentTenant $tenant) {}
+    public function __construct(private PricingService $pricing, private CurrentTenant $tenant, private RepeatTestLookup $repeats) {}
 
     private function guard(Request $request): void
     {
@@ -152,6 +155,72 @@ class LookupController extends LabController
             ->orderBy('name')->limit((int) ($d['limit'] ?? 15))->get($columns);
 
         return response()->json(['data' => $rows]);
+    }
+
+    /**
+     * Repeat-test awareness (addendum 26) for the New order basket and the appointment drawer: GET /lab/patients/{patient}/repeat-check?items=test:UUID,package:UUID
+     * One answer per requested item: status open_today (red) | within_window (amber) | info (done before) | null, per contained test for a package.
+     * Warns, never blocks. Constant query budget whatever the basket size.
+     */
+    public function repeatCheck(Request $request, string $patient): JsonResponse
+    {
+        $this->guardRepeat($request);
+        Patient::query()->findOrFail($patient);
+        $d = $request->validate(['items' => ['required', 'string', 'max:6000'], 'exclude_order_id' => ['nullable', 'uuid']]);
+
+        $items = collect(explode(',', $d['items']))->map(fn ($p) => explode(':', trim($p), 2))
+            ->filter(fn ($p) => count($p) === 2 && in_array($p[0], ['test', 'package'], true) && preg_match('/^[0-9a-f-]{36}$/i', $p[1]) === 1)
+            ->map(fn ($p) => ['type' => $p[0], 'id' => strtolower($p[1])])->unique(fn ($i) => $i['type'].$i['id'])->take(100)->values()->all();
+
+        return response()->json(['data' => $this->repeats->check($patient, $items, $d['exclude_order_id'] ?? null)]);
+    }
+
+    /** Tests the patient had before, newest first, with their repeat status: the patient page history. */
+    public function recentTests(Request $request, string $patient): JsonResponse
+    {
+        $this->guardRepeat($request);
+        Patient::query()->findOrFail($patient);
+
+        return response()->json(['data' => $this->repeats->recent($patient, 40)]);
+    }
+
+    /** "View previous result", one click from the badge: the latest released result set of ONE test for this patient (read is audited). */
+    public function previousResult(Request $request, string $patient, string $test): JsonResponse
+    {
+        $this->guardRepeat($request);
+        $model = Patient::query()->findOrFail($patient);
+        Test::query()->findOrFail($test);
+        $company = (string) $this->tenant->companyId();
+
+        $item = DB::table('order_items as oi')->join('orders as o', 'o.id', '=', 'oi.order_id')
+            ->where('o.company_id', $company)->where('oi.company_id', $company)->where('o.patient_id', $model->id)->where('oi.test_id', $test)->where('oi.status', '<>', 'cancelled')->where('o.status', '<>', 'cancelled')
+            ->whereExists(fn ($e) => $e->select(DB::raw(1))->from('results as r')->whereColumn('r.order_item_id', 'oi.id')->whereIn('r.status', ['approved', 'amended']))
+            ->orderByDesc('o.ordered_at')->first(['oi.id as item_id', 'o.id as order_id', 'o.order_no', 'o.ordered_at']);
+
+        if ($item === null) {
+            return response()->json(['data' => null]);
+        }
+
+        $rows = DB::table('results as r')->join('test_parameters as tp', 'tp.id', '=', 'r.parameter_id')->where('r.company_id', $company)->where('r.order_item_id', $item->item_id)
+            ->whereIn('r.status', ['approved', 'amended'])->where('tp.kind', 'parameter')->orderBy('tp.sort_order')->limit(80)
+            ->get(['tp.name', 'r.value_numeric', 'r.value_text', 'r.unit_snapshot', 'r.flag', 'r.ref_low', 'r.ref_high', 'r.ref_text']);
+
+        app(AuditLogger::class)->viewed($model, ['via' => 'previous-result', 'order_no' => $item->order_no]);
+
+        $num = fn ($v) => $v === null ? null : rtrim(rtrim(number_format((float) $v, 3, '.', ''), '0'), '.');
+
+        return response()->json(['data' => [
+            'order_id' => $item->order_id, 'order_no' => $item->order_no, 'at' => Carbon::parse($item->ordered_at)->toIso8601String(),
+            'parameters' => $rows->map(fn ($r) => [
+                'name' => $r->name, 'value' => $r->value_numeric !== null ? $num($r->value_numeric) : $r->value_text, 'unit' => $r->unit_snapshot, 'flag' => $r->flag,
+                'range' => $r->ref_text ?: ($r->ref_low !== null || $r->ref_high !== null ? trim(($num($r->ref_low) ?? '').' - '.($num($r->ref_high) ?? ''), ' -') : null),
+            ])->values(),
+        ]]);
+    }
+
+    private function guardRepeat(Request $request): void
+    {
+        abort_unless($request->user()?->canAny(['orders.create', 'orders.view', 'results.view', 'patients.view', 'appointments.create', 'appointments.view']), 403);
     }
 
     /** Counter view of one patient: what they owe, how much they have been billed and the open invoices (patient 360 header). */

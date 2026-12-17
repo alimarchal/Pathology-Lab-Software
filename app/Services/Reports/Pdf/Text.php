@@ -21,6 +21,43 @@ final class Text
         );
     }
 
+    /** A unit for a narrow table cell: escaped, with a zero-width break opportunity after "/" so "million/ejaculate" wraps instead of running into the next column. */
+    public static function unit(mixed $value): string
+    {
+        return str_replace('/', '/&#8203;', self::e($value));
+    }
+
+    /** Flag word with a direction arrow that still reads on a black-and-white printout ("High ▲", "Low ▼"). */
+    public static function flagWord(?string $word, bool $short = false): string
+    {
+        $word = trim((string) $word);
+
+        if ($word === '') {
+            return '';
+        }
+
+        $arrow = match (true) {
+            str_contains($word, 'CRITICAL') => '',
+            str_contains($word, 'High') || str_contains($word, 'HIGH') => ' '.Arrow::img('up', 1.9),
+            str_contains($word, 'Low') || str_contains($word, 'LOW') => ' '.Arrow::img('down', 1.9),
+            default => '',
+        };
+
+        if ($short) {
+            $word = match (true) {
+                str_starts_with($word, 'CRITICAL HIGH') => 'C-H',
+                str_starts_with($word, 'CRITICAL LOW') => 'C-L',
+                $word === 'High' => 'H',
+                $word === 'Low' => 'L',
+                $word === 'Borderline' => 'B',
+                $word === 'Abnormal' => 'A',
+                default => $word,
+            };
+        }
+
+        return self::e($word).$arrow;
+    }
+
     /** Escape and keep line breaks. */
     public static function nl2br(mixed $value): string
     {

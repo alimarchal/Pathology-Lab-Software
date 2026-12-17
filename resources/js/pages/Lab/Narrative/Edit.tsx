@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { Head, router } from '@inertiajs/react';
-import { ImagePlus, Eye, Save, Send, ShieldCheck, Stamp, Trash2, Plus } from 'lucide-react';
+import { ImagePlus, Eye, Save, Send, ShieldCheck, Stamp, Trash2, Plus, CheckCheck, Check, Wand2 } from 'lucide-react';
 import AppLayout from '@/layouts/AppLayout';
 import { Badge, Button, Card, CardHeader, Select, Sheet, Textarea, useToast } from '@/components/ui';
 import { controlClass } from '@/components/ui/Field';
@@ -26,6 +26,9 @@ interface Section {
     value: string | number | TableValue | null;
     normal_low?: number | string | null;
     normal_high?: number | string | null;
+    is_default?: boolean;
+    confirmed_at?: string | null;
+    confirm_method?: string | null;
 }
 interface Image {
     id: string;
@@ -41,6 +44,9 @@ interface Report {
     status: 'not_started' | 'draft' | 'entered' | 'verified' | 'approved' | 'amended';
     sections: Section[];
     impression: string | null;
+    normal_impression?: string | null;
+    impression_source?: string | null;
+    unconfirmed?: number;
     recommendation: string | null;
     is_critical: boolean;
     critical_called: boolean;
@@ -71,6 +77,7 @@ export default function NarrativeEdit({ report }: { report: Report }) {
     const [amendOpen, setAmendOpen] = useState(false);
     const [amendReason, setAmendReason] = useState('');
     const [banner, setBanner] = useState<string | null>(null);
+    const [confirmedLocal, setConfirmedLocal] = useState<Record<string, boolean>>({});
     const timer = useRef<number | undefined>(undefined);
     const initial = useRef(Object.fromEntries(report.sections.map((s) => [s.key, JSON.stringify(s.value)])));
     const first = useRef<HTMLTextAreaElement | HTMLInputElement | null>(null);
@@ -78,6 +85,14 @@ export default function NarrativeEdit({ report }: { report: Report }) {
     useEffect(() => {
         first.current?.focus();
     }, []);
+
+    /** a section is an unconfirmed default while the server says so, the reporter has not changed the text and has not confirmed it here */
+    const isDefault = useCallback(
+        (s: Section) => Boolean(s.is_default) && !confirmedLocal[s.key] && JSON.stringify(values[s.key] ?? null) === JSON.stringify(s.value ?? null),
+        [confirmedLocal, values],
+    );
+    const unconfirmed = report.sections.filter(isDefault);
+    const allConfirmed = unconfirmed.length === 0;
 
     const payload = useCallback(() => ({ sections: values, impression, recommendation, is_critical: criticalFlag }), [values, impression, recommendation, criticalFlag]);
 
@@ -113,13 +128,43 @@ export default function NarrativeEdit({ report }: { report: Report }) {
             const msg = err(e);
             setBanner(msg);
             toast.error(msg);
+            if (e instanceof HttpError && e.reason === 'sections_unconfirmed') focusNext('');
             if (e instanceof HttpError && e.reason === 'critical_call_required') setCritical({ resultId: report.id ?? '', name: report.test.name, narrativeItem: report.order_item_id });
         } finally {
             setBusy(null);
         }
     };
+    const confirmAll = () => run('confirm-all', post('confirm-all'), t('lab.narr.confirmAllDone'));
+    const insertNormal = () => run('normal', async () => {
+        await api.post(`/lab/narrative/${report.order_item_id}/normal-impression`);
+        setImpression(report.normal_impression ?? '');
+    }, t('lab.narr.insertNormalDone'));
     const post = (verb: string, body?: unknown) => async () => {
         await api.post(`/lab/narrative/${report.order_item_id}/${verb}`, body);
+    };
+
+    const focusNext = (fromKey: string) => {
+        const list = report.sections;
+        const start = list.findIndex((x) => x.key === fromKey);
+        const next = [...list.slice(start + 1), ...list.slice(0, start)].find((x) => isDefault(x) && x.key !== fromKey);
+        window.setTimeout(() => document.getElementById(`sec-${next ? next.key : 'impression'}`)?.focus(), 30);
+    };
+
+    const confirmSection = async (key: string) => {
+        setConfirmedLocal((c) => ({ ...c, [key]: true }));
+        setBusy(`confirm-${key}`);
+        setBanner(null);
+        try {
+            if (dirty) await save();
+            await api.post(`/lab/narrative/${report.order_item_id}/sections/${key}/confirm`);
+            router.reload({ only: ['report'] });
+            focusNext(key);
+        } catch (e) {
+            setConfirmedLocal((c) => ({ ...c, [key]: false }));
+            setBanner(err(e));
+        } finally {
+            setBusy(null);
+        }
     };
 
     const upload = async (e: ChangeEvent<HTMLInputElement>) => {
@@ -175,10 +220,11 @@ export default function NarrativeEdit({ report }: { report: Report }) {
                             <StatusBadge status={report.status === 'not_started' ? 'pending' : report.status} />
                             <Badge tone="accent">{report.template.name}</Badge>
                         </div>
-                        <div className="text-[13px] text-ink-3"><span className="ltr-iso">{report.order.order_no}</span> · {report.test.name} · <span aria-live="polite">{dirty ? t('lab.narr.unsaved') : t('lab.sheet.allSaved')}</span></div>
+                        <div className="text-[13px] text-ink-3"><span className="ltr-iso">{report.order.order_no}</span> · {report.test.name} · <span aria-live="polite">{dirty ? t('lab.narr.unsaved') : t('lab.sheet.allSaved')}</span>{editableStatus ? <> · <span data-testid="narr-unconfirmed" className={allConfirmed ? 'text-success' : 'font-medium text-warning'}>{allConfirmed ? t('lab.narr.allReviewed') : t('lab.narr.unconfirmedN', { n: unconfirmed.length })}</span></> : null}</div>
                     </div>
                     <div className="ms-auto flex flex-wrap items-center gap-2">
                         {canEnter ? <Button size="sm" icon={<Save className="size-4" aria-hidden />} loading={busy === 'draft'} onClick={() => void run('draft', async () => { await save(); }, t('lab.sheet.saved'))} data-testid="narr-save">{t('lab.sheet.saveDraft')}</Button> : null}
+                        {canEnter && !allConfirmed ? <Button size="sm" icon={<CheckCheck className="size-4" aria-hidden />} loading={busy === 'confirm-all'} onClick={() => void confirmAll()} data-testid="narr-confirm-all">{t('lab.narr.confirmAll')}</Button> : null}
                         {canEnter ? <Button size="sm" variant="primary" icon={<Send className="size-4" aria-hidden />} loading={busy === 'submit'} onClick={() => void run('submit', post('submit'), t('lab.sheet.submitted'))} data-testid="narr-submit">{t('lab.sheet.submit')}</Button> : null}
                         {report.can?.verify && report.status === 'entered' && report.requires_verification ? <Button size="sm" icon={<ShieldCheck className="size-4" aria-hidden />} loading={busy === 'verify'} onClick={() => void run('verify', post('verify'), t('lab.sheet.verified', { n: 1 }))} data-testid="narr-verify">{t('lab.sheet.verify')}</Button> : null}
                         {report.can?.approve && ['entered', 'verified'].includes(report.status) ? <Button size="sm" variant="primary" icon={<Stamp className="size-4" aria-hidden />} loading={busy === 'approve'} onClick={() => void run('approve', post('approve'), t('lab.sheet.approved', { n: 1 }))} data-testid="narr-approve">{t('lab.narr.sign')}</Button> : null}
@@ -195,13 +241,19 @@ export default function NarrativeEdit({ report }: { report: Report }) {
                         <p className="mb-3 text-[13px] text-ink-3">{t('lab.narr.hint')}</p>
                         <div className="flex flex-col gap-4">
                             {report.sections.map((s, i) => (
-                                <SectionField key={s.key} s={s} value={values[s.key] ?? null} readOnly={!canEnter} edited={JSON.stringify(values[s.key]) !== initial.current[s.key]} onChange={(v) => setValue(s.key, v)} inputRef={i === 0 ? first : undefined} />
+                                <SectionField key={s.key} s={s} value={values[s.key] ?? null} readOnly={!canEnter} edited={JSON.stringify(values[s.key]) !== initial.current[s.key]} onChange={(v) => setValue(s.key, v)} inputRef={i === 0 ? first : undefined} isDefault={isDefault(s)} onConfirm={canEnter ? () => void confirmSection(s.key) : undefined} confirming={busy === `confirm-${s.key}`} />
                             ))}
                         </div>
                     </Card>
                     <Card className="p-4 sm:p-5">
                         <div className="flex flex-col gap-4">
-                            <Textarea label={t('lab.narr.impression')} required value={impression} readOnly={!canEnter} rows={4} onChange={(e) => { setImpression(e.target.value); touch(); }} data-testid="narr-impression" />
+                            <Textarea id="sec-impression" label={t('lab.narr.impression')} required value={impression} readOnly={!canEnter} rows={4} hint={t('lab.narr.impressionHint')} onChange={(e) => { setImpression(e.target.value); touch(); }} data-testid="narr-impression" />
+                            {canEnter && report.normal_impression && impression.trim() === '' ? (
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <Button size="sm" icon={<Wand2 className="size-4" aria-hidden />} disabled={!allConfirmed} loading={busy === 'normal'} onClick={() => void insertNormal()} data-testid="narr-insert-normal">{t('lab.narr.insertNormal')}</Button>
+                                    {!allConfirmed ? <span className="text-[13px] text-ink-3">{t('lab.narr.insertNormalHint')}</span> : null}
+                                </div>
+                            ) : report.impression_source === 'normal_inserted' ? <p className="text-[13px] text-ink-3" data-testid="narr-normal-inserted">{t('lab.narr.normalInsertedNote')}</p> : null}
                             <Textarea label={t('lab.narr.recommendation')} value={recommendation} readOnly={!canEnter} rows={2} onChange={(e) => { setRecommendation(e.target.value); touch(); }} />
                             <label className="inline-flex items-center gap-2.5 text-sm text-ink">
                                 <input type="checkbox" checked={criticalFlag} disabled={!canEnter} onChange={(e) => { setCriticalFlag(e.target.checked); touch(); }} className="size-[18px] accent-[var(--accent)]" />
@@ -237,7 +289,8 @@ export default function NarrativeEdit({ report }: { report: Report }) {
                     {report.sections.map((s) => (
                         <div key={s.key}>
                             <p className="text-[12px] font-semibold tracking-wide text-ink-3 uppercase">{s.title}</p>
-                            <PreviewValue s={s} v={values[s.key] ?? null} />
+                            {isDefault(s) ? <p className="mb-0.5 text-[12px] font-medium text-warning">{t('lab.narr.previewUnconfirmed')}</p> : null}
+                            <PreviewValue s={s} v={isDefault(s) ? null : values[s.key] ?? null} />
                         </div>
                     ))}
                     <div className="border-t border-line pt-3"><p className="text-[12px] font-semibold tracking-wide text-ink-3 uppercase">{t('lab.narr.impression')}</p><p className="whitespace-pre-wrap font-medium">{impression || '–'}</p></div>
@@ -265,7 +318,28 @@ function PreviewValue({ s, v }: { s: Section; v: Section['value'] }) {
     return <p className="whitespace-pre-wrap">{v === null || v === '' ? '–' : String(v)}{v !== null && v !== '' && s.unit ? ` ${s.unit}` : ''}</p>;
 }
 
-function SectionField({ s, value, readOnly, edited, onChange, inputRef }: { s: Section; value: Section['value']; readOnly: boolean; edited: boolean; onChange: (v: Section['value']) => void; inputRef?: React.MutableRefObject<HTMLTextAreaElement | HTMLInputElement | null> }) {
+function SectionField(props: { s: Section; value: Section['value']; readOnly: boolean; edited: boolean; onChange: (v: Section['value']) => void; inputRef?: React.MutableRefObject<HTMLTextAreaElement | HTMLInputElement | null>; isDefault: boolean; onConfirm?: () => void; confirming: boolean }) {
+    const { t } = useI18n();
+    const { s, isDefault, onConfirm, confirming } = props;
+    const field = <SectionControl {...props} />;
+    return (
+        <div
+            data-testid={`section-${s.key}`} data-default={isDefault ? 'true' : 'false'}
+            onKeyDown={(e) => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && isDefault && onConfirm) { e.preventDefault(); onConfirm(); } }}
+            className={cn('flex flex-col gap-1.5', isDefault && 'rounded-lg border-s-4 border-warning bg-warning-soft/40 py-2 ps-3 pe-2')}
+        >
+            {field}
+            {isDefault ? (
+                <div className="flex flex-wrap items-center gap-2">
+                    <Badge tone="warning">{t('lab.narr.defaultBadge')}</Badge>
+                    {onConfirm ? <Button size="sm" icon={<Check className="size-4" aria-hidden />} loading={confirming} onClick={onConfirm} aria-label={`${t('lab.narr.confirm')}: ${s.title}`} data-testid={`confirm-${s.key}`} title={t('lab.narr.confirmHint')}>{t('lab.narr.confirm')}</Button> : null}
+                </div>
+            ) : null}
+        </div>
+    );
+}
+
+function SectionControl({ s, value, readOnly, edited, onChange, inputRef }: { s: Section; value: Section['value']; readOnly: boolean; edited: boolean; onChange: (v: Section['value']) => void; inputRef?: React.MutableRefObject<HTMLTextAreaElement | HTMLInputElement | null> }) {
     const { t } = useI18n();
     const label = (
         <span className="flex items-center gap-2">{s.title}{s.required ? <span className="text-danger" aria-hidden>*</span> : null}{edited ? <span className="rounded bg-accent-soft px-1.5 text-[11px] font-medium text-accent">{t('lab.narr.edited')}</span> : null}</span>
@@ -289,7 +363,7 @@ function SectionField({ s, value, readOnly, edited, onChange, inputRef }: { s: S
     }
     if (s.field_type === 'select') {
         const opts = (s.options ?? []).map(optValue);
-        return <Select label={s.title} id={id} disabled={readOnly} value={value === null ? '' : String(value)} onChange={(e) => onChange(e.target.value)} options={[{ value: '', label: '–' }, ...opts]} />;
+        return <Select label={s.title} id={id} required={s.required} disabled={readOnly} value={value === null ? '' : String(value)} onChange={(e) => onChange(e.target.value)} options={[{ value: '', label: s.required ? t('lab.narr.chooseRequired') : '–' }, ...opts]} />;
     }
     if (s.field_type === 'table') {
         const tv: TableValue = isTable(value) ? value : { head: ['Item', 'Value'], rows: [] };

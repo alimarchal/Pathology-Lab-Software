@@ -49,10 +49,17 @@ class PagesController extends Controller
             ['key' => 'masters', 'items' => [
                 ['key' => 'masters', 'href' => route('masters', [], false), 'perm' => 'masters.view'],
                 ['key' => 'instruments', 'href' => route('instruments', [], false), 'perm' => 'instruments.view'],
+                ['key' => 'appointments', 'href' => '/settings/appointments', 'perm' => 'appointments.manage'],
             ]],
             ['key' => 'store', 'items' => [
                 ['key' => 'inventory', 'href' => route('inventory', [], false), 'perm' => 'items.view'],
                 ['key' => 'qc', 'href' => route('qc', [], false), 'perm' => 'qc.view'],
+            ]],
+            ['key' => 'ai', 'items' => [
+                ['key' => 'ai', 'href' => route('ai.settings.show', [], false), 'perm' => 'ai.configure'],
+            ]],
+            ['key' => 'integrations', 'items' => [
+                ['key' => 'integrations', 'href' => route('integrations.index', [], false), 'perm' => 'settings.view'],
             ]],
             ['key' => 'account', 'items' => [
                 ['key' => 'password', 'href' => '/account/password', 'perm' => 'dashboard.view'],

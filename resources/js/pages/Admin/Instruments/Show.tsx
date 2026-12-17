@@ -10,9 +10,10 @@ import { api, HttpError } from '@/lib/http';
 import { useI18n, type MessageKey } from '@/lib/i18n';
 import { usePermission } from '@/lib/permissions';
 import { formatDate, isoDate } from '@/lib/format';
+import { ConnectionSection, ModeSection, ProfileSection, type DeptMode, type Mode } from '@/pages/Admin/Instruments/Analyzer';
 
 interface Map { id: string; analyzer_code: string; multiplier: string; is_active: boolean; parameter_id: string; parameter: string; parameter_code: string; test: string }
-interface Detail { id: string; code: string; name: string; branch: string | null; department_id: string | null; status: string; interface_type: string; is_active: boolean; calibration_due_on: string | null; installed_on: string | null; manufacturer: string | null; model: string | null; serial_no: string | null; has_key: boolean; api_key_id: string | null; api_key_rotated_at: string | null; last_message_at: string | null; maps: Map[] }
+interface Detail { id: string; code: string; name: string; branch: string | null; department_id: string | null; status: string; interface_type: string; is_active: boolean; calibration_due_on: string | null; installed_on: string | null; manufacturer: string | null; model: string | null; serial_no: string | null; has_key: boolean; api_key_id: string | null; api_key_rotated_at: string | null; last_message_at: string | null; maps: Map[]; analyzer_mode: Mode | null; effective_mode: Mode; profile_id: string | null; tcp_port: number | null; tcp_allowed_ips: string | null; image_kind: string | null; drop_folder: string | null }
 interface Log { id: string; kind: string; performed_on: string; vendor: string | null; description: string | null; cost: string; downtime_hours: string; next_due_on: string | null }
 
 export default function InstrumentShow({ instrumentId }: { instrumentId: string }) {
@@ -29,16 +30,18 @@ export default function InstrumentShow({ instrumentId }: { instrumentId: string 
     const [dirty, setDirty] = useState(false);
     const [busy, setBusy] = useState(false);
     const [formError, setFormError] = useState<string | null>(null);
+    const [depts, setDepts] = useState<DeptMode[]>([]);
     const [logOpen, setLogOpen] = useState(false);
     const load = useCallback(async () => {
         const r = await api.get<{ data: Detail }>(`${A}/instruments/${instrumentId}`);
         setD(r.data);
-        setDraft({ name: r.data.name, code: r.data.code, department_id: r.data.department_id, status: r.data.status, interface_type: r.data.interface_type, manufacturer: r.data.manufacturer ?? '', model: r.data.model ?? '', serial_no: r.data.serial_no ?? '', installed_on: r.data.installed_on, calibration_due_on: r.data.calibration_due_on });
+        setDraft({ name: r.data.name, code: r.data.code, department_id: r.data.department_id, status: r.data.status, interface_type: r.data.interface_type, manufacturer: r.data.manufacturer ?? '', model: r.data.model ?? '', serial_no: r.data.serial_no ?? '', installed_on: r.data.installed_on, calibration_due_on: r.data.calibration_due_on, analyzer_mode: r.data.analyzer_mode, tcp_port: r.data.tcp_port, tcp_allowed_ips: r.data.tcp_allowed_ips, image_kind: r.data.image_kind });
         setDirty(false);
         const l = await api.get<{ data: Log[] }>(`${A}/instruments/${instrumentId}/maintenance`);
         setLogs(l.data);
     }, [instrumentId]);
     useEffect(() => { void load(); }, [load]);
+    useEffect(() => { api.get<Envelope<DeptMode[]>>(`${A}/instruments/department-modes`).then((r) => setDepts(r.data)).catch(() => undefined); }, []);
     if (!d) return <AppLayout title={t('ad.ins.title')} wide><Skeleton className="h-96 w-full" /></AppLayout>;
 
     const spec = (key: string, label: string, type: FieldSpec['type'], extra: Partial<FieldSpec> = {}) => <SpecField spec={{ key, label, type, ...extra }} value={draft[key]} onChange={(v) => { setDraft({ ...draft, [key]: v }); setDirty(true); }} error={errors[key]} disabled={!manage} />;
@@ -74,6 +77,12 @@ export default function InstrumentShow({ instrumentId }: { instrumentId: string 
                     </div>
                 </Section>
 
+                <ModeSection value={(draft.analyzer_mode as Mode | null) ?? null} disabled={!manage} onChange={(v) => { setDraft({ ...draft, analyzer_mode: v }); setDirty(true); }}
+                    inheritedMode={depts.find((x) => x.id === (draft.department_id as string | null))?.analyzer_mode ?? 'manual_only'}
+                    effective={(draft.analyzer_mode as Mode | null) ?? depts.find((x) => x.id === (draft.department_id as string | null))?.analyzer_mode ?? 'manual_only'} />
+
+                <ConnectionSection draft={draft} errors={errors} disabled={!manage} dropFolder={d.drop_folder} interfaceType={String(draft.interface_type)} set={(k, v) => { setDraft({ ...draft, [k]: v }); setDirty(true); }} />
+
                 {can('instruments.manage') || d.has_key ? (
                     <Section title={t('ad.ins.connection')} hint={t('ad.ins.connectionHint')}>
                         <dl className="mb-4 grid grid-cols-1 gap-3 text-sm sm:grid-cols-3">
@@ -84,6 +93,8 @@ export default function InstrumentShow({ instrumentId }: { instrumentId: string 
                         {manage ? <div className="flex flex-wrap gap-2"><Button icon={<KeyRound className="size-4" aria-hidden />} onClick={() => void rotate()} data-testid="rotate-key">{d.has_key ? t('ad.ins.rotate') : t('ad.ins.createKey')}</Button>{d.has_key ? <Button variant="ghost" className="text-danger" onClick={() => void revoke()}>{t('ad.ins.revoke')}</Button> : null}</div> : null}
                     </Section>
                 ) : null}
+
+                <ProfileSection instrumentId={instrumentId} profileId={d.profile_id} manage={manage} onApplied={() => void load()} />
 
                 <Section title={t('ad.ins.mapTitle')} hint={t('ad.ins.mapHint')}><Maps instrumentId={instrumentId} maps={d.maps} manage={manage} onChanged={() => void load()} /></Section>
 

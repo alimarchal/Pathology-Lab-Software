@@ -64,6 +64,10 @@ class ResolveTenant
 
             $request->session()->put('current_branch_id', $current);
             $this->tenant->setBranchId($current);
+
+            if ($current === null && ! $user->can('branches.view_all')) {
+                $this->tenant->lockOutOfBranches();   // no branch to work in and not allowed to view all: see nothing branch-level
+            }
         }
 
         return $next($request);

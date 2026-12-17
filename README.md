@@ -46,6 +46,30 @@ Tenancy is fail-closed: queries on tenant tables return nothing unless a user is
 Platform admins (no company) see no tenant data until they enter a company through the audited `ActAsCompany` action.
 Production: set `TRUSTED_PROXIES` and follow the checklist at the top of `.env.example`.
 
+## Multi-branch QA scenario
+
+`database/seeders/MultiBranchScenarioSeeder.php` builds a throwaway "owner" scenario: a main company (Meridian Diagnostics) with 10 branches
+(own code `MB01`-`MB10`, own numbering prefix `M01`-`M10`, own letterhead) plus an outsider company with 2 branches. Per branch it creates a branch
+lead (own branch only), receptionist, technician, pathologist, accountant and store keeper; company-wide there is the Owner, a receptionist on
+branches 3 and 7, and a receptionist with a per-user permission deny (`invoices.view`). Every password is `MultiBranchScenarioSeeder::PASSWORD`,
+e-mails look like `rec.3@main.scenario.test`. The seeder refuses to run outside `local`/`testing`.
+
+```bash
+createdb pathlab_scenario && DB_DATABASE=pathlab_scenario php artisan migrate:fresh
+DB_DATABASE=pathlab_scenario php artisan db:seed --class='Database\Seeders\MultiBranchScenarioSeeder'
+```
+
+Automated checks (PostgreSQL only; use your own database, never a shared one):
+
+```bash
+# whole multi-branch suite: isolation, IDOR sweep over route:list, 10-branch role scenario, numbering concurrency
+php artisan test --compact tests/Feature/MultiBranch
+# the role-by-role scenario only
+php artisan test --compact --filter=TenBranchScenarioTest
+```
+
+`ConcurrentBranchNumberingTest` starts real PHP processes against the database and truncates it afterwards, so it must only point at a throwaway database.
+
 ## License
 
 This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.

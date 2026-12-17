@@ -2,6 +2,7 @@
 
 namespace App\Services\Lab;
 
+use App\Events\Accounting\AccountingSourceChanged;
 use App\Exceptions\LabRuleViolation;
 use App\Models\Billing\Discount;
 use App\Models\Billing\Invoice;
@@ -44,6 +45,7 @@ class InvoiceService
             'id' => Str::uuid7()->toString(), 'company_id' => $invoice->company_id, 'invoice_id' => $invoice->id, 'order_item_id' => $l['order_item_id'],
             'description' => mb_substr($l['description'], 0, 255), 'quantity' => 1, 'unit_price' => Money::fmt($l['unit_cents']), 'discount_amount' => 0, 'tax_rate' => 0, 'tax_amount' => 0,
         ], $lines));
+        event(new AccountingSourceChanged($invoice->company_id, 'invoice', $invoice->id)); // accounting: the lines now exist, post the invoice
 
         return $invoice->refresh();
     }

@@ -17,11 +17,13 @@ interface SheetProps {
     placement?: SheetPlacement;
     children: ReactNode;
     footer?: ReactNode;
+    /** Translucent blurred surface (AI confirmation sheets, addendum 17b); solid fallback is in CSS. */
+    glass?: boolean;
 }
 
 const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
 
-export function Sheet({ open, onClose, title, description, placement = 'right', children, footer }: SheetProps) {
+export function Sheet({ open, onClose, title, description, placement = 'right', children, footer, glass }: SheetProps) {
     const panel = useRef<HTMLDivElement>(null);
     const titleId = useId();
     const { t } = useI18n();
@@ -76,7 +78,7 @@ export function Sheet({ open, onClose, title, description, placement = 'right', 
                 placement === 'start' && 'justify-start',
             )}
         >
-            <div className="anim-fade absolute inset-0 bg-black/30 backdrop-blur-[2px]" onClick={onClose} aria-hidden />
+            <div className={cn('anim-fade absolute inset-0', glass ? 'ai-backdrop' : 'bg-black/30 backdrop-blur-[2px]')} onClick={onClose} aria-hidden />
             <div
                 ref={panel}
                 role="dialog"
@@ -84,7 +86,8 @@ export function Sheet({ open, onClose, title, description, placement = 'right', 
                 aria-labelledby={titleId}
                 tabIndex={-1}
                 className={cn(
-                    'relative flex flex-col bg-surface shadow-[var(--shadow-lg)]',
+                    'relative flex flex-col shadow-[var(--shadow-lg)]',
+                    glass ? 'ai-glass' : 'bg-surface',
                     center && 'anim-pop max-h-full w-[520px] max-w-full rounded-2xl',
                     placement === 'right' && 'anim-slide h-full max-h-full w-[440px] max-w-full',
                     placement === 'start' && 'anim-drawer h-full max-h-full w-[300px] max-w-[88vw]',
@@ -104,7 +107,7 @@ export function Sheet({ open, onClose, title, description, placement = 'right', 
                         <X className="size-4" aria-hidden />
                     </button>
                 </div>
-                <div className="flex-1 overflow-auto px-5 pb-5 sm:px-6 sm:pb-6">{children}</div>
+                <div className="flex-1 overflow-auto px-5 pb-5 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--accent)] sm:px-6 sm:pb-6" tabIndex={0}>{children}</div>
                 {footer ? <div className="flex flex-wrap justify-end gap-2 border-t border-line px-5 py-3 sm:px-6 sm:py-4">{footer}</div> : null}
             </div>
         </div>

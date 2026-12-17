@@ -2,6 +2,7 @@
 
 namespace App\Services\Reports;
 
+use App\Support\Ai\AiWarning;
 use Carbon\CarbonImmutable;
 
 /**
@@ -14,26 +15,38 @@ class SampleReports
     /** @return list<string> */
     public static function kinds(): array
     {
-        return ['cbc', 'lft', 'urine', 'culture', 'ultrasound', 'histopathology', 'semen', 'long'];
+        return ['cbc', 'lft', 'lipid', 'urine', 'stool', 'culture', 'ultrasound', 'xray', 'ecg', 'histopathology', 'semen', 'long'];
     }
 
     /**
      * @param  array<string, mixed>  $overrides  merged into meta (e.g. ['watermark' => 'PRELIMINARY', 'verify_url' => '...'])
      * @return array<string, mixed>
      */
-    public static function make(string $kind = 'cbc', array $overrides = []): array
+    public static function make(string $kind = 'cbc', array $overrides = [], bool $history = false, bool $images = false): array
     {
         $now = CarbonImmutable::now();
         $sections = match ($kind) {
             'lft' => [self::lft()],
+            'lipid' => [self::lipid()],
             'urine' => [self::urine()],
+            'stool' => [self::stool()],
             'culture' => [self::culture()],
             'ultrasound' => [self::ultrasound()],
+            'xray' => [self::xray()],
+            'ecg' => [self::ecg()],
             'histopathology' => [self::histo()],
             'semen' => [self::semen()],
             'long' => [self::cbc(), self::lft(), self::urine(), self::lipid(), self::long()],
             default => [self::cbc()],
         };
+
+        if ($images) {
+            $sections = array_map(fn ($s) => ($s['department'] ?? '') === 'Hematology' ? $s + ['analyzer_images' => self::analyzerImages()] : $s, $sections);
+        }
+
+        if ($history) {
+            $sections = array_map(fn ($s) => self::withHistory($s, $now), $sections);
+        }
 
         return [
             'meta' => $overrides + [
@@ -41,7 +54,9 @@ class SampleReports
                 'generated_at' => $now, 'watermark' => null, 'amendment_reason' => null,
                 'verify_url' => 'https://lab.example.test/v/AZihssPUfl-Kmwwdby4-Sg.Zk3sQ8vLx2Pq7TnR4wYb9HcD',
             ],
-            'patient' => ['name' => 'Ayesha Khan', 'age_text' => '34 Years', 'sex_label' => 'Female', 'mrn' => 'MRN-0001234'],
+            'patient' => $kind === 'semen'
+                ? ['name' => 'Bilal Ahmed', 'age_text' => '36 Years', 'sex_label' => 'Male', 'mrn' => 'MRN-0001877']
+                : ['name' => 'Ayesha Khan', 'age_text' => '34 Years', 'sex_label' => 'Female', 'mrn' => 'MRN-0001234'],
             'order' => [
                 'order_no' => 'ORD-26-000123', 'registered_at' => $now->subHours(5)->format('d-M-Y H:i'), 'collected_at' => $now->subHours(4)->format('d-M-Y H:i'),
                 'reported_at' => $now->format('d-M-Y H:i'), 'ref_by' => 'Dr. Imran Qureshi', 'collected_at_place' => 'Main Branch', 'priority' => 'routine',
@@ -51,13 +66,40 @@ class SampleReports
         ];
     }
 
+    /** Synthetic accepted AI interpretation (same shape as AiAnalysisPresenter::printable), for the samples and the layout tests. */
+    public static function withAi(array $doc, bool $urdu = true): array
+    {
+        $doc['ai'] = [
+            'analysis_id' => 'sample', 'warning' => AiWarning::payload(), 'languages' => ['en' => true, 'ur' => $urdu],
+            'text' => [
+                'en' => 'Low hemoglobin with small red cells (low MCV and MCH) and a high red cell distribution width is most often seen in iron deficiency. The raised white cell count with a high neutrophil share can go with an infection or inflammation.',
+                'ur' => $urdu ? 'ہیموگلوبن کم ہے اور سرخ خلیے چھوٹے ہیں (MCV اور MCH کم)، ساتھ RDW زیادہ ہے؛ یہ تصویر اکثر آئرن کی کمی میں ملتی ہے۔ سفید خلیوں کی زیادہ تعداد انفیکشن یا سوزش کی طرف اشارہ ہو سکتی ہے۔' : null,
+            ],
+            'doctor_note' => ['en' => 'Correlate with ferritin and iron studies.', 'ur' => $urdu ? 'فیریٹن اور آئرن سٹڈیز سے ملا کر دیکھیں۔' : null],
+            'also_consider' => [
+                ['en' => 'Thalassemia trait (check HbA2)', 'ur' => $urdu ? 'تھیلیسیمیا ٹریٹ (HbA2 دیکھیں)' : null],
+                ['en' => 'Chronic blood loss', 'ur' => $urdu ? 'مسلسل خون کا ضیاع' : null],
+            ],
+            'could_be_wrong' => [
+                ['en' => 'Sample clotting or delay can alter the counts', 'ur' => $urdu ? 'نمونے کے جمنے یا تاخیر سے گنتی بدل سکتی ہے' : null],
+                ['en' => 'Recent transfusion', 'ur' => $urdu ? 'حال ہی میں خون کی منتقلی' : null],
+            ],
+            'confidence' => ['percent' => 68, 'label' => 'medium', 'models_disagree' => false],
+            'reviewed_by' => 'Dr. Farhan Ahmed', 'reviewed_at' => now()->toIso8601String(), 'decision' => 'accepted',
+        ];
+
+        return $doc;
+    }
+
     /** @return array<string, mixed> */
     public static function style(array $override = []): array
     {
         $profile = null;
         $lab = ['name' => 'Sample Diagnostic Laboratory', 'address' => '12 Jinnah Avenue, Blue Area', 'city' => 'Islamabad', 'phone' => '051-1234567', 'email' => 'info@sample-lab.example', 'branch_name' => 'Main Branch'];
 
-        return array_replace(app(BrandingResolver::class)->resolve($profile, $lab, ['show_trend' => false]), [
+        $layout = ['show_trend' => (bool) ($override['show_trend'] ?? false)] + (isset($override['preset']) ? ['kind' => $override['preset']] : []);
+
+        return array_replace(app(BrandingResolver::class)->resolve($profile, $lab, $layout), [
             'tagline' => 'Accurate | Caring | Instant', 'footer_cta' => 'Home sample collection: WhatsApp 0300-0000000',
             'accreditation' => 'Quality management aligned with ISO 15189',
         ], $override);
@@ -78,7 +120,60 @@ class SampleReports
     {
         $words = ['normal' => ['', ''], 'high' => ['High', 'f-high'], 'low' => ['Low', 'f-low'], 'borderline' => ['Borderline', 'f-border'], 'critical_high' => ['CRITICAL HIGH', 'f-crit'], 'critical_low' => ['CRITICAL LOW', 'f-crit'], 'abnormal' => ['Abnormal', 'f-abn']];
 
-        return ['type' => 'param', 'name' => $name, 'method' => $method, 'value' => $value, 'flag' => $flag, 'flag_word' => $words[$flag][0], 'flag_class' => $words[$flag][1], 'ref' => $ref, 'unit' => $unit, 'prev' => $prev];
+        $numeric = is_numeric($value) ? (float) $value : null;
+        $low = $high = null;
+
+        if (preg_match('/^\s*([\d.]+)\s*-\s*([\d.]+)\s*$/', $ref, $m)) {
+            [$low, $high] = [(float) $m[1], (float) $m[2]];
+        } elseif (preg_match('/^\s*<=?\s*([\d.]+)\s*$/', $ref, $m)) {
+            $high = (float) $m[1];
+        } elseif (preg_match('/^\s*>=?\s*([\d.]+)\s*$/', $ref, $m)) {
+            $low = (float) $m[1];
+        }
+
+        return ['type' => 'param', 'name' => $name, 'method' => $method, 'value' => $value, 'flag' => $flag, 'flag_word' => $words[$flag][0], 'flag_class' => $words[$flag][1], 'ref' => $ref, 'unit' => $unit, 'prev' => $prev,
+            'numeric' => $numeric, 'low' => $low, 'high' => $high, 'history' => []];
+    }
+
+    /**
+     * A repeat visit: every numeric row gets three earlier RELEASED values with dates (oldest first), so the trend column and the
+     * "previous vs new" layout can be seen without a database.
+     *
+     * @param  array<string, mixed>  $section
+     * @return array<string, mixed>
+     */
+    private static function withHistory(array $section, CarbonImmutable $now): array
+    {
+        if (($section['layout'] ?? '') !== 'lab' && ($section['layout'] ?? '') !== 'semen') {
+            return $section;
+        }
+
+        $dates = [$now->subMonths(6)->format('d-M-y'), $now->subMonths(3)->format('d-M-y'), $now->subWeeks(6)->format('d-M-y')];
+        $factors = [1.07, 0.96, 1.03];
+        $n = 0;
+
+        foreach ($section['rows'] as &$r) {
+            if (($r['type'] ?? '') !== 'param' || $r['numeric'] === null) {
+                continue;
+            }
+
+            $n++;
+            $dec = str_contains($r['value'], '.') ? strlen(substr(strrchr($r['value'], '.'), 1)) : 0;
+            $hist = [];
+
+            foreach ($factors as $i => $f) {
+                // alternate the direction a little so both rising and falling trends appear
+                $f = $n % 3 === 0 ? 2 - $f : $f;
+                $v = $r['numeric'] * $f * (1 + 0.012 * $i);
+                $hist[] = ['value' => number_format($v, $dec, '.', ''), 'numeric' => round($v, $dec), 'flag' => 'normal', 'date' => $dates[$i]];
+            }
+
+            $r['history'] = $hist;
+        }
+
+        unset($r);
+
+        return $section;
     }
 
     private static function h(string $text): array
@@ -188,10 +283,10 @@ class SampleReports
             'subtitle' => 'Abstinence 4 days | Collected by masturbation | Examined within 30 minutes',
             'rows' => [
                 self::h('Physical Examination'), $p('Volume', '3.0', '>= 1.4', 'mL'), $p('Colour', 'Grey opalescent', 'Grey opalescent', ''), $p('Liquefaction', '30', '<= 60', 'min'), $p('pH', '7.8', '>= 7.2', ''),
-                self::h('Microscopic Examination'), $p('Sperm concentration', '14', '>= 16', 'million/mL', 'low'), $p('Total sperm number', '42', '>= 39', 'million'), $p('Total motility', '38', '>= 42', '%', 'low'), $p('Progressive motility', '28', '>= 30', '%', 'low'),
-                $p('Normal forms', '3', '>= 4', '%', 'low'), $p('Vitality', '62', '>= 54', '%'), $p('Pus cells', '1 - 2', '< 1', 'million/mL', 'high'),
+                self::h('Microscopic Examination'), $p('Sperm concentration', '14', '>= 16', 'million/mL', 'low'), $p('Total sperm number', '42', '>= 39', 'million/ejaculate'), $p('Total motility', '38', '>= 42', '%', 'low'), $p('Progressive motility', '28', '>= 30', '%', 'low'),
+                $p('Normal forms', '3', '>= 4', '%', 'low'), $p('Vitality', '62', '>= 54', '%'), $p('Pus cells', '1 - 2', '< 1', 'million/mL', 'high'), $p('Round cells', '0.8', '< 5', 'million/mL'),
             ],
-            'notes' => [['label' => 'Note', 'body' => 'Reference values: WHO laboratory manual, 6th edition (5th percentile).']],
+            'notes' => [['label' => 'Note', 'body' => 'Reference values: WHO laboratory manual, 6th edition (5th percentile).'], ['label' => 'Comments', 'body' => 'Oligoasthenoteratozoospermia pattern; suggest repeat analysis after 2 - 3 months.']],
         ];
     }
 
@@ -255,6 +350,162 @@ class SampleReports
         imagejpeg($im, null, 80);
 
         return 'data:image/jpeg;base64,'.base64_encode((string) ob_get_clean());
+    }
+
+    private static function stool(): array
+    {
+        $p = fn (...$a) => self::p(...$a);
+
+        return [
+            'layout' => 'lab', 'title' => 'STOOL ROUTINE EXAMINATION', 'department' => 'Clinical Pathology', 'sample_type' => 'Stool',
+            'rows' => [
+                self::h('Physical Examination'),
+                $p('Colour', 'Brown', 'Brown', ''), $p('Consistency', 'Semi-solid', 'Formed', '', 'abnormal'), $p('Mucus', 'Present', 'Absent', '', 'abnormal'), $p('Visible blood', 'Absent', 'Absent', ''), $p('Adult worms', 'Not seen', 'Not seen', ''),
+                self::h('Microscopic Examination'),
+                $p('Pus cells', '4 - 6', '0 - 2', '/HPF', 'high'), $p('Red blood cells', 'Nil', 'Nil', '/HPF'), $p('Ova', 'Not seen', 'Not seen', ''), $p('Cysts', 'Giardia cysts seen', 'Not seen', '', 'abnormal'), $p('Undigested food', 'Few', 'Few', ''), $p('Fat globules', 'Nil', 'Nil', ''),
+                self::h('Chemical Examination'),
+                $p('Occult blood', 'Negative', 'Negative', ''), $p('Reducing substances', 'Negative', 'Negative', ''), $p('Reaction (pH)', 'Acidic', 'Alkaline / neutral', ''),
+            ],
+            'notes' => [['label' => 'Comments', 'body' => 'Giardia lamblia cysts seen. Clinical correlation advised.']],
+        ];
+    }
+
+    private static function xray(): array
+    {
+        return [
+            'layout' => 'imaging', 'title' => 'X-RAY CHEST (PA VIEW)', 'department' => 'Radiology & Imaging', 'page_break_before' => false,
+            'subtitle' => 'Indication: cough for 3 weeks | Technique: erect, PA, full inspiration',
+            'blocks' => [
+                ['type' => 'text', 'title' => 'Lungs', 'text' => 'Both lung fields are clear. No focal consolidation, mass or cavitation. Vascular markings are within normal limits.'],
+                ['type' => 'text', 'title' => 'Pleura', 'text' => 'Costophrenic angles are sharp. No pleural effusion or pneumothorax.'],
+                ['type' => 'text', 'title' => 'Heart and mediastinum', 'text' => 'Cardiac silhouette is normal in size. Mediastinum is central. Hila are normal.'],
+                ['type' => 'measure', 'title' => 'Cardiothoracic ratio', 'text' => '0.46 (normal)'],
+                ['type' => 'text', 'title' => 'Bones and soft tissues', 'text' => 'Visualised ribs, clavicles and soft tissues are unremarkable.'],
+            ],
+            'impression' => 'Normal chest radiograph.', 'recommendation' => 'Clinical correlation. Further imaging only if symptoms persist.',
+            'images' => [['uri' => self::syntheticScan(), 'caption' => 'PA view']], 'notes' => [],
+        ];
+    }
+
+    private static function ecg(): array
+    {
+        return [
+            'layout' => 'imaging', 'title' => 'ELECTROCARDIOGRAM (ECG)', 'department' => 'Cardiology', 'page_break_before' => false,
+            'subtitle' => '12 lead resting ECG | Paper speed 25 mm/s | 10 mm/mV',
+            'blocks' => [
+                ['type' => 'measure', 'title' => 'Heart rate', 'text' => '78 beats/min'],
+                ['type' => 'measure', 'title' => 'Rhythm', 'text' => 'Sinus rhythm, regular'],
+                ['type' => 'measure', 'title' => 'PR interval', 'text' => '160 ms (normal)'],
+                ['type' => 'measure', 'title' => 'QRS duration', 'text' => '88 ms (normal)'],
+                ['type' => 'measure', 'title' => 'QT / QTc', 'text' => '380 / 412 ms (normal)'],
+                ['type' => 'measure', 'title' => 'Axis', 'text' => 'Normal (+60 degrees)'],
+                ['type' => 'text', 'title' => 'ST-T segments', 'text' => 'No ST elevation or depression. T waves are upright in the lateral leads.'],
+            ],
+            'impression' => 'Normal ECG. Sinus rhythm, no acute ischaemic changes.', 'recommendation' => null,
+            'images' => [['uri' => self::syntheticEcg(), 'caption' => 'Lead II rhythm strip']], 'notes' => [],
+        ];
+    }
+
+    /** A synthetic ECG strip on a grid (no patient data). */
+    private static function syntheticEcg(): string
+    {
+        $w = 720;
+        $h = 200;
+        $im = imagecreatetruecolor($w, $h);
+        imagefill($im, 0, 0, imagecolorallocate($im, 255, 255, 255));
+        $minor = imagecolorallocate($im, 225, 225, 225);
+        $major = imagecolorallocate($im, 170, 170, 170);
+
+        for ($x = 0; $x < $w; $x += 10) {
+            imageline($im, $x, 0, $x, $h, $x % 50 === 0 ? $major : $minor);
+        }
+
+        for ($y = 0; $y < $h; $y += 10) {
+            imageline($im, 0, $y, $w, $y, $y % 50 === 0 ? $major : $minor);
+        }
+
+        $ink = imagecolorallocate($im, 20, 20, 20);
+        imagesetthickness($im, 2);
+        $base = 110;
+        $prev = [0, $base];
+
+        for ($x = 0; $x < $w; $x++) {
+            $t = $x % 90;
+            $y = $base;
+            $y -= match (true) {
+                $t >= 10 && $t < 22 => (int) (8 * sin(($t - 10) / 12 * M_PI)),
+                $t >= 30 && $t < 33 => -(($t - 30) * 4),
+                $t >= 33 && $t < 37 => (int) (80 - ($t - 33) * 22),
+                $t >= 37 && $t < 41 => (int) (-8 + ($t - 37) * 2),
+                $t >= 55 && $t < 75 => (int) (14 * sin(($t - 55) / 20 * M_PI)),
+                default => 0,
+            };
+            imageline($im, $prev[0], $prev[1], $x, $y, $ink);
+            $prev = [$x, $y];
+        }
+
+        ob_start();
+        imagepng($im);
+
+        return 'data:image/png;base64,'.base64_encode((string) ob_get_clean());
+    }
+
+    /** A synthetic analyzer histogram (smooth bell curves on a framed grid) as a PNG data URI. */
+    public static function histogram(string $kind): string
+    {
+        $w = 420;
+        $h = 200;
+        $im = imagecreatetruecolor($w, $h);
+        imagefill($im, 0, 0, imagecolorallocate($im, 255, 255, 255));
+        $ink = imagecolorallocate($im, 40, 40, 40);
+        $grid = imagecolorallocate($im, 220, 220, 220);
+
+        for ($x = 40; $x < $w; $x += 76) {
+            imageline($im, $x, 10, $x, $h - 20, $grid);
+        }
+
+        $peaks = match ($kind) {
+            'wbc_histogram' => [[70, 22, 0.8], [150, 34, 0.5], [270, 60, 0.9]],
+            'plt_histogram' => [[90, 38, 1.0]],
+            default => [[190, 50, 1.0]],
+        };
+        imagesetthickness($im, 2);
+        $prev = null;
+
+        for ($x = 30; $x < $w - 10; $x++) {
+            $v = 0.0;
+
+            foreach ($peaks as [$mu, $sd, $a]) {
+                $v += $a * exp(-(($x - $mu) ** 2) / (2 * $sd * $sd));
+            }
+
+            $y = (int) (($h - 21) - min(1.0, $v) * ($h - 50));
+
+            if ($prev !== null) {
+                imageline($im, $prev[0], $prev[1], $x, $y, $ink);
+            }
+
+            $prev = [$x, $y];
+        }
+
+        imageline($im, 30, $h - 20, $w - 10, $h - 20, $ink);
+        imageline($im, 30, 10, 30, $h - 20, $ink);
+        ob_start();
+        imagepng($im);
+
+        return 'data:image/png;base64,'.base64_encode((string) ob_get_clean());
+    }
+
+    /** @return list<array<string, mixed>> same shape as ReportImageProvider::forOrderItems */
+    public static function analyzerImages(): array
+    {
+        $out = [];
+
+        foreach ([['wbc_histogram', 'WBC Histogram'], ['rbc_histogram', 'RBC Histogram'], ['plt_histogram', 'Platelet Histogram']] as $i => [$kind, $label]) {
+            $out[] = ['id' => 'sample-'.$i, 'kind' => $kind, 'caption' => $label, 'label' => $label, 'order_item_id' => 'sample', 'mime' => 'image/png', 'width' => 420, 'height' => 200, 'data_uri' => self::histogram($kind)];
+        }
+
+        return $out;
     }
 
     private static function histo(): array

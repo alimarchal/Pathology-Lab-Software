@@ -5,6 +5,7 @@ namespace App\Services\Admin;
 use App\Models\Catalog\ReferenceRange;
 use App\Models\Catalog\TestParameter;
 use App\Models\User;
+use App\Services\AuditLogger;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -24,15 +25,40 @@ class ReferenceRangeService
         $this->assertSane($d);
         $this->assertNoOverlap($param, $d, $range);
 
-        return DB::transaction(function () use ($param, $d, $by, $range, $signOff) {
+        // a verified stamp must never cover changed numbers (the DB trigger reference_ranges_reset_verified enforces the same rule)
+        $invalidated = $range !== null && $range->verified_from_primary_source && $this->clinicalChange($d, $range);
+        if ($invalidated) {
+            $d['verified_from_primary_source'] = false;
+            $signOff = false;
+        }
+
+        return DB::transaction(function () use ($param, $d, $by, $range, $signOff, $invalidated) {
             $range ??= new ReferenceRange(['parameter_id' => $param->id]);
             $range->fill($d + ($signOff
                 ? ['condition' => null, 'reviewed_by' => $by->id, 'reviewed_at' => now()]
                 : ['condition' => self::REVIEW, 'reviewed_by' => null, 'reviewed_at' => null]));
             $range->save();
 
+            if ($invalidated) {
+                app(AuditLogger::class)->custom($range->company_id, null, 'custom', 'reference_range', $range->id, null, ['action' => 'range_verification_reset', 'reason' => 'bounds, band or critical limits changed', 'by' => $by->id]);
+            }
+
             return $range;
         });
+    }
+
+    /** @param  array<string, mixed>  $d */
+    private function clinicalChange(array $d, ReferenceRange $r): bool
+    {
+        foreach (['sex', 'age_min_days', 'age_max_days', 'low', 'high', 'critical_low', 'critical_high', 'text_range', 'method_id'] as $k) {
+            $a = $r->getRawOriginal($k);
+            $b = $d[$k];
+            if (is_numeric($a) && is_numeric($b) ? abs((float) $a - (float) $b) > 1e-9 : (string) $a !== (string) $b) {
+                return true;
+            }
+        }
+
+        return substr((string) $r->getRawOriginal('effective_from'), 0, 10) !== $d['effective_from'] || substr((string) $r->getRawOriginal('effective_to'), 0, 10) !== (string) $d['effective_to'];
     }
 
     /**
@@ -50,8 +76,8 @@ class ReferenceRangeService
     /** @param  array<string, mixed>  $d */
     private function normalise(array $d, ?ReferenceRange $existing): array
     {
-        $keys = ['sex', 'age_min_days', 'age_max_days', 'low', 'high', 'critical_low', 'critical_high', 'text_range', 'method_id', 'effective_from', 'effective_to'];
-        $base = $existing ? $existing->only($keys) : ['sex' => 'any', 'age_min_days' => 0, 'age_max_days' => null, 'low' => null, 'high' => null, 'critical_low' => null, 'critical_high' => null, 'text_range' => null, 'method_id' => null, 'effective_from' => '2000-01-01', 'effective_to' => null];
+        $keys = ['sex', 'age_min_days', 'age_max_days', 'low', 'high', 'critical_low', 'critical_high', 'text_range', 'method_id', 'effective_from', 'effective_to', 'source_type', 'citation', 'source_year', 'verified_from_primary_source'];
+        $base = $existing ? $existing->only($keys) : ['sex' => 'any', 'age_min_days' => 0, 'age_max_days' => null, 'low' => null, 'high' => null, 'critical_low' => null, 'critical_high' => null, 'text_range' => null, 'method_id' => null, 'effective_from' => '2000-01-01', 'effective_to' => null, 'source_type' => 'unverified', 'citation' => null, 'source_year' => null, 'verified_from_primary_source' => false];
         $out = array_intersect_key($d, array_flip($keys)) + $base;
 
         foreach (['low', 'high', 'critical_low', 'critical_high'] as $k) {
@@ -66,6 +92,9 @@ class ReferenceRangeService
         $out['age_min_days'] = (int) $out['age_min_days'];
         $out['age_max_days'] = $out['age_max_days'] === null || $out['age_max_days'] === '' ? null : (int) $out['age_max_days'];
         $out['text_range'] = ($out['text_range'] ?? '') === '' ? null : $out['text_range'];
+        $out['citation'] = trim((string) ($out['citation'] ?? '')) === '' ? null : trim((string) $out['citation']);
+        $out['source_year'] = $out['source_year'] === null || $out['source_year'] === '' ? null : (int) $out['source_year'];
+        $out['verified_from_primary_source'] = (bool) $out['verified_from_primary_source'];
 
         return $out;
     }
@@ -88,6 +117,9 @@ class ReferenceRangeService
         }
         if ($d['effective_to'] !== null && $d['effective_to'] <= $d['effective_from']) {
             $e['effective_to'] = 'The end date must be after the start date.';
+        }
+        if ($d['verified_from_primary_source'] && ($d['source_type'] === 'unverified' || $d['citation'] === null)) {
+            $e['verified_from_primary_source'] = 'A range can only be marked verified when it has a named source type and a citation.';
         }
         if ($d['low'] === null && $d['high'] === null && $d['text_range'] === null) {
             $e['low'] = 'Enter a low limit, a high limit or a text range.';

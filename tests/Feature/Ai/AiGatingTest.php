@@ -234,7 +234,7 @@ class AiGatingTest extends TestCase
 
     public function test_the_nav_entry_appears_only_with_ai_view(): void
     {
-        $nav = fn ($user) => collect(app(NavBuilder::class)->forUser($user)['items'])->pluck('key')->all();
+        $nav = fn ($user) => $this->inLab($this->lab, fn () => collect(app(NavBuilder::class)->forUser($user)['items'])->pluck('key')->all());
         $this->assertContains('ai', $nav($this->lab['path']));
         $this->assertNotContains('ai', $nav($this->lab['reception']));
     }

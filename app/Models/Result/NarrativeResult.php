@@ -23,7 +23,7 @@ class NarrativeResult extends Model
 
     protected $table = 'narrative_results';
 
-    protected $guarded = ['id', 'company_id', 'status', 'entered_by', 'entered_at', 'verified_by', 'verified_at', 'approved_by', 'approved_at', 'critical_notified_at'];
+    protected $guarded = ['id', 'company_id', 'status', 'entered_by', 'entered_at', 'verified_by', 'verified_at', 'approved_by', 'approved_at', 'critical_notified_at', 'impression_source', 'impression_inserted_by', 'impression_inserted_at', 'confirm_all_by', 'confirm_all_at'];
 
     /** Patient-portal users see only their own patient's rows (defence in depth, see PortalPatientScope). */
     protected static function booted(): void
@@ -37,6 +37,8 @@ class NarrativeResult extends Model
             'sections' => 'array',
             'is_critical' => 'boolean',
             'critical_notified_at' => 'datetime',
+            'impression_inserted_at' => 'datetime',
+            'confirm_all_at' => 'datetime',
             'entered_at' => 'datetime',
             'verified_at' => 'datetime',
             'approved_at' => 'datetime',
@@ -81,18 +83,26 @@ class NarrativeResult extends Model
         return $this->hasMany(CriticalNotification::class, 'narrative_result_id');
     }
 
-    /** Start a report from a template: sections are copied (snapshot) with their normal default text as the value. */
+    /**
+     * Start a report from a template: sections are copied (snapshot). A section's default ("normal") text is only a PROPOSAL: it is flagged
+     * `is_default` and is not a result until the reporter confirms it. The impression is never prefilled (impression_default on the template is
+     * only offered through the logged "insert normal impression" action).
+     */
     public static function startFromTemplate(string $orderItemId, NarrativeTemplate $template): static
     {
-        $sections = $template->loadMissing('sections')->sections->map(fn ($s) => [
-            'key' => $s->key, 'title' => $s->title, 'field_type' => $s->field_type, 'unit' => $s->unit, 'options' => $s->options,
-            'required' => (bool) $s->required, 'value' => $s->default_text,
-        ])->values()->all();
-
         return static::create([
             'order_item_id' => $orderItemId, 'narrative_template_id' => $template->getKey(), 'template_version' => $template->version,
-            'sections' => $sections, 'impression' => $template->impression_default,
+            'sections' => static::snapshot($template), 'impression' => null, 'recommendation' => $template->recommendation_default,
         ])->refresh();
+    }
+
+    /** @return list<array<string, mixed>> */
+    public static function snapshot(NarrativeTemplate $template): array
+    {
+        return $template->loadMissing('sections')->sections->map(fn ($s) => [
+            'key' => $s->key, 'title' => $s->title, 'field_type' => $s->field_type, 'unit' => $s->unit, 'options' => $s->options, 'required' => (bool) $s->required,
+            'value' => $s->default_text, 'is_default' => trim((string) $s->default_text) !== '', 'confirmed_by' => null, 'confirmed_at' => null, 'confirm_method' => null,
+        ])->values()->all();
     }
 
     public function markEntered(User $by): static

@@ -57,6 +57,9 @@ return [
     'attachment_kinds' => [
         'imaging' => ['disk' => 'phi', 'encrypt' => false, 'max_kb' => 51200, 'view' => 'results.view', 'upload' => 'results.enter',
             'mimes' => ['image/jpeg', 'image/png', 'image/webp', 'application/dicom'], 'thumbnail' => true],
+        /* Pictures sent by instruments (histograms, scattergrams, ECG/ultrasound/microscope snapshots). Re-encoded PNG/JPEG only (see AnalyzerImageService). */
+        'analyzer_image' => ['disk' => 'phi', 'encrypt' => true, 'max_kb' => 5120, 'view' => 'results.view', 'upload' => 'results.enter',
+            'mimes' => ['image/png', 'image/jpeg'], 'thumbnail' => true],
         'result_file' => ['disk' => 'phi', 'encrypt' => true, 'max_kb' => 10240, 'view' => 'results.view', 'upload' => 'results.enter',
             'mimes' => ['application/pdf', 'image/jpeg', 'image/png'], 'thumbnail' => true],
         'patient_document' => ['disk' => 'phi', 'encrypt' => true, 'max_kb' => 10240, 'view' => 'patients.view', 'upload' => 'patients.update',

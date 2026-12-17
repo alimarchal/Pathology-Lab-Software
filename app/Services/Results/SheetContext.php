@@ -15,6 +15,7 @@ final class SheetContext
      * @param  Collection<string, object>  $results  "item|parameter" => results row
      * @param  Collection<string, object>  $previous  parameter_id => last released result of the patient
      * @param  array<string, array<string, mixed>>  $workflow  department_id => workflow settings
+     * @param  array<string, list<object>>  $history  parameter_id => last 5 approved values of the patient (newest first); history[0] is $previous
      */
     public function __construct(
         public object $order,
@@ -26,6 +27,7 @@ final class SheetContext
         public Collection $results,
         public Collection $previous,
         public array $workflow,
+        public array $history = [],
     ) {}
 
     public function key(string $itemId, string $parameterId): string

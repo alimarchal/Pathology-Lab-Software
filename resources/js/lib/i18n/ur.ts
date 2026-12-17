@@ -1,6 +1,13 @@
+import { accUr } from '@/lib/i18n/acc.ur';
+import { integrationsUr } from '@/lib/i18n/integrations.ur';
+import { aiUr } from '@/lib/i18n/ai.ur';
+import { analyzerUr } from '@/lib/i18n/analyzer.ur';
 import { adminUr } from '@/lib/i18n/admin.ur';
 import { counterUr } from '@/lib/i18n/counter';
 import type { MessageKey } from '@/lib/i18n/en';
+import { aptUr } from '@/lib/i18n/apt.ur';
+import { xferUr } from '@/lib/i18n/xfer.ur';
+import { householdUr } from '@/lib/i18n/household';
 import { labUr } from '@/lib/i18n/lab.ur';
 
 /** Urdu dictionary. Strings render right-to-left; numbers, MRNs and codes stay Latin (see .ltr-iso). */
@@ -151,7 +158,7 @@ export const ur: Record<MessageKey, string> = {
     'patient.quick.desc': 'فوری اندراج۔ پروفائل بعد میں مکمل کیا جا سکتا ہے۔',
     'patient.quick.save': 'رجسٹر کریں',
     'patient.quick.createAnyway': 'پھر بھی بنائیں',
-    'patient.quick.duplicate': 'اس فون یا شناختی کارڈ کا مریض پہلے سے موجود ہے',
+    'patient.quick.duplicate': 'اسی نام اور تاریخ پیدائش کا مریض پہلے سے رجسٹرڈ ہے',
     'patient.quick.useExisting': 'یہی مریض استعمال کریں',
     'patient.name': 'پورا نام',
     'patient.sex': 'جنس',
@@ -164,6 +171,13 @@ export const ur: Record<MessageKey, string> = {
     'patient.phone': 'فون',
     'patient.city': 'شہر',
     ...labUr,
+    ...analyzerUr,
     ...counterUr,
     ...adminUr,
+    ...aiUr,
+    ...householdUr,
+    ...aptUr,
+    ...xferUr,
+    ...integrationsUr,
+    ...accUr,
 };

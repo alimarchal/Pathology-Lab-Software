@@ -9,12 +9,14 @@
 use App\Http\Controllers\Lab\AnalyzerController;
 use App\Http\Controllers\Lab\HomeVisitController;
 use App\Http\Controllers\Lab\SampleController;
+use App\Http\Controllers\Lab\SampleTransferController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
 Route::middleware('auth')->group(function () {
     // ---- samples: receive / all tubes (Lab/Samples/Index), collection desk (scan, collect, reject, home visits)
     Route::get('/samples', [SampleController::class, 'index'])->middleware('permission:samples.view')->name('samples');
+    Route::get('/samples/transfers', [SampleTransferController::class, 'index'])->middleware('permission:samples.transfer|samples.receive_transfer')->name('samples.transfers');
     Route::get('/samples/collect', fn () => Inertia::render('Lab/Samples/Collect'))->middleware('permission:samples.collect')->name('samples.collect');
 
     // ---- bench: department worklists (also the "Results" menu entry and the technician landing)

@@ -1,13 +1,16 @@
-import { memo, useSyncExternalStore } from 'react';
-import { Bot, History, PhoneCall, Pencil } from 'lucide-react';
-import { Popover } from '@/components/ui';
+import { Fragment, memo, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react';
+import { router } from '@inertiajs/react';
+import { Bot, History, PhoneCall, Pencil, Keyboard, TriangleAlert } from 'lucide-react';
+import { Button, Popover, useToast } from '@/components/ui';
+import { api } from '@/lib/http';
+import { useLabError } from '@/components/lab/badges';
 import { controlClass } from '@/components/ui/Field';
 import { FlagWord } from '@/components/lab/badges';
 import { useI18n } from '@/lib/i18n';
 import { cn } from '@/lib/cn';
 import { formatDate } from '@/lib/format';
 import { rowKey, type SheetStore } from '@/lib/lab/sheetStore';
-import type { SheetRow, SheetSection } from '@/lib/lab/types';
+import type { SheetConflict, SheetRow, SheetSection } from '@/lib/lab/types';
 
 interface Props {
     store: SheetStore;
@@ -33,13 +36,14 @@ export const ResultRow = memo(function ResultRow({ store, section, row, canAmend
     const analyzer = s.source === 'analyzer' || s.source === 'imported';
 
     return (
+        <Fragment>
         <tr className={cn('border-t border-line align-middle even:bg-[color-mix(in_srgb,var(--text-3)_5%,transparent)]', s.critical && 'bg-danger-soft even:bg-danger-soft')} data-testid={`row-${row.code ?? row.parameter_id}`}>
             <td className="px-3 py-1.5 text-[14px] leading-snug">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                     <span className="font-medium text-ink">{row.name}</span>
                     {row.is_calculated ? <span className="rounded bg-active px-1.5 text-[11px] font-medium text-ink-2">{t('lab.calculated')}</span> : null}
                     {analyzer ? (
-                        <span className="inline-flex items-center gap-1 rounded bg-accent-soft px-1.5 text-[11px] font-medium text-accent"><Bot className="size-3" aria-hidden />{t(sourceKey[s.source as 'analyzer'])}</span>
+                        <span className="inline-flex items-center gap-1 rounded bg-accent-soft px-1.5 text-[11px] font-medium text-accent" data-testid="source-badge" title={row.result?.instrument ? t('an.source.from', { name: row.result.instrument }) : undefined}><Bot className="size-3" aria-hidden />{t(sourceKey[s.source as 'analyzer'])}{row.result?.instrument ? <span className="max-w-[9ch] truncate font-normal text-ink-2">{row.result.instrument}</span> : null}</span>
                     ) : null}
                     {s.isDefault ? <span className="rounded bg-warning-soft px-1.5 text-[11px] font-medium text-warning">{t('lab.defaultConfirm')}</span> : null}
                     {s.status === 'draft' && !s.isDefault && !s.dirty ? <span className="text-[11px] text-ink-3">{t('lab.status.draft')}</span> : null}
@@ -79,7 +83,7 @@ export const ResultRow = memo(function ResultRow({ store, section, row, canAmend
                     ) : null}
                 </div>
             </td>
-            <td className="px-2 py-1.5 text-[13px] text-ink-2 max-md:hidden">{row.unit ?? ''}</td>
+            <td className="px-2 py-1.5 text-[13px] leading-snug text-ink-2 [overflow-wrap:anywhere] max-md:hidden">{(row.unit ?? '').replace(/\//g, '/\u200B')}</td>
             <td className="px-2 py-1.5 text-[13px] leading-snug text-ink-2 max-md:hidden">{ref}</td>
             <td className="px-2 py-1.5 text-[13px] text-ink-2 max-md:hidden">
                 {row.previous?.value ? (
@@ -104,5 +108,62 @@ export const ResultRow = memo(function ResultRow({ store, section, row, canAmend
                 )}
             </td>
         </tr>
+        {row.conflict ? <ConflictRow conflict={row.conflict} name={row.name} unit={row.unit ?? ''} /> : null}
+        </Fragment>
     );
 });
+
+/** Typed value and analyzer value side by side with source badges; one keystroke (M / A) or click chooses, the choice is audited. */
+function ConflictRow({ conflict, name, unit }: { conflict: SheetConflict; name: string; unit: string }) {
+    const { t } = useI18n();
+    const toast = useToast();
+    const err = useLabError();
+    const [busy, setBusy] = useState<'manual' | 'machine' | null>(null);
+    const box = useRef<HTMLTableCellElement>(null);
+
+    const choose = async (choice: 'manual' | 'machine') => {
+        if (!conflict.can_resolve || busy) return;
+        setBusy(choice);
+        try {
+            await api.post(`/lab/results/conflicts/${conflict.id}/resolve`, { choice });
+            toast.success(t(choice === 'manual' ? 'an.conflict.keptManual' : 'an.conflict.usedMachine'));
+            router.reload({ only: ['sheet'] });
+        } catch (e) {
+            toast.error(err(e));
+        } finally {
+            setBusy(null);
+        }
+    };
+    const onKey = (e: KeyboardEvent) => {
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
+        const k = e.key.toLowerCase();
+        if (k === 'm') { e.preventDefault(); void choose('manual'); }
+        if (k === 'a') { e.preventDefault(); void choose('machine'); }
+    };
+
+    return (
+        <tr className="border-t border-warning bg-warning-soft" data-testid="conflict-row">
+            <td colSpan={6} ref={box} className="px-3 py-2" onKeyDown={onKey}>
+                <div role="group" aria-label={`${t('an.conflict.title')}: ${name}`} className="flex flex-wrap items-center gap-x-5 gap-y-2">
+                    <p className="flex items-center gap-1.5 text-[13px] font-semibold text-ink"><TriangleAlert className="size-4 text-warning" aria-hidden />{t('an.conflict.title')}</p>
+                    <div className="flex items-center gap-2 rounded-lg bg-surface px-3 py-1.5" data-testid="conflict-manual">
+                        <span className="rounded bg-active px-1.5 text-[11px] font-semibold text-ink-2">{t('an.conflict.manual')}</span>
+                        <b className="tabular-nums text-[15px]">{conflict.manual_value ?? '–'}</b><span className="text-[12px] text-ink-3">{unit}</span>
+                    </div>
+                    <div className="flex items-center gap-2 rounded-lg bg-surface px-3 py-1.5" data-testid="conflict-machine">
+                        <span className="inline-flex items-center gap-1 rounded bg-accent-soft px-1.5 text-[11px] font-semibold text-accent"><Bot className="size-3" aria-hidden />{t('an.conflict.machine')}</span>
+                        <b className="tabular-nums text-[15px]">{conflict.machine_value}</b><span className="text-[12px] text-ink-3">{conflict.machine_unit ?? unit}</span>
+                        <span className="text-[12px] text-ink-3">{[conflict.instrument, conflict.run_id ? t('an.conflict.run', { run: conflict.run_id }) : null].filter(Boolean).join(' · ')}</span>
+                    </div>
+                    {conflict.can_resolve ? (
+                        <div className="ms-auto flex flex-wrap items-center gap-2">
+                            <Button size="sm" loading={busy === 'manual'} onClick={() => void choose('manual')} aria-keyshortcuts="M" data-testid="keep-manual">{t('an.conflict.keepManual')} <kbd className="ms-1 rounded border border-line px-1 text-[11px]">M</kbd></Button>
+                            <Button size="sm" variant="primary" loading={busy === 'machine'} onClick={() => void choose('machine')} aria-keyshortcuts="A" data-testid="use-machine">{t('an.conflict.useMachine')} <kbd className="ms-1 rounded border border-white/40 px-1 text-[11px]">A</kbd></Button>
+                        </div>
+                    ) : null}
+                </div>
+                <p className="mt-1 flex items-center gap-1.5 text-[12px] text-ink-2"><Keyboard className="size-3.5" aria-hidden />{t('an.conflict.hint')}</p>
+            </td>
+        </tr>
+    );
+}

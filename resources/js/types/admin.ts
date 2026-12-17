@@ -63,6 +63,7 @@ export interface TestDetail extends TestRow {
     sample_volume_ml: string | null;
     fasting_required: boolean;
     preparation: string | null;
+    repeat_warning_days?: number | null;
     method_id: string | null;
     narrative_template_id: string | null;
     aliases: string[];

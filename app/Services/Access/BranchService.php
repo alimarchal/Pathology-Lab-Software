@@ -51,6 +51,13 @@ class BranchService
             throw ValidationException::withMessages(['branch' => 'The head-office branch cannot be closed.']);
         }
 
+        // a closed branch is unreachable for its staff: an open cashier shift would be stuck with its cash unreconciled
+        $open = DB::table('cashier_shifts')->where('company_id', $branch->company_id)->where('branch_id', $branch->id)->where('status', 'open')->count();
+
+        if ($open > 0) {
+            throw ValidationException::withMessages(['branch' => "Close the {$open} open cashier shift(s) of this branch before closing it."]);
+        }
+
         return DB::transaction(function () use ($branch) {
             $branch->forceFill(['is_active' => false, 'closed_at' => now()])->save();
 

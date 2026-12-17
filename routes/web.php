@@ -44,5 +44,16 @@ require __DIR__.'/ai.php';
 require __DIR__.'/admin.php';
 require __DIR__.'/ui_admin.php';
 
+// Double-entry accounting: chart of accounts, journal, periods, party payments, banks, reports (see routes/accounting.php).
+require __DIR__.'/accounting.php';
+// Accounting screens (Inertia) under /books (see routes/ui_books.php).
+require __DIR__.'/ui_books.php';
+
+// Appointments and booking: calendar, bookings, route sheet, settings, signed public links (see routes/appointments.php).
+require __DIR__.'/appointments.php';
+
+// Integrations: WhatsApp Cloud API webhook + Settings > Integrations (see routes/integrations.php).
+require __DIR__.'/integrations.php';
+
 // Local-only UI kit + error-page previews (see routes/ui.php).
 require __DIR__.'/ui.php';

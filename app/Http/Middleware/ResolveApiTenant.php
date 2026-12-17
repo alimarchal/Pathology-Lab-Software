@@ -37,7 +37,13 @@ class ResolveApiTenant
                 return response()->json(['error' => ['code' => 'forbidden', 'message' => 'You do not have access to that branch.', 'status' => 403]], 403);
             }
 
-            $this->tenant->setBranchId($requested ?? (in_array($user->default_branch_id, $allowed, true) ? $user->default_branch_id : ($allowed[0] ?? null)));
+            $current = $requested ?? (in_array($user->default_branch_id, $allowed, true) ? $user->default_branch_id : ($allowed[0] ?? null));
+            $this->tenant->setBranchId($current);
+
+            // API calls have no "all branches" switch: no usable branch means nothing branch-level is visible
+            if ($current === null) {
+                $this->tenant->lockOutOfBranches();
+            }
         }
 
         return $next($request);

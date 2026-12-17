@@ -2,6 +2,9 @@
 
 namespace App\Http\Requests\Lab;
 
+use App\Models\Party\Household;
+use Illuminate\Validation\Rule;
+
 class PatientRequest extends LabRequest
 {
     public function rules(): array
@@ -21,6 +24,7 @@ class PatientRequest extends LabRequest
             'is_vip' => ['boolean'], 'is_infectious_risk' => ['boolean'], 'is_pregnant' => ['boolean'], 'is_difficult_draw' => ['boolean'],
             'alert_note' => ['nullable', 'string', 'max:255'],
             'confirm_duplicate' => ['boolean'],
+            'household_id' => ['nullable', 'uuid'], 'household_relation' => ['nullable', Rule::in(Household::RELATIONS)], 'is_guardian' => ['boolean'],
         ];
     }
 

@@ -25,6 +25,33 @@ export interface SheetResult {
     delta_percent: number | null;
     delta_flag: boolean;
     remarks: string | null;
+    /** Name of the analyzer that produced the value (source = analyzer). */
+    instrument?: string | null;
+}
+
+/** Manual and machine values both exist: a person chooses (addendum 27). */
+export interface SheetConflict {
+    id: string;
+    manual_value: string | null;
+    machine_value: string;
+    machine_unit: string | null;
+    machine_flag: string | null;
+    instrument: string | null;
+    run_id: string | null;
+    created_at: string;
+    can_resolve: boolean;
+}
+
+export interface SheetImageRef {
+    id: string;
+    kind: string;
+    label: string | null;
+    instrument: string | null;
+    print_on_report: boolean;
+    width: number | null;
+    height: number | null;
+    thumb_url: string;
+    url: string;
 }
 
 export interface SheetRow {
@@ -46,6 +73,7 @@ export interface SheetRow {
     default_value?: string | null;
     previous?: { value: string | null; flag: Flag; released_at: string | null } | null;
     editable?: boolean;
+    conflict?: SheetConflict | null;
 }
 
 export interface SheetSection {
@@ -56,6 +84,7 @@ export interface SheetSection {
     can: { enter: boolean; verify: boolean; approve: boolean };
     narrative: boolean;
     rows: SheetRow[];
+    images?: SheetImageRef[];
 }
 
 export interface SheetDepartment {
@@ -68,6 +97,7 @@ export interface Sheet {
     order: { id: string; order_no: string; status: string; priority: string; ordered_at: string | null };
     patient: { id: string; mrn: string; name: string; sex: string; age_days: number; age: string; is_pregnant: boolean };
     departments: SheetDepartment[];
+    order_images?: SheetImageRef[];
 }
 
 export interface LiveValue {

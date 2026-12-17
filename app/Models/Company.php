@@ -19,7 +19,7 @@ class Company extends Model
 
     protected $fillable = [
         'name', 'legal_name', 'slug', 'ntn', 'phone', 'email', 'address', 'city',
-        'country', 'currency', 'timezone', 'locale', 'logo_path',
+        'country', 'currency', 'timezone', 'locale', 'logo_path', 'unit_system',
     ]; // is_active and anything else: explicit assignment only
 
     protected function casts(): array

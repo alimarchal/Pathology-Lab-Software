@@ -8,6 +8,7 @@ use App\Support\Lab\FlagCalculator;
 use App\Support\Lab\FormulaEngine;
 use App\Support\Lab\FormulaException;
 use App\Support\Lab\ReferenceRangeSelector;
+use Carbon\CarbonImmutable;
 
 /**
  * Pure computation for one test section: parse typed values, evaluate calculated parameters (safe formula engine),
@@ -123,6 +124,43 @@ class ResultComputer
             'ref_text' => $range === null ? null : mb_substr((string) ReferenceRangeSelector::display($range), 0, 255),
             'delta_percent' => $delta, 'delta_flag' => PreviousResultLookup::exceedsDelta($delta), 'previous_result_id' => $prev?->result_id,
         ];
+    }
+
+    /**
+     * The last (up to 5) approved values of one parameter for the sheet's patient, newest first, plus the direction of the change versus the
+     * newest of them. The delta check itself still uses only the newest value (previous_result_id / delta_percent are unchanged).
+     *
+     * @return array{points: list<array<string, mixed>>, direction: ?string}
+     */
+    public function history(SheetContext $ctx, string $parameterId, ?float $current = null): array
+    {
+        $points = [];
+
+        foreach ($ctx->history[$parameterId] ?? [] as $h) {
+            $points[] = [
+                'result_id' => $h->result_id, 'value' => $h->value_text ?? ($h->value_numeric === null ? null : (string) (float) $h->value_numeric),
+                'numeric' => $h->value_numeric === null ? null : (float) $h->value_numeric, 'flag' => $h->flag, 'unit' => $h->unit,
+                'date' => $h->at === null ? null : CarbonImmutable::parse($h->at)->toIso8601String(), 'order_no' => $h->order_no, 'branch' => $h->branch_name,
+            ];
+        }
+
+        return ['points' => $points, 'direction' => self::direction($points[0]['numeric'] ?? null, $current)];
+    }
+
+    /** up | down | flat (within 1 %), null when either side is not numeric. */
+    public static function direction(?float $previous, ?float $current): ?string
+    {
+        if ($previous === null || $current === null) {
+            return null;
+        }
+
+        $tol = abs($previous) * 0.01;
+
+        return match (true) {
+            $current > $previous + $tol => 'up',
+            $current < $previous - $tol => 'down',
+            default => 'flat',
+        };
     }
 
     private function f(mixed $v): ?float

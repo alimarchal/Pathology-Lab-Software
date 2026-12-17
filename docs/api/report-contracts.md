@@ -139,3 +139,61 @@ The renderer reads released data only (`results.status = approved`, `narrative_r
 `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_TEMPLATE` (approved template with 3 body variables: lab, report no, link), `WHATSAPP_TEMPLATE_LANGUAGE`, `WHATSAPP_API_VERSION`, `WHATSAPP_DEFAULT_COUNTRY_CODE`, `SMS_DRIVER`, `SMS_PROVIDER_CLASS` (class implementing `Delivery\SmsProvider`), `REPORTS_ASSETS_DISK` (default `config('lab.disks.private','local')`). PDFs are stored through `EncryptedStorage` (AES-256 via the app key) on the private/phi disk, logos on the private disk, signatures encrypted.
 
 Sample output: `php artisan lab:reports:samples` writes PDFs + PNG previews of synthetic data to `docs/screenshots/reports/`.
+
+## 10. Report split and result history (addendum 21; contracts for the UI pass)
+
+### 10.1 Split of one visit into several printed reports
+
+One order = one invoice (unchanged). The printed report is split per **report group**: `all` (combined), `dept:<department uuid>`, `item:<order item uuid>` (per test).
+Setting `reports.split` = `combined` (default) | `by_department` | `per_test`: company default, per-branch override, per-department override
+(`reports.split.dept.<department uuid>`, branch row beats company row). Imaging, histopathology, cytology, ECG/echo tests are separate reports per department by
+default (a department override can switch that off). Each report has its own `report_no` (`BR-ORD-123`, split: `BR-ORD-123-RAD`, amendment `-R2`), QR / verification link,
+release gate (a department that does not require payment before release releases its own report), signer(s), versions (per group) and deliveries. DB: one `final` per
+`(order, group_key)` (`reports_one_final_per_group_uq`), versions unique per `(order, group_key, version)`, `report_items` freezes which order lines a report prints.
+
+| Route | Notes |
+|---|---|
+| `GET /reports-split` (`branding.view`, optional `?branch_id=`) | `{data:{modes, company_default, effective_default, separate_by_default, departments:[{id,code,name,company_override,effective_override}]}}` |
+| `PUT /reports-split` (`branding.manage`) | body `{mode: combined\|by_department\|per_test\|null, branch_id?: uuid, department_id?: uuid}`; `mode:null` removes that override; returns the same shape as GET |
+| `GET /orders/{order}/report-groups` (`reports.view`) | `{data:[{key,mode,label,department_id,suffix,item_ids,has_approved,pending,report_id,report_no,released,stale}]}` what the visit will print and what is still missing |
+| `POST /orders/{order}/reports` (`reports.sign`) | body `{amendment_reason?, is_partial?, groups?: [key], only_changed?: bool}`; 201 `{data: first report, reports: [all created reports]}`. Groups with nothing approved are skipped; `only_changed` also skips groups whose final report is up to date; `groups:[key]` amends one report only (needs `amendment_reason` when its final is complete) |
+| `GET /orders/{order}/report-preview?group=<key>` | preview of one group (404 for an unknown key); without `group`, everything unsplit |
+| `GET /reports/list?filter[group_key]=&filter[department_id]=` | list filters added; rows carry `group_key`, `group_label`, `department_id` |
+| `GET /reports/{id}` | adds `bundle:[{id,report_no,group_key,group_label,released,is_partial,pages}]` (current reports of the visit) and `versions` of THIS group only |
+| `POST /reports/{id}/deliveries` | adds `bundle: true` (email / sms / whatsapp): ONE message with ONE secure link to all released reports of the visit; every released report records a delivery row; held reports are neither listed nor sent. The message says "your N reports are ready" |
+
+Public bundle page: `/v/{key}` (after the DOB / PIN proof) lists every released current report of the visit with "Open PDF" (`/v/{key}/pdf` for the report of the link, `/v/{key}/pdf/{reportUuid}` for a sibling). Held, other-visit and other-company reports answer 404.
+Portal: `GET /portal/reports` now also returns `bundles:[{order_id,order_no,date,reports:[{id,report_no,group_key,group_label,...}]}]` (current reports, one bundle per visit) and each row has `group_key`, `group_label`.
+
+### 10.2 Result history (last 5 approved values, any branch of the same company, never another company)
+
+* Result sheet payload: every parameter row has `history: {points:[{result_id,value,numeric,flag,unit,date,order_no,branch}] (newest first, max 5), direction: up|down|flat|null}`. `previous` and `result.delta_percent / delta_flag / previous_result_id` are unchanged; `history.points[0]` is the `previous`.
+* Printed report: template layout `show_trend: true` adds a "Previous / Trend" column: a greyscale sparkline (earlier values + this value, reference band in light grey), up to 5 earlier values oldest to newest, first and last date. Only values whose report was RELEASED and from earlier orders are printed, so a reprint never changes and a held (unpaid) result never leaks.
+* `GET /patients/{patient}/result-history` (`results.view`): `{data:[{id,name,test,unit,values,last_at}]}` parameters with at least 2 numeric values.
+* `GET /patients/{patient}/result-history/{parameter}?limit=5` (`results.view`, max 20): `{data:{parameter:{id,name,test,unit,decimals,result_type}, points:[... oldest -> newest, ready to chart ...], reference:{low,high}, direction}}`. 404 for another company's patient or parameter.
+* Portal (patient login, released values only): `GET /portal/trends` (same list as above) and `GET /portal/trends/{parameter}?limit=5` (same series shape).
+
+### 10.3 Notes
+
+* `ReportLifecycleService::finalize()` now returns the first report; use `finalizeAll()` for the whole visit (`groups`, `only_changed` options). Changing the split mode and finalising again supersedes the finals of groups that no longer exist.
+* Combined mode keeps every existing number and behaviour (`report_no` unchanged); existing reports were backfilled to group `all` with their `report_items`.
+
+## 11. Analyzer pictures on the report (addendum 27)
+
+`App\Services\Analyzer\Images\ReportImageProvider` returns the pictures a person marked "print on report" (default per test template) for the order lines printed on one report: `forOrderItems(array $orderItemIds, bool $greyscale = false, int $maxPx = 900)` -> `list<{id,kind,caption,label,order_item_id,mime,width,height,data_uri}>`, ordered WBC histogram, RBC histogram, PLT histogram, scattergram, then others. Unmatched pictures and pictures not selected are never returned; the data is a re-encoded PNG data URI (mPDF-safe, no remote fetch).
+
+The partial `resources/views/reports/pdf/partials/analyzer-images.blade.php` renders them (table layout, inline styles, greyscale-safe grey frames: a row of up to three histograms, the scattergram, then a grid for the rest; renders nothing when the list is empty). The report template includes it with ONE line, right after the CBC section (use the item ids of the lines on THIS report, so a split report only prints its own pictures):
+
+```blade
+@include('reports.pdf.partials.analyzer-images', ['images' => app(\App\Services\Analyzer\Images\ReportImageProvider::class)->forOrderItems($itemIdsPrintedOnThisReport)])
+```
+
+For a black-and-white printer pass `true` as the second argument (`forOrderItems($ids, true)`). Not wired by the analyzer work: the report files are owned by the reports work.
+
+## 11. Header QR, range-source footnote, SI units, AI block
+
+- QR: printed top-right of the page header on EVERY page (caption "Scan to verify / view online"); the footer is text only (lab/branch/accreditation, page X of Y, report number). The sample barcode labels and 80 mm receipt are unchanged. Size follows the QrRenderer policy and `REPORTS_QR_MAX_MM`.
+- Range-source footnote: printed (7pt grey, end of document, per report group) when setting `reports.show_range_source` is on (branch beats company; default from `config('lab.defaults')`). Source text comes from `ReferenceRangeFootnote::forRanges`.
+- SI/conventional units: printed report converts value, reference range, unit and history through `UnitConverter` when `companies.unit_system = 'si'`. The result-sheet JSON payload is NOT converted (UI pass later).
+- AI block: printed at the very end (after comments, signatures and "End of Report"), bilingual EN/UR, only when the doctor accepted the analysis AND setting `reports.print_ai_interpretation` is on (default off; per-finalize override via opts `print_ai`). The payload is frozen into `reports.ai_print` (jsonb) at finalize so reprints are stable. Analyses with `order_item_id` print on the report containing that item; order-level analyses print on the first group.
+- Sample images: `docs/screenshots/reports/sample-cbc-ai*.png`.

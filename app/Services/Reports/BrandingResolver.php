@@ -14,7 +14,7 @@ use App\Services\Reports\Pdf\Text;
  * header_blocks / footer_blocks JSON (all optional, plain text, escaped on render):
  *   header_blocks: {style: classic|band|centered|plain, name, tagline, left: [lines under the name], center: [lines], right: [contact lines]}
  *   footer_blocks: {style: classic|band|plain, left: [..], center: [..], right: [..], accreditation: "ISO 15189 ...", branch_line: "..."}
- * template layout JSON: {kind, show_trend, show_method_line, show_method_column, page_break_per_department, show_range_flag_column}
+ * template layout JSON: {kind (classic|modern|compact, overrides the profile's layout_preset), show_trend, show_method_line, show_method_column, page_break_per_department, show_range_flag_column}
  */
 class BrandingResolver
 {
@@ -41,6 +41,16 @@ class BrandingResolver
 
         $accent = Text::colour($get('accent_color'));
         $mode = in_array($get('letterhead_mode'), ['full', 'compact', 'blank_preprinted'], true) ? $get('letterhead_mode') : 'full';
+        // layout preset: a report template's layout.kind wins (per-department look), else the profile's choice, else Classic
+        $preset = match (true) {
+            in_array($layout['kind'] ?? null, BrandingProfile::PRESETS, true) => $layout['kind'],
+            in_array($profile?->layout_preset, BrandingProfile::PRESETS, true) => $profile->layout_preset,
+            default => 'classic',
+        };
+
+        if ($preset === 'compact' && $mode === 'full') {
+            $mode = 'compact'; // the dense preset always uses the slim running header
+        }
         $hb = is_array($profile?->header_blocks) ? $profile->header_blocks : [];
         $fb = is_array($profile?->footer_blocks) ? $profile->footer_blocks : [];
 
@@ -105,10 +115,11 @@ class BrandingResolver
             'address_line' => $addressLine,
             // template layout switches
             'show_trend' => (bool) ($layout['show_trend'] ?? false),
-            'show_method_line' => (bool) ($layout['show_method_line'] ?? true),
+            'show_method_line' => (bool) ($layout['show_method_line'] ?? $preset === 'classic'),
             'show_method_column' => (bool) ($layout['show_method_column'] ?? false),
             'page_break_per_department' => (bool) ($layout['page_break_per_department'] ?? false),
             'layout_kind' => $layout['kind'] ?? null,
+            'preset' => $preset,
         ];
     }
 

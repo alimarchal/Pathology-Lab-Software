@@ -23,7 +23,7 @@ class Report extends Model
     protected $table = 'reports';
 
     /** Workflow/approval columns are written only by the transition methods below, never by mass assignment. */
-    protected $guarded = ['id', 'company_id', 'status', 'signed_by', 'signed_at', 'generated_by', 'generated_at', 'pdf_disk', 'pdf_path', 'pdf_sha256', 'report_no', 'amendment_reason', 'page_count', 'verify_token_id', 'released_at', 'released_by', 'released_unpaid', 'release_note'];
+    protected $guarded = ['id', 'company_id', 'status', 'signed_by', 'signed_at', 'generated_by', 'generated_at', 'pdf_disk', 'pdf_path', 'pdf_sha256', 'report_no', 'amendment_reason', 'page_count', 'verify_token_id', 'released_at', 'released_by', 'released_unpaid', 'release_note', 'group_key', 'group_label', 'department_id', 'ai_print'];
 
     /** Patient-portal users see only their own patient's rows (defence in depth, see PortalPatientScope). */
     protected static function booted(): void
@@ -35,6 +35,7 @@ class Report extends Model
     {
         return [
             'is_partial' => 'boolean',
+            'ai_print' => 'array',
             'pdf_encrypted' => 'boolean',
             'released_at' => 'datetime',
             'released_unpaid' => 'boolean',

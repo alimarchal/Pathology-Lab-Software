@@ -29,7 +29,13 @@ class CurrentTenant
 
     private bool $branchSet = false;
 
+    /** True when the signed-in user has NO usable branch and may not see "all branches": branch-level rows then match nothing. */
+    private bool $branchLocked = false;
+
     private int $bypass = 0;
+
+    /** True on the bench routes (see AllowTransferredWork): samples and orders on a live transfer INTO the current branch are visible there. */
+    private bool $seesTransferred = false;
 
     /** @var array{0: string, 1: ?string}|null [user id, patient id] */
     private ?array $portalPatientCache = null;
@@ -66,6 +72,16 @@ class CurrentTenant
         }
 
         return $this->portalPatientCache[1];
+    }
+
+    public function allowTransferred(bool $on = true): void
+    {
+        $this->seesTransferred = $on;
+    }
+
+    public function seesTransferred(): bool
+    {
+        return $this->seesTransferred && $this->bypass === 0;
     }
 
     public function isBypassed(): bool
@@ -129,6 +145,23 @@ class CurrentTenant
     {
         $this->branchId = $branchId;
         $this->branchSet = true;
+        $this->branchLocked = false;
+    }
+
+    /**
+     * Fail closed for a user who is tied to branches but has none left that is usable (no assignment, or every assigned branch closed)
+     * and lacks `branches.view_all`: "no current branch" must NOT mean "all branches" for them.
+     */
+    public function lockOutOfBranches(): void
+    {
+        $this->branchId = null;
+        $this->branchSet = true;
+        $this->branchLocked = true;
+    }
+
+    public function isBranchLocked(): bool
+    {
+        return $this->bypass === 0 && $this->branchLocked && ! $this->companyOverrideSet;
     }
 
     /** Branch ids the user may work in: all company branches with `branches.view_all`, else the branch_user rows. */
@@ -154,7 +187,8 @@ class CurrentTenant
     /** Run code as a given company (and optionally branch), e.g. in queue jobs, seeders and tests. */
     public function runAs(string $companyId, ?string $branchId, Closure $callback): mixed
     {
-        $previous = [$this->companyOverride, $this->companyOverrideSet, $this->branchId, $this->branchSet];
+        $previous = [$this->companyOverride, $this->companyOverrideSet, $this->branchId, $this->branchSet, $this->branchLocked];
+        $this->branchLocked = false;
         $this->companyOverride = $companyId;
         $this->companyOverrideSet = true;
         $this->branchId = $branchId;
@@ -163,7 +197,7 @@ class CurrentTenant
         try {
             return $callback();
         } finally {
-            [$this->companyOverride, $this->companyOverrideSet, $this->branchId, $this->branchSet] = $previous;
+            [$this->companyOverride, $this->companyOverrideSet, $this->branchId, $this->branchSet, $this->branchLocked] = $previous;
         }
     }
 

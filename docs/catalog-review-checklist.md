@@ -38,6 +38,102 @@ instrument insert. The schema has no `needs_review` flag, so **every `reference_
 14. **Tests with no reference range seeded** (e.g. PT control, APTT control, CSF cell counts in neonates, fluid analysis, cytogenetic/genetic text results) - intentional.
 15. Not covered: bone-marrow cytochemistry, fertility (Y-micro) beyond listing, clinical interpretation texts (`interpretations`, `comments`, `print_notes`). Newborn screening is a single free-text `NBS` test (dried blood spot), not an analyte-level panel.
 
+## Narrative template sign-off (ultrasound, Doppler, X-ray, ECG, echo, histopathology, cytology, PBF, marrow, culture, molecular)
+
+Source: `database/seeders/Narrative/*` (called from `TestCatalogSeeder`, so `migrate:fresh --seed` and `php artisan lab:seed-catalog {company_id|all} [--refresh] [--dry-run]` both seed it).
+Each template is an ordered list of sections with the usual **normal** wording pre-filled, plus a default impression and a default recommendation, so the reporter edits only what differs.
+The wording is a conservative starting point written without a radiologist or pathologist: **every seeded template is stored `narrative_templates.review_status = 'needs_review'`**
+(the same idea as `reference_ranges.condition = 'needs_review'`) and its description starts with "Seeded draft (needs clinical review before use)". Nothing is signed off.
+
+What the seeder does and never does:
+- create-if-missing by template code; a template the lab edited, renamed, deleted or created itself with the same code is never overwritten or resurrected;
+- `--refresh` rewrites a template only while it is still `needs_review` AND its content still equals the fingerprint stored at seeding (`seed_hash`); the version is then raised by one. Edited or signed-off templates are counted as `narrative_templates_skipped_edited`;
+- Radiology & Imaging tests (`kind = imaging`: 29 base ultrasound, Doppler, X-ray, ECG, echo tests plus the 317 of the radiology expansion below) are created because the catalog had none; no price is seeded (set prices in the price list);
+- existing free-text catalog tests (histopathology, cytology, PBF, bone marrow, flow, culture and sensitivity, molecular / genetic text reports, immunofixation ...) are linked to a template and their `kind` becomes `narrative`
+  so the narrative editor opens. A test that already has order lines keeps its analyte sheet and is reported as `narrative_tests_skipped_in_use`; run the seeder again when it is free. Structured result grids
+  (allergy panels, ANA, Coombs, malaria, VDRL titre, IHC breast panel, the option-style PCR tests) stay on the analyte sheet by design.
+
+Must be verified before go-live (radiologist for imaging / ECG / echo, pathologist for the rest):
+1. **Every default "normal" sentence**: wording, completeness and anything that should NOT be pre-filled in your practice. The seeder deliberately does not pre-fill diagnoses (histopathology, FNAC, marrow, flow, molecular),
+   blood culture negatives, or any measurement. Pap smear / PBF / urine culture are pre-filled with a normal result: confirm you accept that, and what your SOP says about unsatisfactory or contaminated specimens.
+2. **Default impressions and recommendations** (imaging, ECG, echo, PBF, Pap): a hurried reporter could sign an unedited normal impression. Decide per template whether to keep, shorten or blank them.
+3. **Measurement fields** have no normal limits (no `normal_low` / `normal_high`): kidney length, CBD diameter, endometrial thickness, fetal biometry, LV dimensions, QT/QTc, IMT etc. depend on age, sex, gestation, body size and the reference (for example INTERGROWTH-21st or Hadlock for fetal growth, ASE/EACVI for echo). Add limits you accept.
+4. **Obstetric**: viability criteria, dating formulae, anomaly checklist, AFI / fluid wording and the "limitations" statement must follow your department protocol.
+5. **Doppler**: the seeded wording is qualitative only (no velocity or index cut-offs).
+6. **Histopathology**: gross / micro headings and the staging line; use a synoptic protocol (CAP / ICCR) for resections and state the edition you use. IHC scoring (for example ASCO/CAP HER2) is not seeded.
+7. **Cytology**: Bethesda wording for the Pap template; adequacy options for FNAC / fluid.
+8. **Culture and sensitivity**: culture result options, incubation wording, and the AST section (free text; CLSI breakpoint edition is yours). A positive blood culture must trigger your critical-call procedure.
+9. **Molecular / special reports**: variant nomenclature (HGVS), classification scheme and limitation wording.
+10. Each template's linked tests (Admin > Narrative templates, or `select t.code from tests t where t.narrative_template_id = ?`) and the department that signs it.
+
+Sign-off (per template, after review in Admin > Narrative templates; saving an edit raises the version automatically):
+
+    update narrative_templates
+       set review_status = 'reviewed', reviewed_by = :user_id, reviewed_at = now(),
+           description = regexp_replace(coalesce(description, ''), '^Seeded draft \(needs clinical review before use\)\. ?', '')
+     where company_id = :company_id and code = :template_code and review_status = 'needs_review';
+
+Review queue:
+
+    select modality, code, name, version from narrative_templates
+     where company_id = :company_id and review_status = 'needs_review' and deleted_at is null order by modality, sort_order;
+
+Not covered / design notes: the template has one default recommendation, not per-section prompts; there is no automatic "abnormal" flag on narrative sections; units for SI/conventional display do not apply to narrative measurements.
+
+## Catalog expansion (IDC / Chughtai / Drlogy gap list, non-radiology) - pathologist sign-off
+
+Source: `database/seeders/Catalog/expansion/*.php` (one file per department + `packages.php`, `aliases.php`, `masters.php`, `retired.php`, `unit_conversions.php`), registered in `TestCatalogSeeder`
+(`EXPANSION_FILES`). Same rules as the main catalog: create-if-missing, `--refresh` safe, every range `needs_review`, `verified_from_primary_source = false`, no prices.
+Outcome of every gap row and every "verify by eye" name: `docs/research/full-gap-resolution.csv` (set = gap | verify). Radiology (RAD) gap rows are NOT part of this step.
+
+Added: 342 tests (HEM 17, CHEM 31, IMM 53, ENDO 24, TM 1, MICRO 11, URS 58, HISTO 9, MOL 91, TOX 47) and 48 packages (compositions of our own tests only). 245 of the new tests are send-outs (`is_outsourced`).
+New categories: IMM-NEURO, IMM-FUN, ENDO-DYN, CHEM-TDM, TOX-CONF, TOX-HM, MOL-GEN, MOL-NIPT, MICRO-ENV (RAD-MRI / CT / FLU / FUNC / MAM / DXA / NUC are left for the radiology step).
+New sample types: hair, gastric lavage, stone, water, BAL fluid, referred isolate, non-biological material, amniotic fluid / CVS. New containers: trace-element tube, cell-free DNA tube, hair pouch, dry container, water bottle, capillary (POC), culture plate / slant.
+
+Must be verified by the pathologist:
+1. **Ranges.** A number was written only where an adult textbook consensus exists (CSF glucose / protein / chloride / cell count, BUN:creatinine ratio, corrected calcium, GTT-100 g Carpenter-Coustan limits, MetHb, NRBC, ACTH-stimulation peak, midnight cortisol, FENa, Light criteria, albumin-creatinine ratio, WHO semen leukocytes, WHO water arsenic 10 ug/L and coliform absence). All are `unverified` / `who` and `needs_review`.
+   Assay-specific analytes (clotting-factor assays, IPF, Ret-He, ADAMTS13, FDP, galectin-3, RBC folate, biotin, ACE, TDM drugs, trace metals, toxicology levels, hormones, autoantibodies, viral loads, CSF lactate / LDH, 24 h copper / amylase / PBG, QFIT, timed-insulin points) carry **no number**: a text range "Per manufacturer insert / lab-established range", tagged `manufacturer_insert_required`. Enter the insert value before go-live.
+   BNP carries the widely used 100 pg/mL acute-heart-failure rule-out limit as a text note, tagged `manufacturer_insert_required` (decision limits are assay-specific).
+2. **No critical values were seeded** for the expansion tests. Add call-now limits per the lab policy (e.g. methanol, cyanide, flecainide, sirolimus).
+3. **Send-out routing**: each send-out needs a referral lab, container, TAT and price decision. TAT values for send-outs are placeholders (96-672 h).
+4. **Calculated tests** use only the existing `[CODE]` formula engine (no sqrt): `CCA`, `BUNCR`, `FIB4` (needs the square root of ALT entered by the user), `APRI`, `FSE`, `URECLE`, `FAI`, `ADRR`, `LIGHT`, `FL-AGR`, `CSF-GLR`, `CSF-ALBQ`, `UANGAP`, `UCLCRE`, `UUACR`, `U24ACR`, `OGTT-INS` (HOMA-IR), peak / nadir of the dynamic tests (`ACTHST`, `GHSTIM`, `GHSUPP`), plus the existing `SAAG`.
+5. **Dynamic tests** (`ACTHST`, `CAHSTIM`, `GHSTIM`, `GHSUPP`, `INSTIME`, `DSTLOW`, `DSTHIGH`, `CORTMN`, `OGTT-INS`, `GTT100`) hold one numeric parameter per time point; protocols (dose, route, sampling times) are in the preparation text and must match the lab SOP.
+6. **Fluid chemistry**: one test per analyte with a fluid-source selector (`FL-*`), CSF-specific tests (`CSF-*`), and calculated `LIGHT`, `SAAG`, `CSF-GLR`, `CSF-ALBQ`. No universal limits exist for pleural / ascitic / synovial values; they are interpreted against the paired serum value.
+7. **Toxicology / genetics / NIPT**: result type is detected / not detected or a free-text report; the referral laboratory issues the interpretation. Brand-name products (NIFTY, Panorama, Signatera, FoundationOne ...) are listed only as search aliases of a generic assay.
+8. **Obsolete or disputed tests kept for referral requests**: `LECELL` (LE cells), `URECLE` (urea clearance), `FOODIGG` (IgG food intolerance; validity disputed - management decision).
+
+Patient-safety changes (see also the "Needs schema / design decision" list):
+- **BNP vs NT-proBNP**: alias `BNP` removed from `PROBNP`; separate test `BNP` (EDTA plasma). Existing databases: `lab:seed-catalog {company} --refresh` removes the old alias (`retired.php`).
+- **Rapid card vs laboratory immunoassay**: `HBSAG` / `ANTIHCV` / `HIV` are rapid cards (method named), `HBSAGC` / `ANTIHCVC` / `HIVC` are CLIA / ELISA; kept separate. HBV / HCV / HIV PCR: qualitative and quantitative are separate tests with the form in the name and in the method; the ambiguous aliases `HBV PCR`, `HCV PCR`, `Hepatitis B PCR` were removed; new `HIVQL`; "HBV / HCV / HIV NAT" are aliases of the qualitative tests.
+- **T-SPOT.TB** (`TSPOTTB`, lithium-heparin tube) is never aliased with QuantiFERON (`QUANTI`); the generic alias `IGRA` was removed from `QUANTI`.
+- **Partially covered assays now complete**: Brucella ELISA IgG / IgM, Leptospira IgG, Mycoplasma IgG (+ Mycodot), HDV IgM, cyclosporine C2, urine / blood / hair / gastric-lavage toxicology confirmation, midnight cortisol, DST (low dose 2-day, high dose 8 mg), ACTH stimulation, GH stimulation / suppression, timed insulin, GTT 100 g, fluid and CSF chemistry.
+- Provenance rules (`App\Support\Lab\RangeProvenance`): CHEM-TDM, TOX-CONF, TOX-HM and the listed text-only analytes -> `manufacturer_insert_required`; `SLPC` -> `who` (semen); `WATARS`, `WATCULT` -> `who` (drinking-water guideline, edition not recorded).
+- Not added (see the CSV): analyser research parameter B/N ratio, veterinary biopsy, IDC "Transplant panel profile 1/2" (content undefined), unidentifiable Drlogy names (CRT, DNPH, GSBV, Microbiology, RT PCR).
+
+
+## Radiology & Imaging expansion (IDC / Chughtai / Drlogy RAD gap rows) - radiologist sign-off
+
+Source: `database/seeders/Catalog/expansion/radiology.php` (tests, prep text, template link `tpl`, `out` = is_outsourced) and `database/seeders/Narrative/modalities.php` (10 generic templates).
+Seeded by `NarrativeTemplateSeeder` (so `migrate:fresh --seed` and `lab:seed-catalog {company|all} [--refresh] [--dry-run]` both run it). Create-if-missing by code; idempotent; a lab's own edits are never overwritten.
+Resolution of every RAD gap row (261) and the 10 deferred ultrasound names: `docs/research/full-gap-resolution.csv` (outcome added_test / merged_alias / alias_added / new_test).
+
+Scope: 317 new imaging tests (346 with the base 29; per category incl. base): CT 66, MRI/MRA 95, fluoroscopy 27, nuclear 11 (all 199 `is_outsourced = true`, referral services), mammography 4, DEXA 2, ultrasound 47, Doppler 29, X-ray 46, cardiac 10, functional 9.
+Contrast / side variants of one study are ONE orderable test (the contrast used is a required pick-list in the report; 20 duplicate or variant gap rows are aliases of their main test). If the lab bills with / without contrast differently, create separate priced entries or price-list lines.
+Not added on purpose: image-guided biopsy / drainage / ablation / nerve-block procedures, contrast and consumable charges, film charges, home-care ECG and portable-service charges (they are billing items, see full-gap-excluded.csv).
+New categories: RAD-CT, RAD-MRI, RAD-FLU, RAD-NUC, RAD-MAM, RAD-DEXA (the gap list said RAD-DXA), RAD-FUNC.
+
+Generic vs specific:
+- ONE generic template each for CT (`CT-GEN`), MRI / MRA / MRV / MRCP (`MRI-GEN`), fluoroscopy and contrast studies (`FLU-GEN`), nuclear / PET (`NUC-GEN`), mammography (`MAM-GEN`, BI-RADS), DEXA (`DEXA-GEN`); plus `USG-GEN`, `DOP-GEN`, `CARD-FN` (stress ECG, Holter, ABPM, stress echo) and `FUNC-GEN` (audiometry, EEG, EMG/NCS, spirometry) for variants without a dedicated template. No per-protocol MRI templates were written.
+- Specific existing templates are reused where they fit: obstetric twin / triplet / NT / BPP scans -> USG-OB1/2/3, paediatric abdomen -> USG-ABD, repeat gallbladder -> USG-HBS, TVS-based follicular study and cervical length -> USG-TVS, TRUS -> USG-PELVIS-M, varicose-vein Doppler -> DOP-VEN-LL, X-ray views -> XR-CHEST / XR-SPINE / XR-LIMB / XR-GEN, TEE, paediatric and fetal echo -> ECHO-TTE.
+
+Must be verified before go-live (radiologist / cardiologist / nuclear physician):
+1. **Which of these your centre does in-house.** Everything CT / MRI / fluoroscopy / nuclear is flagged `is_outsourced = true`; set it to false for the modalities you own. Mammography, DEXA, ultrasound, X-ray, ECG, echo and functional tests are seeded in-house (false).
+2. **Prep text** (written originally, every test): fasting, full bladder, bowel preparation, contrast safety (creatinine / eGFR, allergy, metformin, asthma), pregnancy and breastfeeding warnings (CT, X-ray, fluoroscopy, nuclear, mammography, DEXA and MRI), MRI metal / pacemaker / implant screening. These are prep text only; there is no structured contrast or pregnancy flag (schema unchanged). Confirm each against your SOPs and the actual referral centre's instructions.
+3. **TAT** (hours) is a placeholder per modality (CT 24, MRI 48, nuclear 72, PET-CT 96, ultrasound 4, Doppler 8, cardiac 8, functional 24).
+4. **Generic templates** are `needs_review`. They carry NO prefilled impression (the reporter writes it), the contrast / BI-RADS / breast composition / DEXA classification / stress-test result pick-lists have NO default, and no safety question (contrast, pregnancy, metal) is stored as a negative default. Section defaults are conservative normal wording only for the examined region; delete sections outside the field of view. No numeric limits (T-score cut-offs, velocities, uptake, EF) are seeded.
+5. **Twin / triplet obstetric scans** use the single-fetus template: report each fetus in free text until a multiple-pregnancy template is authored.
+6. Sex restriction (`applicable_sex`) is set only for obviously sex-specific tests (obstetric, TVS, HSG, penile / scrotal Doppler, prostate, retrograde urethrogram).
+
 ## Pricing
 
 `tests.base_price` / `packages.price` are NOT NULL DEFAULT 0 in the schema, so they are 0 (not null). No `price_list_items` rows were created. A price of 0 must be treated as "unpriced"; set prices via price lists before billing.
@@ -112,10 +208,12 @@ INSERT INTO _chk SELECT 'range critical inside normal band', count(*) FROM refer
 INSERT INTO _chk SELECT 'live range not flagged needs_review', count(*) FROM reference_ranges WHERE deleted_at IS NULL AND condition IS DISTINCT FROM 'needs_review';
 INSERT INTO _chk SELECT 'option param without options', count(*) FROM test_parameters p WHERE p.result_type='option' AND p.deleted_at IS NULL AND NOT EXISTS (SELECT 1 FROM parameter_options o WHERE o.parameter_id=p.id);
 INSERT INTO _chk SELECT 'options on non-option param', count(*) FROM parameter_options o JOIN test_parameters p ON p.id=o.parameter_id WHERE p.result_type<>'option';
-INSERT INTO _chk SELECT 'test without any parameter', count(*) FROM tests t WHERE t.deleted_at IS NULL AND NOT EXISTS (SELECT 1 FROM test_parameters p WHERE p.test_id=t.id AND p.kind='parameter');
+INSERT INTO _chk SELECT 'test without any parameter', count(*) FROM tests t WHERE t.deleted_at IS NULL AND t.kind = 'lab' AND NOT EXISTS (SELECT 1 FROM test_parameters p WHERE p.test_id=t.id AND p.kind='parameter');
 INSERT INTO _chk SELECT 'package without items', count(*) FROM packages p WHERE p.deleted_at IS NULL AND NOT EXISTS (SELECT 1 FROM package_items i WHERE i.package_id=p.id);
 SELECT name, n FROM _chk WHERE n > 0;
 DO $$ BEGIN IF EXISTS (SELECT 1 FROM _chk WHERE n>0) THEN RAISE EXCEPTION 'catalog sanity FAILED'; END IF; END $$;
 ```
+
+Imaging / narrative tests (`tests.kind <> 'lab'`) have no analyte parameters by design and are excluded from that check.
 
 Note: a lab that has signed off ranges (`condition = NULL`) or added its own tests will legitimately trip `live range not flagged needs_review` / `test without any parameter`; the other checks must stay 0.

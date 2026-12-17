@@ -13,6 +13,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -89,7 +90,8 @@ class VerificationController extends Controller
         return redirect()->route('reports.v.show', $key);
     }
 
-    public function pdf(Request $request, string $key)
+    /** $sibling: another report of the SAME visit (bundle link). The proof of identity given for this link covers the visit's other released reports. */
+    public function pdf(Request $request, string $key, ?string $sibling = null)
     {
         $token = $this->access->locate($key);
 
@@ -103,19 +105,29 @@ class VerificationController extends Controller
             return $this->invalid();
         }
 
-        $row = DB::table('reports')->where('company_id', $token->company_id)->where('id', $token->report_id)->first();
+        $reportId = $token->report_id;
+
+        if ($sibling !== null) {
+            $reportId = $this->bundleReports($token)->firstWhere('id', $sibling)?->id;
+
+            if ($reportId === null) {
+                return $this->invalid();
+            }
+        }
+
+        $row = DB::table('reports')->where('company_id', $token->company_id)->where('id', $reportId)->first();
 
         if ($row === null || $row->released_at === null) {
             return $this->noStore(response()->view('reports.verify.invalid', ['message' => 'This report has not been released yet. Please contact the laboratory.'], 409));
         }
 
-        $bytes = $this->tenant->runAs((string) $token->company_id, null, function () use ($token) {
-            $report = Report::query()->withoutGlobalScopes()->where('company_id', $token->company_id)->findOrFail($token->report_id);
+        $bytes = $this->tenant->runAs((string) $token->company_id, null, function () use ($token, $reportId) {
+            $report = Report::query()->withoutGlobalScopes()->where('company_id', $token->company_id)->findOrFail($reportId);
 
             return app(ReportLifecycleService::class)->pdf($report);
         });
 
-        app(ReportAudit::class)->custom((string) $token->company_id, null, 'report_viewed_via_link', 'reports', (string) $token->report_id, null, ['via' => 'link', 'token' => $token->getKey()]);
+        app(ReportAudit::class)->custom((string) $token->company_id, null, 'report_viewed_via_link', 'reports', (string) $reportId, null, ['via' => 'link', 'token' => $token->getKey(), 'bundle' => $sibling !== null]);
 
         return $this->noStore(response($bytes, 200, [
             'Content-Type' => 'application/pdf',
@@ -133,7 +145,7 @@ class VerificationController extends Controller
     {
         $row = DB::selectOne(
             'SELECT r.report_no, r.status, r.version, r.signed_at, c.name AS lab, c.timezone,
-                    EXISTS (SELECT 1 FROM reports r2 WHERE r2.order_id = r.order_id AND r2.version > r.version AND r2.status = \'final\') AS newer
+                    EXISTS (SELECT 1 FROM reports r2 WHERE r2.order_id = r.order_id AND r2.group_key = r.group_key AND r2.version > r.version AND r2.status = \'final\') AS newer
              FROM reports r JOIN companies c ON c.id = r.company_id
              WHERE r.company_id = ? AND r.id = ?',
             [$token->company_id, $token->report_id],
@@ -164,11 +176,27 @@ class VerificationController extends Controller
              JOIN patients p ON p.company_id = o.company_id AND p.id = o.patient_id WHERE r.company_id = ? AND r.id = ?',
             [$token->company_id, $token->report_id],
         );
-        $tests = DB::table('reports as r')->join('order_items as oi', fn ($j) => $j->on('oi.company_id', '=', 'r.company_id')->on('oi.order_id', '=', 'r.order_id'))
+        $tests = DB::table('order_items as oi')->join('reports as r', fn ($j) => $j->on('oi.company_id', '=', 'r.company_id')->on('oi.order_id', '=', 'r.order_id'))
             ->join('tests as t', fn ($j) => $j->on('t.company_id', '=', 'oi.company_id')->on('t.id', '=', 'oi.test_id'))
-            ->where('r.company_id', $token->company_id)->where('r.id', $token->report_id)->where('oi.status', '!=', 'cancelled')->orderBy('t.name')->pluck('t.name')->all();
+            ->where('r.company_id', $token->company_id)->where('r.id', $token->report_id)->where('oi.status', '!=', 'cancelled')
+            // a split report names only its own tests (report_items); legacy reports have none stored -> every line of the order
+            ->where(fn ($q) => $q->whereExists(fn ($e) => $e->selectRaw('1')->from('report_items as ri')->whereColumn('ri.report_id', 'r.id')->whereColumn('ri.order_item_id', 'oi.id'))
+                ->orWhereNotExists(fn ($e) => $e->selectRaw('1')->from('report_items as ri2')->whereColumn('ri2.report_id', 'r.id')))
+            ->orderBy('t.name')->pluck('t.name')->all();
 
-        return ['patient' => $head?->name, 'pages' => $head?->page_count, 'tests' => $tests];
+        $bundle = $this->bundleReports($token)->map(fn ($b) => [
+            'id' => $b->id, 'report_no' => $b->report_no, 'label' => $b->group_label, 'pages' => $b->page_count, 'current' => $b->id === $token->report_id,
+        ])->values()->all();
+
+        return ['patient' => $head?->name, 'pages' => $head?->page_count, 'tests' => $tests, 'bundle' => count($bundle) > 1 ? $bundle : []];
+    }
+
+    /** Released, current reports of the visit the token's report belongs to (the token's own report included), same company only. */
+    private function bundleReports(ReportAccessToken $token): Collection
+    {
+        return DB::table('reports as b')->join('reports as me', fn ($j) => $j->on('me.company_id', '=', 'b.company_id')->on('me.order_id', '=', 'b.order_id'))
+            ->where('me.company_id', $token->company_id)->where('me.id', $token->report_id)->where('b.status', 'final')->whereNotNull('b.released_at')
+            ->orderBy('b.report_no')->get(['b.id', 'b.report_no', 'b.group_label', 'b.page_count']);
     }
 
     private function unlocked(Request $request, ReportAccessToken $token): bool

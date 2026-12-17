@@ -260,6 +260,10 @@ class ReportEndpointsTest extends TestCase
         $this->patchJson(route('branding.update', ['brandingProfile' => $id]), ['margin_top_mm' => 5])->assertStatus(422);
         $this->patchJson(route('branding.update', ['brandingProfile' => $id]), ['letterhead_mode' => 'compact', 'footer_cta_text' => 'Call us'])->assertOk()->assertJsonPath('data.letterhead_mode', 'compact');
 
+        $this->patchJson(route('branding.update', ['brandingProfile' => $id]), ['layout_preset' => 'fancy'])->assertStatus(422);
+        $this->patchJson(route('branding.update', ['brandingProfile' => $id]), ['layout_preset' => 'modern'])->assertOk()->assertJsonPath('data.layout_preset', 'modern');
+        $this->get(route('branding.preview', ['brandingProfile' => $id, 'kind' => 'stool', 'preset' => 'compact', 'history' => 1]))->assertOk()->assertHeader('content-type', 'application/pdf');
+
         $profile = $this->getJson(route('branding.show', ['brandingProfile' => $id]))->assertOk()->json('data');
         $this->assertSame(['style' => 'band', 'tagline' => 'Caring'], $profile['header_blocks'], 'unknown block keys are dropped');
 

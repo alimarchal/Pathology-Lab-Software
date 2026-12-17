@@ -26,6 +26,9 @@ class Sample extends Model
 
     protected $table = 'samples';
 
+    /** Visible to the branch a live transfer sends it to (BranchScope, bench routes only). */
+    public ?string $transferVisibleVia = 'sample';
+
     /** Workflow/approval columns are written only by the transition methods below, never by mass assignment. */
     protected $guarded = ['id', 'company_id', 'status', 'collected_at', 'collected_by', 'received_at', 'received_by', 'rejected_at', 'rejection_reason_id'];
 

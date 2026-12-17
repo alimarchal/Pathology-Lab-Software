@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, router } from '@inertiajs/react';
-import { AlertTriangle } from 'lucide-react';
+import { AlertTriangle, UsersRound } from 'lucide-react';
 import AppLayout from '@/layouts/AppLayout';
 import { Button, Checkbox, Input, Select, Skeleton, Textarea, useToast } from '@/components/ui';
 import { DateField, Form, FormAlert, FormSection, PhoneInput, useApiForm } from '@/components/form';
 import { api, HttpError } from '@/lib/http';
-import { useI18n } from '@/lib/i18n';
+import { useI18n, type MessageKey } from '@/lib/i18n';
 import type { DuplicateCandidate, PatientDetail } from '@/types/counter';
+import { RELATIONS } from '@/types/household';
 
 
 const empty = {
@@ -21,6 +22,7 @@ export default function PatientEdit({ patientId }: { patientId: string | null })
     const [loading, setLoading] = useState(Boolean(patientId));
     const [dups, setDups] = useState<DuplicateCandidate[]>([]);
     const [confirmed, setConfirmed] = useState(false);
+    const [relation, setRelation] = useState('');
     const lastCheck = useRef('');
 
     useEffect(() => {
@@ -47,10 +49,10 @@ export default function PatientEdit({ patientId }: { patientId: string | null })
         if (key === lastCheck.current || (!d.phone && !d.cnic && !(d.name && d.dob))) return;
         lastCheck.current = key;
         try {
-            const res = await api.post<{ data: DuplicateCandidate[] }>('/lab/patients/check-duplicates', { phone: d.phone || null, cnic: d.cnic || null, name: d.name || null, dob: d.dob || null, sex: d.sex });
+            const res = await api.post<{ data: DuplicateCandidate[] }>('/lab/patients/check-duplicates', { phone: d.phone || null, cnic: d.cnic || null, name: d.name || null, dob: d.dob || null, age_years: !d.dob && d.age_years !== '' ? Number(d.age_years) : null, sex: d.sex });
             setDups(res.data);
             // the warning is on screen: the button turns into the deliberate "Create anyway" so it is one click, not a failed save first
-            setConfirmed(res.data.length > 0);
+            setConfirmed(res.data.some((c) => c.blocking));
         } catch {
             /* the check is advisory */
         }
@@ -66,7 +68,7 @@ export default function PatientEdit({ patientId }: { patientId: string | null })
         try {
             const res = patientId
                 ? await form.submit<{ message: string; data: { id: string } }>('PATCH', `/lab/patients/${patientId}`, body)
-                : await form.submit<{ message: string; data: { id: string } }>('POST', '/lab/patients', { ...body, confirm_duplicate: confirmed });
+                : await form.submit<{ message: string; data: { id: string } }>('POST', '/lab/patients', { ...body, confirm_duplicate: confirmed, household_relation: relation || undefined });
             toast.success(res.message);
             router.visit(`/patients/${res.data.id}`);
         } catch (e) {
@@ -77,7 +79,9 @@ export default function PatientEdit({ patientId }: { patientId: string | null })
         }
     };
 
-    const strength = (s: DuplicateCandidate['strength']) => t(`cn.dup.${s}`);
+    const strength = (s: DuplicateCandidate['strength']) => t(`hh.dup.${s}` as MessageKey);
+    const likely = dups.filter((c) => c.blocking);
+    const family = dups.filter((c) => !c.blocking);
 
     return (
         <AppLayout title={patientId ? t('cn.patient.edit') : t('cn.patient.register')}>
@@ -87,14 +91,14 @@ export default function PatientEdit({ patientId }: { patientId: string | null })
                 <div className="mx-auto max-w-3xl">
                     <Form onSubmit={() => void save()} processing={form.processing} onCancel={() => router.visit(patientId ? `/patients/${patientId}` : '/patients')} submitLabel={confirmed ? t('patient.quick.createAnyway') : t('common.save')}>
                         <FormAlert message={dups.length === 0 ? form.formError : null} />
-                        {dups.length > 0 ? (
+                        {likely.length > 0 ? (
                             <div role="alert" className="rounded-2xl bg-warning-soft p-4" data-testid="duplicate-warning">
                                 <p className="flex items-center gap-2 text-[14px] font-semibold text-warning">
                                     <AlertTriangle className="size-4" aria-hidden />
                                     {t('patient.quick.duplicate')}
                                 </p>
                                 <ul className="mt-2 flex flex-col gap-1.5">
-                                    {dups.map((c) => (
+                                    {likely.map((c) => (
                                         <li key={c.id} className="flex items-center justify-between gap-3 rounded-lg bg-surface px-3 py-2 text-[14px]">
                                             <span className="min-w-0 truncate">
                                                 <span className="font-medium">{c.name}</span> <span className="ltr-iso text-ink-3">{c.mrn}</span> <span className="text-ink-3">· {strength(c.strength)}</span>
@@ -103,6 +107,23 @@ export default function PatientEdit({ patientId }: { patientId: string | null })
                                         </li>
                                     ))}
                                 </ul>
+                            </div>
+                        ) : null}
+                        {family.length > 0 ? (
+                            <div role="status" className="rounded-2xl bg-accent-soft p-4" data-testid="family-info">
+                                <p className="flex items-center gap-2 text-[14px] font-semibold text-accent"><UsersRound className="size-4" aria-hidden />{t('hh.fam.sameNumber')}</p>
+                                <ul className="mt-2 flex flex-col gap-1.5">
+                                    {family.map((c) => (
+                                        <li key={c.id} className="rounded-lg bg-surface px-3 py-2 text-[14px]">
+                                            <span className="font-medium">{c.name}</span> <span className="ltr-iso text-ink-3">{c.mrn}</span> <span className="text-ink-3">· {strength(c.strength)}</span>
+                                        </li>
+                                    ))}
+                                </ul>
+                                {patientId ? null : (
+                                    <div className="mt-3 max-w-xs">
+                                        <Select label={t('hh.fam.relation', { name: family[0]!.name })} value={relation} onChange={(e) => setRelation(e.target.value)} options={[{ value: '', label: '-' }, ...RELATIONS.filter((r) => r !== 'self').map((r) => ({ value: r, label: t(`hh.rel.${r}` as MessageKey) }))]} />
+                                    </div>
+                                )}
                             </div>
                         ) : null}
                         <FormSection title={t('cn.patient.identity')}>

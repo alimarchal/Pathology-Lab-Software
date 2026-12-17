@@ -1,0 +1,176 @@
+<?php
+
+require_once __DIR__.'/helpers.php';
+
+// Generic modality templates: ONE per referral / special modality (CT, MRI, fluoroscopy, nuclear, mammography, DEXA) plus generic ultrasound, Doppler,
+// cardiac-function and functional-study templates for the many variants that have no dedicated template. They exist so that every orderable
+// imaging test in Catalog/expansion/radiology.php has a report sheet; the reporter names the region / protocol in the first sections and deletes the
+// sections that do not apply. Normal-by-default, conservative wording; the contrast / BI-RADS / classification / result pick-lists have NO default so a
+// hurried reporter cannot sign an unedited category. The impression is NOT prefilled (clinical review rule B1-B3): the reporter writes it after confirming the sections. No numeric normal limits are seeded. Tests are linked from radiology.php (key 'tpl').
+$clin = tsec('indication', 'Clinical Indication / History');
+$comp = tsec('comparison', 'Comparison', 'No previous study available for comparison.');
+$rec = 'Clinical correlation. Further imaging, follow-up or specialist referral as advised by the referring physician.';
+$side = ['Right', 'Left', 'Both', 'Midline / not applicable'];
+
+return [
+    ttpl('CT-GEN', 'CT Scan - Generic Report (Any Region / Protocol)', 'ct', [
+        $clin,
+        tsec('region', 'Region / Protocol Examined', null, true),
+        tsec('technique', 'Technique', 'Multidetector CT of the region named above with multiplanar reformats as required.'),
+        tsel('contrast', 'Contrast', ['No contrast', 'IV contrast', 'IV and oral contrast', 'Oral contrast only', 'Pre- and post-contrast (IV)'], null, true),
+        tsec('contrast_details', 'Contrast Agent / Volume / Reaction (leave blank if none)'),
+        tsec('findings', 'Primary Findings (Examined Region)', 'The examined structures are normal in size, shape and attenuation. No focal lesion, mass, collection or abnormal enhancement.'),
+        tsec('vessels', 'Vessels', 'Visualised vessels are of normal calibre and opacification.'),
+        tsec('nodes', 'Lymph Nodes', 'No pathologically enlarged lymph nodes.'),
+        tsec('fluid', 'Free Fluid / Effusions', 'No free fluid or effusion.'),
+        tsec('bones', 'Bones', 'No acute fracture or destructive bone lesion in the visualised skeleton.'),
+        tsec('soft', 'Soft Tissues', 'No abnormality.'),
+        tsec('incidental', 'Incidental Findings'),
+        tmeas('dlp', 'Dose Length Product (DLP)', 'mGy.cm'),
+        $comp,
+    ], ['impression' => null, 'recommendation' => $rec,
+        'desc' => 'ONE generic CT report for every CT study (a referral service). Name the region / protocol and the contrast used in the first sections, then delete the system sections that were not in the field of view.']),
+
+    ttpl('MRI-GEN', 'MRI / MRA - Generic Report (Any Region / Protocol)', 'mri', [
+        $clin,
+        tsec('region', 'Region / Protocol Examined', null, true),
+        tsec('technique', 'Technique / Sequences', 'Multiplanar, multisequence MRI of the region named above (T1, T2 and fluid-sensitive sequences; diffusion or angiographic sequences as required by the protocol).'),
+        tsel('contrast', 'Contrast', ['No contrast', 'Gadolinium contrast', 'Pre- and post-contrast (gadolinium)'], null, true),
+        tsec('quality', 'Image Quality', 'Diagnostic quality. No significant motion degradation.'),
+        tsec('findings', 'Primary Findings (Examined Region)', 'The examined structures show normal morphology and signal intensity. No focal lesion, mass, collection or abnormal enhancement.'),
+        tsec('vessels', 'Vessels / Flow', 'Normal flow voids and vessel calibre where assessed.'),
+        tsec('nodes', 'Lymph Nodes', 'No pathologically enlarged lymph nodes.'),
+        tsec('bones', 'Bones / Marrow', 'Normal marrow signal. No destructive lesion.'),
+        tsec('joints', 'Joints / Ligaments / Tendons (Musculoskeletal Studies)', null),
+        tsec('soft', 'Soft Tissues', 'No abnormality.'),
+        tsec('incidental', 'Incidental Findings'),
+        $comp,
+    ], ['impression' => null, 'recommendation' => $rec,
+        'desc' => 'ONE generic MRI / MRA / MRV / MRCP report for every MR study (a referral service). Name the region / protocol and contrast in the first sections; delete sections that do not apply (spine, joint, brain, body each use different sections of the findings).']),
+
+    ttpl('FLU-GEN', 'Fluoroscopy / Contrast Study - Generic Report', 'xray', [
+        $clin,
+        tsec('procedure', 'Study Performed', null, true),
+        tsec('contrast', 'Contrast Agent / Route'),
+        tsec('technique', 'Technique', 'Contrast study performed under fluoroscopic control with spot images in standard projections.'),
+        tsec('findings', 'Findings', 'The examined lumen / tract fills normally. Normal calibre, contour and mucosal pattern. No filling defect, stricture, leak, fistula or extravasation.'),
+        tsec('function', 'Motility / Emptying / Reflux (if assessed)', 'No abnormality seen during the study.'),
+        tsec('complications', 'Complications'),
+        tmeas('fluoro_time', 'Fluoroscopy Time', 'min'),
+        tmeas('dap', 'Dose Area Product (DAP)', 'Gy.cm2'),
+        $comp,
+    ], ['impression' => null, 'recommendation' => $rec,
+        'desc' => 'ONE generic report for barium studies, HSG, IVU, MCUG, sinogram, fistulogram, myelogram and other contrast studies (referral services).']),
+
+    ttpl('NUC-GEN', 'Nuclear Medicine / PET - Generic Report', 'other', [
+        $clin,
+        tsec('study', 'Study Performed', null, true),
+        tsec('radiopharmaceutical', 'Radiopharmaceutical / Route / Time of Injection'),
+        tmeas('dose', 'Administered Activity', 'MBq'),
+        tsec('technique', 'Acquisition', 'Planar and / or SPECT / PET-CT acquisition after the standard uptake time for the study.'),
+        tsec('findings', 'Findings', 'Normal distribution of the tracer. No focal abnormal uptake.'),
+        tsec('quantitation', 'Quantitative Results (Uptake, Ejection Fraction, Split Function, Emptying)'),
+        tsec('incidental', 'Incidental Findings'),
+        $comp,
+    ], ['impression' => null, 'recommendation' => $rec,
+        'desc' => 'ONE generic report for scintigraphy, SPECT and PET-CT (referral services). Numeric uptake and function values are entered as text; none are seeded.']),
+
+    ttpl('MAM-GEN', 'Mammography Report (BI-RADS)', 'xray', [
+        $clin,
+        tsec('technique', 'Technique', 'Bilateral craniocaudal (CC) and mediolateral oblique (MLO) views.'),
+        tsel('density', 'Breast Composition', ['A - almost entirely fatty', 'B - scattered fibroglandular densities', 'C - heterogeneously dense', 'D - extremely dense'], null, true),
+        tsec('masses', 'Masses', 'No suspicious mass.'),
+        tsec('calcifications', 'Calcifications', 'No suspicious calcification.'),
+        tsec('distortion', 'Architectural Distortion / Asymmetry', 'None.'),
+        tsec('skin_nipple', 'Skin / Nipple', 'Normal.'),
+        tsec('axillae', 'Axillae', 'No pathologically enlarged axillary lymph nodes seen.'),
+        tsec('implants', 'Implants / Post-Surgical Change', null),
+        tsel('birads', 'BI-RADS Assessment Category', ['0 - Incomplete, additional imaging needed', '1 - Negative', '2 - Benign', '3 - Probably benign', '4 - Suspicious', '5 - Highly suggestive of malignancy', '6 - Known biopsy-proven malignancy'], null, true),
+        $comp,
+    ], ['impression' => null,
+        'recommendation' => 'Mammography does not exclude all breast cancer; correlate with clinical examination and ultrasound as advised. Follow the screening interval recommended for the BI-RADS category.',
+        'desc' => 'Mammography and similar breast X-ray studies. The BI-RADS category and breast composition have no default and must be chosen.']),
+
+    ttpl('DEXA-GEN', 'Bone Density (DEXA) Report', 'other', [
+        $clin,
+        tsec('technique', 'Technique', 'Dual-energy X-ray absorptiometry of the sites listed below.'),
+        tmeas('l1l4_bmd', 'Lumbar Spine L1-L4 BMD', 'g/cm2'),
+        tmeas('l1l4_t', 'Lumbar Spine T-score', ''),
+        tmeas('l1l4_z', 'Lumbar Spine Z-score', ''),
+        tmeas('fn_bmd', 'Femoral Neck BMD', 'g/cm2'),
+        tmeas('fn_t', 'Femoral Neck T-score', ''),
+        tmeas('th_bmd', 'Total Hip BMD', 'g/cm2'),
+        tmeas('th_t', 'Total Hip T-score', ''),
+        tmeas('fa_t', 'Forearm (1/3 Radius) T-score', ''),
+        tsec('body_comp', 'Body Composition (Whole-Body Studies)'),
+        tsec('artifacts', 'Artifacts / Limitations'),
+        tsel('classification', 'WHO Classification', ['Normal', 'Low bone mass (osteopenia)', 'Osteoporosis'], null, true),
+        $comp,
+    ], ['impression' => null,
+        'recommendation' => 'Correlate with clinical risk factors (age, fractures, steroids, vitamin D, calcium, menopause) and consider a fracture-risk assessment as advised by the treating physician. Use the same machine for follow-up comparison.',
+        'desc' => 'Use the T-score for postmenopausal women and men aged 50 and over and the Z-score for younger patients, per the lab\'s protocol. No limits are seeded.']),
+
+    ttpl('USG-GEN', 'Ultrasound - Generic Targeted Region (Small Parts / Musculoskeletal / Neonatal / Other)', 'ultrasound', [
+        $clin,
+        tsec('region', 'Region Examined', null, true),
+        tsel('side', 'Side', $side, null),
+        tsec('technique', 'Technique', 'High-resolution grey-scale ultrasound with colour Doppler where indicated.'),
+        tsec('findings', 'Findings', 'The examined structures are normal in size, shape and echotexture. No focal lesion, collection or mass.'),
+        tsec('vascularity', 'Vascularity (if assessed)', 'No abnormal vascularity.'),
+        tsec('nodes', 'Regional Lymph Nodes', 'No pathologically enlarged lymph nodes seen.'),
+        tsec('dynamic', 'Dynamic Assessment (Movement / Compression / Valsalva)', null),
+        tmeas('size', 'Lesion / Structure Size (if any)', 'mm'),
+        tmeas('stiffness', 'Liver Stiffness (Elastography, if performed)', 'kPa'),
+        tmeas('cap', 'Controlled Attenuation Parameter (Elastography, if performed)', 'dB/m'),
+        tsec('comparison', 'Comparison', 'No previous study available for comparison.'),
+    ], ['impression' => null,
+        'recommendation' => 'Correlate clinically. Ultrasound has limitations; further imaging or follow-up as advised by the referring physician.',
+        'desc' => 'Generic ultrasound for regions without a dedicated template. Elastography (Fibroscan) values are entered as measurements; interpret against the device and etiology-specific cut-offs.']),
+
+    ttpl('DOP-GEN', 'Doppler - Generic Vessel / Region Study', 'doppler', [
+        $clin,
+        tsec('region', 'Vessels / Region Examined', null, true),
+        tsel('side', 'Side', $side, null),
+        tsec('patency', 'Patency / Compressibility', 'The examined vessels are patent and compressible where appropriate. No intraluminal thrombus.'),
+        tsec('waveform', 'Waveform / Flow Pattern', 'Normal waveform and direction of flow.'),
+        tmeas('psv', 'Peak Systolic Velocity (Key Segment)', 'cm/s'),
+        tmeas('edv', 'End-Diastolic Velocity (Key Segment)', 'cm/s'),
+        tmeas('ri', 'Resistive Index (if measured)', ''),
+        tsec('stenosis', 'Stenosis / Reflux / Shunt', 'No haemodynamically significant stenosis, reflux or abnormal shunt.'),
+        tsec('wall', 'Wall / Plaque / Surrounding Tissue', 'No abnormality.'),
+        tsec('comparison', 'Comparison', 'No previous study available for comparison.'),
+    ], ['impression' => null,
+        'recommendation' => 'Correlate clinically; repeat or further imaging as advised by the referring physician.',
+        'desc' => 'Generic Doppler for arterial, venous, organ-perfusion, fistula and mapping studies that have no dedicated template. Velocity and index limits depend on the vessel and are not seeded.']),
+
+    ttpl('CARD-FN', 'Cardiac Function Study - Stress ECG / Holter / ABPM / Stress Echo', 'ecg', [
+        tsec('indication', 'Clinical Indication / Symptoms / Medicines'),
+        tsec('study', 'Study Performed', null, true),
+        tsec('protocol', 'Protocol (e.g. Treadmill Protocol, Pharmacological Stress, Monitoring Period)'),
+        tmeas('duration', 'Exercise Duration / Recording Time', 'min'),
+        tmeas('hr_max', 'Maximum Heart Rate', 'bpm'),
+        tmeas('hr_min', 'Minimum Heart Rate (Holter)', 'bpm'),
+        tmeas('hr_avg', 'Average Heart Rate (Holter)', 'bpm'),
+        tmeas('mets', 'Workload Achieved', 'METs'),
+        tsec('bp', 'Blood-Pressure Response / ABPM Summary', 'Normal blood-pressure response.'),
+        tsec('symptoms', 'Symptoms During Study'),
+        tsec('ecg_changes', 'ST / T Changes', 'No significant ST-segment change.'),
+        tsec('arrhythmia', 'Arrhythmia / Ectopy / Pauses', 'No significant arrhythmia.'),
+        tsec('echo_response', 'Wall-Motion / Echo Response (Stress Echo)', null),
+        tsel('endpoint', 'Reason for Stopping / Study Adequacy', ['Target heart rate achieved', 'Fatigue / exhaustion', 'Symptoms', 'Arrhythmia', 'Abnormal blood-pressure response', 'ECG changes', 'Technical / other'], null),
+        tsel('result', 'Result', ['Negative', 'Positive', 'Equivocal', 'Non-diagnostic / submaximal', 'Normal monitoring', 'Abnormal monitoring'], null, true),
+    ], ['impression' => null,
+        'recommendation' => 'Clinical correlation by the treating cardiologist. A negative functional test does not exclude coronary artery disease.',
+        'desc' => 'Exercise tolerance test, Holter, ambulatory blood pressure and stress echocardiography. The result pick-list has no default.']),
+
+    ttpl('FUNC-GEN', 'Functional Study - Audiometry / EEG / EMG-NCS / Pulmonary Function (Generic)', 'other', [
+        $clin,
+        tsec('study', 'Study Performed', null, true),
+        tsec('technique', 'Technique / Conditions (Position, Equipment, Patient Effort)'),
+        tsec('results', 'Results / Measurements (Free Text; No Limits Seeded)'),
+        tsec('findings', 'Findings', 'No abnormality detected.'),
+        tsec('limitations', 'Limitations'),
+        tsec('comparison', 'Comparison', 'No previous study available for comparison.'),
+    ], ['impression' => null, 'recommendation' => $rec,
+        'desc' => 'Neurophysiology, audiology and pulmonary function. Enter measured values as text with units; interpretive limits depend on age, sex and device and are not seeded.']),
+];

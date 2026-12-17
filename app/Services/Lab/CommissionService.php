@@ -2,6 +2,7 @@
 
 namespace App\Services\Lab;
 
+use App\Events\Accounting\AccountingSourceChanged;
 use App\Exceptions\LabRuleViolation;
 use App\Models\Billing\CommissionPayout;
 use App\Models\Platform\Setting;
@@ -58,7 +59,10 @@ class CommissionService
             ];
         }
 
-        return $rows === [] ? 0 : DB::table('referrer_commissions')->insertOrIgnore($rows);
+        $inserted = $rows === [] ? 0 : DB::table('referrer_commissions')->insertOrIgnore($rows);
+        $inserted > 0 && $this->announce($invoiceId);
+
+        return $inserted;
     }
 
     /** After discounts/waivers/lines change: re-price the still-accrued rows (approved/paid rows are frozen). */
@@ -84,6 +88,7 @@ class CommissionService
             $amount = $this->amount($c->rate_type, (float) $c->rate, $basis);
             if (Money::cents($c->basis_amount) !== $basis || Money::cents($c->commission_amount) !== $amount) {
                 DB::table('referrer_commissions')->where('id', $c->id)->update(['basis_amount' => Money::fmt($basis), 'commission_amount' => Money::fmt($amount), 'updated_at' => now()]);
+                $this->announce($invoiceId);
             }
         }
     }
@@ -95,7 +100,16 @@ class CommissionService
             ->where('c.company_id', $this->tenant->companyId())->where('ii.invoice_id', $invoiceId)->whereIn('c.status', ['accrued', 'approved'])
             ->when($orderItemId, fn ($q) => $q->where('ii.order_item_id', $orderItemId))->pluck('c.id');
 
-        return $ids->isEmpty() ? 0 : DB::table('referrer_commissions')->whereIn('id', $ids)->update(['status' => 'cancelled', 'updated_at' => now()]);
+        $cancelled = $ids->isEmpty() ? 0 : DB::table('referrer_commissions')->whereIn('id', $ids)->update(['status' => 'cancelled', 'updated_at' => now()]);
+        $cancelled > 0 && $this->announce($invoiceId);
+
+        return $cancelled;
+    }
+
+    /** Accounting mirrors the commission accrued on an invoice: tell it the invoice's commission changed (raw writes fire no model events). */
+    private function announce(string $invoiceId): void
+    {
+        event(new AccountingSourceChanged((string) $this->tenant->companyId(), 'invoice', $invoiceId));
     }
 
     /** Referrer changed on an order: move the not-yet-approved accruals to the new referrer. */

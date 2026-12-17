@@ -21,6 +21,7 @@ interface Candidate {
     name: string;
     phone?: string | null;
     dob?: string | null;
+    blocking?: boolean;
 }
 
 interface Props {
@@ -54,7 +55,7 @@ export function PatientQuickCreateSheet({ open, onClose, onCreated, initialName 
         } catch (e) {
             if (e instanceof HttpError && e.reason === 'duplicate_patient') {
                 const list = e.context?.candidates;
-                setCandidates(Array.isArray(list) ? (list as Candidate[]) : []);
+                setCandidates(Array.isArray(list) ? (list as Candidate[]).filter((c) => c.blocking !== false) : []); // family members on the same phone are not duplicates
             }
         }
     };

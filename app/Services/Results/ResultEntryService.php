@@ -31,7 +31,7 @@ class ResultEntryService
 {
     public function __construct(
         private SheetLoader $loader, private ResultComputer $computer, private OrderStatusSync $status, private LabNotifier $notifier,
-        private LabAudit $audit, private CurrentTenant $tenant, private FormulaEngine $formulas,
+        private LabAudit $audit, private CurrentTenant $tenant, private FormulaEngine $formulas, private ResultConflictService $conflicts,
     ) {}
 
     /**
@@ -100,6 +100,9 @@ class ResultEntryService
                         continue; // nothing changed
                     }
 
+                    // a person types over an unverified machine value: keep the machine value as a pending conflict (chosen later, audited)
+                    $machineBefore = $old !== null && $old->source === 'analyzer' && $old->instrument_id !== null && $old->value_text !== $c['value_text']
+                        ? ['value' => $old->value_text, 'unit' => $old->unit_snapshot, 'flag' => $old->flag, 'instrument_id' => $old->instrument_id, 'message_id' => $old->analyzer_message_id, 'run' => $old->instrument_run_id] : null;
                     $status = $mode === 'enter' ? 'entered' : ($old?->status === 'entered' ? 'entered' : 'draft');
                     $result = $old ?? new Result;
                     $changedValue = $old === null || $old->value_text !== $c['value_text'];
@@ -117,6 +120,9 @@ class ResultEntryService
                         $result->forceFill(['source' => 'manual', 'instrument_id' => null, 'instrument_run_id' => null, 'analyzer_message_id' => null]);
                     }
                     $result->save();
+                    if ($machineBefore !== null) {
+                        $this->conflicts->recordManualOverMachine($result, $machineBefore);
+                    }
                     $written[] = $result;
 
                     if ($mode === 'enter' && FlagCalculator::isCritical($c['flag']) && ($old === null || ! FlagCalculator::isCritical($old->flag) || $changedValue)) {
@@ -211,6 +217,7 @@ class ResultEntryService
             $this->lockOrder($order);
             $ctx = $this->loader->load($order->id);
             $targets = $this->select($ctx, $filter, ['entered'])->all();
+            $open = array_flip($this->conflicts->openResultIds(array_map(fn ($t) => $t->id, $targets)));
             $done = 0;
             $skipped = [];
             $itemIds = [];
@@ -219,6 +226,7 @@ class ResultEntryService
                 $wf = $ctx->workflow[$ctx->items[$r->order_item_id]->department_id];
                 $why = match (true) {
                     ! $by->can($wf['verify_permission']) => 'forbidden',
+                    isset($open[$r->id]) => 'conflict_pending',
                     ! $wf['requires_verification'] => 'verification_not_required',
                     $r->entered_by === $by->getKey() && ! $wf['allow_self_verification'] => 'self_verification',
                     default => null,
@@ -257,6 +265,7 @@ class ResultEntryService
             $this->lockOrder($order);
             $ctx = $this->loader->load($order->id);
             $targets = $this->select($ctx, $filter, ['entered', 'verified'])->all();
+            $open = array_flip($this->conflicts->openResultIds(array_map(fn ($t) => $t->id, $targets)));
             $selfOk = WorkflowResolver::allowSelfApproval();
             $done = 0;
             $skipped = [];
@@ -266,6 +275,7 @@ class ResultEntryService
                 $wf = $ctx->workflow[$ctx->items[$r->order_item_id]->department_id];
                 $why = match (true) {
                     ! $by->can($wf['approve_permission']) => 'forbidden',
+                    isset($open[$r->id]) => 'conflict_pending',
                     $r->status === 'entered' && $wf['requires_verification'] => 'not_verified',
                     ! $selfOk && $r->entered_by === $by->getKey() => 'self_approval',
                     $r->is_critical && $r->critical_notified_at === null => 'critical_call_required',
@@ -517,6 +527,7 @@ class ResultEntryService
                 'forbidden' => 'You are not allowed to do this for these tests.', 'self_verification' => 'You entered these results; someone else must verify them.',
                 'self_approval' => 'You entered these results; someone else must approve them.', 'critical_call_required' => 'A critical value needs a documented phone call before approval.',
                 'not_verified' => 'These results must be verified before approval.', 'verification_not_required' => 'This department does not use a verification step.',
+                'conflict_pending' => 'A typed value and an analyzer value differ: choose which one stands before verifying.',
             ];
             throw new LabRuleViolation($messages[$reason] ?? 'Nothing could be processed.', $reason, in_array($reason, ['forbidden', 'self_verification', 'self_approval'], true) ? 403 : 422, ['skipped' => $skipped]);
         }

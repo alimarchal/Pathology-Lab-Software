@@ -1,21 +1,25 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, router, usePage } from '@inertiajs/react';
-import { AlertTriangle, Check, ChevronDown, ChevronUp, Lock, Plus, Tag, Trash2, Unlock, UserRound, X } from 'lucide-react';
+import { AlertTriangle, Check, ChevronDown, ChevronUp, Lock, Plus, Tag, Trash2, Unlock, UserRound, UsersRound, X } from 'lucide-react';
 import AppLayout from '@/layouts/AppLayout';
 import { Badge, Button, Card, Checkbox, Input, Select, Textarea, useToast } from '@/components/ui';
 import {
-    AsyncSelect, DateField, endpointLoader, FormAlert, MoneyInput, patientLoader, PatientQuickCreateSheet, PhoneInput, TimeField, toOption, type AsyncOption,
+    AsyncSelect, DateField, endpointLoader, FormAlert, MoneyInput, PatientQuickCreateSheet, PhoneInput, TimeField, toOption, type AsyncOption,
 } from '@/components/form';
 import { TestPicker } from '@/components/counter/TestPicker';
+import { FamilyMemberSheet } from '@/components/counter/FamilyMemberSheet';
+import { PatientFinder } from '@/components/counter/PatientFinder';
+import { PreviousResultSheet, RepeatBadge, useRepeatCheck } from '@/components/counter/RepeatBadge';
 import { FlagBadges, PrintDocs } from '@/components/counter/CounterBits';
 import { OpenShiftSheet, useCurrentShift } from '@/components/counter/ShiftBits';
 import { api, HttpError } from '@/lib/http';
-import { useI18n } from '@/lib/i18n';
+import { useI18n, type MessageKey } from '@/lib/i18n';
 import { formatDate } from '@/lib/format';
 import { ageLabel, methodLabel, priorityLabel, reasonText, useMoney } from '@/lib/counter';
 import { usePermission } from '@/lib/permissions';
 import { cn } from '@/lib/cn';
 import type { SharedProps } from '@/types/shared';
+import type { FamilyPayload, PatientCard, RepeatTest } from '@/types/household';
 import { PAYMENT_METHODS, type CatalogItem, type PatientDetail, type PatientSummary, type Quote } from '@/types/counter';
 
 interface PayRow {
@@ -60,6 +64,10 @@ export default function OrderCreate() {
     const [info, setInfo] = useState<PatientDetail | null>(null);
     const [summary, setSummary] = useState<PatientSummary | null>(null);
     const [quickOpen, setQuickOpen] = useState(false);
+    const [family, setFamily] = useState<FamilyPayload | null>(null);
+    const [familyAnchor, setFamilyAnchor] = useState<Pick<PatientCard, 'id' | 'name' | 'phone_hint'> | null>(null);
+    const [viewTest, setViewTest] = useState<RepeatTest | null>(null);
+    const [repeatNote, setRepeatNote] = useState('');
     const [basket, setBasket] = useState<CatalogItem[]>([]);
     const [referrer, setReferrer] = useState<AsyncOption | null>(null);
     const [centre, setCentre] = useState<AsyncOption | null>(null);
@@ -100,17 +108,21 @@ export default function OrderCreate() {
         setPatient(opt);
         setInfo(null);
         setSummary(null);
+        setFamily(null);
+        setRepeatNote('');
         if (!opt) return;
         // keyboard flow: the next thing a receptionist does is search a test
         window.setTimeout(() => document.querySelector<HTMLInputElement>('[data-testid=test-search]')?.focus(), 30);
         try {
-            const [d, s, last] = await Promise.all([
+            const [d, s, fam, last] = await Promise.all([
                 api.get<{ patient?: PatientDetail }>(`/lab/patients/${opt.value}`),
                 api.get<{ data: PatientSummary }>(`/lab/patients/${opt.value}/summary`),
+                api.get<{ data: FamilyPayload }>(`/lab/patients/${opt.value}/family`).catch(() => null),
                 api.get<{ orders: { data: Array<{ referrer_id: string | null; collection_centre_id: string | null; corporate_client_id: string | null }> } }>('/lab/orders', { 'filter[patient_id]': opt.value, per_page: 1 }).catch(() => null),
             ]);
             setInfo(d.patient ?? null);
             setSummary(s.data);
+            setFamily(fam?.data ?? null);
             const prev = last?.orders.data[0];
             if (prev) {
                 if (prev.referrer_id) void loadOption('/lab/referrers/search', prev.referrer_id).then((o) => o && setReferrer((cur) => cur ?? o));
@@ -181,6 +193,8 @@ export default function OrderCreate() {
         setPay((rows) => (rows.length === 1 ? [{ ...rows[0]!, amount: total > 0 ? total.toFixed(2) : '' }] : rows));
     }, [total, payTouched, payLater]);
 
+    const repeat = useRepeatCheck(patient?.value ?? null, basket);
+    const warned = Object.values(repeat).some((r) => r.status === 'open_today' || r.status === 'within_window');
     const addItem = (i: CatalogItem) => setBasket((b) => (b.some((x) => x.type === i.type && x.id === i.id) ? b : [...b, i]));
     const selectedKeys = useMemo(() => new Set(basket.map((i) => `${i.type}:${i.id}`)), [basket]);
 
@@ -196,7 +210,7 @@ export default function OrderCreate() {
         setFieldErrors({});
         const payments = payLater ? [] : pay.filter((p) => Number(p.amount) > 0).map((p) => ({ method: p.method, amount: Number(p.amount), reference: p.reference || null }));
         try {
-            const res = await api.post<{ message: string; data: Created }>('/lab/orders', { ...body, collect_now: collectNow, coupon_code: appliedCoupon && !couponError ? appliedCoupon : undefined, payments });
+            const res = await api.post<{ message: string; data: Created }>('/lab/orders', { ...body, repeat_note: warned && repeatNote.trim() ? repeatNote.trim() : undefined, collect_now: collectNow, coupon_code: appliedCoupon && !couponError ? appliedCoupon : undefined, payments });
             setCreated(res.data);
             toast.success(t('cn.order.created', { no: res.data.order.order_no }));
         } catch (e) {
@@ -212,7 +226,7 @@ export default function OrderCreate() {
         } finally {
             setBusy(false);
         }
-    }, [busy, patient, basket.length, needsCashShift, can, payLater, pay, body, collectNow, appliedCoupon, couponError, toast, t]);
+    }, [busy, patient, basket.length, needsCashShift, can, payLater, pay, body, collectNow, appliedCoupon, couponError, warned, repeatNote, toast, t]);
 
     // the shift sheet resumes the submit after React re-rendered with the new shift: always call the latest closure
     const submitRef = useRef(submit);
@@ -238,6 +252,8 @@ export default function OrderCreate() {
         setPatient(null);
         setInfo(null);
         setSummary(null);
+        setFamily(null);
+        setRepeatNote('');
         setBasket([]);
         setReferrer(null);
         setCentre(null);
@@ -254,6 +270,7 @@ export default function OrderCreate() {
         setHome(false);
         setQuote(null);
         window.setTimeout(() => patientBox.current?.querySelector<HTMLInputElement>('input')?.focus(), 50);
+        setViewTest(null);
     };
 
     if (created) return <Done created={created} reset={reset} patientName={patient?.label ?? ''} />;
@@ -286,18 +303,33 @@ export default function OrderCreate() {
                                     </div>
                                     <Button size="sm" onClick={() => void choosePatient(null)}>{t('cn.order.changePatient')}</Button>
                                 </div>
-                            ) : (
-                                <AsyncSelect
-                                    label={t('cn.order.patient')}
-                                    value={patient}
-                                    onChange={(o) => void choosePatient(o)}
-                                    loader={patientLoader}
-                                    placeholder={t('cn.order.patientPh')}
-                                    hint={t('cn.order.patientHint')}
-                                    required
-                                    footerAction={can('patients.create') ? { label: t('cn.order.quickRegister'), onClick: () => setQuickOpen(true) } : undefined}
+                            ) : null}
+                            {patient && family && family.members.length > 1 ? (
+                                <div className="mt-4 border-t border-line pt-3" data-testid="family-strip">
+                                    <p className="mb-2 flex items-center gap-1.5 text-xs font-medium text-ink-3"><UsersRound className="size-4" aria-hidden />{t('hh.find.family', { phone: family.household?.phone_hint ?? '' })}</p>
+                                    <ul className="flex flex-wrap gap-2">
+                                        {family.members.filter((m) => m.id !== patient.value).map((m) => (
+                                            <li key={m.id}>
+                                                <button type="button" onClick={() => void choosePatient({ value: m.id, label: m.name, description: m.mrn })} className="inline-flex h-9 items-center gap-2 rounded-full bg-surface-2 px-3 text-[13px] text-ink ring-1 ring-line hover:bg-hover focus-visible:outline-2 focus-visible:outline-accent">
+                                                    {m.name}
+                                                    {m.relation ? <span className="text-xs text-ink-3">{t(`hh.rel.${m.relation}` as MessageKey)}</span> : null}
+                                                </button>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                </div>
+                            ) : null}
+                            {patient && can('patients.create') ? (
+                                <div className="mt-3"><Button size="sm" icon={<Plus className="size-4" aria-hidden />} onClick={() => setFamilyAnchor({ id: patient.value, name: patient.label, phone_hint: family?.household?.phone_hint ?? null })} data-testid="add-family-selected">{t('hh.find.addFamily')}</Button></div>
+                            ) : null}
+                            {!patient ? (
+                                <PatientFinder
+                                    autoFocus
+                                    onSelect={(c) => void choosePatient({ value: c.id, label: c.name, description: [c.mrn, c.sex].filter(Boolean).join(' · ') })}
+                                    onAddFamily={(c) => setFamilyAnchor({ id: c.id, name: c.name, phone_hint: c.phone_hint })}
+                                    onNewPatient={can('patients.create') ? () => setQuickOpen(true) : undefined}
                                 />
-                            )}
+                            ) : null}
                         </div>
                     </Card>
 
@@ -358,21 +390,27 @@ export default function OrderCreate() {
                                 {basket.map((i) => {
                                     const line = lines.find((l) => l.type === i.type && l.id === i.id);
                                     return (
-                                        <li key={`${i.type}:${i.id}`} className="flex items-center gap-2 border-b border-line py-2 last:border-0">
-                                            <span className="min-w-0 flex-1">
-                                                <span className="block truncate text-[14px] text-ink">{i.name}</span>
-                                                <span className="ltr-iso block text-xs text-ink-3">{i.code}{i.type === 'package' ? ` · ${t('cn.picker.package')}` : ''}</span>
-                                            </span>
-                                            <span className="text-[14px] tabular-nums text-ink">{money(line?.price ?? i.price)}</span>
-                                            <button type="button" aria-label={t('cn.order.remove', { name: i.name })} onClick={() => setBasket((b) => b.filter((x) => !(x.type === i.type && x.id === i.id)))} className="grid size-8 shrink-0 place-items-center rounded-full text-ink-3 hover:bg-hover hover:text-danger">
-                                                <Trash2 className="size-4" aria-hidden />
-                                            </button>
+                                        <li key={`${i.type}:${i.id}`} className="border-b border-line py-2 last:border-0">
+                                            <div className="flex items-center gap-2">
+                                                <span className="min-w-0 flex-1">
+                                                    <span className="block truncate text-[14px] text-ink">{i.name}</span>
+                                                    <span className="ltr-iso block text-xs text-ink-3">{i.code}{i.type === 'package' ? ` · ${t('cn.picker.package')}` : ''}</span>
+                                                </span>
+                                                <span className="text-[14px] tabular-nums text-ink">{money(line?.price ?? i.price)}</span>
+                                                <button type="button" aria-label={t('cn.order.remove', { name: i.name })} onClick={() => setBasket((b) => b.filter((x) => !(x.type === i.type && x.id === i.id)))} className="grid size-8 shrink-0 place-items-center rounded-full text-ink-3 hover:bg-hover hover:text-danger">
+                                                    <Trash2 className="size-4" aria-hidden />
+                                                </button>
+                                            </div>
+                                            <RepeatBadge item={repeat[`${i.type}:${i.id}`]} onView={setViewTest} />
                                         </li>
                                     );
                                 })}
                             </ul>
                         )}
                         {quote?.warnings.map((w) => <p key={w} className="mt-2 text-[13px] text-warning">{w}</p>)}
+                        {warned ? (
+                            <div className="mt-3" data-testid="repeat-reason"><Input label={t('hh.rep.reason')} hint={t('hh.rep.reasonHint')} value={repeatNote} maxLength={255} onChange={(e) => setRepeatNote(e.target.value)} /></div>
+                        ) : null}
 
                         <button type="button" aria-expanded={discOpen} onClick={() => setDiscOpen((o) => !o)} className="mt-4 inline-flex items-center gap-1.5 text-[14px] font-medium text-accent">
                             <Tag className="size-4" aria-hidden />
@@ -461,6 +499,8 @@ export default function OrderCreate() {
                 </Card>
             </div>
 
+            <FamilyMemberSheet anchor={familyAnchor} onClose={() => setFamilyAnchor(null)} onCreated={(m) => void choosePatient({ value: m.id, label: m.name })} />
+            {patient ? <PreviousResultSheet patientId={patient.value} test={viewTest} onClose={() => setViewTest(null)} /> : null}
             <PatientQuickCreateSheet open={quickOpen} onClose={() => setQuickOpen(false)} onCreated={(p) => void choosePatient(toOption(p))} />
             <OpenShiftSheet
                 open={shiftSheet}

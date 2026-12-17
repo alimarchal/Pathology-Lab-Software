@@ -2,6 +2,7 @@
 
 namespace App\Services\Admin;
 
+use App\Events\Accounting\AccountingSourceChanged;
 use App\Exceptions\LabRuleViolation;
 use App\Models\Inventory\GoodsReceipt;
 use App\Models\Inventory\PurchaseOrder;
@@ -114,6 +115,7 @@ class StockService
             $complete = $poLines->every(fn ($l) => (float) ($received[$l->id] ?? 0) + 0.0005 >= (float) $l->qty_ordered);
             $any = $received->sum() > 0;
             $po->forceFill(['status' => $complete ? 'received' : ($any ? 'partially_received' : $po->status)])->save();
+            event(new AccountingSourceChanged((string) $grn->company_id, 'goods_receipt', $grn->id)); // accounting: Dr inventory, Cr payable
 
             $this->audit->custom($po->company_id, $po->branch_id, 'custom', 'purchase_order', $po->id, null, ['action' => 'goods_received', 'grn' => $grn->grn_no, 'status' => $po->status]);
 
@@ -144,9 +146,13 @@ class StockService
 
     private function record(StockBatch $batch, string $type, float $signed, User $by, ?string $note, ?string $refType = null, ?string $refId = null): void
     {
+        $id = Str::uuid7()->toString();
         DB::table('stock_movements')->insert([
-            'id' => Str::uuid7()->toString(), 'moved_at' => now(), 'company_id' => $batch->company_id, 'batch_id' => $batch->id, 'movement_type' => $type, 'quantity' => $signed,
+            'id' => $id, 'moved_at' => now(), 'company_id' => $batch->company_id, 'batch_id' => $batch->id, 'movement_type' => $type, 'quantity' => $signed,
             'unit_cost' => $batch->unit_cost, 'reference_type' => $refType, 'reference_id' => $refId, 'user_id' => $by->id, 'note' => $note === null ? null : mb_substr($note, 0, 255),
         ]);
+
+        // accounting: receipts are posted per goods receipt, everything else per movement
+        $refType === 'goods_receipt' || event(new AccountingSourceChanged((string) $batch->company_id, 'stock_movement', $id));
     }
 }

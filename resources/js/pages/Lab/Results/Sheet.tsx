@@ -6,7 +6,9 @@ import { Badge, Button, Card, Popover, MenuItem, useToast } from '@/components/u
 import { PrintButton, PrintHeader } from '@/components/print';
 import { PriorityBadge, StatusBadge, TatBadge, useLabError } from '@/components/lab/badges';
 import { ResultRow } from '@/components/lab/ResultRow';
+import { ImageStrip } from '@/components/lab/AnalyzerImages';
 import { AmendDialog, CriticalCallDialog, type AmendTarget, type CriticalTarget } from '@/components/lab/ResultDialogs';
+import { AiPanel } from '@/components/ai/AiPanel';
 import { usePermission } from '@/lib/permissions';
 import { useI18n } from '@/lib/i18n';
 import { api, HttpError } from '@/lib/http';
@@ -40,6 +42,7 @@ export default function ResultSheet({ sheet }: Props) {
     const anyEnter = sections.some(({ s }) => s.can.enter && !s.narrative && !['verified', 'approved'].includes(s.status));
     const anyVerify = sections.some(({ s }) => s.can.verify && s.status === 'resulted');
     const anyApprove = sections.some(({ s }) => s.can.approve && ['resulted', 'verified'].includes(s.status));
+    const openConflicts = sections.reduce((n, { s }) => n + s.rows.filter((r) => r.conflict).length, 0);
 
     // fresh server data (after verify/approve/prefill) merges into the store; unsaved typing survives
     useEffect(() => {
@@ -196,8 +199,11 @@ export default function ResultSheet({ sheet }: Props) {
                         {sections.map(({ s }) => <JumpChip key={s.order_item_id} store={store} s={s} onJump={jump} />)}
                     </nav>
                 ) : null}
+                {openConflicts > 0 ? <p role="status" className="mt-2 rounded-lg bg-warning-soft px-3 py-1.5 text-[13px] font-medium text-warning" data-testid="conflict-banner">{t('an.conflict.N', { n: openConflicts })}</p> : null}
                 {banner ? <p role="alert" className="mt-2 rounded-lg bg-danger-soft px-3 py-1.5 text-[13px] font-medium text-danger" data-testid="sheet-banner">{banner}</p> : null}
             </div>
+
+            {sheet.order_images && sheet.order_images.length > 0 ? <div className="mb-4 overflow-hidden rounded-2xl border border-line"><ImageStrip images={sheet.order_images} canEdit={can('results.enter') || can('results.verify')} testId="order-images" /></div> : null}
 
             <div ref={gridRef} onKeyDown={onKeyDown} className="flex flex-col gap-4" data-testid="sheet-grid">
                 {sections.map(({ dept, s }) => (
@@ -214,6 +220,8 @@ export default function ResultSheet({ sheet }: Props) {
                     />
                 ))}
             </div>
+
+            <div className="mt-6"><AiPanel orderId={sheet.order.id} /></div>
 
             <CriticalCallDialog target={critical} onClose={() => setCritical(null)} onLogged={(id) => { store.markCalled(id); reload(); }} />
             <AmendDialog target={amend} onClose={() => setAmend(null)} onDone={reload} />
@@ -293,8 +301,8 @@ function SectionCard({ store, dept, s, open, busy, canAmend, onToggle, onCall, o
                 <table className="w-full table-fixed border-collapse text-start">
                     <caption className="sr-only">{s.test.name}</caption>
                     <colgroup>
-                        <col className="w-[44%] md:w-[31%]" /><col className="w-[34%] md:w-[19%]" /><col className="w-[22%] md:w-[14%]" />
-                        <col className="max-md:hidden md:w-[8%]" /><col className="max-md:hidden md:w-[17%]" /><col className="max-md:hidden md:w-[11%]" />
+                        <col className="w-[44%] md:w-[30%]" /><col className="w-[34%] md:w-[18%]" /><col className="w-[22%] md:w-[14%]" />
+                        <col className="max-md:hidden md:w-[11%]" /><col className="max-md:hidden md:w-[16%]" /><col className="max-md:hidden md:w-[11%]" />
                     </colgroup>
                     <thead>
                         <tr className="border-y border-line bg-surface-2 text-[12px] font-semibold tracking-wide text-ink-2 uppercase">
@@ -317,6 +325,7 @@ function SectionCard({ store, dept, s, open, busy, canAmend, onToggle, onCall, o
                     </tbody>
                 </table>
             ) : null}
+            {open && s.images && s.images.length > 0 ? <ImageStrip images={s.images} canEdit={s.can.enter || s.can.verify} /> : null}
         </Card>
     );
 }

@@ -110,7 +110,9 @@ class ShiftService
         $branch = $this->tenant->branchId();
         $from = Carbon::parse($date)->startOfDay();
         $to = $from->copy()->endOfDay();
-        $scope = fn ($q, string $col = 'branch_id') => $q->where('company_id', $company)->when($branch, fn ($x) => $x->where($col, $branch));
+        // no current branch = "all branches the user may see", never "everything in the company"
+        $allowed = $branch === null ? $this->tenant->accessibleBranchIds() : [$branch];
+        $scope = fn ($q, string $col = 'branch_id') => $q->where('company_id', $company)->whereIn($col, $allowed);
 
         $payments = $scope(DB::table('payments'))->where('status', 'posted')->whereBetween('received_at', [$from, $to])->groupBy('method')->selectRaw('method, COUNT(*) AS n, SUM(amount) AS total')->get();
         $refunds = $scope(DB::table('refunds'))->whereBetween('refunded_at', [$from, $to])->groupBy('method')->selectRaw('method, COUNT(*) AS n, SUM(amount) AS total')->get();

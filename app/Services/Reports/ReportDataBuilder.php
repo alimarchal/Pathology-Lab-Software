@@ -4,6 +4,10 @@ namespace App\Services\Reports;
 
 use App\Models\Order\Order;
 use App\Models\Result\NarrativeResult;
+use App\Services\Analyzer\Images\ReportImageProvider;
+use App\Services\PreviousResultLookup;
+use App\Support\Lab\ReferenceRangeFootnote;
+use App\Support\Lab\UnitConverter;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
@@ -13,7 +17,10 @@ use Illuminate\Support\Facades\DB;
  * plain "document" array the Blade templates read. Only rows of the order's own company are read (company_id on every query).
  *
  * $opts: report_no, version, status (draft|final), is_partial, verify_url, generated_at, watermark, amendment_reason,
- *        signers (list, already resolved) | report_id (read report_signers) ; include_unapproved (preview).
+ *        signers (list, already resolved) | report_id (read report_signers) ; include_unapproved (preview);
+ *        item_ids (only these order lines: one report of a split order) ; group_label (printed under the report number) ;
+ *        ai (accepted AI interpretation payload, see AiAnalysisPresenter::printable; printed as the last block) ;
+ *        with_history (force the history/trend data even when the template does not switch show_trend on).
  */
 class ReportDataBuilder
 {
@@ -22,7 +29,7 @@ class ReportDataBuilder
         'abnormal' => ['Abnormal', 'f-abn'], 'borderline' => ['Borderline', 'f-border'],
     ];
 
-    public function __construct(private readonly ReportStorage $storage) {}
+    public function __construct(private readonly ReportStorage $storage, private readonly PreviousResultLookup $history, private readonly UnitConverter $units) {}
 
     /**
      * @param  array<string, mixed>  $opts
@@ -34,7 +41,7 @@ class ReportDataBuilder
         $approvedOnly = ! ($opts['include_unapproved'] ?? false);
 
         $head = DB::selectOne(
-            'SELECT o.order_no, o.ordered_at, o.priority, o.branch_id, p.name AS patient_name, p.sex, p.dob, p.mrn,
+            'SELECT o.id AS order_id, o.patient_id, o.order_no, o.ordered_at, o.priority, o.branch_id, p.name AS patient_name, p.sex, p.dob, p.mrn,
                     c.name AS company_name, c.legal_name, c.address AS company_address, c.city AS company_city, c.phone AS company_phone, c.email AS company_email, c.timezone,
                     b.code AS branch_code, b.name AS branch_name, b.address AS branch_address, b.city AS branch_city, b.phone AS branch_phone, b.email AS branch_email,
                     r.name AS referrer_name, cc.name AS centre_name,
@@ -70,12 +77,17 @@ class ReportDataBuilder
             [$cid, $order->getKey()],
         );
 
+        if (isset($opts['item_ids'])) {
+            $only = array_flip($opts['item_ids']);
+            $items = array_values(array_filter($items, fn ($i) => isset($only[$i->item_id])));
+        }
+
         $itemIds = array_map(fn ($i) => $i->item_id, $items);
         $statuses = $approvedOnly ? ['approved', 'amended'] : ['entered', 'verified', 'approved', 'amended'];
 
         $results = $itemIds === [] ? [] : DB::select(
             'SELECT r.id, r.order_item_id, r.value_text, r.value_numeric, r.unit_snapshot, r.flag, r.ref_low, r.ref_high, r.ref_text, r.remarks, r.approved_at, r.approved_by, r.verified_by,
-                    tp.id AS parameter_id, tp.parent_id, tp.name AS parameter_name, tp.decimals, tp.sort_order AS param_sort, tp.is_reportable,
+                    tp.id AS parameter_id, tp.code AS parameter_code, r.reference_range_id, tp.parent_id, tp.name AS parameter_name, tp.decimals, tp.sort_order AS param_sort, tp.is_reportable,
                     rm.name AS range_method, pr.value_text AS prev_text, pr.value_numeric AS prev_numeric, COALESCE(pr.approved_at, pr.entered_at) AS prev_at
              FROM results r
              JOIN test_parameters tp ON tp.company_id = r.company_id AND tp.id = r.parameter_id
@@ -141,6 +153,7 @@ class ReportDataBuilder
             $narByItem[$n->order_item_id] = $n;
         }
 
+        $si = $this->units->systemFor($cid) === 'si';
         $sections = [];
         $reportedAt = null;
         $approverIds = [];
@@ -150,6 +163,18 @@ class ReportDataBuilder
         foreach ($items as $it) {
             $layoutJson ??= $it->template_layout;
             $brandingProfileId ??= $it->branding_profile_id;
+        }
+
+        $layout = is_string($layoutJson) ? (json_decode($layoutJson, true) ?: []) : [];
+        $history = [];
+
+        if (($layout['show_trend'] ?? false) || ($opts['with_history'] ?? false)) {
+            // up to 5 earlier RELEASED values per parameter, older orders only (a re-rendered report never changes), in ONE query
+            $paramIds = array_values(array_unique(array_map(fn ($r) => $r->parameter_id, $results)));
+            $history = $this->history->historyForPatient($head->patient_id, $paramIds, $head->order_id, PreviousResultLookup::HISTORY_LIMIT, $orderedAt, true, $cid)->all();
+        }
+
+        foreach ($items as $it) {
             $tests = $this->notesFor($notes, $it);
 
             if ($it->kind === 'lab') {
@@ -159,7 +184,9 @@ class ReportDataBuilder
                     continue;
                 }
 
-                [$section, $latest] = $this->labSection($it, $rows, $headings, $tests, $tz);
+                [$section, $latest] = $this->labSection($it, $rows, $headings, $tests, $tz, $history, $si ? $cid : null);
+                // analyzer pictures a person marked "print on report" (CBC histograms, scattergram ...) for THIS line only, so a split report prints its own
+                $section['analyzer_images'] = $this->analyzerImages($it->item_id);
                 $sections[] = $section;
                 $reportedAt = $this->later($reportedAt, $latest);
 
@@ -175,7 +202,6 @@ class ReportDataBuilder
         }
 
         $sections = $this->decorate($sections);
-        $layout = is_string($layoutJson) ? (json_decode($layoutJson, true) ?: []) : [];
         $generated = $opts['generated_at'] ?? CarbonImmutable::now($tz);
         $generated = $generated instanceof CarbonInterface ? CarbonImmutable::instance($generated)->setTimezone($tz) : CarbonImmutable::parse($generated)->setTimezone($tz);
         $partial = (bool) ($opts['is_partial'] ?? false);
@@ -194,6 +220,7 @@ class ReportDataBuilder
             'meta' => [
                 'report_no' => $reportNo, 'version' => $version, 'status' => $status, 'is_partial' => $partial, 'generated_at' => $generated,
                 'watermark' => $watermark, 'amendment_reason' => $opts['amendment_reason'] ?? null, 'verify_url' => $opts['verify_url'] ?? null,
+                'group_label' => $opts['group_label'] ?? null,
                 'branding_profile_id' => $brandingProfileId, 'layout' => $layout,
             ],
             'lab' => [
@@ -211,9 +238,23 @@ class ReportDataBuilder
                 'ref_by' => $head->referrer_name, 'collected_at_place' => $head->centre_name ?: $head->branch_name, 'priority' => $head->priority,
             ],
             'sections' => $sections,
+            'ai' => $opts['ai'] ?? null,
+            'range_source' => ReferenceRangeFootnote::forRanges($cid, array_map(fn ($r) => $r->reference_range_id, $results), $this->showRangeSource($cid, $head->branch_id)),
             'signers' => $opts['signers'] ?? [],
             'approver_ids' => array_values(array_unique(array_filter($approverIds))),
         ];
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function analyzerImages(string $orderItemId): array
+    {
+        try {
+            return app(ReportImageProvider::class)->forOrderItems([$orderItemId]);
+        } catch (\Throwable $e) {
+            report($e); // a broken picture must never stop a report
+
+            return [];
+        }
     }
 
     private function later(mixed $a, mixed $b): mixed
@@ -242,7 +283,7 @@ class ReportDataBuilder
     }
 
     /** @return array{0: array<string, mixed>, 1: mixed} */
-    private function labSection(object $it, array $rows, array $headings, array $notes, string $tz): array
+    private function labSection(object $it, array $rows, array $headings, array $notes, string $tz, array $history = [], ?string $siCompany = null): array
     {
         $out = [];
         $lastHeading = null;
@@ -255,6 +296,8 @@ class ReportDataBuilder
             }
 
             $latest = $this->later($latest, $r->approved_at);
+            $conv = $siCompany === null ? null : $this->toSi($siCompany, $r);
+            $r = $conv['r'] ?? $r;
 
             if ($r->parent_id !== null && isset($headings[$r->parent_id]) && $lastHeading !== $r->parent_id) {
                 $out[] = ['type' => 'heading', 'text' => $headings[$r->parent_id]];
@@ -268,7 +311,22 @@ class ReportDataBuilder
                 ? ['value' => (string) ($r->prev_text ?? $this->num($r->prev_numeric, $r->decimals)), 'date' => CarbonImmutable::parse($r->prev_at)->setTimezone($tz)->format('d-M-y')]
                 : null;
 
+            $hist = [];
+
+            foreach (array_reverse($history[$r->parameter_id] ?? []) as $h) { // oldest -> newest, as a trend reads
+                if ($conv !== null && $h->value_numeric !== null) {
+                    $d = $this->units->display($siCompany, $r->parameter_code, $conv['from'], $h->value_numeric, 'si');
+                    $h = (object) ['value_text' => null, 'value_numeric' => $d['value'], 'flag' => $h->flag, 'at' => $h->at];
+                }
+
+                $hist[] = [
+                    'value' => (string) ($h->value_text ?? $this->num($h->value_numeric, $r->decimals)), 'numeric' => $h->value_numeric === null ? null : (float) $h->value_numeric,
+                    'flag' => $h->flag, 'date' => CarbonImmutable::parse($h->at)->setTimezone($tz)->format('d-M-y'),
+                ];
+            }
+
             $out[] = [
+                'history' => $hist, 'low' => $r->ref_low === null ? null : (float) $r->ref_low, 'high' => $r->ref_high === null ? null : (float) $r->ref_high, 'numeric' => $r->value_numeric === null ? null : (float) $r->value_numeric,
                 'type' => 'param', 'name' => $r->parameter_name, 'method' => $r->range_method ?: $it->test_method, 'value' => (string) ($r->value_text ?? $this->num($r->value_numeric, $r->decimals)),
                 'flag' => $r->flag, 'flag_word' => $word, 'flag_class' => $class, 'ref' => $this->refText($r), 'unit' => $r->unit_snapshot ?? '', 'prev' => $prev,
             ];
@@ -288,6 +346,49 @@ class ReportDataBuilder
             'layout' => $isSemen ? 'semen' : 'lab', 'title' => mb_strtoupper($it->test_name), 'department' => $it->department,
             'sample_type' => $it->sample_type, 'rows' => $out, 'notes' => $notes,
         ], $latest];
+    }
+
+    /**
+     * SI display: value, range and unit converted for companies whose unit_system is `si` (stored data is never changed).
+     *
+     * @return array{r: object, from: ?string}|null
+     */
+    private function toSi(string $cid, object $r): ?array
+    {
+        $from = $r->unit_snapshot;
+        $d = $this->units->display($cid, $r->parameter_code, $from, $r->value_numeric, 'si');
+
+        if ($d['unit'] === $from) {
+            return null;
+        }
+
+        $c = clone $r;
+        $c->unit_snapshot = $d['unit'];
+
+        if ($r->value_numeric !== null) {
+            $c->value_numeric = $d['value'];
+            $c->value_text = $this->trim((string) $d['value']);
+        }
+
+        foreach (['ref_low', 'ref_high'] as $k) {
+            if ($r->$k !== null) {
+                $c->$k = $this->units->display($cid, $r->parameter_code, $from, $r->$k, 'si')['value'];
+            }
+        }
+
+        if ($r->ref_low !== null || $r->ref_high !== null) {
+            $c->ref_text = null; // rebuilt from the converted bounds
+        }
+
+        return ['r' => $c, 'from' => $from];
+    }
+
+    private function showRangeSource(string $cid, ?string $branchId): bool
+    {
+        $row = DB::table('settings')->where('company_id', $cid)->where('key', 'reports.show_range_source')
+            ->where(fn ($q) => $q->whereNull('branch_id')->when($branchId, fn ($w) => $w->orWhere('branch_id', $branchId)))->orderByRaw('branch_id IS NULL')->value('value');
+
+        return $row === null ? (bool) ((config('lab.defaults') ?? [])['reports.show_range_source'] ?? false) : (bool) json_decode((string) $row, true);
     }
 
     private function refText(object $r): string
@@ -344,6 +445,10 @@ class ReportDataBuilder
         foreach ($sections as $s) {
             $value = $s['value'] ?? ($s['default_text'] ?? null);
             $type = $s['field_type'] ?? 'text';
+
+            if (! empty($s['is_default'])) {
+                continue; // unconfirmed default text is not a result and never prints
+            }
 
             if ($value === null || $value === '' || $value === []) {
                 continue;

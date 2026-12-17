@@ -8,6 +8,7 @@ use App\Models\Catalog\Test;
 use App\Models\Catalog\TestParameter;
 use App\Services\Admin\ParameterRules;
 use App\Services\Admin\ReferenceRangeService;
+use App\Support\Lab\RangeProvenance;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -48,7 +49,14 @@ class ParameterController extends AdminController
         $data = $this->validated($request, $p->test_id, $p);
 
         try {
-            DB::transaction(fn () => $p->fill($data)->save());
+            DB::transaction(function () use ($p, $data) {
+                $p->fill($data);
+                $unitChanged = $p->isDirty('unit_id'); // DB trigger test_parameters_reset_verified_ranges does the reset; this only audits it
+                $p->save();
+                if ($unitChanged && DB::table('reference_ranges')->where('parameter_id', $p->id)->where('updated_at', '>=', now()->subSeconds(5))->where('source_type', '!=', 'unverified')->exists()) {
+                    $this->auditAction('range_verification_reset', 'test_parameter', $p->id, null, ['reason' => 'unit changed']);
+                }
+            });
         } catch (UniqueConstraintViolationException $e) {
             $this->uniqueViolation($e);
         }
@@ -197,11 +205,15 @@ class ParameterController extends AdminController
     /** @return array<string, mixed> */
     private function rangeData(Request $request): array
     {
+        abort_if($request->boolean('verified_from_primary_source') && ! $request->user()->can('results.approve'), 403, 'Only a pathologist (results.approve) can mark a range verified from a primary source.');
+
         return $request->validate([
             'sex' => ['sometimes', 'in:any,male,female'], 'age_min_days' => ['sometimes', 'integer', 'min:0', 'max:60000'], 'age_max_days' => ['nullable', 'integer', 'min:1', 'max:60000'],
             'low' => ['nullable', 'numeric'], 'high' => ['nullable', 'numeric'], 'critical_low' => ['nullable', 'numeric'], 'critical_high' => ['nullable', 'numeric'],
             'text_range' => ['nullable', 'string', 'max:255'], 'method_id' => ['nullable', 'uuid', Rule::exists('methods', 'id')->where('company_id', $this->companyId())->whereNull('deleted_at')],
             'effective_from' => ['nullable', 'date'], 'effective_to' => ['nullable', 'date'], 'sign_off' => ['sometimes', 'boolean'],
+            'source_type' => ['sometimes', Rule::in(RangeProvenance::TYPES)], 'citation' => ['nullable', 'string', 'max:2000'], 'source_year' => ['nullable', 'integer', 'between:1900,2100'],
+            'verified_from_primary_source' => ['sometimes', 'boolean'],
         ]);
     }
 

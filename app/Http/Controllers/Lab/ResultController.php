@@ -10,6 +10,7 @@ use App\Models\Order\Order;
 use App\Models\Order\OrderItem;
 use App\Models\Result\Result;
 use App\Models\Result\ResultAmendment;
+use App\Services\Analyzer\AnalyzerSheetDecorator;
 use App\Services\Results\ResultEntryService;
 use App\Services\Results\ResultSheetService;
 use App\Support\Tenancy\CurrentTenant;
@@ -32,7 +33,7 @@ class ResultController extends LabController
         $this->allow('viewAny', Result::class);
         $model = Order::query()->findOrFail($order);
 
-        return $this->page($request, 'Lab/Results/Sheet', ['sheet' => $this->sheet->load($model, $request->user())]);
+        return $this->page($request, 'Lab/Results/Sheet', ['sheet' => app(AnalyzerSheetDecorator::class)->decorate($this->sheet->load($model, $request->user()), $request->user())]);
     }
 
     /** Prefill `allow_default` parameters as drafts (never as entered values). */

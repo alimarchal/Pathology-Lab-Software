@@ -84,7 +84,7 @@ SELECT o.branch_id, t.department_id, (o.ordered_at AT TIME ZONE :tz)::date AS d,
        count(*) AS items_ordered,
        count(*) FILTER (WHERE oi.status IN ('resulted','verified','approved')) AS items_resulted,
        count(*) FILTER (WHERE oi.status = 'approved') AS items_approved,
-       round((avg(extract(epoch FROM (rel.released_at - o.ordered_at)) / 60.0) FILTER (WHERE rel.released_at IS NOT NULL))::numeric, 1) AS avg_tat_minutes,
+       round((avg(GREATEST(extract(epoch FROM (rel.released_at - o.ordered_at)) / 60.0, 0)) FILTER (WHERE rel.released_at IS NOT NULL))::numeric, 1) AS avg_tat_minutes,
        count(*) FILTER (WHERE oi.tat_due_at IS NOT NULL AND COALESCE(rel.released_at, now()) > oi.tat_due_at AND oi.status <> 'cancelled') AS tat_breaches,
        COALESCE(sum(oi.net_price), 0) AS revenue
 FROM order_items oi

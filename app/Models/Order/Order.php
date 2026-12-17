@@ -30,6 +30,9 @@ class Order extends Model
 
     protected $table = 'orders';
 
+    /** Visible to the branch a live transfer sends it to (BranchScope, bench routes only). */
+    public ?string $transferVisibleVia = 'order';
+
     protected $guarded = ['id', 'company_id'];
 
     /** Patient-portal users see only their own patient's rows (defence in depth, see PortalPatientScope). */

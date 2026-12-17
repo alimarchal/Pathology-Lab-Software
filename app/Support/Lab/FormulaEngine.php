@@ -9,7 +9,7 @@ namespace App\Support\Lab;
  *   term    := unary (('*' | '/') unary)*
  *   unary   := ('-' | '+') unary | primary
  *   primary := NUMBER | '[' CODE ']' | FUNC '(' expr (',' expr)* ')' | '(' expr ')'
- *   FUNC    := round | min | max
+ *   FUNC    := round | min | max | sqrt   (sqrt of a negative number is "no result", never NAN)
  *
  * `[CODE]` placeholders name sibling parameters of the same test (letters, digits, `_`, `-`, `.`). Evaluation returns null (= "no result")
  * when any referenced input is blank / non-numeric, on division by zero, or when the result is not a finite number.
@@ -23,7 +23,7 @@ final class FormulaEngine
 
     private const MAX_DEPTH = 24;
 
-    private const FUNCTIONS = ['round' => [1, 2], 'min' => [1, 8], 'max' => [1, 8]];
+    private const FUNCTIONS = ['round' => [1, 2], 'min' => [1, 8], 'max' => [1, 8], 'sqrt' => [1, 1]];
 
     /** @var array<string, array> */
     private array $cache = [];
@@ -268,6 +268,7 @@ final class FormulaEngine
                     'min' => min($args),
                     'max' => max($args),
                     'round' => round($args[0], (int) max(0, min(6, $args[1] ?? 0))),
+                    'sqrt' => $args[0] < 0.0 ? null : sqrt($args[0]),
                 };
         }
 

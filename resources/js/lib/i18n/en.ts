@@ -1,6 +1,13 @@
+import { accEn } from '@/lib/i18n/acc.en';
+import { integrationsEn } from '@/lib/i18n/integrations.en';
+import { aiEn } from '@/lib/i18n/ai.en';
+import { analyzerEn } from '@/lib/i18n/analyzer.en';
 import { adminEn } from '@/lib/i18n/admin.en';
 import { counterEn } from '@/lib/i18n/counter';
 /** English dictionary (source of truth for keys). Add a key here, then translate it in ur.ts (tsc enforces completeness). */
+import { aptEn } from '@/lib/i18n/apt.en';
+import { xferEn } from '@/lib/i18n/xfer.en';
+import { householdEn } from '@/lib/i18n/household';
 import { labEn } from '@/lib/i18n/lab.en';
 
 export const en = {
@@ -161,7 +168,7 @@ export const en = {
     'patient.quick.desc': 'Quick registration. You can complete the profile later.',
     'patient.quick.save': 'Register',
     'patient.quick.createAnyway': 'Create anyway',
-    'patient.quick.duplicate': 'A patient with this phone or CNIC already exists',
+    'patient.quick.duplicate': 'A patient with the same name and date of birth is already registered',
     'patient.quick.useExisting': 'Use this patient',
     'patient.name': 'Full name',
     'patient.sex': 'Sex',
@@ -174,8 +181,15 @@ export const en = {
     'patient.phone': 'Phone',
     'patient.city': 'City',
     ...labEn,
+    ...analyzerEn,
     ...counterEn,
     ...adminEn,
+    ...aiEn,
+    ...householdEn,
+    ...aptEn,
+    ...xferEn,
+    ...integrationsEn,
+    ...accEn,
 } as const;
 
 export type MessageKey = keyof typeof en;

@@ -59,10 +59,12 @@ class SheetLoader
 
         $results = DB::table('results')->where('company_id', $company)->whereIn('order_item_id', $items->keys())->get()->keyBy(fn ($r) => $r->order_item_id.'|'.$r->parameter_id);
 
-        $previous = $this->previous->forPatient($order->patient_id, $leafIds->all(), $orderId);
+        // one query returns the last 5 approved values per parameter (any branch of this company); the newest is the delta-check "previous"
+        $history = $this->previous->historyForPatient($order->patient_id, $leafIds->all(), $orderId)->all();
+        $previous = collect($history)->map(fn ($rows) => $rows[0])->all();
 
         $workflow = $this->workflow->forDepartments($company, $order->branch_id, $items->pluck('department_id')->unique()->values()->all());
 
-        return new SheetContext($order, $ageDays, $items, $paramsByTest, $ranges, $options, $results, $previous, $workflow);
+        return new SheetContext($order, $ageDays, $items, $paramsByTest, $ranges, $options, $results, collect($previous), $workflow, $history);
     }
 }

@@ -25,6 +25,9 @@ Route::middleware('auth')->group(function () {
         Route::get('collection-centres/search', [LookupController::class, 'centres'])->name('lookup.centres');
         Route::get('corporate-clients/search', [LookupController::class, 'corporates'])->name('lookup.corporates');
         Route::get('patients/{patient}/summary', [LookupController::class, 'patientSummary'])->whereUuid('patient')->name('patients.summary');
+        Route::get('patients/{patient}/repeat-check', [LookupController::class, 'repeatCheck'])->whereUuid('patient')->name('patients.repeat-check');
+        Route::get('patients/{patient}/recent-tests', [LookupController::class, 'recentTests'])->whereUuid('patient')->name('patients.recent-tests');
+        Route::get('patients/{patient}/previous-result/{test}', [LookupController::class, 'previousResult'])->whereUuid(['patient', 'test'])->name('patients.previous-result');
 
         Route::get('coupons', [CouponController::class, 'index'])->name('coupons.index');
         Route::post('coupons', [CouponController::class, 'store'])->name('coupons.store');

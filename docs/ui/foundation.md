@@ -45,3 +45,10 @@ English default, Urdu via account menu (`localStorage.locale`, sets `lang`/`dir`
 2. Search endpoints for referrers and tests (`/lab/referrers/search`, `/lab/tests/search`, shape `{data:[{id,name}]}`) for async filters.
 3. Optional saved-views endpoint (`GET/POST/DELETE /ui/views`) - see `serverViewStore`.
 4. Real account pages (`/account/password`, `/account/two-factor` Inertia components) - user menu links already point there.
+
+## Households and repeat-test awareness (addendum 26)
+- `components/counter/PatientFinder.tsx`: the counter patient search (combobox + one `listbox` of option cards per household). Phone, MRN or name; the whole family shows as cards (relation, age/sex, MRN, last visit, balance). `PatientCardBody` is the shared card body. Keyboard: type, ArrowDown into the cards, arrows move, Enter picks, Escape back to the box. Reuse it (with `onSelect`, `onAddFamily`, `onNewPatient`) for any new "pick a patient" screen, e.g. the appointment drawer.
+- `components/counter/FamilyMemberSheet.tsx`: "Add family member" (name, sex, age, relation, guardian); the phone, address and city come from the household on the server.
+- `components/counter/RepeatBadge.tsx`: `useRepeatCheck(patientId, basket)` (ONE request for all lines), `RepeatBadge` (red / amber / grey line under a basket row), `PreviousResultSheet` (one click). Contract: `docs/api/lab-contracts.md`, "Households and repeat-test awareness". It warns, it never blocks.
+- Patient page: tabs Overview / Family (`?tab=family`), plus a "Recent tests" card. Test editor: "Repeat warning (days)".
+- Strings: `lib/i18n/household.ts` (`hh.*`, English + Urdu). Gate: `tests/e2e/household.mjs`, screenshots in `docs/screenshots/household/`.

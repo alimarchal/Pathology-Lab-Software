@@ -10,7 +10,7 @@ import { usePermission } from '@/lib/permissions';
 import { cn } from '@/lib/cn';
 
 interface Profile {
-    id: string; branch_id: string | null; name: string; header_mode: 'image' | 'text' | 'none'; footer_mode: 'image' | 'text' | 'none'; letterhead_mode: 'full' | 'compact' | 'blank_preprinted';
+    id: string; branch_id: string | null; name: string; header_mode: 'image' | 'text' | 'none'; footer_mode: 'image' | 'text' | 'none'; letterhead_mode: 'full' | 'compact' | 'blank_preprinted'; layout_preset: Preset;
     margin_top_mm: number; margin_bottom_mm: number; accent_color: string; font_family: string; base_font_size: number; signature_layout: 'left' | 'center' | 'right' | 'split';
     watermark_text: string | null; watermark_opacity: number | string; footer_cta_text: string | null; disclaimer: string | null; show_qr: boolean; show_barcode: boolean; show_page_numbers: boolean; is_active: boolean;
     has_logo: boolean; has_header_image: boolean; has_footer_image: boolean; has_watermark_logo: boolean;
@@ -18,9 +18,11 @@ interface Profile {
 }
 type Blocks = { style?: string; name?: string; tagline?: string; accreditation?: string; branch_line?: string; left?: string[]; center?: string[]; right?: string[] };
 interface Sig { id: string; user_id: string; display_name: string; qualification: string | null; designation: string | null; registration_body: string | null; registration_no: string | null; is_active: boolean; has_image: boolean }
+type Preset = 'classic' | 'modern' | 'compact';
 type AssetKind = 'logo' | 'header_image' | 'footer_image' | 'watermark_logo';
 
-const KINDS = ['cbc', 'lft', 'urine', 'culture', 'ultrasound', 'histopathology', 'semen', 'long'];
+const KINDS = ['cbc', 'lft', 'lipid', 'urine', 'stool', 'culture', 'ultrasound', 'xray', 'ecg', 'histopathology', 'semen', 'long'];
+const PRESETS: Preset[] = ['classic', 'modern', 'compact'];
 const FONTS = ['sans', 'serif', 'mono', 'urdu_nastaliq', 'urdu_naskh'];
 const lines = (v?: string[]) => (v ?? []).join('\n');
 const toLines = (v: string) => v.split('\n').map((s) => s.trim()).filter(Boolean).slice(0, 4);
@@ -38,6 +40,39 @@ export default function Designer() {
     );
 }
 
+/** Live miniature of a layout preset, drawn with the profile's current accent colour (updates as the colour changes). Decorative: the radio label carries the name. */
+function PresetThumb({ preset, accent }: { preset: Preset; accent: string }) {
+    const rows = preset === 'compact' ? 13 : 9;
+    const gap = preset === 'compact' ? 6.2 : 9;
+    return (
+        <svg viewBox="0 0 120 150" className="h-auto w-full rounded-md bg-white ring-1 ring-black/10" aria-hidden focusable="false">
+            <rect x="8" y="8" width="16" height="10" rx="2" fill={accent} />
+            <rect x="28" y="9" width="46" height="4" rx="1" fill={accent} />
+            <rect x="28" y="15" width="30" height="2" rx="1" fill="#9aa0a6" />
+            <rect x="94" y="7" width="18" height="18" fill="#222" opacity="0.85" />
+            {preset === 'classic' ? <><rect x="8" y="26" width="104" height="2" fill={accent} /><rect x="8" y="29" width="104" height="1" fill={accent} opacity="0.5" /></> : null}
+            {preset === 'modern' ? <rect x="8" y="27" width="104" height="1.5" fill={accent} /> : null}
+            {preset === 'compact' ? <rect x="8" y="27" width="104" height="0.6" fill={accent} /> : null}
+            {preset === 'modern' ? <rect x="8" y="33" width="104" height="18" rx="4" fill={accent} opacity="0.14" /> : <rect x="8" y="33" width="104" height="14" fill="none" stroke="#9aa0a6" strokeWidth="0.6" />}
+            <rect x="12" y="38" width="30" height="3" rx="1" fill="#333" />
+            <rect x="12" y="43" width="20" height="2" rx="1" fill="#9aa0a6" />
+            {preset === 'modern' ? <rect x="8" y="58" width="104" height="5" fill={accent} opacity="0.18" /> : <rect x="8" y="58" width="104" height="0.8" fill="#333" />}
+            {Array.from({ length: rows }, (_, i) => {
+                const y = 66 + i * gap;
+                return (
+                    <g key={i}>
+                        {preset === 'modern' && i % 3 === 0 ? <rect x="8" y={y - 3} width="104" height="5.5" fill={accent} opacity="0.1" /> : null}
+                        <rect x="10" y={y - 1} width={30 + ((i * 7) % 18)} height="2" rx="1" fill="#555" />
+                        <rect x="60" y={y - 1} width="10" height="2" rx="1" fill={i % 4 === 1 ? '#c0262d' : '#333'} />
+                        <rect x="84" y={y - 1} width="18" height="2" rx="1" fill="#9aa0a6" />
+                    </g>
+                );
+            })}
+            <rect x="8" y="138" width="104" height="5" fill={preset === 'modern' ? 'none' : accent} opacity={preset === 'compact' ? 0.3 : 1} />
+        </svg>
+    );
+}
+
 function ProfileDesigner({ part, canManage, canPreview }: { part: 'letterhead' | 'style'; canManage: boolean; canPreview: boolean }) {
     const { t } = useI18n();
     const toast = useToast();
@@ -50,6 +85,7 @@ function ProfileDesigner({ part, canManage, canPreview }: { part: 'letterhead' |
     const [busy, setBusy] = useState(false);
     const [kind, setKind] = useState('cbc');
     const [prelim, setPrelim] = useState(false);
+    const [history, setHistory] = useState(false);
     const [stamp, setStamp] = useState(() => Date.now());
 
     const loadList = useCallback(async (select?: string) => {
@@ -102,7 +138,7 @@ function ProfileDesigner({ part, canManage, canPreview }: { part: 'letterhead' |
     if (profiles.length === 0) return <EmptyState icon={Paintbrush} title={t('ad.br.emptyTitle')} description={t('ad.br.emptyHint')} action={canManage ? <Button variant="primary" onClick={() => void create()}>{t('ad.br.create')}</Button> : undefined} />;
     const p = draft;
     const dis = !canManage;
-    const previewSrc = id && canPreview ? `/branding/profiles/${id}/preview?kind=${kind}${prelim ? '&watermark=PRELIMINARY' : ''}&_=${stamp}#toolbar=0&navpanes=0` : null;
+    const previewSrc = id && canPreview ? `/branding/profiles/${id}/preview?kind=${kind}${prelim ? '&watermark=PRELIMINARY' : ''}${history ? '&history=1' : ''}${draft ? `&preset=${draft.layout_preset}` : ''}&_=${stamp}#toolbar=0&navpanes=0` : null;
 
     return (
         <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
@@ -140,6 +176,18 @@ function ProfileDesigner({ part, canManage, canPreview }: { part: 'letterhead' |
                     </>
                 ) : (
                     <>
+                        <Section title={t('ad.br.preset')} hint={t('ad.br.presetHint')}>
+                            <fieldset className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                                <legend className="sr-only">{t('ad.br.preset')}</legend>
+                                {PRESETS.map((m) => (
+                                    <label key={m} className={cn('flex cursor-pointer flex-col gap-2 rounded-xl p-3 shadow-sm ring-1 transition has-[:focus-visible]:ring-2', p.layout_preset === m ? 'bg-accent-soft ring-[var(--accent)]' : 'bg-surface ring-[var(--border)] hover:bg-hover')}>
+                                        <PresetThumb preset={m} accent={/^#[0-9A-Fa-f]{6}$/.test(p.accent_color) ? p.accent_color : '#0B5FA5'} />
+                                        <span className="flex items-center gap-2 text-sm font-medium text-ink"><input type="radio" name="preset" className="accent-[var(--accent)]" checked={p.layout_preset === m} disabled={dis} onChange={() => set('layout_preset', m)} />{t(`ad.br.preset.${m}` as MessageKey)}</span>
+                                        <span className="text-[13px] text-ink-2">{t(`ad.br.preset.${m}.hint` as MessageKey)}</span>
+                                    </label>
+                                ))}
+                            </fieldset>
+                        </Section>
                         <Section title={t('ad.br.paper')} hint={t('ad.br.paperHint')}>
                             <fieldset className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                                 <legend className="sr-only">{t('ad.br.letterheadMode')}</legend>
@@ -194,6 +242,7 @@ function ProfileDesigner({ part, canManage, canPreview }: { part: 'letterhead' |
                     <div className="mb-3 flex flex-wrap items-end gap-3">
                         <h2 className="me-auto text-[16px] font-semibold text-ink">{t('ad.br.preview')}</h2>
                         <div className="w-44"><Select label={t('ad.br.sample')} value={kind} onChange={(e) => setKind(e.target.value)} options={KINDS.map((k) => ({ value: k, label: t(`ad.br.kind.${k}` as MessageKey) }))} /></div>
+                        <label className="flex h-10 items-center gap-2 text-sm text-ink-2" title={t('ad.br.historyHint')}><input type="checkbox" checked={history} onChange={(e) => setHistory(e.target.checked)} className="size-4 accent-[var(--accent)]" data-testid="preview-history" />{t('ad.br.history')}</label>
                         <label className="flex h-10 items-center gap-2 text-sm text-ink-2"><input type="checkbox" checked={prelim} onChange={(e) => setPrelim(e.target.checked)} className="size-4 accent-[var(--accent)]" />{t('ad.br.prelim')}</label>
                     </div>
                     {dirty ? <p className="mb-2"><Badge tone="warning">{t('ad.br.previewStale')}</Badge></p> : null}

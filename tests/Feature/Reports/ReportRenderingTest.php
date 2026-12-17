@@ -10,7 +10,7 @@ use App\Support\Qr\QrRenderer;
 use Tests\Support\BuildsReportFixtures;
 use Tests\TestCase;
 
-/** The PDF engine on synthetic documents: no database needed. Checks text, geometry (A4, margins), QR/barcode on every page, watermarks, letterhead modes. */
+/** The PDF engine on synthetic documents: no database needed. Checks text, geometry (A4, margins), QR on every page, watermarks, letterhead modes. */
 class ReportRenderingTest extends TestCase
 {
     use BuildsReportFixtures;
@@ -106,8 +106,8 @@ class ReportRenderingTest extends TestCase
             $this->assertStringContainsString("Page {$p} of {$out['pages']}", $text);
         }
 
-        // the vector QR sits in the footer of every page, next to its caption
-        $this->assertSame($out['pages'], substr_count($text, 'scan the QR code'), 'every page must carry the QR');
+        // the vector QR sits top-right in the header of every page, with its caption
+        $this->assertSame($out['pages'], substr_count($text, 'Scan to verify / view online'), 'every page must carry the QR');
 
         // signature block and End of Report on the last page only, rows are never cut by a page break
         $words = $this->words($out['pdf']);

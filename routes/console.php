@@ -23,3 +23,7 @@ Schedule::command('sanctum:prune-expired', ['--hours' => 24])->dailyAt('03:45');
 
 // Overdue invoices, long-open shifts, low stock / expiring batches (see lab:notify-reminders).
 Schedule::command('lab:notify-reminders')->dailyAt('07:00');
+
+// Appointments: reminders (24 h / 2 h before) and automatic no-show marking.
+Schedule::command('appointments:send-reminders')->everyFiveMinutes()->withoutOverlapping()->onOneServer();
+Schedule::command('appointments:mark-no-shows')->everyFifteenMinutes()->withoutOverlapping()->onOneServer();

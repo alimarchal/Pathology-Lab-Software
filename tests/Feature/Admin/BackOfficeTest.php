@@ -181,7 +181,7 @@ class BackOfficeTest extends AdminTestCase
         $this->assertQueryCountAtMost(12, fn () => $this->as($this->owner())->getJson('/admin/api/dashboard?from='.now()->subDays(60)->toDateString())->assertOk(), 'whole request incl. auth');
         $service = app(DashboardService::class);
         $perms = $this->owner()->getAllPermissions()->pluck('name')->all();
-        $this->inLab($lab, fn () => $this->assertQueryCountAtMost(5, fn () => $service->build($this->owner(), null, null, null, $perms), 'dashboard service'));
+        $this->inLab($lab, fn () => $this->assertQueryCountAtMost(6, fn () => $service->build($this->owner(), null, null, null, $perms), 'dashboard service'));   // 6 = 5 + the company timezone that defines "today"
     }
 
     // ---- price import ---------------------------------------------------------------------------------------------------------

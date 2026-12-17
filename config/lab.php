@@ -37,6 +37,7 @@ return [
 
     /* Orders/billing/results defaults; every key can be overridden per company/branch in the settings table. */
     'defaults' => [
+        'reports.show_range_source' => false, // print "Reference ranges: <source>" footnote (addendum 18)
         'results.allow_self_approval' => false,
         'results.require_sample_collected' => false,
         'orders.edit_hours' => 24,

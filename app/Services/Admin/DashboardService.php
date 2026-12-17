@@ -23,7 +23,9 @@ class DashboardService
         $branchIds = $branchId !== null && in_array($branchId, $branches, true) ? [$branchId] : $branches;
         $can = fn (string $p) => in_array($p, $allowed, true);
 
-        $to = CarbonImmutable::parse($to ?? now()->toDateString())->startOfDay();
+        // "today" is the company's calendar day (the summary rows are cut in that timezone), not the server's UTC day
+        $tz = (string) DB::table('companies')->where('id', $company)->value('timezone');
+        $to = CarbonImmutable::parse($to ?? now($tz !== '' ? $tz : null)->toDateString())->startOfDay();
         $from = CarbonImmutable::parse($from ?? $to->subDays(29)->toDateString())->startOfDay();
         if ($from->gt($to)) {
             [$from, $to] = [$to, $from];

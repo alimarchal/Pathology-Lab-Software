@@ -1,28 +1,39 @@
 import { useEffect, useState } from 'react';
 import { Link, router } from '@inertiajs/react';
-import { AlertTriangle, CircleDollarSign, FileText, GitMerge, ListChecks, Pencil, Plus, Receipt } from 'lucide-react';
+import { AlertTriangle, CircleDollarSign, FileText, GitMerge, ListChecks, Pencil, Plus, Receipt, UsersRound } from 'lucide-react';
 import AppLayout from '@/layouts/AppLayout';
-import { Badge, Button, Card, EmptyState, Sheet, useToast } from '@/components/ui';
+import { Badge, Button, Card, Checkbox, EmptyState, Select, Sheet, Tabs, useToast } from '@/components/ui';
 import { AsyncSelect, FormAlert, patientLoader, useApiForm, type AsyncOption } from '@/components/form';
 import { FlagBadges, KeyValue, SectionTitle } from '@/components/counter/CounterBits';
+import { FamilyMemberSheet } from '@/components/counter/FamilyMemberSheet';
+import { PatientCardBody } from '@/components/counter/PatientFinder';
+import { useAgo } from '@/components/counter/RepeatBadge';
 import { PrintButton, PrintHeader } from '@/components/print';
-import { Can } from '@/lib/permissions';
+import { Can, usePermission } from '@/lib/permissions';
 import { api } from '@/lib/http';
-import { useI18n } from '@/lib/i18n';
+import { useI18n, type MessageKey } from '@/lib/i18n';
 import { formatDate } from '@/lib/format';
 import { ageLabel, useMoney } from '@/lib/counter';
 import type { PatientDetail, PatientSummary, TimelineEvent } from '@/types/counter';
+import { RELATIONS, type FamilyPayload, type PatientCard, type RepeatTest } from '@/types/household';
 
 const ICON = { order: ListChecks, invoice: Receipt, payment: CircleDollarSign, report: FileText } as const;
 const HREF: Record<TimelineEvent['type'], (id: string) => string | null> = {
     order: (id) => `/orders/${id}`, invoice: (id) => `/billing/invoices/${id}`, payment: () => null, report: () => null,
 };
 
-export default function PatientShow({ patient, timeline }: { patient: PatientDetail; timeline: TimelineEvent[] }) {
+export default function PatientShow({ patient, timeline, family: initialFamily }: { patient: PatientDetail; timeline: TimelineEvent[]; family?: FamilyPayload }) {
     const { t } = useI18n();
     const money = useMoney();
     const [summary, setSummary] = useState<PatientSummary | null>(null);
     const [mergeOpen, setMergeOpen] = useState(false);
+    const [tab, setTab] = useState<'overview' | 'family'>(() => (new URLSearchParams(window.location.search).get('tab') === 'family' ? 'family' : 'overview'));
+    const [family, setFamily] = useState<FamilyPayload | undefined>(initialFamily);
+    const [addFor, setAddFor] = useState<Pick<PatientCard, 'id' | 'name' | 'phone_hint'> | null>(null);
+    const [recent, setRecent] = useState<RepeatTest[] | null>(null);
+    const toast = useToast();
+    const ago = useAgo();
+    const { can } = usePermission();
 
     useEffect(() => {
         const ac = new AbortController();
@@ -30,7 +41,24 @@ export default function PatientShow({ patient, timeline }: { patient: PatientDet
         return () => ac.abort();
     }, [patient.id]);
 
+    useEffect(() => {
+        const ac = new AbortController();
+        api.get<{ data: RepeatTest[] }>(`/lab/patients/${patient.id}/recent-tests`, undefined, ac.signal).then((r) => setRecent(r.data)).catch(() => setRecent([]));
+        return () => ac.abort();
+    }, [patient.id]);
+
+    const reloadFamily = () => api.get<{ data: FamilyPayload }>(`/lab/patients/${patient.id}/family`).then((r) => setFamily(r.data)).catch(() => undefined);
+    const saveMembership = async (id: string, body: { household_relation?: string; is_guardian?: boolean }) => {
+        try {
+            await api.patch(`/lab/patients/${id}/household`, body);
+            toast.success(t('hh.fam.relSaved'));
+            await reloadFamily();
+        } catch {
+            toast.error(t('common.error'));
+        }
+    };
     const due = summary ? Number(summary.balance_due) : 0;
+    const members = family?.members ?? [];
 
     return (
         <AppLayout
@@ -47,6 +75,35 @@ export default function PatientShow({ patient, timeline }: { patient: PatientDet
             }
         >
             <PrintHeader title={`${t('cn.patient.sheet')}: ${patient.name}`} />
+            <div className="no-print mb-4"><Tabs items={[{ key: 'overview', label: t('hh.fam.overview') }, { key: 'family', label: t('hh.fam.tab'), count: members.length > 1 ? members.length : undefined }]} value={tab} onChange={(k) => { setTab(k); const u = new URL(window.location.href); u.searchParams.set('tab', k); window.history.replaceState(window.history.state, '', u); }} /></div>
+            {tab === 'family' ? (
+                <Card className="p-5 sm:p-6" data-testid="family-tab">
+                    <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                        <h2 className="flex items-center gap-2 text-[15px] font-semibold text-ink"><UsersRound className="size-4" aria-hidden />{t('hh.fam.title2')} {family?.household?.phone_hint ? <span className="ltr-iso font-normal text-ink-3">{family.household.phone_hint}</span> : null}</h2>
+                        {can('patients.create') ? <Button variant="primary" icon={<Plus className="size-4" aria-hidden />} onClick={() => setAddFor({ id: patient.id, name: patient.name, phone_hint: family?.household?.phone_hint ?? null })} data-testid="add-family-member">{t('hh.find.addFamily')}</Button> : null}
+                    </div>
+                    {members.length <= 1 ? <p className="mb-4 rounded-xl bg-surface-2 px-4 py-3 text-[14px] text-ink-2">{t('hh.fam.empty')}</p> : null}
+                    <ul className="grid gap-3 md:grid-cols-2" data-testid="family-members">
+                        {members.map((m) => (
+                            <li key={m.id} className={`rounded-xl bg-surface-2 p-3 ${m.id === patient.id ? 'ring-2 ring-accent' : 'ring-1 ring-line'}`}>
+                                <div className="flex items-start gap-3"><PatientCardBody p={m} /></div>
+                                <div className="mt-3 flex flex-wrap items-end gap-3">
+                                    {can('patients.update') && family?.household ? (
+                                        <>
+                                            <div className="w-40"><Select label={t('hh.fam.relationShort')} value={m.relation ?? 'other'} onChange={(e) => void saveMembership(m.id, { household_relation: e.target.value })} options={RELATIONS.map((r) => ({ value: r, label: t(`hh.rel.${r}` as MessageKey) }))} /></div>
+                                            <Checkbox label={t('hh.card.guardian')} checked={m.is_guardian} onChange={(e) => void saveMembership(m.id, { is_guardian: e.target.checked })} />
+                                        </>
+                                    ) : null}
+                                    <div className="ms-auto flex gap-2">
+                                        {m.id !== patient.id ? <Link href={`/patients/${m.id}`} className="inline-flex h-8 items-center rounded-[10px] bg-surface px-3 text-[13px] font-medium shadow-sm hover:bg-hover">{t('hh.fam.open')}</Link> : <Badge tone="accent">{t('hh.fam.you')}</Badge>}
+                                        <Can perm="orders.create"><Link href={`/orders/create?patient=${m.id}`} className="inline-flex h-8 items-center rounded-[10px] bg-accent-solid px-3 text-[13px] font-medium text-white shadow-sm hover:brightness-110">{t('hh.fam.newOrder')}</Link></Can>
+                                    </div>
+                                </div>
+                            </li>
+                        ))}
+                    </ul>
+                </Card>
+            ) : (
             <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
                 <div className="flex min-w-0 flex-col gap-5">
                     <Card className="p-5 sm:p-6">
@@ -80,6 +137,23 @@ export default function PatientShow({ patient, timeline }: { patient: PatientDet
                             <KeyValue label={t('cn.patient.guardian')}>{patient.guardian_name}</KeyValue>
                             <KeyValue className="col-span-2" label={t('cn.patient.address')}>{patient.address}</KeyValue>
                         </dl>
+                    </Card>
+
+                    <Card className="p-5 sm:p-6" data-testid="recent-tests">
+                        <SectionTitle>{t('hh.rep.recent')}</SectionTitle>
+                        {recent === null ? <p className="text-[14px] text-ink-3">{t('common.loading')}</p> : recent.length === 0 ? <p className="text-[14px] text-ink-3">{t('hh.rep.recentEmpty')}</p> : (
+                            <ul className="flex flex-col">
+                                {recent.slice(0, 12).map((r) => (
+                                    <li key={r.test_id} className="flex items-center justify-between gap-3 border-b border-line py-2 text-[14px] last:border-0">
+                                        <span className="min-w-0 truncate"><span className="ltr-iso text-ink-3">{r.code}</span> {r.name}</span>
+                                        <span className="flex shrink-0 items-center gap-2">
+                                            <span className="text-xs text-ink-3">{formatDate(r.last_done_at)} · {ago(r.days_ago)}</span>
+                                            {r.status === 'within_window' ? <Badge tone="warning">{t('hh.rep.warning')}</Badge> : r.status === 'open_today' ? <Badge tone="danger">{t('hh.rep.openOrder')}</Badge> : null}
+                                        </span>
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
                     </Card>
 
                     <Card className="p-5 sm:p-6">
@@ -145,6 +219,8 @@ export default function PatientShow({ patient, timeline }: { patient: PatientDet
                     </Card>
                 </aside>
             </div>
+            )}
+            <FamilyMemberSheet anchor={addFor} onClose={() => setAddFor(null)} onCreated={() => void reloadFamily()} />
             <MergeSheet open={mergeOpen} onClose={() => setMergeOpen(false)} patient={patient} />
         </AppLayout>
     );

@@ -3,6 +3,7 @@
 namespace App\Services\Lab;
 
 use App\Exceptions\LabRuleViolation;
+use App\Models\Party\Household;
 use App\Models\Party\Patient;
 use App\Models\User;
 use App\Services\NumberSequenceService;
@@ -16,10 +17,11 @@ use Illuminate\Support\Facades\DB;
 /** Registration (MRN, duplicate detection on blind indexes), quick search, merge of duplicates, history timeline. */
 class PatientService
 {
-    public function __construct(private NumberSequenceService $numbers, private LabAudit $audit, private CurrentTenant $tenant) {}
+    public function __construct(private NumberSequenceService $numbers, private LabAudit $audit, private CurrentTenant $tenant, private HouseholdService $households) {}
 
     /**
      * @param  array<string, mixed>  $data  name, sex, dob | age_years(+age_months, age_days), phone, cnic, email, address, city, guardian_name, blood_group, flags ...
+     *                                      household_id (+ household_relation, is_guardian) registers a family member of an existing household
      */
     public function register(array $data, User $by, bool $confirmDuplicate = false): Patient
     {
@@ -27,20 +29,75 @@ class PatientService
 
         return DB::transaction(function () use ($data, $by, $confirmDuplicate, $branchId) {
             $data = $this->withDob($data);
+            $household = empty($data['household_id']) ? null : Household::query()->whereKey($data['household_id'])->first() ?? throw new LabRuleViolation('Household not found.', 'not_found', 404);
+            if ($household !== null) {
+                $data = $this->inheritFromHousehold($data, $household);
+            }
+
             $candidates = $this->findDuplicates($data['phone'] ?? null, $data['cnic'] ?? null, $data['name'] ?? null, $data['dob'] ?? null, $data['sex'] ?? null);
 
-            if (! $confirmDuplicate && $candidates->contains(fn ($c) => $c['strength'] !== 'phone')) {
-                throw new LabRuleViolation('A patient with the same CNIC, or the same name and date of birth / phone, already exists.', 'duplicate_patient', 409, ['candidates' => $candidates->values()->all()]);
+            // only a likely duplicate (same person) blocks; the same phone or CNIC with another name / birth date is a family member
+            if (! $confirmDuplicate && $candidates->contains(fn ($c) => $c['blocking'])) {
+                throw new LabRuleViolation('This looks like a patient who is already registered (same name and date of birth).', 'duplicate_patient', 409, ['candidates' => $candidates->values()->all()]);
+            }
+
+            $relation = $data['household_relation'] ?? null;
+            $guardian = (bool) ($data['is_guardian'] ?? false);
+            if ($relation !== null && ! in_array($relation, Household::RELATIONS, true)) {
+                throw new LabRuleViolation('Unknown relation.', 'invalid_relation');
             }
 
             $patient = Patient::create($this->fillable($data) + [
                 'mrn' => $this->numbers->next('patient_mrn'),
                 'registered_branch_id' => $branchId,
                 'created_by' => $by->getKey(),
-            ]);
+            ] + ($household === null ? array_filter(['household_relation' => $relation, 'is_guardian' => $guardian ?: null], fn ($v) => $v !== null) : ['household_id' => $household->id, 'household_relation' => $relation ?? 'other', 'is_guardian' => $guardian]));
+
+            // no explicit household: Patient::created placed the patient by its phone (relation and guardian flag travelled on the model)
+            if ($household !== null && $household->phone_bidx === null && $patient->phone_bidx !== null) {
+                $household->forceFill(['phone_bidx' => $patient->phone_bidx])->save();
+            }
 
             return $patient->refresh();
         });
+    }
+
+    /**
+     * Add a person to the household of $anchor, reusing its phone, address and city (and the guardian's name for a minor), so nothing is retyped.
+     *
+     * @param  array<string, mixed>  $data  name, sex, dob | age_*, household_relation, is_guardian, optional overrides
+     */
+    public function addFamilyMember(Patient $anchor, array $data, User $by, bool $confirmDuplicate = false): Patient
+    {
+        return DB::transaction(function () use ($anchor, $data, $by, $confirmDuplicate) {
+            $anchor = Patient::query()->whereKey($anchor->getKey())->lockForUpdate()->firstOrFail();
+            $household = $this->households->ensureFor($anchor);
+
+            return $this->register(['household_id' => $household->id] + $data, $by, $confirmDuplicate);
+        });
+    }
+
+    /** Blank contact fields come from the household (its primary contact), so a family member never needs the phone typed again. */
+    private function inheritFromHousehold(array $data, Household $household): array
+    {
+        $primary = $household->primary_patient_id === null ? null : Patient::query()->find($household->primary_patient_id);
+        $primary ??= Patient::query()->where('household_id', $household->id)->orderBy('created_at')->first();
+        if ($primary === null) {
+            return $data;
+        }
+
+        foreach (['phone', 'address', 'city'] as $field) {
+            if (! isset($data[$field]) || $data[$field] === '') {
+                $data[$field] = $primary->{$field};
+            }
+        }
+
+        if ((! isset($data['guardian_name']) || $data['guardian_name'] === '') && ! empty($data['dob']) && Carbon::parse($data['dob'])->age < 18) {
+            $guardian = Patient::query()->where('household_id', $household->id)->where('is_guardian', true)->orderBy('created_at')->first() ?? $primary;
+            $data['guardian_name'] = $guardian->name;
+        }
+
+        return $data;
     }
 
     /** @param  array<string, mixed>  $data */
@@ -49,21 +106,31 @@ class PatientService
         return DB::transaction(function () use ($patient, $data) {
             $patient = Patient::query()->whereKey($patient->getKey())->lockForUpdate()->firstOrFail();
             $data = $this->withDob($data, $patient);
+            $oldBidx = $patient->phone_bidx;
             $patient->update($this->fillable($data));
+
+            if ($patient->phone_bidx !== $oldBidx) {
+                $this->households->onPhoneChanged($patient, $oldBidx);
+            }
 
             return $patient->refresh();
         });
     }
 
     /**
-     * Possible duplicates by CNIC / phone (blind index, exact) and by name+dob.
+     * Possible duplicates: name + date of birth (or estimated age) + phone similarity. A person is only "likely the same" when the name AND the birth
+     * date agree; the same phone or CNIC with another name / birth date is a family member (a parent's CNIC or a shared mobile is normal) and is
+     * returned as informational, never blocking.
      *
-     * @return Collection<int, array{id: string, mrn: string, name: string, sex: string, dob: string, strength: string}>
+     * strength: likely (blocks), possible (warns), family (same phone / CNIC only)
+     *
+     * @return Collection<int, array{id: string, mrn: string, name: string, sex: string, dob: string, strength: string, blocking: bool, household_id: ?string, relation: ?string, score: int}>
      */
     public function findDuplicates(?string $phone, ?string $cnic, ?string $name = null, mixed $dob = null, ?string $sex = null, ?string $excludeId = null): Collection
     {
-        $dobStr = $dob === null ? null : Carbon::parse($dob)->toDateString();
-        $hasName = $name !== null && $dobStr !== null;
+        $dobStr = $dob === null || $dob === '' ? null : Carbon::parse($dob)->toDateString();
+        $name = $name === null ? null : trim($name);
+        $hasName = $name !== null && $name !== '' && $dobStr !== null;
 
         if ($phone === null && $cnic === null && ! $hasName) {
             return collect();
@@ -71,7 +138,7 @@ class PatientService
 
         $rows = Patient::query()
             ->when($excludeId, fn (Builder $q) => $q->whereKeyNot($excludeId))
-            ->where(function (Builder $q) use ($phone, $cnic, $name, $dobStr, $sex, $hasName) {
+            ->where(function (Builder $q) use ($phone, $cnic, $name, $dobStr, $hasName) {
                 $q->whereRaw('1 = 0');
                 if ($phone !== null) {
                     $q->orWhere(fn (Builder $w) => $w->whereBlind('phone', $phone));
@@ -80,25 +147,64 @@ class PatientService
                     $q->orWhere(fn (Builder $w) => $w->whereBlind('cnic', $cnic));
                 }
                 if ($hasName) {
-                    $q->orWhere(fn (Builder $w) => $w->whereRaw('lower(name) = ?', [mb_strtolower(trim($name))])->where('dob', $dobStr)->when($sex, fn ($x) => $x->where('sex', $sex)));
+                    // same-ish name born within about a year of the given date (an estimated age is never exact)
+                    $q->orWhere(fn (Builder $w) => $w->whereBetween('dob', [Carbon::parse($dobStr)->subDays(400)->toDateString(), Carbon::parse($dobStr)->addDays(400)->toDateString()])
+                        ->where(fn (Builder $n) => $n->whereRaw('lower(name) = ?', [mb_strtolower($name)])->when($this->hasTrigram(), fn (Builder $t) => $t->orWhereRaw('name % ?', [$name]))));
                 }
             })
-            ->limit(10)
-            ->get(['id', 'mrn', 'name', 'sex', 'dob', 'cnic_bidx', 'phone_bidx', 'company_id']);
+            ->orderBy('created_at')
+            ->limit(15)
+            ->get(['id', 'mrn', 'name', 'sex', 'dob', 'cnic_bidx', 'phone_bidx', 'company_id', 'household_id', 'household_relation']);
 
-        $cnicHash = $cnic === null ? null : BlindIndex::hash((string) $this->tenant->companyId(), 'cnic', $cnic);
+        $company = (string) $this->tenant->companyId();
+        $cnicHash = $cnic === null ? null : BlindIndex::hash($company, 'cnic', $cnic);
+        $phoneHash = $phone === null ? null : BlindIndex::hash($company, 'phone', $phone);
 
-        return $rows->map(function (Patient $p) use ($cnicHash, $name, $dobStr, $hasName) {
-            $sameName = $name !== null && similar_text(mb_strtolower($p->name), mb_strtolower($name), $pct) > 0 && $pct >= 70;
-            $strength = match (true) {
-                $cnicHash !== null && trim((string) $p->cnic_bidx) === $cnicHash => 'cnic',
-                $hasName && mb_strtolower($p->name) === mb_strtolower(trim((string) $name)) && $p->dob->toDateString() === $dobStr => 'name_dob',
-                $sameName => 'phone_name',
-                default => 'phone',
-            };
+        return $rows->map(function (Patient $p) use ($cnicHash, $phoneHash, $name, $dobStr) {
+            $nameScore = $name === null || $name === '' ? 0 : $this->nameMatch($p->name, $name);
+            $dobGap = $dobStr === null ? null : abs((int) Carbon::parse($dobStr)->startOfDay()->diffInDays($p->dob->copy()->startOfDay(), false));
+            $samePhone = $phoneHash !== null && trim((string) $p->phone_bidx) === $phoneHash;
+            $sameCnic = $cnicHash !== null && trim((string) $p->cnic_bidx) === $cnicHash;
 
-            return ['id' => $p->id, 'mrn' => $p->mrn, 'name' => $p->name, 'sex' => $p->sex, 'dob' => $p->dob->toDateString(), 'strength' => $strength];
-        });
+            $score = $nameScore
+                + ($dobGap === null ? 0 : ($dobGap === 0 ? 2 : ($dobGap <= 366 ? 1 : 0)))
+                + ($samePhone ? 1 : 0)
+                + ($sameCnic && $nameScore >= 1 ? 1 : 0);
+            $strength = $score >= 4 ? 'likely' : ($score >= 3 ? 'possible' : 'family');
+
+            return [
+                'id' => $p->id, 'mrn' => $p->mrn, 'name' => $p->name, 'sex' => $p->sex, 'dob' => $p->dob->toDateString(), 'strength' => $strength, 'blocking' => $strength === 'likely',
+                'household_id' => $p->household_id, 'relation' => $p->household_id === null ? null : $p->household_relation, 'score' => $score,
+            ];
+        })->sortByDesc('score')->values();
+    }
+
+    /**
+     * Name agreement, word by word and order-insensitive (2 = same person's name, 1 = close, 0 = different). Siblings share a surname, so a shared
+     * surname alone never counts: every word of the shorter name needs a counterpart in the other.
+     */
+    private function nameMatch(string $a, string $b): int
+    {
+        $words = fn (string $n) => array_values(array_filter(preg_split('/[\s.\-]+/u', mb_strtolower(trim($n))) ?: []));
+        [$x, $y] = [$words($a), $words($b)];
+        if ($x === [] || $y === []) {
+            return 0;
+        }
+        if (count($x) > count($y)) {
+            [$x, $y] = [$y, $x];
+        }
+
+        $worst = 100.0;
+        foreach ($x as $w) {
+            $best = 0.0;
+            foreach ($y as $v) {
+                similar_text($w, $v, $pct);
+                $best = max($best, $pct);
+            }
+            $worst = min($worst, $best);
+        }
+
+        return $worst >= 80 ? 2 : ($worst >= 65 ? 1 : 0);
     }
 
     /**
@@ -114,7 +220,7 @@ class PatientService
         }
 
         $digits = preg_replace('/\D+/', '', $term) ?? '';
-        $query = Patient::query()->select(['id', 'mrn', 'name', 'sex', 'dob', 'company_id', 'registered_branch_id', 'is_vip', 'alert_note', 'is_infectious_risk', 'is_pregnant']);
+        $query = Patient::query()->select(['id', 'mrn', 'name', 'sex', 'dob', 'dob_is_estimated', 'phone', 'company_id', 'registered_branch_id', 'is_vip', 'alert_note', 'is_infectious_risk', 'is_pregnant', 'household_id', 'household_relation', 'is_guardian']);
 
         if (preg_match('/^mrn[-\s]?\d+$/i', $term) || (preg_match('/^[A-Za-z]{2,5}-\d+$/', $term))) {
             return $query->whereRaw('lower(mrn) = ?', [mb_strtolower($term)])->limit($limit)->get();
@@ -180,11 +286,15 @@ class PatientService
             }
             if ($fill !== []) {
                 $keep->update($fill);
+                if (isset($fill['phone'])) {
+                    $this->households->onPhoneChanged($keep, null);
+                }
             }
             $keep->forceFill(['is_vip' => $keep->is_vip || $dup->is_vip, 'is_infectious_risk' => $keep->is_infectious_risk || $dup->is_infectious_risk])->save();
 
             $dup->forceFill(['merged_into_id' => $keep->id, 'merged_at' => now(), 'merged_by' => $by->getKey()])->save();
             $dup->delete();
+            $this->households->onPatientRetired($dup);
 
             $this->audit->custom((string) $company, $this->tenant->branchId(), 'patient_merged', $keep->getMorphClass(), $keep->id, ['merged_from' => $dup->id], ['moved' => $moved]);
 

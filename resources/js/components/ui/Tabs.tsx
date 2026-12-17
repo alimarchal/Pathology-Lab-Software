@@ -30,7 +30,7 @@ export function Tabs<K extends string>({ items, value, onChange }: TabsProps<K>)
                         )}
                     >
                         {t.label}
-                        {t.count !== undefined ? <span className="ml-1.5 text-ink-3 tabular-nums">{t.count}</span> : null}
+                        {t.count !== undefined ? <span className="ms-1.5 text-ink-2 tabular-nums">{t.count}</span> : null}
                     </button>
                 );
             })}

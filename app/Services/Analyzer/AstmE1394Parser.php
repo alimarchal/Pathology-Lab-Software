@@ -5,7 +5,8 @@ namespace App\Services\Analyzer;
 /**
  * ASTM E1394 / LIS2-A2 result transmission. Header (H) gives the delimiters, Order (O) the specimen id (field 3, falling back to
  * field 4 instrument specimen id), Result (R) the analyte (field 3, `^^^CODE`), value (4), unit (5), range (6), abnormal flag (7),
- * status (9). Low-level framing (STX/ETX/checksum/frame digit) is tolerated and stripped; the TCP listener lives elsewhere.
+ * status (9). Low-level framing (STX/ETX/checksum/frame digit) is tolerated and stripped; the TCP listener lives elsewhere (Listener\AstmFramer).
+ * ASTM carries no binary: a result whose value is a bare image file name (`wbc_hist.png`) is a picture REFERENCE, matched in the instrument's drop folder.
  */
 final class AstmE1394Parser implements AnalyzerParser
 {
@@ -45,6 +46,7 @@ final class AstmE1394Parser implements AnalyzerParser
 
         $barcode = null;
         $results = [];
+        $images = [];
         $control = null;
         $run = null;
 
@@ -70,6 +72,11 @@ final class AstmE1394Parser implements AnalyzerParser
                 if ($code === null || $value === null) {
                     continue;
                 }
+                if (preg_match('/^[\w][\w .\-]{0,100}\.(png|jpe?g|bmp)$/i', $value)) {
+                    $images[] = new ParsedImage($barcode, $code, null, $value, strtoupper(pathinfo($value, PATHINFO_EXTENSION)));
+
+                    continue;
+                }
                 $results[] = new ParsedResult(
                     $barcode, $code, $value,
                     $this->clean($f[4] ?? null, $esc, $field, $comp, $rep),
@@ -80,7 +87,7 @@ final class AstmE1394Parser implements AnalyzerParser
             }
         }
 
-        return new ParsedMessage('astm', $control, $run, $results);
+        return new ParsedMessage('astm', $control, $run, $results, $images);
     }
 
     /** @return list<string> */

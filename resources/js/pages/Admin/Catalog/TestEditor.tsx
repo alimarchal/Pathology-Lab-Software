@@ -15,11 +15,11 @@ import type { TestDetail } from '@/types/admin';
 
 type Draft = {
     name: string; code: string; short_name: string; kind: string; department_id: string | null; category_id: string | null; sample_type_id: string | null; container_id: string | null; method_id: string | null;
-    narrative_template_id: string | null; applicable_sex: string; sample_volume_ml: string; tat_hours: string; fasting_required: boolean; preparation: string; base_price: string; is_outsourced: boolean; is_active: boolean;
+    narrative_template_id: string | null; applicable_sex: string; sample_volume_ml: string; tat_hours: string; fasting_required: boolean; preparation: string; repeat_warning_days: string; base_price: string; is_outsourced: boolean; is_active: boolean;
 };
 const toDraft = (t: TestDetail): Draft => ({
     name: t.name, code: t.code, short_name: t.short_name ?? '', kind: t.kind, department_id: t.department_id, category_id: t.category_id, sample_type_id: t.sample_type_id, container_id: t.container_id, method_id: t.method_id,
-    narrative_template_id: t.narrative_template_id, applicable_sex: t.applicable_sex, sample_volume_ml: t.sample_volume_ml ?? '', tat_hours: String(t.tat_hours), fasting_required: t.fasting_required, preparation: t.preparation ?? '',
+    narrative_template_id: t.narrative_template_id, applicable_sex: t.applicable_sex, sample_volume_ml: t.sample_volume_ml ?? '', tat_hours: String(t.tat_hours), fasting_required: t.fasting_required, preparation: t.preparation ?? '', repeat_warning_days: t.repeat_warning_days === null || t.repeat_warning_days === undefined ? '' : String(t.repeat_warning_days),
     base_price: String(Number(t.base_price)), is_outsourced: t.is_outsourced, is_active: t.is_active,
 });
 interface Cons { item_id: string; name: string; quantity_per_test: string }
@@ -84,7 +84,7 @@ export default function TestEditor({ testId }: { testId: string }) {
         setErrors({});
         setFormError(null);
         try {
-            const body = { ...draft, tat_hours: Number(draft.tat_hours) || 24, base_price: draft.base_price === '' ? 0 : Number(draft.base_price), sample_volume_ml: draft.sample_volume_ml === '' ? null : Number(draft.sample_volume_ml), short_name: draft.short_name || null, preparation: draft.preparation || null };
+            const body = { ...draft, tat_hours: Number(draft.tat_hours) || 24, base_price: draft.base_price === '' ? 0 : Number(draft.base_price), sample_volume_ml: draft.sample_volume_ml === '' ? null : Number(draft.sample_volume_ml), short_name: draft.short_name || null, preparation: draft.preparation || null, repeat_warning_days: draft.repeat_warning_days === '' ? null : Number(draft.repeat_warning_days) };
             await api.patch(`${A}/catalog/tests/${testId}`, body);
             const priceRows = Object.entries(prices).map(([price_list_id, price]) => ({ price_list_id, price: price === '' ? null : Number(price) }));
             const removed = test.prices.filter((p) => !(p.price_list_id in prices)).map((p) => ({ price_list_id: p.price_list_id, price: null }));
@@ -137,6 +137,7 @@ export default function TestEditor({ testId }: { testId: string }) {
                         {lab ? spec('sample_type_id', t('ad.f.sampleType'), 'lookup', { lookup: 'sample-types' }) : null}
                         {lab ? spec('container_id', t('ad.f.container'), 'lookup', { lookup: 'containers' }) : null}
                         {spec('tat_hours', t('ad.f.tatHours'), 'number', { step: '1', hint: t('ad.f.tatHint') })}
+                        {lab ? spec('repeat_warning_days', t('hh.f.repeatDays'), 'number', { step: '1', hint: t('hh.f.repeatDaysHint') }) : null}
                         <div className="md:col-span-2 xl:col-span-3">{spec('preparation', t('ad.f.preparation'), 'textarea', { hint: t('ad.f.preparationHint') })}</div>
                     </div>
                     <details className="mt-4 rounded-xl bg-surface-2 px-4 py-3">

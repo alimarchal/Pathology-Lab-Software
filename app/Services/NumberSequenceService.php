@@ -40,6 +40,12 @@ class NumberSequenceService
 
         $prefix = strtr($config['prefix'], ['{yy}' => $at->format('y'), '{branch}' => $branchCode]);
 
+        // a branch that was given its own numbering prefix (Access > Branches) prints it in front of every document number, so two
+        // branches of one company never hand out the same-looking ORD-/INV- number. Types that already carry the branch code keep their format.
+        if ($branchId !== null && ! str_contains($config['prefix'], '{branch}') && ($branchPrefix = trim((string) ($branchModel->numbering_prefix ?? ''))) !== '') {
+            $prefix = strtoupper($branchPrefix).'-'.$prefix;
+        }
+
         $row = $this->lockRow($companyId, $branchId, $type, $year);
 
         if ($row === null) {

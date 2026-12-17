@@ -4,8 +4,9 @@ namespace App\Services\Analyzer;
 
 /**
  * HL7 v2.x ORU^R01 (unsolicited observation result). Reads MSH-10 (control id), OBR-3/OBR-2/SPM-2 (specimen / sample barcode),
- * OBX-3.1 (analyte code), OBX-5 (value), OBX-6 (unit), OBX-7 (range), OBX-8 (abnormal flag), OBX-11 (status). Only numeric/string/coded
- * OBX types are accepted; embedded documents (ED/RP) are ignored.
+ * OBX-3.1 (analyte code), OBX-5 (value), OBX-6 (unit), OBX-7 (range), OBX-8 (abnormal flag), OBX-11 (status). Numeric/string/coded OBX
+ * types become results. ED (embedded base64 picture: `^IMAGE^PNG^Base64^<data>`) and RP (reference pointer to a file) become pictures;
+ * a URL in an RP is NEVER fetched (SSRF), only a bare file name is kept so it can be matched in the instrument's own drop folder.
  */
 final class Hl7OruR01Parser implements AnalyzerParser
 {
@@ -52,6 +53,9 @@ final class Hl7OruR01Parser implements AnalyzerParser
         $barcode = null;
         $run = null;
         $results = [];
+        $images = [];
+        $imageErrors = 0;
+        $maxBytes = function_exists('app') && app()->bound('config') ? (int) config('analyzer.image.max_bytes', 5 * 1024 * 1024) : 5 * 1024 * 1024; // parsers also run without the framework in unit tests
 
         foreach (array_slice($segments, 1) as $line) {
             if (strlen($line) < 4) {
@@ -67,6 +71,31 @@ final class Hl7OruR01Parser implements AnalyzerParser
                 $barcode = $this->clean($f[2] ?? null, $esc, $field, $comp, $rep, $sub) ?? $barcode;
             } elseif ($name === 'OBX') {
                 $type = strtoupper(explode($comp, $f[2] ?? '')[0]);
+                if ($type === 'ED' || $type === 'RP') {
+                    $code = $this->clean(explode($comp, $f[3] ?? '')[0], $esc, $field, $comp, $rep, $sub) ?? 'IMAGE';
+                    $label = $this->clean(explode($comp, $f[3] ?? '')[1] ?? null, $esc, $field, $comp, $rep, $sub);
+                    $parts = explode($comp, $f[5] ?? '');
+                    if ($type === 'ED') {
+                        $encoding = strtolower(trim($parts[3] ?? ''));
+                        $data = preg_replace('/\s+/', '', $parts[4] ?? '') ?? '';
+                        $bytes = $encoding === 'base64' && $data !== '' && strlen($data) <= (int) ceil($maxBytes * 4 / 3) + 8 ? base64_decode($data, true) : false;
+                        if ($bytes === false || $bytes === '') {
+                            $imageErrors++;
+                        } else {
+                            $images[] = new ParsedImage($barcode, $code, $bytes, null, strtoupper(trim($parts[2] ?? '')) ?: null, $label);
+                        }
+                    } else {
+                        $ref = $this->clean($parts[0] ?? null, $esc, $field, $comp, $rep, $sub);
+                        $name = $ref === null || preg_match('#^[a-z][a-z0-9+.-]*://#i', $ref) ? null : basename(str_replace('\\', '/', $ref));
+                        if ($name === null || $name === '') {
+                            $imageErrors++;
+                        } else {
+                            $images[] = new ParsedImage($barcode, $code, null, $name, strtoupper(trim($parts[3] ?? '')) ?: null, $label);
+                        }
+                    }
+
+                    continue;
+                }
                 if (! in_array($type, ['NM', 'ST', 'TX', 'CE', 'CWE', 'SN', ''], true)) {
                     continue;
                 }
@@ -88,7 +117,7 @@ final class Hl7OruR01Parser implements AnalyzerParser
             }
         }
 
-        return new ParsedMessage('hl7', $controlId, $run, $results);
+        return new ParsedMessage('hl7', $controlId, $run, $results, $images, $imageErrors);
     }
 
     private function clean(?string $v, string $esc, string $field, string $comp, string $rep, string $sub): ?string

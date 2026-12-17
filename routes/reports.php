@@ -12,6 +12,8 @@ use App\Http\Controllers\Reports\PortalAccountController;
 use App\Http\Controllers\Reports\PortalReportController;
 use App\Http\Controllers\Reports\PrintController;
 use App\Http\Controllers\Reports\ReportsController;
+use App\Http\Controllers\Reports\ResultHistoryController;
+use App\Http\Controllers\Reports\SplitSettingsController;
 use App\Http\Controllers\Reports\VerificationController;
 use App\Http\Middleware\Reports\StaffOnly;
 use Illuminate\Support\Facades\Route;
@@ -23,6 +25,7 @@ foreach (['verify' => 'reports.verify.', 'v' => 'reports.v.'] as $prefix => $nam
         Route::get('/{key}', [VerificationController::class, 'show'])->name('show');
         Route::post('/{key}', [VerificationController::class, 'unlock'])->middleware('throttle:10,1,verify-unlock')->name('unlock');
         Route::get('/{key}/pdf', [VerificationController::class, 'pdf'])->name('pdf');
+        Route::get('/{key}/pdf/{sibling}', [VerificationController::class, 'pdf'])->whereUuid('sibling')->name('pdf.sibling');
     });
 }
 
@@ -31,6 +34,10 @@ Route::middleware('auth')->group(function () {
     Route::middleware('portal.account')->prefix('portal/reports')->name('portal.reports.')->group(function () {
         Route::get('/', [PortalReportController::class, 'index'])->middleware('permission:portal.view_own')->name('index');
         Route::get('/{labReport}/pdf', [PortalReportController::class, 'pdf'])->whereUuid('labReport')->middleware(['permission:portal.view_own', 'throttle:30,1'])->name('pdf');
+    });
+    Route::middleware('portal.account')->prefix('portal/trends')->name('portal.trends.')->group(function () {
+        Route::get('/', [PortalReportController::class, 'trends'])->middleware('permission:portal.view_own')->name('index');
+        Route::get('/{parameter}', [PortalReportController::class, 'trend'])->whereUuid('parameter')->middleware(['permission:portal.view_own', 'throttle:60,1'])->name('show');
     });
 
     // staff-only from here on: a patient login must never reach these even if it somehow held a permission
@@ -49,6 +56,15 @@ Route::middleware('auth')->group(function () {
 
         Route::post('/report-deliveries/{reportDelivery}/retry', [DeliveryController::class, 'retry'])->whereUuid('reportDelivery')->middleware('permission:reports.deliver')->name('reports.deliveries.retry');
         Route::delete('/report-tokens/{reportToken}', [DeliveryController::class, 'revoke'])->whereUuid('reportToken')->middleware('permission:reports.deliver')->name('reports.tokens.revoke');
+
+        // ---- split of one visit into several printed reports (addendum 21.2) ---------------------------------------------------------
+        Route::get('/orders/{order}/report-groups', [ReportsController::class, 'groups'])->whereUuid('order')->middleware('permission:reports.view')->name('reports.groups');
+        Route::get('/reports-split', [SplitSettingsController::class, 'show'])->middleware('permission:branding.view')->name('reports.split.show');
+        Route::put('/reports-split', [SplitSettingsController::class, 'update'])->middleware('permission:branding.manage')->name('reports.split.update');
+
+        // ---- result history (patient page drawer) ------------------------------------------------------------------------------------
+        Route::get('/patients/{patient}/result-history', [ResultHistoryController::class, 'parameters'])->whereUuid('patient')->middleware('permission:results.view')->name('results.history.index');
+        Route::get('/patients/{patient}/result-history/{parameter}', [ResultHistoryController::class, 'show'])->whereUuid(['patient', 'parameter'])->middleware('permission:results.view')->name('results.history.show');
 
         Route::get('/orders/{order}/report-preview', [ReportsController::class, 'preview'])->whereUuid('order')->middleware('permission:reports.print')->name('reports.preview');
         Route::post('/orders/{order}/reports', [ReportsController::class, 'generate'])->whereUuid('order')->middleware('permission:reports.sign')->name('reports.generate');

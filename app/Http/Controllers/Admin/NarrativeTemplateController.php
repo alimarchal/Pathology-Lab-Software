@@ -45,6 +45,7 @@ class NarrativeTemplateController extends AdminController
     public function store(Request $request): JsonResponse
     {
         $d = $request->validate($this->rules(null));
+        $this->assertNoRequiredDefaults($d);
 
         try {
             $t = DB::transaction(function () use ($d) {
@@ -64,6 +65,7 @@ class NarrativeTemplateController extends AdminController
     {
         $t = NarrativeTemplate::query()->findOrFail($template);
         $d = $request->validate($this->rules($t));
+        $this->assertNoRequiredDefaults($d);
 
         try {
             DB::transaction(function () use ($t, $d) {
@@ -122,6 +124,16 @@ class NarrativeTemplateController extends AdminController
         foreach ($existing as $key => $row) {
             if (! in_array($key, $keep, true)) {
                 $row->delete();
+            }
+        }
+    }
+
+    /** Clinical rule: a required field must be chosen / written by the reporter, so it never carries default text. */
+    private function assertNoRequiredDefaults(array $d): void
+    {
+        foreach ($d['sections'] ?? [] as $i => $s) {
+            if (! empty($s['required']) && trim((string) ($s['default_text'] ?? '')) !== '') {
+                throw ValidationException::withMessages(["sections.{$i}.default_text" => 'A required section cannot have default text: the reporter must enter or choose it.']);
             }
         }
     }

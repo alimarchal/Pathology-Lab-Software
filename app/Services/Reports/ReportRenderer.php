@@ -2,6 +2,7 @@
 
 namespace App\Services\Reports;
 
+use App\Services\Reports\Pdf\HeaderFit;
 use App\Services\Reports\Pdf\PdfFactory;
 use App\Support\Qr\QrImage;
 use App\Support\Qr\QrRenderer;
@@ -26,6 +27,8 @@ class ReportRenderer
 
     private const END_BLOCK_MM = 8;
 
+    private const QR_CAPTION_MM = 3.0;
+
     public function __construct(private readonly PdfFactory $factory, private readonly QrRenderer $qr) {}
 
     /**
@@ -35,8 +38,34 @@ class ReportRenderer
      */
     public function render(array $doc, array $b): array
     {
+        $out = $this->renderOnce($doc, $b);
+
+        // Orphan guard: when "End of Report" + the signatures would sit alone on a last page (no result row above them), render again with
+        // the last rows of the final section moved to that page, so the signature block always has results on its page.
+        foreach ([2, 4, 7] as $tail) {
+            if (! $out['orphan']) {
+                break;
+            }
+
+            $retry = $this->renderOnce(['_tail' => $tail] + $doc, $b);
+
+            if (! $retry['orphan'] || $tail === 7) {
+                $out = $retry;
+            }
+        }
+
+        return ['pdf' => $out['pdf'], 'pages' => $out['pages']];
+    }
+
+    /**
+     * @param  array<string, mixed>  $doc
+     * @param  array<string, mixed>  $b
+     * @return array{pdf: string, pages: int, orphan: bool}
+     */
+    private function renderOnce(array $doc, array $b): array
+    {
         $qr = $this->qr($doc, $b);
-        $geo = $this->geometry($b, $qr);
+        $geo = $this->geometry($b, $qr, $doc);
         $mpdf = $this->factory->make([
             'margin_top' => $geo['top_first'], 'margin_bottom' => $geo['bottom'], 'margin_header' => $geo['header'], 'margin_footer' => $geo['footer'],
             'default_font' => $b['font'], 'default_font_size' => $b['font_size'],
@@ -64,17 +93,28 @@ class ReportRenderer
 
         $mpdf->WriteHTML($html, HTMLParserMode::DEFAULT_MODE);
 
-        // "End of Report" flows after the last row; the signature block is pinned to the bottom of the LAST page.
+        // "End of Report" flows after the last row. Normally the signature block is pinned to the bottom of the LAST page; when an AI
+        // interpretation is printed, signatures flow right after it and the AI block closes the document (addendum 20: nothing in it can
+        // be mistaken for part of the signed results).
         $trigger = $mpdf->PageBreakTrigger;
+        $ai = $doc['ai'] ?? null;
         $need = self::END_BLOCK_MM + self::SIGNATURE_BLOCK_MM + 3;
 
-        if ($mpdf->y + $need > $trigger) {
+        $orphan = $mpdf->y + $need > $trigger;
+
+        if ($ai === null && $orphan) {
             $mpdf->AddPage();
         }
 
         $mpdf->WriteHTML(view('reports.pdf.end', ['doc' => $doc, 'b' => $b])->render(), HTMLParserMode::HTML_BODY);
 
-        if (($doc['signers'] ?? []) !== []) {
+        if ($ai !== null) {
+            if (($doc['signers'] ?? []) !== []) {
+                $mpdf->WriteHTML(view('reports.pdf.signatures', ['doc' => $doc, 'b' => $b])->render(), HTMLParserMode::HTML_BODY);
+            }
+
+            $mpdf->WriteHTML(view('reports.pdf.ai-block', ['doc' => $doc, 'ai' => $ai, 'b' => $b])->render(), HTMLParserMode::HTML_BODY);
+        } elseif (($doc['signers'] ?? []) !== []) {
             $sig = view('reports.pdf.signatures', ['doc' => $doc, 'b' => $b])->render();
             $mpdf->WriteFixedPosHTML($sig, 10, $trigger - self::SIGNATURE_BLOCK_MM, 190, self::SIGNATURE_BLOCK_MM, 'visible');
         }
@@ -86,7 +126,7 @@ class ReportRenderer
             @unlink($tmpImage);
         }
 
-        return ['pdf' => $pdf, 'pages' => $pages];
+        return ['pdf' => $pdf, 'pages' => $pages, 'orphan' => $orphan && ($doc['sections'] ?? []) !== []];
     }
 
     private function qr(array $doc, array $b): ?QrImage
@@ -96,16 +136,27 @@ class ReportRenderer
         return ($b['show_qr'] ?? false) && is_string($url) && $url !== '' ? $this->qr->make($url) : null;
     }
 
-    /** @return array{header: float, top_first: float, top_cont: float, bottom: float, footer: float, image_header_h: float} */
-    private function geometry(array $b, ?QrImage $qr = null): array
+    /**
+     * The QR sits top-right in the page header of EVERY page (image + a one-line caption), so the top margin always makes room for it.
+     * The footer is text only, so the bottom margin no longer depends on the QR.
+     *
+     * @return array{header: float, top_first: float, top_cont: float, bottom: float, footer: float, image_header_h: float}
+     */
+    private function geometry(array $b, ?QrImage $qr = null, array $doc = []): array
     {
         $mode = $b['letterhead_mode'];
-        $qrMm = $qr?->sizeMm ?? 0.0;
+        $qrBlock = $qr === null ? 0.0 : $qr->sizeMm + self::QR_CAPTION_MM; // QR + caption line
 
         if ($mode === 'blank_preprinted') {
+            $top = (float) $b['reserved_top_mm'];
+            // page 1 carries the patient block inside the header, next to the QR (nothing is wasted on a separate QR row)
+            $patientH = match ($b['preset'] ?? 'classic') {
+                'modern' => 36.0, 'compact' => 14.0, default => 28.0
+            } + (in_array($doc['meta']['watermark'] ?? null, ['PRELIMINARY', 'AMENDED', 'SUPERSEDED'], true) ? 7.0 : 0.0);
+
             return [
-                'header' => (float) $b['reserved_top_mm'], 'top_first' => (float) $b['reserved_top_mm'], 'top_cont' => $b['reserved_top_mm'] + 12.0,
-                'bottom' => $b['reserved_bottom_mm'] + max(20.0, $qrMm + 3.0), 'footer' => (float) $b['reserved_bottom_mm'], 'image_header_h' => 0.0,
+                'header' => $top, 'top_first' => $top + max($qrBlock, $patientH) + 1.5, 'top_cont' => $top + max(12.0, $qrBlock + 1.0),
+                'bottom' => $b['reserved_bottom_mm'] + 13.0, 'footer' => (float) $b['reserved_bottom_mm'], 'image_header_h' => 0.0,
             ];
         }
 
@@ -113,10 +164,13 @@ class ReportRenderer
             'centered' => 38.0, 'plain' => 30.0, default => 32.0
         };
         $top = $mode === 'compact' ? 26.0 : max($min, (float) $b['reserved_top_mm']);
+        $top = max($top, 10.0 + $qrBlock + 3.0);
+        // a long lab name wraps onto a second line: reserve it (the header never grows into the body)
+        $top += (HeaderFit::name($b, $qr)['lines'] - 1) * ($mode === 'compact' ? 4.0 : 5.0);
 
         return [
-            'header' => 10.0, 'top_first' => $top, 'top_cont' => 24.0,
-            'bottom' => max(34.0, (float) $b['reserved_bottom_mm'], 10.0 + $qrMm + 3.0), 'footer' => 10.0, 'image_header_h' => $top - 10.0 - 2.0,
+            'header' => 10.0, 'top_first' => $top, 'top_cont' => max(24.0, 10.0 + $qrBlock + 2.0),
+            'bottom' => max(28.0, (float) $b['reserved_bottom_mm']), 'footer' => 10.0, 'image_header_h' => $top - 10.0 - 2.0,
         ];
     }
 

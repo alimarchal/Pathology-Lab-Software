@@ -36,6 +36,8 @@ class Instrument extends Model
         return [
             'api_secret' => 'encrypted',
             'last_message_at' => 'datetime',
+            'analyzer_mode_changed_at' => 'datetime',
+            'tcp_port' => 'integer',
             'installed_on' => 'date',
             'calibration_due_on' => 'date',
             'is_active' => 'boolean',

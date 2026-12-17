@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Head, usePage } from '@inertiajs/react';
 import { Command, Menu, Moon, Search, Sun } from 'lucide-react';
+import { QuickBookLauncher } from '@/components/appointments/QuickBook';
 import { CommandPalette } from '@/components/CommandPalette';
 import { FlashBridge } from '@/components/shell/FlashBridge';
 import { NotificationBell } from '@/components/shell/NotificationBell';
@@ -101,6 +102,7 @@ export default function AppLayout({ title, actions, wide, children }: Props) {
                     <button onClick={toggle} aria-label={isDark ? t('theme.light') : t('theme.dark')} className="grid size-9 shrink-0 place-items-center rounded-full text-ink-2 hover:bg-hover">
                         {isDark ? <Sun className="size-[18px]" aria-hidden /> : <Moon className="size-[18px]" aria-hidden />}
                     </button>
+                    <QuickBookLauncher />
                     <NotificationBell />
                     {actions}
                 </header>

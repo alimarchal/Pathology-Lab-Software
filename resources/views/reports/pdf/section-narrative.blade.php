@@ -15,6 +15,7 @@
         <div class="nar-t">{!! Text::nl2br($blk['text']) !!}</div>
     @endif
 @endforeach
+@if (! empty($tailK) && ! empty($s['impression']))<pagebreak />@endif
 @if (! empty($s['impression']))
     <div class="impr"><div class="nar-h">{{ $s['impression_label'] ?? 'Impression' }} :</div><div class="nar-t" style="font-weight:bold">{!! Text::nl2br($s['impression']) !!}</div></div>
 @endif

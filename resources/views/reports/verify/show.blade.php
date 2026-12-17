@@ -23,7 +23,13 @@
         <hr>
         <h2>{{ $details['patient'] }}</h2>
         <ul>@foreach ($details['tests'] as $t)<li>{{ $t }}</li>@endforeach</ul>
-        <p><a class="btn" href="{{ route('reports.v.pdf', $key) }}">Open PDF report</a></p>
+        @if (! empty($details['bundle']))
+            <h2>All reports of this visit</h2>
+            <ul>@foreach ($details['bundle'] as $b)<li>{{ $b['report_no'] }}@if ($b['label']) - {{ $b['label'] }}@endif @if ($b['pages'])({{ $b['pages'] }} p)@endif
+                <a class="btn" href="{{ $b['current'] ? route('reports.v.pdf', $key) : route('reports.v.pdf.sibling', [$key, $b['id']]) }}">Open PDF</a></li>@endforeach</ul>
+        @else
+            <p><a class="btn" href="{{ route('reports.v.pdf', $key) }}">Open PDF report</a></p>
+        @endif
     @elseif ($canUnlock)
         <hr>
         <h2>View your report</h2>

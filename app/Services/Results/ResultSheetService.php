@@ -152,6 +152,8 @@ class ResultSheetService
             ],
             'default_value' => $r === null && $p->allow_default ? $p->default_value : null,
             'previous' => $prev === null ? null : ['value' => $prev->value_text ?? ($prev->value_numeric === null ? null : (string) (float) $prev->value_numeric), 'flag' => $prev->flag, 'released_at' => $prev->released_at],
+            // last 5 approved values (newest first, any branch of the company) for the compact trend column / sparkline
+            'history' => $this->computer->history($ctx, $p->id, $r?->value_numeric === null ? null : (float) $r->value_numeric),
             'editable' => $editable,
         ];
     }

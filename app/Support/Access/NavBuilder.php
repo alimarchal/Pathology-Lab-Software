@@ -4,6 +4,7 @@ namespace App\Support\Access;
 
 use App\Models\User;
 use App\Services\Access\EffectivePermissions;
+use App\Services\Ai\AiSettings;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 
@@ -43,11 +44,19 @@ class NavBuilder
         ['key' => 'dashboard', 'label' => 'Dashboard', 'route' => 'dashboard', 'permission' => 'dashboard.view', 'group' => 'main'],
         ['key' => 'patients', 'label' => 'Patients', 'route' => 'patients', 'permission' => 'patients.view', 'group' => 'front_desk'],
         ['key' => 'orders', 'label' => 'Orders', 'route' => 'orders', 'permission' => 'orders.view', 'group' => 'front_desk'],
+        ['key' => 'appointments', 'label' => 'Appointments', 'route' => 'appointments', 'permission' => 'appointments.view', 'group' => 'front_desk'],
         ['key' => 'samples', 'label' => 'Samples', 'route' => 'samples', 'permission' => 'samples.view', 'group' => 'lab'],
         ['key' => 'results', 'label' => 'Results', 'route' => 'results', 'permission' => 'results.view', 'group' => 'lab'],
-        ['key' => 'ai', 'label' => 'AI analysis', 'route' => 'ai.analyses.index', 'permission' => 'ai.view', 'group' => 'lab'],
+        ['key' => 'ai', 'label' => 'AI analysis', 'route' => 'ai.analyses.index', 'permission' => 'ai.view', 'group' => 'insights'],
         ['key' => 'reports', 'label' => 'Reports', 'route' => 'reports', 'permission' => 'reports.view', 'group' => 'lab'],
         ['key' => 'billing', 'label' => 'Billing', 'route' => 'billing', 'permission' => 'invoices.view', 'group' => 'finance'],
+        ['key' => 'accounting', 'label' => 'Overview', 'route' => 'books.overview', 'permission' => 'accounting.view', 'group' => 'accounting'],
+        ['key' => 'books.journal', 'label' => 'Journal', 'route' => 'books.journal', 'permission' => 'accounting.view', 'group' => 'accounting'],
+        ['key' => 'books.ledger', 'label' => 'Ledger', 'route' => 'books.ledger', 'permission' => 'accounting.reports', 'group' => 'accounting'],
+        ['key' => 'books.reports', 'label' => 'Financial reports', 'route' => 'books.reports', 'permission' => 'accounting.reports', 'group' => 'accounting'],
+        ['key' => 'books.accounts', 'label' => 'Chart of accounts', 'route' => 'books.accounts', 'permission' => 'accounting.view', 'group' => 'accounting'],
+        ['key' => 'books.periods', 'label' => 'Periods', 'route' => 'books.periods', 'permission' => 'accounting.view', 'group' => 'accounting'],
+        ['key' => 'books.banks', 'label' => 'Banks and payments', 'route' => 'books.banks', 'permission' => 'accounting.view', 'group' => 'accounting'],
         ['key' => 'inventory', 'label' => 'Inventory', 'route' => 'inventory', 'permission' => 'items.view', 'group' => 'store'],
         ['key' => 'qc', 'label' => 'Quality control', 'route' => 'qc', 'permission' => 'qc.view', 'group' => 'store'],
         ['key' => 'catalog', 'label' => 'Catalog', 'route' => 'catalog', 'permission' => 'tests.view', 'group' => 'setup'],
@@ -78,6 +87,10 @@ class NavBuilder
         $items = [];
 
         foreach (self::ITEMS as $item) {
+            if ($item['key'] === 'ai' && ! app(AiSettings::class)->isActive()) {
+                continue;   // AI analysis is listed only when the platform, the company and its consent are all on (addendum 23)
+            }
+
             if (isset($allowed[$item['permission']]) && Route::has($item['route'])) {
                 $items[] = ['key' => $item['key'], 'label' => $item['label'], 'href' => route($item['route'], [], false), 'route' => $item['route'], 'group' => $item['group']];
             }

@@ -4,6 +4,7 @@ namespace App\Services\Reports\Delivery;
 
 use App\Exceptions\ReportHeldException;
 use App\Jobs\Reports\SendReportDeliveryJob;
+use App\Models\Order\Order;
 use App\Models\Party\Patient;
 use App\Models\Platform\NotificationLog;
 use App\Models\Result\Report;
@@ -128,7 +129,55 @@ class ReportDeliveryService
         return new DeliveryPayload(
             recipient: $recipient, link: route('reports.v.show', ['key' => $linkKey]), labName: $lab, reportNo: (string) $report->report_no,
             mode: $mode, pinHint: $hint, pdf: $pdf ?? fn () => $this->lifecycle->pdf($report),
+            bundleCount: $this->bundleSize($report),
         );
+    }
+
+    /** How many released reports of this visit the link opens: 1 for a combined report, n for a split visit (portal / WhatsApp / e-mail send ONE bundle link). */
+    public function bundleSize(Report $report): int
+    {
+        return max(1, (int) DB::table('reports')->where('company_id', $report->company_id)->where('order_id', $report->order_id)->where('status', 'final')->whereNotNull('released_at')->count());
+    }
+
+    /**
+     * Send the whole visit in one message: one secure link (it opens the list of every released report of the visit). The first released report
+     * carries the link; every other released report of the visit gets its own delivery row (same channel, same notification) so each report's
+     * history shows it went out. Reports still held (unpaid) are neither listed nor sent.
+     *
+     * @param  array<string, mixed>  $opts
+     * @return array{delivery: ReportDelivery, wa_url: ?string, pin: ?string, reports: list<string>}
+     */
+    public function sendBundle(Order $order, string $channel, ?string $recipient, array $opts = [], ?User $by = null): array
+    {
+        $reports = Report::query()->where('order_id', $order->getKey())->where('status', 'final')->orderBy('report_no')->get();
+
+        foreach ($reports as $r) {
+            if ($r->released_at === null) {
+                try {
+                    $this->lifecycle->assertReleasable($r);
+                } catch (ReportHeldException) {
+                    // that report stays held; the others still go out
+                }
+            }
+        }
+
+        $released = $reports->fresh()->filter(fn (Report $r) => $r->released_at !== null)->values();
+
+        if ($released->isEmpty()) {
+            throw new InvalidArgumentException('No report of this visit has been released yet.');
+        }
+
+        $out = $this->send($released->first(), $channel, $recipient, $opts, $by);
+
+        foreach ($released->slice(1) as $other) {
+            $d = new ReportDelivery(['report_id' => $other->getKey(), 'channel' => $channel, 'mode' => $out['delivery']->mode, 'created_by' => $by?->getKey()]);
+            $d->forceFill([
+                'recipient' => $out['delivery']->recipient, 'status' => $out['delivery']->status, 'attempts' => $out['delivery']->attempts,
+                'notification_log_id' => $out['delivery']->notification_log_id, 'last_attempt_at' => $out['delivery']->last_attempt_at,
+            ])->save();
+        }
+
+        return $out + ['reports' => $released->pluck('id')->all()];
     }
 
     private function dispatch(ReportDelivery $delivery): void

@@ -270,3 +270,53 @@ body {
     --viz-grid: rgb(255 255 255 / 0.1);
     --viz-ink: #9c9c9c;
 }
+
+/* ---------- AI surfaces (addendum 17b): translucent + blurred, solid without backdrop-filter and in print ---------- */
+:root {
+    --ai-glass: var(--surface);
+    --ai-glass-border: var(--border);
+    --ai-tint: rgb(0 94 194 / 0.05);
+}
+.dark {
+    --ai-glass: var(--surface-2);
+    --ai-tint: rgb(92 176 255 / 0.07);
+}
+.ai-glass {
+    background: var(--ai-glass);
+    box-shadow: var(--shadow-md);
+    border: 1px solid var(--ai-glass-border);
+}
+@supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+    :root { --ai-glass: rgb(255 255 255 / 0.82); }
+    .dark { --ai-glass: rgb(44 44 46 / 0.8); }
+    .ai-glass {
+        -webkit-backdrop-filter: blur(20px) saturate(1.6);
+        backdrop-filter: blur(20px) saturate(1.6);
+    }
+}
+.ai-panel {
+    background-image: linear-gradient(180deg, var(--ai-tint), transparent 140px);
+}
+.ai-backdrop {
+    background: rgb(0 0 0 / 0.38);
+}
+@supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+    .ai-backdrop {
+        background: rgb(0 0 0 / 0.22);
+        -webkit-backdrop-filter: blur(6px);
+        backdrop-filter: blur(6px);
+    }
+}
+@media print {
+    .ai-glass { background: #fff !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; box-shadow: none !important; border: 0.25pt solid #8a8a8e; }
+    .ai-panel { background-image: none !important; }
+}
+/* Urdu text inside AI cards: Nastaliq needs room above and below the line, Latin runs stay isolated LTR */
+.ai-ur { font-family: 'Noto Nastaliq Urdu', 'Jameel Noori Nastaleeq', 'Noto Naskh Arabic', 'Segoe UI', Tahoma, sans-serif; line-height: 2; letter-spacing: 0; }
+.ai-ur bdi { unicode-bidi: isolate; }
+@keyframes ai-slide {
+    0% { transform: translateX(-120%); }
+    100% { transform: translateX(320%); }
+}
+.ai-bar { animation: ai-slide 1.4s ease-in-out infinite; }
+[dir='rtl'] .ai-bar { animation-direction: reverse; }

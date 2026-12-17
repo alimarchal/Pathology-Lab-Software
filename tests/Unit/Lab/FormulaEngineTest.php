@@ -47,6 +47,18 @@ class FormulaEngineTest extends TestCase
         $this->assertNull($this->f->evaluate('[A] + [B]', ['A' => 1, 'B' => null]));
     }
 
+    public function test_sqrt_is_supported_safe_and_gives_no_result_for_negative_or_blank_input(): void
+    {
+        $this->assertEqualsWithDelta(5.0, $this->f->evaluate('sqrt([A])', ['A' => 25]), 1e-9);
+        $this->assertEqualsWithDelta(0.0, $this->f->evaluate('sqrt(0)', []), 1e-9);
+        $this->assertNull($this->f->evaluate('sqrt(-4)', []));
+        $this->assertNull($this->f->evaluate('sqrt([A])', ['A' => -1]));
+        $this->assertNull($this->f->evaluate('sqrt([A])', ['A' => '']));
+        // FIB-4 shaped formula, ALT 40 U/L, AST 30, platelets 200, age 50: 50*30/(200*sqrt(40)) = 1.186
+        $this->assertEqualsWithDelta(1.186, $this->f->evaluate('round([AGE]*[AST]/([PLT]*sqrt([ALT])), 3)', ['AGE' => 50, 'AST' => 30, 'PLT' => 200, 'ALT' => 40]), 1e-3);
+        $this->assertSame(['alt'], $this->f->placeholders('sqrt([ALT])'));
+    }
+
     public function test_division_by_zero_and_overflow_give_no_result(): void
     {
         $this->assertNull($this->f->evaluate('1 / 0', []));
@@ -58,7 +70,7 @@ class FormulaEngineTest extends TestCase
     public static function hostile(): array
     {
         return [
-            'php eval' => ['system("id")'], 'backticks' => ['`id`'], 'function call unknown' => ['sqrt(4)'], 'phpinfo' => ['phpinfo()'],
+            'php eval' => ['system("id")'], 'backticks' => ['`id`'], 'function call unknown' => ['cbrt(4)'], 'sqrt no args' => ['sqrt()'], 'sqrt two args' => ['sqrt(4, 2)'], 'phpinfo' => ['phpinfo()'],
             'variable' => ['$a + 1'], 'static call' => ['Foo::bar()'], 'string' => ['"abc"'], 'semicolon' => ['1; system(1)'],
             'assignment' => ['[A] = 1'], 'power' => ['2 ** 8'], 'modulo' => ['5 % 2'], 'bitwise' => ['1 | 2'], 'comment' => ['1 /* x */ + 2'],
             'file read' => ['file_get_contents("/etc/passwd")'], 'empty' => [''], 'unbalanced' => ['(1 + 2'], 'dangling operator' => ['1 +'],

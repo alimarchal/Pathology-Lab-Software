@@ -1,0 +1,143 @@
+PASS seed: scanner and routes created through Settings (201/201)
+PASS seed: family of two on one phone + one single patient (201/201/201)
+PASS the drawer opens with the focus in the one-box lookup
+PASS booked by phone, keyboard only, in under 20 seconds (8555 ms, patient: Ayesha Bilal)
+PASS a household card was chosen from the phone number (Ayesha Bilal)
+PASS booking number comes from the number sequence (APT-26-000031)
+PASS status history written
+PASS axe quick-book confirmation
+PASS the same patient cannot hold the same slot twice (409 patient_double_booked)
+PASS a full scanner slot refuses a second booking (201/409 slot_full)
+PASS a second family member may book the same lab slot (capacity allows it) (409)
+PASS receptionist cannot pick the full slot in the drawer (disabled)
+PASS owner needs a reason to overbook, then it works (409/201)
+PASS the override is recorded
+PASS clicking a free cell opens the drawer with that slot chosen (09:20)
+PASS axe calendar
+PASS no horizontal overflow calendar @1440 (scrollWidth=1440 clientWidth=1440)
+PASS the reschedule is in the history (18 Dec 2026, 02:24 | Requested | Front Desk)
+PASS reschedule counted
+PASS axe appointment detail
+PASS booked with a CBC for the convert run (201)
+PASS one order carries the appointment id
+PASS the appointment points to the order
+PASS converting again returns the same order (200)
+PASS still exactly one order
+PASS tests were carried without retyping
+PASS the fasting preparation text is generated from the test (APT-26-000035 |  | Sat, 19 Dec 2026 · 07:00 |  | Preparation told to the patient | Please fast for 8 to 12 hours before the sample (plain water is fine). | 10-1)
+PASS the route charge was filled in (300.00)
+PASS route sheet lists the visit (1)
+PASS axe route sheet
+PASS printed route sheet is one A4 page (pages=1)
+PASS the printed sheet has the patient, the address and the fasting flag
+PASS the printed sheet has no screen chrome
+PASS no horizontal overflow route sheet @390 (scrollWidth=390 clientWidth=390)
+PASS the confirmation message carries a signed link (http://127.0.0.1:8804/a/01a285e5-ec20-79c6-9e67-4b56958feaa5?expires=1797667200&)
+PASS the public page shows no phone, MRN, full name, address or test (D | Demo Lab | اردو |  | Demo Lab · Main Branch |  | Hello Zubair |  | Sat 19 Dec 2026, 07:00 |  | Home collection · Requested |  | APT-26-0)
+PASS a tampered link is refused (403)
+PASS the patient rescheduled through the public link
+PASS the Settings hub links to Appointments
+PASS axe settings hours
+PASS the public booking form has the honeypot field
+PASS no horizontal overflow list @375 (scrollWidth=375 clientWidth=375)
+PASS axe list @375
+PASS no horizontal overflow calendar @375 (scrollWidth=375 clientWidth=375)
+PASS axe calendar @375
+PASS no horizontal overflow detail @375 (scrollWidth=375 clientWidth=375)
+PASS axe detail @375
+PASS no horizontal overflow route @375 (scrollWidth=375 clientWidth=375)
+PASS axe route @375
+PASS no horizontal overflow settings @375 (scrollWidth=375 clientWidth=375)
+PASS axe settings @375
+PASS no horizontal overflow quick-book drawer @375 (scrollWidth=375 clientWidth=375)
+PASS axe quick-book drawer @375
+PASS no horizontal overflow list @768 (scrollWidth=768 clientWidth=768)
+PASS no horizontal overflow calendar @768 (scrollWidth=768 clientWidth=768)
+PASS no horizontal overflow detail @768 (scrollWidth=768 clientWidth=768)
+PASS no horizontal overflow route @768 (scrollWidth=768 clientWidth=768)
+PASS no horizontal overflow settings @768 (scrollWidth=768 clientWidth=768)
+PASS no horizontal overflow quick-book drawer @768 (scrollWidth=768 clientWidth=768)
+PASS no horizontal overflow list @1024 (scrollWidth=1024 clientWidth=1024)
+PASS axe list @1024
+PASS no horizontal overflow calendar @1024 (scrollWidth=1024 clientWidth=1024)
+PASS axe calendar @1024
+PASS no horizontal overflow detail @1024 (scrollWidth=1024 clientWidth=1024)
+PASS axe detail @1024
+PASS no horizontal overflow route @1024 (scrollWidth=1024 clientWidth=1024)
+PASS axe route @1024
+PASS no horizontal overflow settings @1024 (scrollWidth=1024 clientWidth=1024)
+PASS axe settings @1024
+PASS no horizontal overflow quick-book drawer @1024 (scrollWidth=1024 clientWidth=1024)
+PASS axe quick-book drawer @1024
+PASS no horizontal overflow list @1280x720 (scrollWidth=1280 clientWidth=1280)
+PASS axe list @1280x720
+PASS no horizontal overflow calendar @1280x720 (scrollWidth=1280 clientWidth=1280)
+PASS axe calendar @1280x720
+PASS no horizontal overflow detail @1280x720 (scrollWidth=1280 clientWidth=1280)
+PASS axe detail @1280x720
+PASS no horizontal overflow route @1280x720 (scrollWidth=1280 clientWidth=1280)
+PASS axe route @1280x720
+PASS no horizontal overflow settings @1280x720 (scrollWidth=1280 clientWidth=1280)
+PASS axe settings @1280x720
+PASS no horizontal overflow quick-book drawer @1280x720 (scrollWidth=1280 clientWidth=1280)
+PASS axe quick-book drawer @1280x720
+PASS no horizontal overflow list @1366x768 (scrollWidth=1366 clientWidth=1366)
+PASS no horizontal overflow calendar @1366x768 (scrollWidth=1366 clientWidth=1366)
+PASS no horizontal overflow detail @1366x768 (scrollWidth=1366 clientWidth=1366)
+PASS no horizontal overflow route @1366x768 (scrollWidth=1366 clientWidth=1366)
+PASS no horizontal overflow settings @1366x768 (scrollWidth=1366 clientWidth=1366)
+PASS no horizontal overflow quick-book drawer @1366x768 (scrollWidth=1366 clientWidth=1366)
+PASS no horizontal overflow list @1440x900 (scrollWidth=1440 clientWidth=1440)
+PASS no horizontal overflow calendar @1440x900 (scrollWidth=1440 clientWidth=1440)
+PASS no horizontal overflow detail @1440x900 (scrollWidth=1440 clientWidth=1440)
+PASS no horizontal overflow route @1440x900 (scrollWidth=1440 clientWidth=1440)
+PASS no horizontal overflow settings @1440x900 (scrollWidth=1440 clientWidth=1440)
+PASS no horizontal overflow quick-book drawer @1440x900 (scrollWidth=1440 clientWidth=1440)
+PASS no horizontal overflow list @1536x864 (scrollWidth=1536 clientWidth=1536)
+PASS no horizontal overflow calendar @1536x864 (scrollWidth=1536 clientWidth=1536)
+PASS no horizontal overflow detail @1536x864 (scrollWidth=1536 clientWidth=1536)
+PASS no horizontal overflow route @1536x864 (scrollWidth=1536 clientWidth=1536)
+PASS no horizontal overflow settings @1536x864 (scrollWidth=1536 clientWidth=1536)
+PASS no horizontal overflow quick-book drawer @1536x864 (scrollWidth=1536 clientWidth=1536)
+PASS no horizontal overflow list @1920x1080 (scrollWidth=1920 clientWidth=1920)
+PASS no horizontal overflow calendar @1920x1080 (scrollWidth=1920 clientWidth=1920)
+PASS no horizontal overflow detail @1920x1080 (scrollWidth=1920 clientWidth=1920)
+PASS no horizontal overflow route @1920x1080 (scrollWidth=1920 clientWidth=1920)
+PASS no horizontal overflow settings @1920x1080 (scrollWidth=1920 clientWidth=1920)
+PASS no horizontal overflow quick-book drawer @1920x1080 (scrollWidth=1920 clientWidth=1920)
+PASS no horizontal overflow list @2560x1440 (scrollWidth=2560 clientWidth=2560)
+PASS no horizontal overflow calendar @2560x1440 (scrollWidth=2560 clientWidth=2560)
+PASS no horizontal overflow detail @2560x1440 (scrollWidth=2560 clientWidth=2560)
+PASS no horizontal overflow route @2560x1440 (scrollWidth=2560 clientWidth=2560)
+PASS no horizontal overflow settings @2560x1440 (scrollWidth=2560 clientWidth=2560)
+PASS no horizontal overflow quick-book drawer @2560x1440 (scrollWidth=2560 clientWidth=2560)
+PASS no horizontal overflow list @1280x720-zoom125 (scrollWidth=1024 clientWidth=1024)
+PASS no horizontal overflow calendar @1280x720-zoom125 (scrollWidth=1024 clientWidth=1024)
+PASS no horizontal overflow detail @1280x720-zoom125 (scrollWidth=1024 clientWidth=1024)
+PASS no horizontal overflow route @1280x720-zoom125 (scrollWidth=1024 clientWidth=1024)
+PASS no horizontal overflow settings @1280x720-zoom125 (scrollWidth=1024 clientWidth=1024)
+PASS no horizontal overflow quick-book drawer @1280x720-zoom125 (scrollWidth=1024 clientWidth=1024)
+PASS no horizontal overflow list @1280x720-zoom150 (scrollWidth=853 clientWidth=853)
+PASS no horizontal overflow calendar @1280x720-zoom150 (scrollWidth=853 clientWidth=853)
+PASS no horizontal overflow detail @1280x720-zoom150 (scrollWidth=853 clientWidth=853)
+PASS no horizontal overflow route @1280x720-zoom150 (scrollWidth=853 clientWidth=853)
+PASS no horizontal overflow settings @1280x720-zoom150 (scrollWidth=853 clientWidth=853)
+PASS no horizontal overflow quick-book drawer @1280x720-zoom150 (scrollWidth=853 clientWidth=853)
+PASS no horizontal overflow list @1920x1080-zoom125 (scrollWidth=1536 clientWidth=1536)
+PASS no horizontal overflow calendar @1920x1080-zoom125 (scrollWidth=1536 clientWidth=1536)
+PASS no horizontal overflow detail @1920x1080-zoom125 (scrollWidth=1536 clientWidth=1536)
+PASS no horizontal overflow route @1920x1080-zoom125 (scrollWidth=1536 clientWidth=1536)
+PASS no horizontal overflow settings @1920x1080-zoom125 (scrollWidth=1536 clientWidth=1536)
+PASS no horizontal overflow quick-book drawer @1920x1080-zoom125 (scrollWidth=1536 clientWidth=1536)
+PASS no horizontal overflow list @1920x1080-zoom150 (scrollWidth=1280 clientWidth=1280)
+PASS no horizontal overflow calendar @1920x1080-zoom150 (scrollWidth=1280 clientWidth=1280)
+PASS no horizontal overflow detail @1920x1080-zoom150 (scrollWidth=1280 clientWidth=1280)
+PASS no horizontal overflow route @1920x1080-zoom150 (scrollWidth=1280 clientWidth=1280)
+PASS no horizontal overflow settings @1920x1080-zoom150 (scrollWidth=1280 clientWidth=1280)
+PASS no horizontal overflow quick-book drawer @1920x1080-zoom150 (scrollWidth=1280 clientWidth=1280)
+PASS urdu page is RTL
+PASS axe urdu quick-book
+PASS no horizontal overflow urdu quick-book (scrollWidth=1440 clientWidth=1440)
+PASS no horizontal overflow urdu calendar (scrollWidth=1440 clientWidth=1440)
+PASS no horizontal overflow urdu detail (scrollWidth=1440 clientWidth=1440)
+PASS no raw i18n keys on the urdu screens

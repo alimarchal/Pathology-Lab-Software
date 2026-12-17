@@ -11,7 +11,7 @@ class PatientTest extends TestCase
 {
     use BuildsLabFixtures, RefreshDatabase;
 
-    public function test_registration_assigns_an_mrn_and_blocks_a_duplicate_cnic_until_confirmed(): void
+    public function test_registration_assigns_an_mrn_and_blocks_only_a_likely_duplicate_until_confirmed(): void
     {
         $lab = $this->bootLab();
         $body = ['name' => 'Ali Raza', 'sex' => 'male', 'dob' => '1990-01-02', 'phone' => '03001234567', 'cnic' => '35202-1234567-1'];
@@ -19,13 +19,18 @@ class PatientTest extends TestCase
         $first = $this->as($lab['reception'])->postJson('/lab/patients', $body)->assertCreated()->json('data');
         $this->assertNotEmpty($first['mrn']);
 
-        $dup = $this->as($lab['reception'])->postJson('/lab/patients', ['name' => 'Different Name', 'cnic' => '35202-1234567-1'] + $body);
+        // same name + same birth date (+ same phone / CNIC): the same person, blocked until confirmed
+        $dup = $this->as($lab['reception'])->postJson('/lab/patients', $body);
         $dup->assertStatus(409)->assertJsonPath('reason', 'duplicate_patient');
         $this->assertSame($first['id'], $dup->json('context.candidates.0.id'));
+        $this->assertSame('likely', $dup->json('context.candidates.0.strength'));
 
-        $this->as($lab['reception'])->postJson('/lab/patients', ['name' => 'Different Name', 'cnic' => '35202-1234567-1', 'confirm_duplicate' => true] + $body)->assertCreated();
-        $this->assertSame(2, $this->asSystem(fn () => Patient::query()->count()));
-        $this->assertSame(2, $this->asSystem(fn () => Patient::query()->distinct()->count('mrn')), 'every patient gets its own MRN');
+        // another name and birth date on the same phone / guardian CNIC is a family member, never a blocker
+        $this->as($lab['reception'])->postJson('/lab/patients', ['name' => 'Different Name', 'dob' => '2016-05-05'] + $body)->assertCreated();
+
+        $this->as($lab['reception'])->postJson('/lab/patients', $body + ['confirm_duplicate' => true])->assertCreated();
+        $this->assertSame(3, $this->asSystem(fn () => Patient::query()->count()));
+        $this->assertSame(3, $this->asSystem(fn () => Patient::query()->distinct()->count('mrn')), 'every patient gets its own MRN');
     }
 
     public function test_phone_only_match_warns_but_does_not_block_a_family_member(): void

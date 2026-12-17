@@ -15,6 +15,7 @@ use App\Http\Controllers\Lab\OrderController;
 use App\Http\Controllers\Lab\PatientController;
 use App\Http\Controllers\Lab\ResultController;
 use App\Http\Controllers\Lab\SampleController;
+use App\Http\Controllers\Lab\SampleTransferController;
 use App\Http\Middleware\EnsurePasswordIsCurrent;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\ResolveTenant;
@@ -47,6 +48,9 @@ Route::middleware('auth')->prefix('lab')->name('lab.')->group(function () {
     Route::get('patients/{patient}', [PatientController::class, 'show'])->whereUuid('patient')->name('patients.show');
     Route::match(['put', 'patch'], 'patients/{patient}', [PatientController::class, 'update'])->whereUuid('patient')->name('patients.update');
     Route::post('patients/{patient}/merge', [PatientController::class, 'merge'])->whereUuid('patient')->name('patients.merge');
+    Route::get('patients/{patient}/family', [PatientController::class, 'family'])->whereUuid('patient')->name('patients.family');
+    Route::post('patients/{patient}/family', [PatientController::class, 'addFamilyMember'])->whereUuid('patient')->name('patients.family.store');
+    Route::match(['put', 'patch'], 'patients/{patient}/household', [PatientController::class, 'updateMembership'])->whereUuid('patient')->name('patients.household.update');
     Route::get('patients/{patient}/timeline', [PatientController::class, 'timeline'])->whereUuid('patient')->name('patients.timeline');
 
     // ---- orders
@@ -91,6 +95,18 @@ Route::middleware('auth')->prefix('lab')->name('lab.')->group(function () {
     Route::post('samples/{sample}/reject', [SampleController::class, 'reject'])->whereUuid('sample')->name('samples.reject');
     Route::get('worklist', [SampleController::class, 'worklist'])->name('worklist');
 
+    // ---- branch-to-branch sample transfers (referral inside one company)
+    Route::get('transfers', [SampleTransferController::class, 'index'])->middleware('permission:samples.transfer|samples.receive_transfer')->name('transfers.index');
+    Route::get('transfers/lookup/{barcode}', [SampleTransferController::class, 'lookup'])->where('barcode', '[A-Za-z0-9\-_.]{3,40}')->middleware('permission:samples.transfer|samples.receive_transfer')->name('transfers.lookup');
+    Route::post('transfers', [SampleTransferController::class, 'store'])->middleware('permission:samples.transfer')->name('transfers.store');
+    Route::post('transfers/receive', [SampleTransferController::class, 'receive'])->middleware(['permission:samples.receive_transfer', 'throttle:60,1'])->name('transfers.receive');
+    Route::get('transfers/manifests/{manifest}', [SampleTransferController::class, 'manifest'])->where('manifest', '[A-Za-z0-9\-]{3,40}')->middleware('permission:samples.transfer|samples.receive_transfer')->name('transfers.manifest');
+    Route::get('transfers/manifests/{manifest}/pdf', [SampleTransferController::class, 'manifestPdf'])->where('manifest', '[A-Za-z0-9\-]{3,40}')->middleware('permission:samples.transfer|samples.receive_transfer')->name('transfers.manifest.pdf');
+    Route::post('transfers/manifests/{manifest}/dispatch', [SampleTransferController::class, 'dispatchManifest'])->where('manifest', '[A-Za-z0-9\-]{3,40}')->middleware('permission:samples.transfer')->name('transfers.manifest.dispatch');
+    Route::post('transfers/manifests/{manifest}/cancel', [SampleTransferController::class, 'cancelManifest'])->where('manifest', '[A-Za-z0-9\-]{3,40}')->middleware('permission:samples.transfer')->name('transfers.manifest.cancel');
+    Route::post('transfers/{transfer}/cancel', [SampleTransferController::class, 'cancel'])->whereUuid('transfer')->middleware('permission:samples.transfer')->name('transfers.cancel');
+    Route::post('transfers/{transfer}/reject', [SampleTransferController::class, 'reject'])->whereUuid('transfer')->middleware('permission:samples.receive_transfer')->name('transfers.reject');
+
     // ---- results (sheet of one order)
     Route::get('results', [ResultController::class, 'index'])->name('results.index');
     Route::get('orders/{order}/results', [ResultController::class, 'show'])->whereUuid('order')->name('results.show');
@@ -110,6 +126,9 @@ Route::middleware('auth')->prefix('lab')->name('lab.')->group(function () {
     Route::get('narrative/{item}', [NarrativeController::class, 'show'])->whereUuid('item')->name('narrative.show');
     Route::put('narrative/{item}', [NarrativeController::class, 'save'])->whereUuid('item')->name('narrative.save');
     Route::post('narrative/{item}/submit', [NarrativeController::class, 'submit'])->whereUuid('item')->name('narrative.submit');
+    Route::post('narrative/{item}/confirm-all', [NarrativeController::class, 'confirmAll'])->whereUuid('item')->name('narrative.confirm-all');
+    Route::post('narrative/{item}/sections/{key}/confirm', [NarrativeController::class, 'confirmSection'])->whereUuid('item')->where('key', '[a-z0-9_]+')->name('narrative.confirm-section');
+    Route::post('narrative/{item}/normal-impression', [NarrativeController::class, 'normalImpression'])->whereUuid('item')->name('narrative.normal-impression');
     Route::post('narrative/{item}/verify', [NarrativeController::class, 'verify'])->whereUuid('item')->name('narrative.verify');
     Route::post('narrative/{item}/approve', [NarrativeController::class, 'approve'])->whereUuid('item')->name('narrative.approve');
     Route::post('narrative/{item}/critical-call', [NarrativeController::class, 'criticalCall'])->whereUuid('item')->name('narrative.critical-call');
@@ -122,6 +141,13 @@ Route::middleware('auth')->prefix('lab')->name('lab.')->group(function () {
     Route::post('analyzer/queue/{item}/accept', [AnalyzerController::class, 'accept'])->whereUuid('item')->name('analyzer.accept');
     Route::post('analyzer/queue/{item}/reject', [AnalyzerController::class, 'reject'])->whereUuid('item')->name('analyzer.reject');
     Route::post('analyzer/import-csv', [AnalyzerController::class, 'importCsv'])->name('analyzer.import-csv');
+    Route::get('analyzer/messages/{message}', [AnalyzerController::class, 'message'])->whereUuid('message')->name('analyzer.message');
+    Route::post('analyzer/messages/{message}/reprocess', [AnalyzerController::class, 'reprocess'])->whereUuid('message')->name('analyzer.reprocess');
+    Route::get('analyzer/images', [AnalyzerController::class, 'images'])->name('analyzer.images');
+    Route::match(['put', 'patch'], 'analyzer/images/{image}', [AnalyzerController::class, 'updateImage'])->whereUuid('image')->name('analyzer.images.update');
+    Route::delete('analyzer/images/{image}', [AnalyzerController::class, 'destroyImage'])->whereUuid('image')->name('analyzer.images.destroy');
+    Route::get('analyzer/order-lookup', [AnalyzerController::class, 'orderLookup'])->name('analyzer.order-lookup');
+    Route::post('results/conflicts/{conflict}/resolve', [AnalyzerController::class, 'resolveConflict'])->whereUuid('conflict')->name('results.conflicts.resolve');
 
     // ---- notifications (bell)
     Route::get('notifications', [NotificationController::class, 'index'])->name('notifications.index');

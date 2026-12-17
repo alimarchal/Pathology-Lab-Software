@@ -92,6 +92,12 @@ class AppServiceProvider extends ServiceProvider
             Limit::perMinute(10)->by('verify-token|'.sha1((string) $r->path()))->response($tooMany()),
         ]);
         RateLimiter::for('csp-report', fn (Request $r) => Limit::perMinute(30)->by('csp|'.$r->ip()));
+        // Public appointment pages (signed links): per IP, and per link so one leaked URL cannot be hammered. Public booking: few new bookings per hour per IP.
+        RateLimiter::for('public-appointments', fn (Request $r) => [
+            Limit::perMinute((int) config('appointments.public.per_minute', 20))->by('apt-pub|'.$r->ip())->response($tooMany()),
+            Limit::perMinute(30)->by('apt-pub-link|'.sha1((string) $r->path()))->response($tooMany()),
+        ]);
+        RateLimiter::for('public-booking', fn (Request $r) => Limit::perHour((int) config('appointments.public.bookings_per_hour', 6))->by('apt-book|'.$r->ip())->response($tooMany()));
 
         // API: anonymous traffic by IP; authenticated by token id with the per-token limit stored on the token.
         RateLimiter::for('api-ip', fn (Request $r) => Limit::perMinute(300)->by('apiip|'.$r->ip())->response($tooMany()));

@@ -2,8 +2,11 @@
 
 namespace App\Http\Controllers\Lab;
 
+use App\Http\Requests\Lab\FamilyMemberRequest;
 use App\Http\Requests\Lab\PatientRequest;
+use App\Models\Party\Household;
 use App\Models\Party\Patient;
+use App\Services\Lab\HouseholdService;
 use App\Services\Lab\LabAudit;
 use App\Services\Lab\PatientService;
 use Illuminate\Http\JsonResponse;
@@ -11,13 +14,14 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Inertia\Response;
 use Spatie\QueryBuilder\AllowedFilter;
 use Spatie\QueryBuilder\QueryBuilder;
 
 class PatientController extends LabController
 {
-    public function __construct(private PatientService $patients, private LabAudit $audit) {}
+    public function __construct(private PatientService $patients, private LabAudit $audit, private HouseholdService $households) {}
 
     public function index(Request $request): Response|JsonResponse
     {
@@ -45,21 +49,60 @@ class PatientController extends LabController
         return $this->page($request, 'Lab/Patients/Index', ['patients' => $list, 'filters' => $request->query('filter', [])]);
     }
 
-    /** Counter quick-search: MRN, phone/CNIC (exact via blind index) or name (substring + trigram). */
+    /**
+     * Counter quick-search: MRN, phone/CNIC (exact via blind index) or name (substring + trigram). Every hit comes with the rest of its
+     * household (same phone = family), as cards: identity, relation, last visit, balance. `matched` marks the direct hits.
+     */
     public function search(Request $request): JsonResponse
     {
         $this->allow('viewAny', Patient::class);
-        $q = $request->validate(['q' => ['required', 'string', 'min:2', 'max:100'], 'limit' => ['nullable', 'integer', 'between:1,30']]);
+        $q = $request->validate(['q' => ['required', 'string', 'min:2', 'max:100'], 'limit' => ['nullable', 'integer', 'between:1,30'], 'household' => ['nullable', 'boolean']]);
 
-        return response()->json(['data' => $this->patients->search($q['q'], (int) ($q['limit'] ?? 15))->map(fn (Patient $p) => $this->brief($p))->values()]);
+        $direct = $this->patients->search($q['q'], (int) ($q['limit'] ?? 15));
+        $isPhone = strlen(preg_replace('/\D+/', '', $q['q']) ?? '') >= 10 && preg_match('/^[\d\s\-+()]+$/', $q['q']) === 1;
+        $out = $request->boolean('household', true) ? $this->households->expand($direct, $isPhone ? $q['q'] : null) : ['data' => $this->households->cards($direct, $direct->pluck('id')->all())->all(), 'households' => []];
+
+        return response()->json($out);
     }
 
     public function checkDuplicates(Request $request): JsonResponse
     {
         $this->allow('create', Patient::class);
-        $d = $request->validate(['phone' => ['nullable', 'string', 'max:30'], 'cnic' => ['nullable', 'string', 'max:20'], 'name' => ['nullable', 'string', 'max:150'], 'dob' => ['nullable', 'date'], 'sex' => ['nullable', 'in:male,female,other']]);
+        $d = $request->validate(['phone' => ['nullable', 'string', 'max:30'], 'cnic' => ['nullable', 'string', 'max:20'], 'name' => ['nullable', 'string', 'max:150'], 'dob' => ['nullable', 'date'], 'age_years' => ['nullable', 'integer', 'between:0,130'], 'sex' => ['nullable', 'in:male,female,other']]);
+        $dob = $d['dob'] ?? (isset($d['age_years']) ? now()->subYears((int) $d['age_years'])->toDateString() : null);
 
-        return response()->json(['data' => $this->patients->findDuplicates($d['phone'] ?? null, $d['cnic'] ?? null, $d['name'] ?? null, $d['dob'] ?? null, $d['sex'] ?? null)->values()]);
+        return response()->json(['data' => $this->patients->findDuplicates($d['phone'] ?? null, $d['cnic'] ?? null, $d['name'] ?? null, $dob, $d['sex'] ?? null)->values()]);
+    }
+
+    /** The patient's household: who shares the phone number, with relation, last visit and balance. */
+    public function family(Request $request, string $patient): JsonResponse
+    {
+        $model = Patient::query()->findOrFail($patient);
+        $this->allow('view', $model);
+
+        return response()->json(['data' => $this->households->family($model)]);
+    }
+
+    /** Add a family member: phone, address and city are reused from the household. 409 `duplicate_patient` only for a likely duplicate (same name + birth date). */
+    public function addFamilyMember(FamilyMemberRequest $request, string $patient): JsonResponse|RedirectResponse
+    {
+        $anchor = Patient::query()->findOrFail($patient);
+        $this->allow('create', Patient::class);
+        $this->allow('view', $anchor);
+        $member = $this->patients->addFamilyMember($anchor, $request->validated(), $request->user(), (bool) $request->boolean('confirm_duplicate'));
+
+        return $this->done($request, 'Family member added.', $this->detail($member) + ['household_id' => $member->household_id, 'household_relation' => $member->household_relation], 201);
+    }
+
+    /** Change the relation of a member to the household's primary contact, or flag the guardian of the minors. */
+    public function updateMembership(Request $request, string $patient): JsonResponse|RedirectResponse
+    {
+        $model = Patient::query()->findOrFail($patient);
+        $this->allow('update', $model);
+        $d = $request->validate(['household_relation' => ['nullable', Rule::in(Household::RELATIONS)], 'is_guardian' => ['nullable', 'boolean']]);
+        $m = $this->households->updateMembership($model, $d['household_relation'] ?? null, array_key_exists('is_guardian', $d) ? $d['is_guardian'] : null);
+
+        return $this->done($request, 'Household updated.', ['id' => $m->id, 'household_id' => $m->household_id, 'household_relation' => $m->household_relation, 'is_guardian' => (bool) $m->is_guardian]);
     }
 
     public function store(PatientRequest $request): JsonResponse|RedirectResponse
@@ -76,7 +119,7 @@ class PatientController extends LabController
         $this->allow('view', $model);
         $this->audit->viewed($model);
 
-        return $this->page($request, 'Lab/Patients/Show', ['patient' => $this->detail($model), 'timeline' => $this->patients->timeline($model, 50)]);
+        return $this->page($request, 'Lab/Patients/Show', ['patient' => $this->detail($model), 'timeline' => $this->patients->timeline($model, 50), 'family' => $this->households->family($model)]);
     }
 
     public function update(PatientRequest $request, string $patient): JsonResponse|RedirectResponse
@@ -116,6 +159,7 @@ class PatientController extends LabController
     {
         return $this->brief($p) + [
             'phone' => $p->phone, 'cnic' => $p->cnic, 'email' => $p->email, 'address' => $p->address, 'city' => $p->city, 'guardian_name' => $p->guardian_name, 'blood_group' => $p->blood_group,
+            'household_id' => $p->household_id, 'household_relation' => $p->household_id === null ? null : $p->household_relation, 'is_guardian' => (bool) $p->is_guardian,
             'dob_is_estimated' => (bool) $p->dob_is_estimated, 'is_difficult_draw' => (bool) $p->is_difficult_draw, 'merged_into_id' => $p->merged_into_id, 'registered_branch_id' => $p->registered_branch_id,
         ];
     }

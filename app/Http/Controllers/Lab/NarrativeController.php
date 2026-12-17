@@ -42,6 +42,27 @@ class NarrativeController extends LabController
         return $this->done($request, 'Report submitted.', $this->service->submit($this->line($item), $request->user())->only(['id', 'status']));
     }
 
+    public function confirmSection(Request $request, string $item, string $key): JsonResponse|RedirectResponse
+    {
+        $this->allow('enter', NarrativeResult::class);
+
+        return $this->done($request, 'Section confirmed.', $this->service->confirmSection($this->line($item), $key, $request->user())->only(['id', 'status']));
+    }
+
+    public function confirmAll(Request $request, string $item): JsonResponse|RedirectResponse
+    {
+        $this->allow('enter', NarrativeResult::class);
+
+        return $this->done($request, 'All sections confirmed.', $this->service->confirmAll($this->line($item), $request->user())->only(['id', 'status', 'confirm_all_at']));
+    }
+
+    public function normalImpression(Request $request, string $item): JsonResponse|RedirectResponse
+    {
+        $this->allow('enter', NarrativeResult::class);
+
+        return $this->done($request, 'Normal impression inserted.', $this->service->insertNormalImpression($this->line($item), $request->user())->only(['id', 'status', 'impression']));
+    }
+
     public function verify(Request $request, string $item): JsonResponse|RedirectResponse
     {
         $this->allow('verify', NarrativeResult::class);

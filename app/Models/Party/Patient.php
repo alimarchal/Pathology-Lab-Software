@@ -12,6 +12,7 @@ use App\Models\Concerns\HasBlindIndex;
 use App\Models\Order\Order;
 use App\Models\Scopes\PortalPatientScope;
 use App\Models\User;
+use App\Services\Lab\HouseholdService;
 use Database\Factories\Party\PatientFactory;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -45,6 +46,9 @@ class Patient extends Model
     protected static function booted(): void
     {
         static::addGlobalScope(new PortalPatientScope('self'));
+
+        // one phone, many patients: every new patient joins (or opens) the household of its phone
+        static::created(fn (Patient $patient) => app(HouseholdService::class)->placeByPhone($patient));
     }
 
     protected function casts(): array
@@ -61,10 +65,16 @@ class Patient extends Model
             'is_infectious_risk' => 'boolean',
             'is_pregnant' => 'boolean',
             'is_difficult_draw' => 'boolean',
+            'is_guardian' => 'boolean',
             'created_at' => 'datetime',
             'updated_at' => 'datetime',
             'deleted_at' => 'datetime',
         ];
+    }
+
+    public function household(): BelongsTo
+    {
+        return $this->belongsTo(Household::class, 'household_id');
     }
 
     public function registeredBranch(): BelongsTo

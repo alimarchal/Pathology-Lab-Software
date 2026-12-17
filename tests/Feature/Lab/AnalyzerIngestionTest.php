@@ -31,7 +31,7 @@ class AnalyzerIngestionTest extends TestCase
         $cid = $this->lab['company']->id;
 
         $this->instrument = $this->asSystem(function () use ($cid) {
-            $i = Instrument::factory()->state(['company_id' => $cid, 'branch_id' => $this->lab['branch']->id, 'department_id' => $this->lab['hem']->id])->create(['interface_type' => 'hl7', 'api_key_id' => 'ak_sysmex01', 'api_secret' => 'top-secret-value']);
+            $i = Instrument::factory()->state(['company_id' => $cid, 'branch_id' => $this->lab['branch']->id, 'department_id' => $this->lab['hem']->id])->create(['interface_type' => 'hl7', 'analyzer_mode' => 'auto_import_direct', 'api_key_id' => 'ak_sysmex01', 'api_secret' => 'top-secret-value']);
             $this->ins('analyzer_test_maps', ['company_id' => $cid, 'instrument_id' => $i->id, 'parameter_id' => $this->lab['params']['hb'], 'analyzer_code' => 'HGB', 'multiplier' => 0.1]); // analyzer reports g/L
             $this->ins('analyzer_test_maps', ['company_id' => $cid, 'instrument_id' => $i->id, 'parameter_id' => $this->lab['params']['wbc'], 'analyzer_code' => 'WBC', 'multiplier' => 1]);
 
@@ -177,9 +177,10 @@ class AnalyzerIngestionTest extends TestCase
         // a technician types over it (manual entry), then a later analyzer result must not overwrite it
         $entries = [['order_item_id' => $this->asSystem(fn () => (string) DB::table('order_items')->where('order_id', $this->order)->where('test_id', $this->lab['wbc']->id)->value('id')), 'parameter_id' => $this->lab['params']['wbc'], 'value' => '7.9']];
         $this->as($this->lab['tech'])->postJson("/lab/orders/{$this->order}/results", ['entries' => $entries])->assertOk();
-        $this->send($this->hl7([['WBC', '3.0', 'N', 'F']], null, 'R3'))->assertStatus(202)->assertJsonPath('data.created', 0)->assertJsonPath('data.queued', 1);
+        $this->send($this->hl7([['WBC', '3.0', 'N', 'F']], null, 'R3'))->assertStatus(202)->assertJsonPath('data.created', 0)->assertJsonPath('data.queued', 0)->assertJsonPath('data.conflicts', 1);
         $this->assertSame('7.9', rtrim(rtrim($this->results()[$this->lab['params']['wbc']]->value_text, '0'), '.'));
         $this->assertSame('manual', $this->results()[$this->lab['params']['wbc']]->source);
+        $this->assertSame('3.0', $this->asSystem(fn () => (string) DB::table('result_conflicts')->where('status', 'pending')->value('machine_value')), 'the machine value is kept beside the typed one');
     }
 
     public function test_auto_verify_rules_release_only_clean_analyzer_values(): void

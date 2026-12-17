@@ -4,6 +4,7 @@ import AppLayout from '@/layouts/AppLayout';
 import { DataList, useInertiaList, type DataListColumn, type FilterDef } from '@/components/datalist';
 import { AsyncSelect, endpointLoader, useConfirm, type AsyncOption } from '@/components/form';
 import { Badge, Button, Sheet, Tabs, useToast } from '@/components/ui';
+import { OrderPicker, type OrderChoice } from '@/components/lab/OrderPicker';
 import { StatusBadge, useLabError } from '@/components/lab/badges';
 import { usePermission } from '@/lib/permissions';
 import { useI18n } from '@/lib/i18n';
@@ -44,7 +45,9 @@ export default function AnalyzerQueue({ items }: { items: Paginated<Item> }) {
     const [target, setTarget] = useState<Item | null>(null);
     const [param, setParam] = useState<AsyncOption | null>(null);
     const [remember, setRemember] = useState(true);
+    const [line, setLine] = useState<OrderChoice | null>(null);
     const [busy, setBusy] = useState(false);
+    const needsLine = target !== null && target.sample_id === null;
     const tab: Tab = (TABS as readonly string[]).includes(list.query.filters.status ?? '') ? (list.query.filters.status as Tab) : 'all';
 
     useEffect(() => {
@@ -61,12 +64,17 @@ export default function AnalyzerQueue({ items }: { items: Paginated<Item> }) {
 
     const accept = async () => {
         if (!target) return;
+        if (needsLine && !line?.orderItemId) {
+            toast.error(t('an.pick.required'));
+            return;
+        }
         setBusy(true);
         try {
-            await api.post(`/lab/analyzer/queue/${target.id}/accept`, { parameter_id: param?.value ?? target.parameter_id ?? undefined, remember_mapping: remember && Boolean(param) });
-            toast.success(t('lab.analyzer.accepted'));
+            const r = await api.post<{ data: { conflict?: boolean } }>(`/lab/analyzer/queue/${target.id}/accept`, { parameter_id: param?.value ?? target.parameter_id ?? undefined, order_item_id: line?.orderItemId ?? undefined, remember_mapping: remember && Boolean(param) });
+            toast.success(r.data.conflict ? t('an.pick.both') : t('lab.analyzer.accepted'));
             setTarget(null);
             setParam(null);
+            setLine(null);
             router.reload({ only: ONLY });
         } catch (e) {
             toast.error(err(e));
@@ -89,7 +97,7 @@ export default function AnalyzerQueue({ items }: { items: Paginated<Item> }) {
 
     const filters = useMemo<FilterDef[]>(() => [
         { key: 'analyzer_code', type: 'text', label: t('lab.analyzer.code') },
-        { key: 'reason', type: 'select', label: t('lab.analyzer.reason'), options: [{ value: '', label: t('lab.f.any') }, ...['unmapped_code', 'unmatched_sample', 'flagged', 'out_of_range', 'delta_fail', 'duplicate', 'invalid_value'].map((r) => ({ value: r, label: t(`lab.analyzer.r.${r}` as 'lab.analyzer.r.flagged') }))] },
+        { key: 'reason', type: 'select', label: t('lab.analyzer.reason'), options: [{ value: '', label: t('lab.f.any') }, ...['awaiting_review', 'unmapped_code', 'unmatched_sample', 'flagged', 'out_of_range', 'delta_fail', 'duplicate', 'invalid_value'].map((r) => ({ value: r, label: t(`lab.analyzer.r.${r}` as 'lab.analyzer.r.flagged') }))] },
         { key: 'date', type: 'dateRange', label: t('lab.f.created'), fromKey: 'from', toKey: 'to' },
     ], [t]);
 
@@ -106,7 +114,7 @@ export default function AnalyzerQueue({ items }: { items: Paginated<Item> }) {
             key: 'actions', header: t('lab.f.actions'), align: 'end', required: true, value: () => '',
             cell: (i) => i.status === 'pending' && can('analyzer.review') ? (
                 <span className="no-print inline-flex gap-1.5">
-                    <Button size="sm" variant="primary" onClick={() => { setTarget(i); setParam(null); }}>{t('lab.analyzer.accept')}</Button>
+                    <Button size="sm" variant="primary" onClick={() => { setTarget(i); setParam(null); setLine(null); }}>{t('lab.analyzer.accept')}</Button>
                     <Button size="sm" variant="ghost" onClick={() => void reject(i)}>{t('lab.analyzer.reject')}</Button>
                 </span>
             ) : null,
@@ -125,6 +133,7 @@ export default function AnalyzerQueue({ items }: { items: Paginated<Item> }) {
                 <div className="flex flex-col gap-3">
                     {target?.parameter_name ? <p className="text-sm text-ink-2">{t('lab.analyzer.mappedTo', { name: target.parameter_name })}</p> : null}
                     <AsyncSelect label={t('lab.analyzer.pickParameter')} value={param} onChange={setParam} loader={paramLoader} hint={t('lab.analyzer.pickHint')} />
+                    {needsLine ? <div className="rounded-xl bg-surface-2 p-3"><p className="mb-2 text-[13px] font-semibold text-ink">{t('an.pick.title')}</p><OrderPicker parameterId={param?.value ?? target?.parameter_id ?? null} requireLine value={line} onChange={setLine} /></div> : null}
                     <label className="inline-flex items-center gap-2.5 text-sm"><input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} className="size-[18px] accent-[var(--accent)]" />{t('lab.analyzer.remember')}</label>
                 </div>
             </Sheet>

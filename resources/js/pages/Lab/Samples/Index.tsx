@@ -5,6 +5,7 @@ import { DataList, useInertiaList, type DataListColumn, type FilterDef } from '@
 import { Button, Tabs, Card, useToast } from '@/components/ui';
 import { PriorityBadge, StatusBadge, useLabError } from '@/components/lab/badges';
 import { ScanInput } from '@/components/lab/ScanInput';
+import { SamplesTabs } from '@/components/lab/SamplesTabs';
 import { useSampleActions } from '@/components/lab/sampleActions';
 import { Can, usePermission } from '@/lib/permissions';
 import { useI18n } from '@/lib/i18n';
@@ -97,6 +98,7 @@ export default function SamplesIndex({ samples, rejection_reasons }: Props) {
 
     return (
         <AppLayout title={t('lab.samples.title')} wide>
+            <SamplesTabs active="tubes" />
             <Can perm="samples.receive">
                 <Card className="mb-4 p-4">
                     <ScanInput label={t('lab.receive.scan')} onScan={scan} busy={busy} />

@@ -73,7 +73,9 @@ return [
     S('ALDO', 'Aldosterone', 'ENDO-ADR', 'SER', 'SST', 72, 'ng/dL', 1, ['A 18y- 3 16'], ['out' => true]),
     S('RENIN', 'Renin (Plasma, Direct)', 'ENDO-ADR', 'PLS', 'EDTA', 72, 'uIU/mL', 1, ['A 18y- 4.4 46.1'], ['out' => true]),
     S('ADH', 'ADH (Vasopressin)', 'ENDO-ADR', 'PLS', 'EDTA', 96, 'pg/mL', 1, ['A 18y- 0 4.7'], ['out' => true]),
-    S('METAN', 'Plasma Metanephrines', 'ENDO-ADR', 'PLS', 'EDTA', 96, 'pg/mL', 0, ['A 18y- 0 90'], ['out' => true]),
+    // clinical review 2 S8: metanephrine and normetanephrine have different upper limits (assay-specific), so one combined range was invalid
+    T('METAN', 'Plasma Metanephrines', 'ENDO-ADR', 'PLS', 'EDTA', 96, [N('METAN', 'Plasma Free Metanephrine', 'pg/mL', 0, ['A 18y- - - - -|Per assay (LC-MS/MS) / manufacturer insert; supine reference limits']), N('METAN-N', 'Plasma Free Normetanephrine', 'pg/mL', 0, ['A 18y- - - - -|Per assay (LC-MS/MS) / manufacturer insert; supine reference limits'])],
+        ['out' => true, 'prep' => 'Supine for 20-30 min with a cannula in place, EDTA plasma separated and frozen; avoid interfering drugs and caffeine; seated sampling raises the upper limits.']),
 
     // ---- Pancreatic & calcium hormones ----
     S('INSF', 'Insulin (Fasting)', 'ENDO-PAN', 'SER', 'SST', 8, 'uIU/mL', 1, ['A 18y- 2.6 24.9'], ['fast' => true, 'alias' => ['Insulin', 'Fasting insulin', 'Serum insulin'], 'method' => $M, 'prep' => '8-12 hours fasting.']),

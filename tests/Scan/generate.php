@@ -21,6 +21,7 @@ $count = (int) ($argv[2] ?? 120);
 
 $renderer = app(ReportRenderer::class);
 $kinds = SampleReports::kinds();
+$presets = ['classic', 'modern', 'compact'];
 $modes = ['full', 'compact', 'blank_preprinted'];
 $headers = ['classic', 'centered', 'band', 'plain'];
 $accents = ['#0B5FA5', '#117A65', '#6C3483', '#B03A2E', '#1B2631', '#D4AC0D', '#E67E22', '#0E6655'];
@@ -45,10 +46,10 @@ for ($i = 0; $i < $count; $i++) {
         5 => "https://{$host}/verify/".strtolower(sprintf('%08x-%04x-7%03x-8%03x-%012x', mt_rand(), mt_rand(0, 65535), mt_rand(0, 4095), mt_rand(0, 4095), mt_rand())).'.'.$rnd(40),
         default => "https://{$host}/v/".$rnd(22).'.'.$rnd(24),
     };
-    $kind = $kinds[$i % count($kinds)];
+    $kind = $kinds[intdiv($i, 3) % count($kinds)]; // every kind meets every preset (i % 3 picks the preset)
     $style = [
         'letterhead_mode' => $modes[intdiv($i, 3) % 3], 'header_style' => $headers[$i % 4], 'footer_style' => $i % 3 === 0 ? 'band' : 'classic',
-        'accent' => $accents[$i % count($accents)], 'show_qr' => true,
+        'accent' => $accents[$i % count($accents)], 'show_qr' => true, 'preset' => $presets[$i % 3],
     ];
     $overrides = ['verify_url' => $url];
 
@@ -57,7 +58,7 @@ for ($i = 0; $i < $count; $i++) {
     }
 
     $r = $renderer->render(SampleReports::make($kind, $overrides), SampleReports::style($style));
-    $name = sprintf('r%03d-%s-%s-%s.pdf', $i, $kind, $style['letterhead_mode'], $style['header_style']);
+    $name = sprintf('r%03d-%s-%s-%s-%s.pdf', $i, $style['preset'], $kind, $style['letterhead_mode'], $style['header_style']);
     file_put_contents("{$out}/{$name}", $r['pdf']);
     $manifest[$name] = ['url' => $url, 'pages' => $r['pages']];
 }

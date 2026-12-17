@@ -10,6 +10,7 @@ import { A, useLookup, type Envelope } from '@/lib/admin/api';
 import { useI18n, type MessageKey } from '@/lib/i18n';
 import { usePermission } from '@/lib/permissions';
 import { formatDate } from '@/lib/format';
+import { Defaults } from '@/pages/Admin/Instruments/Analyzer';
 import type { Tone } from '@/components/ui';
 
 interface Inst { id: string; code: string; name: string; branch: string | null; department: string | null; status: string; interface_type: string; is_active: boolean; calibration_due_on: string | null; has_key: boolean; last_message_at: string | null; maps_count: number | null }
@@ -22,12 +23,12 @@ const daysTo = (d: string | null) => (d ? Math.round((new Date(d).getTime() - Da
 export default function InstrumentsIndex() {
     const { t } = useI18n();
     const { can } = usePermission();
-    const [tab, setTab] = useState<'list' | 'log'>('list');
-    const tabs = [{ key: 'list' as const, label: t('ad.ins.title') }, ...(can('analyzer.view') ? [{ key: 'log' as const, label: t('ad.ins.log') }] : [])];
+    const [tab, setTab] = useState<'list' | 'defaults' | 'log'>('list');
+    const tabs = [{ key: 'list' as const, label: t('ad.ins.title') }, { key: 'defaults' as const, label: t('an.mode.deptTitle') }, ...(can('analyzer.view') ? [{ key: 'log' as const, label: t('ad.ins.log') }] : [])];
     return (
         <AppLayout title={t('ad.ins.title')} wide>
             {tabs.length > 1 ? <div className="no-print mb-4"><Tabs items={tabs} value={tab} onChange={setTab} /></div> : null}
-            {tab === 'list' ? <InstrumentList /> : <MessageLog />}
+            {tab === 'list' ? <InstrumentList /> : tab === 'defaults' ? <Defaults manage={can('instruments.manage')} /> : <MessageLog />}
         </AppLayout>
     );
 }

@@ -12,8 +12,14 @@ use Illuminate\Support\Facades\DB;
  */
 class ReleaseGate
 {
-    /** @return array{required: bool, balance: string, held: bool} */
-    public function status(Order $order): array
+    /**
+     * $itemIds narrows the check to the order lines of ONE report (split reports have their own gate: a report whose departments do not
+     * require payment goes out even while another department's report of the same visit is still held). The invoice stays one per order.
+     *
+     * @param  list<string>|null  $itemIds
+     * @return array{required: bool, balance: string, held: bool}
+     */
+    public function status(Order $order, ?array $itemIds = null): array
     {
         $balance = (string) DB::table('invoices')
             ->where('company_id', $order->company_id)->where('order_id', $order->getKey())->whereIn('status', ['issued', 'partially_paid'])
@@ -31,8 +37,9 @@ class ReleaseGate
                  WHERE w.company_id = t.company_id AND w.department_id = t.department_id AND (w.branch_id = ? OR w.branch_id IS NULL)
                  ORDER BY (w.branch_id IS NULL) LIMIT 1
              ) s ON true
-             WHERE oi.company_id = ? AND oi.order_id = ? AND oi.item_type = \'test\' AND oi.status <> \'cancelled\' AND COALESCE(s.release_requires_payment, true)',
-            [$order->branch_id, $order->company_id, $order->getKey()],
+             WHERE oi.company_id = ? AND oi.order_id = ? AND oi.item_type = \'test\' AND oi.status <> \'cancelled\' AND COALESCE(s.release_requires_payment, true)'
+            .($itemIds === null ? '' : ' AND oi.id IN ('.implode(',', array_fill(0, max(1, count($itemIds)), '?')).')'),
+            [$order->branch_id, $order->company_id, $order->getKey(), ...($itemIds ?? [])],
         )->n > 0;
 
         return ['required' => $required, 'balance' => number_format((float) $balance, 2, '.', ''), 'held' => $required];

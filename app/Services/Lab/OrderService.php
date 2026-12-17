@@ -33,7 +33,7 @@ class OrderService
         private PricingService $pricing, private InvoiceService $invoices, private PaymentService $payments, private CouponService $coupons,
         private CommissionService $commissions, private SampleService $samples, private OrderStatusSync $status, private NumberSequenceService $numbers,
         private DiscountAuthority $authority, private ApprovalRequestService $approvals, private ReceiptBuilder $receipts, private LabAudit $audit,
-        private CurrentTenant $tenant,
+        private CurrentTenant $tenant, private RepeatTestLookup $repeats,
     ) {}
 
     /**
@@ -73,6 +73,9 @@ class OrderService
                 $this->assertCreditLimit($corporate, $netCents);
             }
 
+            // repeat-test awareness: looked up BEFORE this order exists (it must not count itself); warns, never blocks
+            $repeat = $this->repeats->check($patient->id, array_map(fn ($i) => ['type' => $i['type'], 'id' => $i['id']], $d['items']));
+
             // ---- the order
             $orderedAt = now();
             $order = Order::create([
@@ -83,6 +86,7 @@ class OrderService
 
             [$itemRows, $leafLines, $invoiceLines] = $this->itemRows($order, $lines, $orderedAt, $priority);
             DB::table('order_items')->insert($itemRows);
+            $this->auditRepeatOverride($order, $repeat, $d['repeat_note'] ?? null);
 
             if ($visitCents > 0) {
                 $invoiceLines[] = ['order_item_id' => null, 'description' => 'Home collection charge', 'unit_cents' => $visitCents];
@@ -143,6 +147,28 @@ class OrderService
                 'receipt' => $this->receipts->forInvoice($invoice),
             ];
         });
+    }
+
+    /**
+     * The counter saw a repeat-test warning (inside the window, or an identical open order today) and ordered anyway: no permission is needed,
+     * but the override is written to the audit log (tests, status, last done, optional note) so a supervisor can review it.
+     *
+     * @param  list<array<string, mixed>>  $repeat
+     */
+    private function auditRepeatOverride(Order $order, array $repeat, ?string $note): void
+    {
+        $warned = [];
+        foreach ($repeat as $line) {
+            foreach ($line['tests'] as $t) {
+                if (in_array($t['status'], ['open_today', 'within_window'], true)) {
+                    $warned[] = ['test' => $t['code'], 'status' => $t['status'], 'last_done_at' => $t['last_done_at'], 'days_ago' => $t['days_ago'], 'window_days' => $t['window_days'], 'previous_order' => $t['order_no']];
+                }
+            }
+        }
+
+        if ($warned !== []) {
+            $this->audit->custom($order->company_id, $order->branch_id, 'repeat_test_override', $order->getMorphClass(), $order->id, null, ['tests' => $warned, 'note' => $note]);
+        }
     }
 
     /**

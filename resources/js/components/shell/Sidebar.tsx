@@ -42,7 +42,7 @@ export function SidebarContent({ rail, onNavigate }: { rail: boolean; onNavigate
                                 const Icon = navIcon(n.key);
                                 const lk = navLabelKey(n.key);
                                 const label = lk ? t(lk) : n.label;
-                                const active = path === n.href || path.startsWith(`${n.href}/`);
+                                const active = (path === n.href || path.startsWith(`${n.href}/`)) && !items.some((o) => o.href.length > n.href.length && (path === o.href || path.startsWith(`${o.href}/`)));
                                 return (
                                     <Link
                                         key={n.key}

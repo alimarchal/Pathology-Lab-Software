@@ -3,6 +3,7 @@ import { Link, router, usePage } from '@inertiajs/react';
 import { Ban, Banknote, Check, FileText, Pencil, Plus, XCircle } from 'lucide-react';
 import AppLayout from '@/layouts/AppLayout';
 import { Badge, Button, Card, EmptyState, Select, Sheet, Textarea, useToast } from '@/components/ui';
+import { AiPanel } from '@/components/ai/AiPanel';
 import { AsyncSelect, endpointLoader, FormAlert, useApiForm, useConfirm, type AsyncOption } from '@/components/form';
 import { KeyValue, PrintDocs, SectionTitle, StatusBadge } from '@/components/counter/CounterBits';
 import { TestPicker } from '@/components/counter/TestPicker';
@@ -177,6 +178,8 @@ export default function OrderShow({ order, items, samples, invoice }: { order: O
                         </ul>
                         {lines.length === 0 ? <EmptyState icon={FileText} title={t('cn.order.noItems')} /> : null}
                     </Card>
+
+                    <AiPanel orderId={order.id} />
                 </div>
 
                 <aside className="flex min-w-0 flex-col gap-5">

@@ -1,0 +1,140 @@
+source,name,source code (ID only),our nearest test code(s),how,why verify
+chughtai,2801 Blood Group & Cross Match without donor Screening + (only for stat lab),2801,BG+XMATCH,manual,blood group + crossmatch = two catalog tests
+chughtai,Amphetamine/Methamphetamine,1279,UDS5+UD-METH,manual,"amphetamine is in UDS5, methamphetamine separate"
+chughtai,Anti-HDV,4209,HDVAB,manual,
+chughtai,"Anti-Nuclear Antibodies Group (ANA,AMA,ASMA) by IFA",4670,ANA+AMA+ASMA,manual,combination of three singles; no bundled test
+chughtai,APTT Based Clotting Factor Inhibitor Screening,1241,MIXING,manual,inhibitor screen vs APTT mixing study
+chughtai,Arthritis Profile,4441,PKG-ARTH,manual,package exists
+chughtai,Autoimmune Profile for Inflammatory Myopathies,8505,MYOSITIS,manual,
+chughtai,Beta Thalassemia Gene Sequencing,5006,THALMUT,manual,sequencing vs ARMS-PCR
+chughtai,BIOFIRE® FILMARRAY® Pneumonia (PN) Panel,6626,RESPPANEL,manual,pneumonia multiplex panel is wider than respiratory panel
+chughtai,Biopsy for H/P (Amputation) with History,3483,BX-LARGE,manual,amputation specimen: BX-LARGE or BX-XL
+chughtai,Biopsy for H/P (Three or More Specimens) with History,3487,BX-MED,manual,3+ specimens: BX-SMALL up to 3 pieces or BX-MED
+chughtai,Blood Bone Profile,3540,CAPHOS,manual,
+chughtai,Blood C/E e Peripheral Film/Smear,1333,CBC+PBF,manual,two catalog tests
+chughtai,Bone Marrow Biopsy and MRD Assessment” (research purpose only ),1948,BMB,manual,research-only name
+chughtai,Bone Profile,4453,CAPHOS,manual,
+chughtai,BUN / Creatinine Ratio (Serum),1619,RFT,manual,BUN/creatinine ratio: check RFT/BUN parameters
+chughtai,C2 Monitoring (Whole Blood),4407,CYCLO,manual,C2 monitoring differs from C0 trough
+chughtai,Cardiac Profile with Troponin I,1806,CARDIAC+TROPI,manual,
+chughtai,Catecholamines Group of Tests (24 Hrs Urine),4153,U24VMA,manual,catecholamines are in the VMA/catecholamine test
+chughtai,"CBC Blood C/E for Dengue Patients (Hb, TLC, Hct, Platelet Count)",1351,CBC-BASIC,manual,
+chughtai,Cervical Co-Test,8838,PAP+HPVDNA,manual,co-test = two tests
+chughtai,Covid Monitoring Profile,4654,COVPCR,manual,
+chughtai,Cross match with Donor Screening CLIA & NAT testing(Donor Name;),8813,XMATCH,manual,crossmatch with NAT screening
+chughtai,Cross Matching with donor Screening + (only for stat lab)(Donor Name: Mr.,2810,XMATCH,manual,
+chughtai,Cytogenetic Study for Hematological Malignancies from Bone Marrow or Peripheral Blood,3528,CYTOGEN,manual,
+chughtai,DNA Mutation for Beta Thalassaemia in CVS (Form NIBD),5034,THALMUT,manual,prenatal CVS specimen
+chughtai,ENA Quantrix IgG,4669,ENA,manual,
+chughtai,"ER/PR Receptors (Estrogen,Progesterone Receptors)",3505,IHC-BREAST,manual,
+chughtai,Extended Synovial Fluid analysis with Uric Acid Crystals,6400,SYNOV,manual,
+chughtai,"Extended Thyroid Profile (FT3, FT4, TSH,Total T3,Total T4)",4134,TFT-FREE+TFT,manual,
+chughtai,Fever Panel Profile,9884,PKG-FEVER,manual,
+chughtai,Fibrin (out source),7259,FIBMONO,manual,
+chughtai,Flowcytometry for Paroxysmal Nocturnal Hemoglobinuria (PNH),9945,FLOW,manual,
+chughtai,Fluid for Analysis (LDH+Albumin) Fluid Name:,2278,FLUID-RE,manual,
+chughtai,HBV NAT,1522,HBVQL,manual,blood-bank NAT: PCR tests exist
+chughtai,HCV NAT,1523,HCVQL,manual,
+chughtai,Her 2-Neu / Ki67 (Staining),3497,IHC-BREAST,manual,
+chughtai,HIV NAT,1521,HIVQ,manual,
+chughtai,IHC single slide staining without reporting,0079,IHC-SINGLE,manual,
+chughtai,Immuno-Chemistry (Bone Marrow Trephine) with History,3536,IHC-SINGLE,manual,
+chughtai,Immuno-Chemistry (Slides / Blocks),3499,IHC-SINGLE,manual,
+chughtai,Insulin Resistance Test (After 75 Grams Glucose),4166,INSR,manual,
+chughtai,Ketones (Spot Urine),3517,URK,manual,
+chughtai,Leishmania Antibodies (From Outsource UK),4410,LEISHRK39,manual,
+chughtai,Lymphoma panel (outsource Genetech),6999,IHC-LYMPH,manual,
+chughtai,Metabolic Studies for Stone,2403,U24CA,manual,
+chughtai,MSI/Mismatch Repair Protein(MMR) by Immunohistochemistry,2188,IHC-SINGLE,manual,MMR panel = several markers
+chughtai,NBS2 full with SCIDS (Outsource Jordan),2293,NBS,manual,
+chughtai,New born screening profile (NBS1 MS)(Outsource Jordan),2291,NBS,manual,
+chughtai,Newborn Genetic Screening (outsource BGI),6223,NBS,manual,
+chughtai,Newborn Metabolic Screening (Outsource BGI),6224,NBS,manual,
+chughtai,Newborn screening profile (NBS2)(Outsource Jordan),2292,NBS,manual,
+chughtai,Nova Newborn Genetic Testing (Hongong),8878,NBS,manual,
+chughtai,Nova Newborn Metabolic Disorders Screening (Hongkong),8879,NBS,manual,
+chughtai,Plasma BNP,1810,PROBNP,manual,
+chughtai,Plasma Free Metanephrine (AKU),9119,METAN,manual,
+chughtai,Pre-Marital Profile,4461,PKG-PREMAR,manual,
+chughtai,Protein (Spot Urine),1606,PCR-SPOT+URA,manual,
+chughtai,Quantitative Faecal Immunochemical Test (QFIT) outsource TDL,6654,STOCC,manual,
+chughtai,Rapid blood glucose testing,2390,RBS,manual,
+chughtai,Rapid blood glucose testing (Strip method) with vitals monitoring,2391,RBS,manual,
+chughtai,Renal Biopsy for H/P & (Immunofluorescence and Light Microscopy),3498,BX-MED+DIF,manual,
+chughtai,Screening Package of Hepatitis (B & C),4223,HEPSCR,manual,
+chughtai,Serum Anti Leptospiral IgG,5025,LEPTO,manual,IgG not in catalog (IgM only)
+chughtai,Serum Brucella IgG,2601,BRUCELLA,manual,catalog Brucella test is agglutination; ELISA IgG/IgM separate
+chughtai,Serum Brucella IgM,2602,BRUCELLA,manual,
+chughtai,Serum FTA-Absorption (Fluorescent Treponemal Antibodies),4130,TPHA,manual,FTA-ABS is a distinct confirmatory test
+chughtai,Serum Gastrin-17 (Fasting),4121,GASTRIN,manual,gastrin-17 vs gastrin
+chughtai,Skin Biopsy for H/P & (Immunofluorescence and Light Microscopy),3481,BX-SMALL+DIF,manual,
+chughtai,Specific Gravity (Spot Urine),3524,URE,manual,
+chughtai,Stool for C/E With Occult Blood,1200,STRE+STOCC,manual,
+chughtai,Stool for Cryptosporidium Screening/Partial Acid Fast Stain.,6163,GIARDIA,manual,
+chughtai,T-Spot TB Test,2211,QUANTI,manual,T-SPOT is another IGRA
+chughtai,Thalassaemia Genetic Profile in Blood With History (Form NIBD),5037,THALMUT,manual,
+chughtai,Thalassemia/Hemoglobinopathies Genetic Testing(Outsource BGI),6228,THALMUT,manual,
+chughtai,Total RBC,1310,CBC,manual,
+chughtai,Treponema pallidum Antibodies TPHA (Syphilis) (CSF),4158,TPHA,manual,CSF specimen
+chughtai,Type,1373,BG,manual,
+chughtai,Ultra Sound (USG): Abdominal USG (Paeds),9275,USG-ABD,imaging-variant,variant of our USG-ABD (twins/BPP/paeds/etc.); confirm whether a separate billable test is wanted
+chughtai,Ultra Sound (USG): Both Breast,8019,USG-BRE,imaging-variant,variant of our USG-BRE (twins/BPP/paeds/etc.); confirm whether a separate billable test is wanted
+chughtai,Ultra Sound (USG): Obstetrical Ultrasound Third Trimester (Twins) With Biophysical Profile,9315,USG-OB3,imaging-variant,variant of our USG-OB3 (twins/BPP/paeds/etc.); confirm whether a separate billable test is wanted
+chughtai,Ultra Sound (USG): Obstetrical USG First Trimester (Triplets),9302,USG-OB1,imaging-variant,variant of our USG-OB1 (twins/BPP/paeds/etc.); confirm whether a separate billable test is wanted
+chughtai,Ultra Sound (USG): Obstetrical USG First Trimester (TWINS),9303,USG-OB1,imaging-variant,variant of our USG-OB1 (twins/BPP/paeds/etc.); confirm whether a separate billable test is wanted
+chughtai,Ultra Sound (USG): Obstetrical USG Second Trimester (Triplets),9301,USG-OB2,imaging-variant,variant of our USG-OB2 (twins/BPP/paeds/etc.); confirm whether a separate billable test is wanted
+chughtai,Ultra Sound (USG): Obstetrical USG Second Trimester (TWINS),9308,USG-OB2,imaging-variant,variant of our USG-OB2 (twins/BPP/paeds/etc.); confirm whether a separate billable test is wanted
+chughtai,Ultra Sound (USG): Repeat Scan for Gallbladder After Fasting,8050,USG-HBS,imaging-variant,variant of our USG-HBS (twins/BPP/paeds/etc.); confirm whether a separate billable test is wanted
+chughtai,Ultra Sound (USG): Single Breast,9268,USG-BRE,imaging-variant,variant of our USG-BRE (twins/BPP/paeds/etc.); confirm whether a separate billable test is wanted
+chughtai,Ultra Sound (USG):Scrotal Scan (Non doppler),8029,USG-SCR,imaging-variant,variant of our USG-SCR (twins/BPP/paeds/etc.); confirm whether a separate billable test is wanted
+chughtai,Urea Clot Lysis ( For Factor Xlll Screening),1324,FXIII,manual,
+chughtai,Urine Albumin (Spot),4807,MALB,manual,
+chughtai,Urine for Bacterial C/S (Aerobic) with C/E,1101,CS-URINE+URE,manual,
+chughtai,Urine Metanephrine,7145,U24VMA,manual,spot vs 24h
+chughtai,Urine Nor-metanephrine,7146,U24VMA,manual,
+chughtai,Urine Protein Electrophoresis (Research Purpose Only),2623,IFEU,manual,urine protein electrophoresis not an explicit test
+chughtai,Urine Sugar 1 Hrs,1438,URS,manual,
+chughtai,Urine Sugar 1½ Hrs,1425,URS,manual,
+chughtai,Urine Sugar 2 Hrs,1439,URS,manual,
+chughtai,Urine Sugar 2½ Hrs,1440,URS,manual,
+chughtai,Urine Sugar 3 Hrs,1435,URS,manual,
+chughtai,Urine Sugar ½ Hrs,1123,URS,manual,
+drlogy,Arthritis Profile,,PKG-ARTH,manual,package exists
+drlogy,CRT,,unidentified,manual,could not identify this Drlogy format name (creatinine? capillary refill?); check by eye
+drlogy,DNPH,,unidentified,manual,could not identify this Drlogy format name; check the Drlogy page by eye
+drlogy,GSBV,,unidentified,manual,could not identify this Drlogy format name; check the Drlogy page by eye
+drlogy,GSBV,,unidentified,manual,could not identify this Drlogy format name; check the Drlogy page by eye
+drlogy,Microbiology,,unidentified,manual,"category-like heading, not a test"
+drlogy,RSV,,RESPPANEL,manual,
+drlogy,RT PCR,,DENPCR,manual,generic name
+idc,24 Hrs. Urine Micro Albumin  Creatinine ratio,24UACR,U24ALB+U24CREAT,manual,ratio not an explicit parameter
+idc,Aldosterone / Renin Ratio,ARR,ALDO+RENIN,manual,calculated ratio
+idc,ANA by Immunoblot (ANA Quantrix),ANAB,ENA,manual,immunoblot line assay; ENA/ANA profile
+idc,ANA Group Test (extended autoimmune profile),ANAGT,ANA+ENA,manual,
+idc,ANCA & GBM Ab.,ANCA,ANCA+ANTIGBM,manual,two tests
+idc,Autoimmune Liver Profile,Liver,AMA+ASMA+LKM,manual,"three tests, no bundled panel"
+idc,BNP,BNP,PROBNP,manual,BNP and NT-proBNP are different assays
+idc,Brucella Antibodies by ELISA,BRU,BRUCELLA,manual,catalog test is agglutination/Rose Bengal; ELISA IgG/IgM separate
+idc,Cocain Urine (Quantitative),COCQ,UDS5,manual,quantitative cocaine not offered; screen only
+idc,COVID Spike Protein Antibodies,COVS,COVAB,manual,
+idc,Extended Thyroid Profile,ETFT,TFT-FREE+TFT,manual,
+idc,Fibrin Degradation Products,FDPs,DDIMER,manual,FDP vs D-dimer assays are different; Chughtai pairs them
+idc,Flu Screening Panel,FSP,INFLAG+RESPPANEL,manual,
+idc,Glucose (Post Dinner),GPOD,RBS,manual,timed post-prandial
+idc,Glucose (Post Lunch),GPOL,PPBS,manual,
+idc,Glucose (Pre Dinner),GPRD,RBS,manual,
+idc,Glucose (Pre Lunch),GPRL,RBS,manual,
+idc,Glucose Random 1 Hr,G1,RBS,manual,
+idc,Hep Delta Ab (IgM),HDV,HDVAB,manual,catalog has HDV total antibody only
+idc,"Immunity Profile (IgA,IgE,IgG,IgM)",IMMU,IGPROF+TIGE,manual,
+idc,Insulin (Random),INSR,INSF,manual,
+idc,Insulin Resistance Test (75 gram glucose),INRES,INSR+OGTT,manual,
+idc,Isospora (Stool),ISOSPORA,STOP,manual,
+idc,"Measles, Mumps, Rubella (MMR) IgG",MMR,MEASLES+MUMPS+RUBGQ,manual,three tests
+idc,"Muscle Enzyme (CPK,GOT,LDH,Aldolase)",ME,CK+AST+LDH+ALDOLASE,manual,"four tests, no bundled panel"
+idc,Pseudopancraticcyst Fluid RE,PFRE,FLUID-RE,manual,
+idc,Red Blood Cell,RBC,CBC,manual,RBC count is a CBC parameter; check whether IDC means urine RBC
+idc,Rh Antibody Titre,Rh,ICT,manual,Titre parameter exists in ICT
+idc,Serum Cortisol Midnight,CORMID,CORT,manual,catalog has 8 am / 4 pm only
+idc,T. Spot TB (IGRA),TSTB,QUANTI,manual,different IGRA brand
+idc,"Thyroid Profile (T3,FT4,TSH)",TFT,TFT,manual,

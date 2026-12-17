@@ -10,12 +10,15 @@ use App\Models\Result\Result;
 use App\Models\User;
 use App\Notifications\CriticalResultNeedsCall;
 use App\Notifications\ResultReadyToVerify;
+use App\Services\Analyzer\Images\AnalyzerImageService;
 use App\Services\Lab\LabNotifier;
 use App\Services\Lab\OrderStatusSync;
 use App\Services\Results\ResultComputer;
+use App\Services\Results\ResultConflictService;
 use App\Services\Results\ResultEntryService;
 use App\Services\Results\SheetContext;
 use App\Services\Results\SheetLoader;
+use App\Support\Analyzer\AnalyzerMode;
 use App\Support\Lab\FlagCalculator;
 use App\Support\Lab\SystemUsers;
 use App\Support\Tenancy\CurrentTenant;
@@ -29,6 +32,13 @@ use Throwable;
  * through analyzer_test_maps and the sample barcode to an order line. Mapped values become `entered` results (source=analyzer,
  * written by the system analyzer user); anything uncertain goes to the review queue instead. Nothing here releases a result
  * to a patient: verification / approval stay with the department workflow (auto-verify is the only exception, and it is rule based).
+ *
+ * What happens to the values depends on the instrument's mode (AnalyzerMode):
+ *   off                  message logged (status discarded), nothing applied, pictures ignored
+ *   manual_only          message logged and pictures kept, values are NOT queued or applied (a person may re-process it as a review later)
+ *   auto_import_review   every usable value waits in the review queue (reason awaiting_review) for one click
+ *   auto_import_direct   usable values become `entered` results (still subject to verification / auto-verify rules)
+ * A person's own value is never overwritten by a machine value: both are kept as a result_conflict and a person chooses.
  */
 class AnalyzerIngestionService
 {
@@ -40,7 +50,7 @@ class AnalyzerIngestionService
 
     public function __construct(
         private CurrentTenant $tenant, private SheetLoader $loader, private ResultComputer $computer, private ResultEntryService $entry,
-        private OrderStatusSync $status, private LabNotifier $notifier,
+        private OrderStatusSync $status, private LabNotifier $notifier, private ResultConflictService $conflicts, private AnalyzerImageService $images,
     ) {
         $this->parsers = [new Hl7OruR01Parser, new AstmE1394Parser, new CsvResultParser];
     }
@@ -60,36 +70,95 @@ class AnalyzerIngestionService
         throw new AnalyzerParseException('Unrecognised message format.');
     }
 
-    /** @return array{message_id: string, status: string, created: int, queued: int, duplicate: bool} */
-    public function ingest(Instrument $instrument, string $payload, ?string $forceFormat = null): array
+    /**
+     * @param  bool  $byPerson  a staff member uploaded the file (CSV import): a manual_only instrument is then treated as review mode, an `off` one refuses
+     * @return array{message_id: string, status: string, created: int, queued: int, duplicate: bool, images: int, images_rejected: int, mode: string, conflicts?: int}
+     */
+    public function ingest(Instrument $instrument, string $payload, ?string $forceFormat = null, bool $byPerson = false): array
     {
-        if ($payload === '' || strlen($payload) > 2_000_000) {
+        if ($payload === '' || strlen($payload) > (int) config('analyzer.max_message_bytes')) {
             throw new AnalyzerParseException('Empty or oversized message.');
+        }
+        $mode = AnalyzerMode::effective($instrument);
+        if ($byPerson && $mode === AnalyzerMode::Off) {
+            throw new AnalyzerParseException('This instrument is switched off. Change its mode in the instrument settings first.');
+        }
+        if ($byPerson && $mode === AnalyzerMode::ManualOnly) {
+            $mode = AnalyzerMode::AutoImportReview;
         }
         $parser = $forceFormat === 'file' ? new CsvResultParser : $this->parserFor($instrument, $payload);
         $parsed = $parser->parse($payload); // structural problems fail before anything is stored
 
         $hash = hash('sha256', $payload);
-        $message = $this->storeMessage($instrument, $parser->format(), $payload, $hash, $parsed);
+        $message = $this->storeMessage($instrument, $parser->format(), $this->redact($payload, $parsed), $hash, $parsed, $mode);
         if ($message === null) {
             $existing = AnalyzerMessage::query()->where('instrument_id', $instrument->id)->where('payload_sha256', $hash)->firstOrFail();
 
-            return ['message_id' => $existing->id, 'status' => 'duplicate', 'created' => 0, 'queued' => 0, 'duplicate' => true];
+            return ['message_id' => $existing->id, 'status' => 'duplicate', 'created' => 0, 'queued' => 0, 'duplicate' => true, 'images' => 0, 'images_rejected' => 0, 'mode' => $mode->value];
         }
-
-        try {
-            [$created, $queued] = DB::transaction(fn () => $this->process($instrument, $message, $parsed));
-            $message->forceFill(['status' => $queued > 0 ? ($created > 0 ? 'partial' : 'processed') : 'processed', 'results_created' => min(32000, $created), 'results_queued' => min(32000, $queued), 'processed_at' => now()])->save();
-        } catch (Throwable $e) {
-            report($e);
-            $message->forceFill(['status' => 'failed', 'error' => mb_substr($e->getMessage(), 0, 500), 'processed_at' => now()])->save();
-
-            return ['message_id' => $message->id, 'status' => 'failed', 'created' => 0, 'queued' => 0, 'duplicate' => false];
-        }
-
         DB::table('instruments')->where('id', $instrument->id)->update(['last_message_at' => now()]);
 
-        return ['message_id' => $message->id, 'status' => $message->status, 'created' => $created, 'queued' => $queued, 'duplicate' => false];
+        if ($mode === AnalyzerMode::Off) { // logged, never applied
+            $message->forceFill(['status' => 'discarded', 'processed_at' => now()])->save();
+
+            return ['message_id' => $message->id, 'status' => 'discarded', 'created' => 0, 'queued' => 0, 'duplicate' => false, 'images' => 0, 'images_rejected' => 0, 'mode' => $mode->value];
+        }
+
+        $pics = ['stored' => 0, 'rejected' => 0];
+        if ($parsed->images !== [] || $parsed->imageErrors > 0) {
+            try {
+                $pics = $this->images->ingestMessage($instrument, $parsed, $message, $parser->format());
+            } catch (Throwable $e) {
+                report($e);
+                $pics = ['stored' => 0, 'rejected' => count($parsed->images) + $parsed->imageErrors];
+            }
+        }
+
+        $created = 0;
+        $queued = 0;
+        $conflicts = 0;
+        try {
+            if ($mode->imports()) {
+                [$created, $queued, $conflicts] = DB::transaction(fn () => $this->process($instrument, $message, $parsed, $mode));
+            }
+            $message->forceFill([
+                'status' => $queued > 0 && $created > 0 ? 'partial' : 'processed', 'results_created' => min(32000, $created), 'results_queued' => min(32000, $queued),
+                'images_stored' => min(32000, $pics['stored']), 'images_rejected' => min(32000, $pics['rejected']), 'processed_at' => now(),
+            ])->save();
+        } catch (Throwable $e) {
+            report($e);
+            $message->forceFill(['status' => 'failed', 'error' => mb_substr($e->getMessage(), 0, 500), 'images_stored' => min(32000, $pics['stored']), 'images_rejected' => min(32000, $pics['rejected']), 'processed_at' => now()])->save();
+
+            return ['message_id' => $message->id, 'status' => 'failed', 'created' => 0, 'queued' => 0, 'duplicate' => false, 'images' => $pics['stored'], 'images_rejected' => $pics['rejected'], 'mode' => $mode->value];
+        }
+
+        return ['message_id' => $message->id, 'status' => $message->status, 'created' => $created, 'queued' => $queued, 'duplicate' => false, 'images' => $pics['stored'], 'images_rejected' => $pics['rejected'], 'mode' => $mode->value, 'conflicts' => $conflicts];
+    }
+
+    /**
+     * A message logged under manual_only (or imported earlier) can be pushed to the review queue by a person. `off` messages are never applied.
+     *
+     * @return array{created: int, queued: int}
+     */
+    public function reprocessAsReview(AnalyzerMessage $message, User $by): array
+    {
+        if (! $by->can('analyzer.review')) {
+            throw new LabRuleViolation('You are not allowed to review analyzer values.', 'forbidden', 403);
+        }
+
+        return DB::transaction(function () use ($message) {
+            $message = AnalyzerMessage::query()->whereKey($message->id)->lockForUpdate()->firstOrFail();
+            if ($message->mode_applied !== AnalyzerMode::ManualOnly->value || $message->results_created + $message->results_queued > 0) {
+                throw new LabRuleViolation('Only a message that was logged under manual_only and not yet applied can be sent to review.', 'not_reprocessable', 409);
+            }
+            $instrument = Instrument::query()->findOrFail($message->instrument_id);
+            $parser = collect($this->parsers)->first(fn (AnalyzerParser $p) => $p->format() === $message->protocol) ?? throw new LabRuleViolation('Unknown protocol.', 'unprocessable_message', 422);
+            $parsed = $parser->parse((string) $message->payload);
+            [$created, $queued] = $this->process($instrument, $message, $parsed, AnalyzerMode::AutoImportReview);
+            $message->forceFill(['status' => 'processed', 'mode_applied' => AnalyzerMode::AutoImportReview->value, 'results_created' => min(32000, $created), 'results_queued' => min(32000, $queued)])->save();
+
+            return ['created' => $created, 'queued' => $queued];
+        });
     }
 
     /** Accept a queued value: the technician says which parameter / order line it belongs to when the machine could not. */
@@ -117,6 +186,16 @@ class AnalyzerIngestionService
                 ?? throw new LabRuleViolation('Choose the order line this value belongs to.', 'order_item_required', 422);
             $line = DB::table('order_items as oi')->join('tests as t', 't.id', '=', 'oi.test_id')->join('test_parameters as tp', 'tp.test_id', '=', 't.id')
                 ->where('oi.id', $itemId)->where('tp.id', $parameterId)->where('oi.status', '<>', 'cancelled')->first(['oi.order_id', 'oi.id']);
+            if ($line === null && $orderItemId !== null) {
+                // the picked line carries the same analyte under its own parameter row (HB inside "Hb only" instead of CBC)
+                $code = (string) DB::table('test_parameters')->where('id', $parameterId)->value('code');
+                $alt = DB::table('order_items as oi')->join('test_parameters as tp', 'tp.test_id', '=', 'oi.test_id')->where('oi.id', $orderItemId)->where('oi.status', '<>', 'cancelled')
+                    ->where('tp.kind', 'parameter')->whereRaw('lower(tp.code) = ?', [mb_strtolower($code)])->first(['oi.order_id', 'oi.id', 'tp.id as parameter_id']);
+                if ($alt !== null) {
+                    $parameterId = $alt->parameter_id;
+                    $line = (object) ['order_id' => $alt->order_id, 'id' => $alt->id];
+                }
+            }
             if ($line === null) {
                 throw new LabRuleViolation('That parameter is not part of that order line.', 'parameter_mismatch', 422);
             }
@@ -130,6 +209,22 @@ class AnalyzerIngestionService
 
             $message = AnalyzerMessage::query()->findOrFail($item->analyzer_message_id);
             $ctx = $this->loader->load($line->order_id);
+
+            // a person's own value is never overwritten by accepting a machine value: keep both and let the sheet ask
+            $old = $ctx->results[$ctx->key($itemId, $parameterId)] ?? null;
+            if ($old !== null && $old->source !== 'analyzer' && ($old->status === 'entered' || ($old->status === 'draft' && ! $old->is_default_value))) {
+                $existing = Result::query()->whereKey($old->id)->lockForUpdate()->firstOrFail();
+                if ($this->conflicts->agrees($existing, (string) $raw)) {
+                    $item->forceFill(['status' => 'accepted', 'resolved_by' => $by->getKey(), 'resolved_at' => now(), 'resolved_result_id' => $existing->id, 'resolution_note' => 'Same value was already typed.'])->save();
+
+                    return $existing;
+                }
+                $this->conflicts->recordMachine($existing, $raw, $item->unit, $item->raw_flag, $item->instrument_id, $message->id, $message->run_id);
+                $item->forceFill(['status' => 'accepted', 'resolved_by' => $by->getKey(), 'resolved_at' => now(), 'resolved_result_id' => $existing->id, 'sample_id' => $item->sample_id,
+                    'resolution_note' => 'Both values kept: choose on the result sheet.'])->save();
+
+                return $existing;
+            }
             $written = $this->write($ctx, [$itemId => [$parameterId => ['value' => $raw, 'run' => $message->run_id]]], $message, $item->instrument_id, $by);
             $result = $written['results'][0] ?? throw new LabRuleViolation('The value could not be stored.', 'not_stored', 409);
 
@@ -153,27 +248,39 @@ class AnalyzerIngestionService
 
     // ------------------------------------------------------------------ internals
 
-    private function storeMessage(Instrument $instrument, string $format, string $payload, string $hash, ParsedMessage $parsed): ?AnalyzerMessage
+    /** Pictures are stored once, as attachments: the logged HL7 keeps a short placeholder instead of megabytes of base64. */
+    private function redact(string $payload, ParsedMessage $parsed): string
+    {
+        if ($parsed->images === [] && $parsed->imageErrors === 0 || $parsed->format !== 'hl7') {
+            return $payload;
+        }
+
+        return preg_replace_callback('/(?<![^\r\n])(OBX\|[^|\r\n]*\|ED\|[^|\r\n]*\|[^|\r\n]*\|[^|\r\n^]*\^[^|\r\n^]*\^[^|\r\n^]*\^[^|\r\n^]*\^)([A-Za-z0-9+\/=]+)/m', fn ($m) => $m[1].'[picture, '.strlen($m[2]).' base64 characters, stored separately]', $payload) ?? $payload;
+    }
+
+    private function storeMessage(Instrument $instrument, string $format, string $payload, string $hash, ParsedMessage $parsed, AnalyzerMode $mode): ?AnalyzerMessage
     {
         try {
             return DB::transaction(fn () => AnalyzerMessage::create([
                 'branch_id' => $instrument->branch_id, 'instrument_id' => $instrument->id, 'protocol' => $format, 'external_message_id' => $parsed->controlId === null ? null : mb_substr($parsed->controlId, 0, 80),
                 'run_id' => $parsed->runId === null ? null : mb_substr($parsed->runId, 0, 60), 'sample_barcode' => $parsed->firstBarcode() === null ? null : mb_substr($parsed->firstBarcode(), 0, 60),
-                'payload' => $payload, 'payload_sha256' => $hash, 'status' => 'received', 'received_at' => now(),
+                'payload' => $payload, 'payload_sha256' => $hash, 'status' => 'received', 'received_at' => now(), 'mode_applied' => $mode->value,
             ]));
         } catch (UniqueConstraintViolationException) {
             return null;
         }
     }
 
-    /** @return array{0: int, 1: int} created, queued */
-    private function process(Instrument $instrument, AnalyzerMessage $message, ParsedMessage $parsed): array
+    /** @return array{0: int, 1: int, 2: int} created, queued, conflicts (both values kept, a person chooses) */
+    private function process(Instrument $instrument, AnalyzerMessage $message, ParsedMessage $parsed, AnalyzerMode $mode): array
     {
+        $review = $mode === AnalyzerMode::AutoImportReview;
         $maps = DB::table('analyzer_test_maps')->where('instrument_id', $instrument->id)->where('is_active', true)->get()->keyBy(fn ($m) => mb_strtoupper($m->analyzer_code));
+        $mapCodes = $maps->isEmpty() ? collect() : DB::table('test_parameters')->whereIn('id', $maps->pluck('parameter_id'))->pluck('code', 'id');
         $barcodes = collect($parsed->results)->pluck('barcode')->filter()->unique()->values();
         $samples = $barcodes->isEmpty() ? collect() : DB::table('samples')->where('company_id', $instrument->company_id)->whereIn('barcode', $barcodes)->get(['id', 'barcode', 'status', 'order_id'])->keyBy('barcode');
         $links = $samples->isEmpty() ? collect() : DB::table('sample_order_items as soi')->join('order_items as oi', 'oi.id', '=', 'soi.order_item_id')->join('test_parameters as tp', 'tp.test_id', '=', 'oi.test_id')
-            ->whereIn('soi.sample_id', $samples->pluck('id'))->where('oi.status', '<>', 'cancelled')->get(['soi.sample_id', 'oi.id as item_id', 'oi.order_id', 'tp.id as parameter_id'])->groupBy('sample_id');
+            ->whereIn('soi.sample_id', $samples->pluck('id'))->where('oi.status', '<>', 'cancelled')->get(['soi.sample_id', 'oi.id as item_id', 'oi.order_id', 'tp.id as parameter_id', 'tp.code as parameter_code'])->groupBy('sample_id');
 
         $queue = [];
         $byOrder = []; // order_id => item_id => parameter_id => entry
@@ -195,12 +302,17 @@ class AnalyzerIngestionService
 
                 continue;
             }
-            $link = ($links[$sample->id] ?? collect())->firstWhere('parameter_id', $map->parameter_id);
+            // the same analyte can live in several tests (HB in CBC and in "Hb only"): prefer the mapped parameter, else the same parameter code on this sample
+            $candidates = $links[$sample->id] ?? collect();
+            $link = $candidates->firstWhere('parameter_id', $map->parameter_id)
+                ?? $candidates->first(fn ($l) => mb_strtoupper((string) $l->parameter_code) === mb_strtoupper((string) ($mapCodes[$map->parameter_id] ?? '')));
             if ($link === null) {
                 $queue[] = $base + ['reason' => 'unmatched_sample'];
 
                 continue;
             }
+            $pid = $link->parameter_id;
+            $base['parameter_id'] = $pid;
 
             $raw = $this->scale($r->value, (float) $map->multiplier);
             $flag = strtoupper((string) $r->flag);
@@ -214,18 +326,31 @@ class AnalyzerIngestionService
 
                 continue;
             }
-            $dupKey = $link->item_id.'|'.$map->parameter_id;
+            $dupKey = $link->item_id.'|'.$pid;
             if (isset($seen[$dupKey])) {
                 $queue[] = $base + ['reason' => 'duplicate'];
 
                 continue;
             }
             $seen[$dupKey] = true;
-            $byOrder[$link->order_id][$link->item_id][$map->parameter_id] = ['value' => $raw, 'run' => $parsed->runId, 'base' => $base];
+            $base['value_text'] = mb_substr($raw, 0, 2000); // the catalog-unit value (multiplier applied) is what a reviewer accepts
+            $byOrder[$link->order_id][$link->item_id][$pid] = ['value' => $raw, 'run' => $parsed->runId, 'base' => $base, 'unit' => $r->unit, 'flag' => $r->flag];
+        }
+
+        if ($review) {
+            foreach ($byOrder as $entries) {
+                foreach ($entries as $params) {
+                    foreach ($params as $entry) {
+                        $queue[] = $entry['base'] + ['reason' => 'awaiting_review'];
+                    }
+                }
+            }
+            $byOrder = [];
         }
 
         $system = User::query()->findOrFail(SystemUsers::analyzer((string) $instrument->company_id));
         $created = 0;
+        $conflicts = 0;
 
         foreach ($byOrder as $orderId => $entries) {
             $ctx = $this->loader->load($orderId);
@@ -233,10 +358,22 @@ class AnalyzerIngestionService
             foreach ($entries as $itemId => $params) {
                 foreach ($params as $pid => $entry) {
                     $old = $existing[$ctx->key($itemId, $pid)] ?? null;
-                    // never overwrite a person's work or a released value; re-runs may replace an unverified analyzer value
-                    if ($old !== null && (in_array($old->status, ['verified', 'approved', 'amended'], true) || ($old->source !== 'analyzer' && $old->status === 'entered'))) {
+                    if ($old === null) {
+                        continue;
+                    }
+                    // a released value is never touched; a person's own value is never overwritten: both values are kept and a person chooses
+                    if (in_array($old->status, ['verified', 'approved', 'amended'], true)) {
                         $queue[] = $entry['base'] + ['reason' => 'duplicate'];
                         unset($entries[$itemId][$pid]);
+                    } elseif ($old->source !== 'analyzer' && ($old->status === 'entered' || ($old->status === 'draft' && ! $old->is_default_value))) {
+                        $row = Result::query()->whereKey($old->id)->lockForUpdate()->firstOrFail();
+                        unset($entries[$itemId][$pid]);
+                        if ($this->conflicts->agrees($row, (string) $entry['value'])) {
+                            continue; // typed and measured agree: nothing to choose
+                        }
+                        $this->conflicts->recordMachine($row, $entry['value'], $entry['unit'], $entry['flag'], $instrument->id, $message->id, $parsed->runId);
+                        unset($entries[$itemId][$pid]);
+                        $conflicts++;
                     }
                 }
             }
@@ -253,7 +390,7 @@ class AnalyzerIngestionService
             AnalyzerReviewItem::create($q + ['branch_id' => $instrument->branch_id, 'analyzer_message_id' => $message->id, 'instrument_id' => $instrument->id, 'status' => 'pending']);
         }
 
-        return [$created, count($queue)];
+        return [$created, count($queue), $conflicts];
     }
 
     /**

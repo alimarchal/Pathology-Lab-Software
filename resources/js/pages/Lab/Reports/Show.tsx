@@ -27,9 +27,13 @@ interface Delivery {
     attempts: number;
     last_error: string | null;
     next_retry_at: string | null;
+    read_at?: string | null;
+    auto?: boolean;
     created_at: string;
     token: { id: string; expires_at: string | null; revoked: boolean; locked: boolean; access_count: number } | null;
 }
+
+interface WaMeta { cloud: boolean; auto_mode: string; waiting: number }
 
 const CHANNELS = ['whatsapp', 'email', 'sms', 'print', 'portal'] as const;
 
@@ -47,12 +51,13 @@ export default function ReportShow({ reportId }: { reportId: string }) {
     const [override, setOverride] = useState<string | null>(null);
     const [reason, setReason] = useState('');
     const [busy, setBusy] = useState<string | null>(null);
+    const [wa, setWa] = useState<WaMeta | null>(null);
     const [secret, setSecret] = useState<{ pin: string | null; wa: string | null } | null>(null);
     const [form, setForm] = useState({ channel: 'whatsapp' as (typeof CHANNELS)[number], recipient: '', mode: 'link', via: 'link', pin: false, require_dob: true, expires_days: '30' });
 
     const load = useCallback(() => {
         api.get<{ data: Detail }>(`/reports/${reportId}`).then((x) => setR(x.data)).catch((e: unknown) => setLoadError(err(e)));
-        if (can('reports.view')) api.get<{ data: Delivery[] }>(`/reports/${reportId}/deliveries`).then((x) => setDeliveries(x.data)).catch(() => undefined);
+        if (can('reports.view')) api.get<{ data: Delivery[]; whatsapp?: WaMeta }>(`/reports/${reportId}/deliveries`).then((x) => { setDeliveries(x.data); setWa(x.whatsapp ?? null); }).catch(() => undefined);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [reportId]);
     useEffect(load, [load]);
@@ -97,6 +102,13 @@ export default function ReportShow({ reportId }: { reportId: string }) {
         if (form.recipient.trim()) body.recipient = form.recipient.trim();
         if (form.channel === 'email') body.mode = form.mode;
         if (form.channel === 'whatsapp') body.via = form.via;
+        if (form.channel === 'whatsapp' && form.via === 'pdf') {
+            await api.post(`/reports/${reportId}/whatsapp`, { content: 'pdf', ...(form.recipient.trim() ? { recipient: form.recipient.trim() } : {}) });
+            setSend(false);
+            toast.success(t('lab.delivery.sent'));
+            load();
+            return;
+        }
         const res = await api.post<{ data: Delivery; wa_url?: string | null; pin?: string | null }>(`/reports/${reportId}/deliveries`, body);
         setSend(false);
         setSecret(res.pin || res.wa_url ? { pin: res.pin ?? null, wa: res.wa_url ?? null } : null);
@@ -179,6 +191,8 @@ export default function ReportShow({ reportId }: { reportId: string }) {
 
                     <Card>
                         <CardHeader title={t('lab.delivery.title')} />
+                        {wa && wa.auto_mode !== 'off' && !wa.cloud ? <p role="status" className="mx-6 mb-3 rounded-xl bg-warning-soft px-3 py-2 text-[13px] text-ink" data-testid="wa-offline">{t('ig.rep.notConnected')}</p> : null}
+                        {wa && wa.waiting > 0 ? <p role="status" className="mx-6 mb-3 rounded-xl bg-warning-soft px-3 py-2 text-[13px] text-ink" data-testid="wa-waiting">{t('ig.rep.waiting', { n: wa.waiting })}</p> : null}
                         {deliveries.length === 0 ? <p className="px-6 pb-5 text-[13px] text-ink-3">{t('lab.delivery.none')}</p> : (
                             <ul className="px-6 pb-4" data-testid="deliveries">
                                 {deliveries.map((d) => (
@@ -186,6 +200,8 @@ export default function ReportShow({ reportId }: { reportId: string }) {
                                         <div className="flex flex-wrap items-center gap-2">
                                             <span className="inline-flex items-center gap-1 font-medium">{d.channel === 'whatsapp' ? <MessageCircle className="size-4" aria-hidden /> : null}{t(`lab.channel.${d.channel}` as 'lab.channel.email')}</span>
                                             <Badge tone={d.status === 'failed' ? 'danger' : d.status === 'queued' ? 'warning' : 'success'}>{t(`lab.delivery.s.${d.status}` as 'lab.delivery.s.sent')}</Badge>
+                                            {d.read_at ? <Badge tone="success">{t('ig.rep.read')}</Badge> : null}
+                                            {d.auto ? <Badge tone="neutral">{t('ig.rep.auto')}</Badge> : null}
                                             <span className="ltr-iso text-ink-3">{d.recipient ?? ''}</span>
                                         </div>
                                         <div className="mt-0.5 text-ink-3">{formatDate(d.created_at, true)} · {t('lab.delivery.attempts', { n: d.attempts })}{d.token ? ` · ${t('lab.delivery.opened', { n: d.token.access_count })}${d.token.revoked ? ` · ${t('lab.delivery.revokedTag')}` : ''}` : ''}</div>
@@ -209,7 +225,7 @@ export default function ReportShow({ reportId }: { reportId: string }) {
                 <div className="flex flex-col gap-3">
                     <Select label={t('lab.delivery.channel')} value={form.channel} onChange={(e) => setForm({ ...form, channel: e.target.value as typeof form.channel })} options={CHANNELS.map((c) => ({ value: c, label: t(`lab.channel.${c}` as 'lab.channel.email') }))} data-testid="channel" />
                     {['whatsapp', 'email', 'sms'].includes(form.channel) ? <Input label={t('lab.delivery.recipient')} value={form.recipient} onChange={(e) => setForm({ ...form, recipient: e.target.value })} hint={t('lab.delivery.recipientHint')} /> : null}
-                    {form.channel === 'whatsapp' ? <Select label={t('lab.delivery.via')} value={form.via} onChange={(e) => setForm({ ...form, via: e.target.value })} options={[{ value: 'link', label: t('lab.delivery.viaLink') }, { value: 'api', label: t('lab.delivery.viaApi') }]} /> : null}
+                    {form.channel === 'whatsapp' ? <Select label={t('lab.delivery.via')} value={form.via} onChange={(e) => setForm({ ...form, via: e.target.value })} options={[{ value: 'link', label: t('lab.delivery.viaLink') }, { value: 'api', label: t('lab.delivery.viaApi') }, ...(wa?.cloud ? [{ value: 'pdf', label: t('ig.rep.viaPdf') }] : [])]} /> : null}
                     {form.channel === 'email' ? <Select label={t('lab.delivery.mode')} value={form.mode} onChange={(e) => setForm({ ...form, mode: e.target.value })} options={[{ value: 'link', label: t('lab.delivery.modeLink') }, { value: 'attachment', label: t('lab.delivery.modeAttach') }]} /> : null}
                     {['whatsapp', 'email', 'sms'].includes(form.channel) ? (
                         <>

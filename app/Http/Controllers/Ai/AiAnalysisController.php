@@ -60,7 +60,7 @@ class AiAnalysisController extends LabController
         return $this->page($request, 'Lab/Ai/Order', [
             'order_id' => $o->getKey(), 'analyses' => $rows, 'ai_warning' => AiWarning::payload(),
             'can' => ['request' => $request->user()->can('ai.request'), 'review' => $request->user()->can('ai.review')],
-            'ai' => ['active' => $this->settings->isActive(), 'languages' => $this->settings->languages()],
+            'ai' => ['active' => $this->settings->isActive(), 'languages' => $this->settings->languages(), 'ready' => $this->settings->isActive() && $this->hasModels(), 'state' => $this->state()],
         ]);
     }
 
@@ -81,7 +81,7 @@ class AiAnalysisController extends LabController
         $a = $this->load($analysis);
         app(AuditLogger::class)->viewed($a, ['via' => 'ai-analysis']);
 
-        return $this->page($request, 'Lab/Ai/Show', ['analysis' => $this->presenter->toArray($a), 'ai_warning' => AiWarning::payload(), 'can' => ['review' => $request->user()->can('ai.review')]]);
+        return $this->page($request, 'Lab/Ai/Show', ['analysis' => $this->presenter->toArray($a), 'ai_warning' => AiWarning::payload(), 'can' => ['review' => $request->user()->can('ai.review'), 'request' => $request->user()->can('ai.request')], 'ai' => ['languages' => $this->settings->languages()]]);
     }
 
     public function review(ReviewAiAnalysisRequest $request, string $analysis): JsonResponse|RedirectResponse
@@ -115,6 +115,33 @@ class AiAnalysisController extends LabController
         $a = $this->service->approvePatientSummary($this->load($analysis), $request->user(), $request->validated('text'));
 
         return $this->done($request, 'Patient summary approved.', $this->data($a->load(['findings', 'reviewedBy', 'runs'])));
+    }
+
+    /** Why the panel may be inactive: platform_off | off | consent_missing | no_models | ready (the screen tells the user honestly). */
+    private function state(): string
+    {
+        if (! config('ai.enabled')) {
+            return 'platform_off';
+        }
+
+        $raw = $this->settings->raw();
+
+        return match (true) {
+            $raw['enabled'] !== true => 'off',
+            ! $this->settings->consentIsCurrent($raw) => 'consent_missing',
+            ! $this->hasModels() => 'no_models',
+            default => 'ready',
+        };
+    }
+
+    /** True when at least one model has a usable key (the panel says "AI unavailable" honestly otherwise). */
+    private function hasModels(): bool
+    {
+        try {
+            return $this->settings->resolveProviders() !== [];
+        } catch (\Throwable) {
+            return false;
+        }
     }
 
     private function load(string $id): AiAnalysis

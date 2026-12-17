@@ -160,7 +160,7 @@ return [
     S('CKMB', 'CK-MB (Activity, U/L)', 'CHEM-CARD', 'SER', 'SST', 3, 'U/L', 0, $CKMB, ['alias' => ['CKMB', 'CK MB']]),
     S('CKMBM', 'CK-MB Mass (ng/mL)', 'CHEM-CARD', 'SER', 'SST', 3, 'ng/mL', 1, ['A 18y- 0 5.0'], ['alias' => ['CK-MB mass', 'CKMB mass', 'CK MB ng/mL'], 'method' => 'CLIA / ECLIA (mass)', 'prep' => 'Mass assay (ng/mL) - do not compare with the activity assay (U/L).']),
     S('LDH', 'LDH (Lactate Dehydrogenase)', 'CHEM-CARD', 'SER', 'SST', 4, 'U/L', 0, $LDH, ['alias' => ['LDH', 'Lactate dehydrogenase']]),
-    S('PROBNP', 'NT-proBNP', 'CHEM-CARD', 'SER', 'SST', 6, 'pg/mL', 0, ['A 18y-75y 0 125', 'A 75y- 0 450'], ['alias' => ['BNP', 'Heart failure marker', 'NT pro BNP']]),
+    S('PROBNP', 'NT-proBNP', 'CHEM-CARD', 'SER', 'SST', 6, 'pg/mL', 0, ['A 18y-75y 0 125', 'A 75y- 0 450'], ['alias' => ['NT pro BNP', 'NTproBNP'], 'prep' => 'N-terminal fragment: NOT interchangeable with BNP (test BNP), which is a different assay with different decision thresholds.']),
     S('MYO', 'Myoglobin', 'CHEM-CARD', 'SER', 'SST', 3, 'ng/mL', 0, ['M 18y- 28 72', 'F 18y- 25 58']),
     S('HSCRP', 'hs-CRP (Cardiac Risk)', 'CHEM-CARD', 'SER', 'SST', 6, 'mg/L', 2, ['A 18y- 0 3.0'], ['alias' => ['High sensitivity CRP', 'hsCRP']]),
     S('HCY', 'Homocysteine', 'CHEM-CARD', 'PLS', 'EDTA', 24, 'umol/L', 1, ['A 18y- 5 15'], ['alias' => ['Homocysteine level'], 'fast' => true, 'prep' => 'Fasting; separate plasma within 1 hour.']),
@@ -240,7 +240,7 @@ return [
     T('AMINOA', 'Plasma Amino Acid Profile (Quantitative)', 'CHEM-MISC', 'PLS', 'HEP', 240, [X('AA-RES', 'Amino Acid Results'), X('AA-INT', 'Interpretation')], ['out' => true, 'fast' => true, 'alias' => ['Amino acids', 'Amino acid chromatography', 'Metabolic screen amino acids'], 'prep' => 'Fasting; deproteinise / freeze plasma immediately.']),
     T('NBS', 'Newborn Metabolic Screen (Dried Blood Spot)', 'CHEM-MISC', 'DBS', 'DBC', 120, [
         X('NBS-TSH', 'Neonatal TSH (Congenital Hypothyroidism)'), X('NBS-PKU', 'Phenylalanine (PKU)'), X('NBS-17', '17-OH Progesterone (CAH)'), X('NBS-G6', 'G6PD Status'), X('NBS-INT', 'Interpretation'),
-    ], ['out' => true, 'alias' => ['Newborn screening', 'Neonatal screening', 'Heel prick test', 'Guthrie test', 'Baby metabolic screen'], 'prep' => 'Heel-prick onto filter card at 48-72 hours of life (not before 24 hours); air-dry 3 hours; do not stack wet cards.']),
+    ], ['out' => true, 'alias' => ['Newborn screening', 'Neonatal screening', 'Heel prick test', 'Guthrie test', 'Baby metabolic screen'], 'prep' => 'Heel-prick onto filter card at 48-72 hours of life (not before 24 hours); air-dry 3 hours; do not stack wet cards. Preterm, NICU, TPN-fed or transfused neonates: repeat at 7-14 days. Any abnormal result is a call-back result.']),
 
     // ---- ABG ----
     T('ABG', 'Arterial Blood Gases (ABG) with Electrolytes & Lactate', 'CHEM-ABG', 'ABG', 'ABGS', 1, [

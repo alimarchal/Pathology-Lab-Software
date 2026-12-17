@@ -58,7 +58,7 @@ class NarrativeReportTest extends TestCase
         $this->assertSame('draft', $report->status);
         $this->assertSame(['liver', 'cbd', 'kidney'], array_column($report->sections, 'key'));
         $this->assertSame('Normal in size and echotexture.', $report->sections[0]['value']);
-        $this->assertSame('No significant abnormality detected.', $report->impression);
+        $this->assertNull($report->impression);
 
         // later template edits never change the snapshot
         $this->asSystem(fn () => NarrativeTemplateSection::query()->where('template_id', $template->id)->where('key', 'liver')->update(['title' => 'Hepatic parenchyma']));
