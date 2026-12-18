@@ -40,7 +40,7 @@ export const ResultRow = memo(function ResultRow({ store, section, row, canAmend
     return (
         <Fragment>
         <tr className={cn('group border-t border-line align-middle even:bg-[color-mix(in_srgb,var(--text-3)_5%,transparent)]', s.critical && 'bg-danger-soft even:bg-danger-soft')} data-testid={`row-${row.code ?? row.parameter_id}`}>
-            <td className="px-3 py-1.5 text-[14px] leading-snug">
+            <td className="px-3 py-2 text-[14px] leading-snug">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                     <span className="font-medium text-ink">{row.name}</span>
                     {row.is_calculated ? <span className="rounded bg-active px-1.5 text-[11px] font-medium text-ink-2">{t('lab.calculated')}</span> : null}
@@ -55,7 +55,7 @@ export const ResultRow = memo(function ResultRow({ store, section, row, canAmend
                 <div className="text-[12px] text-ink-3 md:hidden">{[ref, row.unit].filter(Boolean).join(' ')}</div>
                 {editable && section.can.enter && !analyzer && !['verified', 'approved', 'amended'].includes(s.status ?? '') ? <NotPerformedButton orderId={orderId} itemId={section.order_item_id} row={row} /> : null}
             </td>
-            <td className="px-2 py-1">
+            <td className="px-2 py-2">
                 {editable ? (
                     <input
                         data-grid="" data-key={key} value={s.value} autoComplete="off" spellCheck={false} placeholder={placeholder} aria-label={`${row.name}${row.unit ? ` (${row.unit})` : ''}`}
@@ -75,7 +75,7 @@ export const ResultRow = memo(function ResultRow({ store, section, row, canAmend
                     </div>
                 )}
             </td>
-            <td className="px-2 py-1.5 text-[13px]">
+            <td className="px-2 py-2 text-[13px]">
                 <div className="flex flex-wrap items-center gap-1.5">
                     <FlagWord flag={s.flag} borderline={s.borderline} />
                     {s.deltaFlag ? <span className="rounded bg-warning-soft px-1 text-[11px] font-semibold text-warning" title={t('lab.delta.title')}>Δ{s.deltaPercent !== null ? ` ${s.deltaPercent > 0 ? '+' : ''}${Math.round(s.deltaPercent)}%` : ''}</span> : null}
@@ -88,9 +88,9 @@ export const ResultRow = memo(function ResultRow({ store, section, row, canAmend
                     ) : null}
                 </div>
             </td>
-            <td className="px-2 py-1.5 text-[13px] leading-snug text-ink-2 [overflow-wrap:anywhere] max-md:hidden">{(row.unit ?? '').replace(/\//g, '/\u200B')}</td>
-            <td className="px-2 py-1.5 text-[13px] leading-snug text-ink-2 max-md:hidden">{ref}</td>
-            <td className="px-2 py-1.5 text-[13px] text-ink-2 max-md:hidden">
+            <td className="px-2 py-2 text-[13px] leading-snug text-ink-2 [overflow-wrap:anywhere] max-md:hidden">{(row.unit ?? '').replace(/\//g, '/\u200B')}</td>
+            <td className="px-2 py-2 text-[13px] leading-snug text-ink-2 max-md:hidden">{ref}</td>
+            <td className="px-2 py-2 text-[13px] text-ink-2 max-md:hidden">
                 {row.previous?.value ? (
                     <Popover
                         label={t('lab.previous.title')}

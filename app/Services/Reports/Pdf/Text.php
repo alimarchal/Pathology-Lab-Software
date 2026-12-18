@@ -61,7 +61,9 @@ final class Text
     /** Escape and keep line breaks. */
     public static function nl2br(mixed $value): string
     {
-        return nl2br(self::e($value), false);
+        // escape line by line: e() wraps an Arabic-script run (which may span a line break) in <span dir="rtl">, and a <br> inside such a span
+        // makes mPDF fail with "Undefined array key 0" once the cell holds more than one bidi span
+        return implode("<br />\n", array_map(self::e(...), preg_split('/\R/u', (string) $value) ?: ['']));
     }
 
     /** Only a 6-digit #rrggbb colour ever reaches the CSS. */

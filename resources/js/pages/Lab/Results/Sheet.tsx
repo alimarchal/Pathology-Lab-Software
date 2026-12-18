@@ -331,7 +331,7 @@ function SectionCard({ store, orderId, dept, s, open, busy, canAmend, onToggle, 
                     <tbody>
                         {shown.map((row) =>
                             row.kind === 'heading' ? (
-                                <tr key={row.parameter_id} className="border-t border-line bg-surface-2"><th colSpan={6} scope="colgroup" className="px-3 py-1.5 text-start text-[13px] font-semibold text-ink-2">{row.name}</th></tr>
+                                <tr key={row.parameter_id} className="border-t border-line bg-surface-2"><th colSpan={6} scope="colgroup" className="px-3 py-2 text-start text-[13px] font-semibold text-ink-2">{row.name}</th></tr>
                             ) : (
                                 <ResultRow key={row.parameter_id} store={store} section={s} row={row} canAmend={canAmend} orderId={orderId} onCall={onCall} onAmend={onAmend} />
                             ),

@@ -56,6 +56,24 @@ class ReportQrAiLayoutTest extends TestCase
         $this->assertStringNotContainsString('Scan to verify', $r['text']);
     }
 
+    /** Found by the report gallery: a real accepted analysis has multi-line notes mixing Urdu and Latin codes; the <br> inside an Urdu run made mPDF throw "Undefined array key 0" (HTTP 500 when the report was generated). */
+    public function test_the_ai_block_prints_multi_line_notes_that_mix_urdu_and_latin_codes(): void
+    {
+        $r = $this->render('cbc', [], function ($d) {
+            $d = SampleReports::withAi($d);
+            $d['ai']['text']['ur'] = 'HB, RBC, HCT, MCV میں غیر معمولی اقدار نظر آتی ہیں؛ ان کا جائزہ ضروری ہے۔';
+            $d['ai']['doctor_note'] = [
+                'en' => "Key findings: HB low, MCV low.\nOverall confidence: Medium (66%).\nUrgency: soon.",
+                'ur' => "اہم نتائج: HB (کم)، MCV (کم)۔\nمجموعی اعتماد: درمیانہ (66%)۔\nفوری ضرورت: جلد۔",
+            ];
+
+            return $d;
+        });
+
+        $this->assertStringContainsString('AI-generated interpretation', $r['text']);
+        $this->assertStringContainsString('Overall confidence: Medium (66%).', str_replace("\n", ' ', $r['text']));
+    }
+
     public function test_the_ai_block_is_the_last_thing_on_the_report_bilingual_and_a4_fitting(): void
     {
         $with = $this->render('cbc', [], fn ($d) => SampleReports::withAi($d));

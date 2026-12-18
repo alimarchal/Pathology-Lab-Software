@@ -5,6 +5,7 @@ namespace App\Services\Reports;
 use App\Models\Order\Order;
 use App\Models\Platform\BrandingProfile;
 use App\Models\Scopes\BranchScope;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Order -> PDF. Glues ReportDataBuilder (queries), SignerResolver, BrandingResolver (look) and ReportRenderer (mPDF).
@@ -29,8 +30,10 @@ class ReportEngine
         $companyId = (string) $order->company_id;
 
         if (! array_key_exists('signers', $opts)) {
+            // Signature times use the lab's own zone, the same one the header uses.
+            $tz = (string) (DB::table('companies')->where('id', $companyId)->value('timezone') ?: 'UTC');
             $doc['signers'] = isset($opts['report_id'])
-                ? $this->signers->forReport($companyId, (string) $opts['report_id'])
+                ? $this->signers->forReport($companyId, (string) $opts['report_id'], $tz)
                 : $this->signers->forUsers($companyId, $doc['approver_ids']);
         }
 
