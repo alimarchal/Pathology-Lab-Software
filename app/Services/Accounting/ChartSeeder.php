@@ -78,7 +78,7 @@ class ChartSeeder
         $registrar->setPermissionsTeamId($companyId);
 
         try {
-            foreach (['Owner' => PermissionCatalog::accounting(), 'Accountant' => PermissionCatalog::accounting(), 'Branch Manager' => ['accounting.view', 'accounting.reports']] as $name => $permissions) {
+            foreach (['Owner' => PermissionCatalog::accounting(), 'Accountant' => PermissionCatalog::accounting(['opening_balances']), 'Branch Manager' => ['accounting.view', 'accounting.reports']] as $name => $permissions) {
                 Role::query()->where('name', $name)->where('company_id', $companyId)->get()->each(fn (Role $role) => $role->givePermissionTo($permissions));
             }
         } finally {

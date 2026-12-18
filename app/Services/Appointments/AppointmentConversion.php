@@ -40,7 +40,7 @@ class AppointmentConversion
                 throw new LabRuleViolation('Switch to the booking\'s branch to create its order.', 'wrong_branch', 409);
             }
 
-            $items = DB::table('appointment_items')->where('appointment_id', $a->id)->get(['item_type', 'test_id', 'package_id']);
+            $items = DB::table('appointment_items')->forCompany()->where('appointment_id', $a->id)->get(['item_type', 'test_id', 'package_id']);
             if ($items->isEmpty()) {
                 throw new LabRuleViolation('Add at least one test to the booking before creating the order.', 'no_tests', 422);
             }
@@ -68,7 +68,7 @@ class AppointmentConversion
             $result = $this->orders->create($payload, $by);
             /** @var Order $order */
             $order = $result['order'];
-            DB::table('orders')->where('id', $order->id)->update(['appointment_id' => $a->id]);
+            DB::table('orders')->forCompany()->where('id', $order->id)->update(['appointment_id' => $a->id]);
 
             $from = $a->status;
             $to = $a->type === 'home_collection' || in_array($from, ['arrived', 'dispatched', 'collected'], true) ? $from : 'arrived';

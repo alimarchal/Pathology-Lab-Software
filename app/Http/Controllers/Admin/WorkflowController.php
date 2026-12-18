@@ -59,7 +59,7 @@ class WorkflowController extends AdminController
         $existing = DB::table('department_workflow_settings')->where('company_id', $this->companyId())->whereNull('branch_id')->where('department_id', $dept->id)->first();
 
         if ($existing) {
-            DB::table('department_workflow_settings')->where('id', $existing->id)->update($payload);
+            DB::table('department_workflow_settings')->forCompany()->where('id', $existing->id)->update($payload);
             $id = $existing->id;
         } else {
             $id = Str::uuid7()->toString();

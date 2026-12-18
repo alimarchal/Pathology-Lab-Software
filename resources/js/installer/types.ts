@@ -35,6 +35,7 @@ export interface CompanyInfo {
     timezone?: string;
     currency?: string;
     short_code?: string | null;
+    block_unreviewed_ranges?: boolean;
     legal_name?: string | null;
     ntn?: string | null;
     owner_phone?: string;
@@ -56,7 +57,7 @@ export interface Payload {
     options?: { demo: boolean; optimize: boolean | null; demo_available: boolean };
     tasks?: { infra: Task[]; provision: Task[]; finish: Task[] };
     company?: CompanyInfo | null;
-    defaults?: { country: string; timezone: string; currency: string; branch_name: string; branch_code: string; password_min: number; timezones: string[] };
+    defaults?: { country: string; timezone: string; currency: string; branch_name: string; branch_code: string; password_min: number; timezones: string[]; block_unreviewed_ranges?: boolean };
     branding?: { skipped?: boolean; logo?: boolean; preset?: string; accent?: string } | null;
     integrations?: { storage: string; mail: string; whatsapp: string; ai: string };
     verification?: Check[] | null;

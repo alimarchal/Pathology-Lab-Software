@@ -7,6 +7,7 @@ use App\Models\Platform\NotificationPreference;
 use App\Models\User;
 use App\Notifications\ApprovalDecided;
 use App\Notifications\ApprovalRequested;
+use App\Notifications\BackupFailed;
 use App\Notifications\CriticalResultNeedsCall;
 use App\Notifications\InvoiceDue;
 use App\Notifications\ResultReadyAtProcessingBranch;
@@ -31,6 +32,7 @@ class NotificationInbox
         'sample_rejected' => SampleRejected::class, 'stock_alert' => StockAlert::class, 'invoice_due' => InvoiceDue::class, 'shift_reminder' => ShiftReminder::class,
         'approval_requested' => ApprovalRequested::class, 'approval_decided' => ApprovalDecided::class,
         'sample_transfer_sent' => SampleTransferSent::class, 'sample_transfer_refused' => SampleTransferRefused::class, 'result_ready_processing' => ResultReadyAtProcessingBranch::class,
+        'backup_failed' => BackupFailed::class,
     ];
 
     /** event key => permission(s) (`a|b` = any of) a person must effectively hold to receive and see it; a switched-off feature or a per-user deny removes the event. */
@@ -39,6 +41,7 @@ class NotificationInbox
         'sample_rejected' => 'samples.view', 'stock_alert' => 'stock.view', 'invoice_due' => 'invoices.view', 'shift_reminder' => 'shifts.open',
         'approval_requested' => 'discounts.approve|waivers.approve', 'approval_decided' => 'discounts.apply|waivers.request',
         'sample_transfer_sent' => 'samples.transfer|samples.receive_transfer', 'sample_transfer_refused' => 'samples.transfer|samples.receive_transfer', 'result_ready_processing' => 'samples.transfer|samples.receive_transfer',
+        'backup_failed' => 'backups.manage',
     ];
 
     public const CHANNELS = ['in_app', 'email'];

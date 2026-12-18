@@ -47,7 +47,7 @@ class NarrativeResultService
     public function load(OrderItem $item, ?User $user = null): array
     {
         [$line, $template, $wf] = $this->context($item->id);
-        $o = DB::table('orders as o')->join('patients as p', 'p.id', '=', 'o.patient_id')->where('o.id', $line->order_id)->first(['o.id', 'o.order_no', 'o.priority', 'p.name', 'p.mrn', 'p.sex', 'p.dob']);
+        $o = DB::table('orders as o')->forCompany()->join('patients as p', 'p.id', '=', 'o.patient_id')->where('o.id', $line->order_id)->first(['o.id', 'o.order_no', 'o.priority', 'p.name', 'p.mrn', 'p.sex', 'p.dob']);
         $result = NarrativeResult::query()->where('order_item_id', $item->id)->first();
         $sections = $result?->sections ?? $this->templateSections($template);
 
@@ -102,7 +102,7 @@ class NarrativeResultService
 
             $this->wrap(fn () => $result->markEntered($by));
             $this->touchItem($item->id, 'resulted');
-            $orderRow = DB::table('orders')->where('id', $line->order_id)->first(['id', 'order_no', 'branch_id']);
+            $orderRow = DB::table('orders')->forCompany()->where('id', $line->order_id)->first(['id', 'order_no', 'branch_id']);
             $needsVerify = $wf['requires_verification'];
             $this->notifier->toPermission($needsVerify ? $wf['verify_permission'] : $wf['approve_permission'], $needsVerify ? new ResultReadyToVerify($orderRow->id, $orderRow->order_no, 1) : new ResultReadyToApprove($orderRow->id, $orderRow->order_no, 1), $orderRow->branch_id, [$by->getKey()]);
 
@@ -126,7 +126,7 @@ class NarrativeResultService
             }
             $this->wrap(fn () => $result->markVerified($by));
             $this->touchItem($item->id, 'verified');
-            $this->notifier->toPermission($wf['approve_permission'], new ResultReadyToApprove($line->order_id, (string) DB::table('orders')->where('id', $line->order_id)->value('order_no'), 1), null, [$by->getKey()]);
+            $this->notifier->toPermission($wf['approve_permission'], new ResultReadyToApprove($line->order_id, (string) DB::table('orders')->forCompany()->where('id', $line->order_id)->value('order_no'), 1), null, [$by->getKey()]);
 
             return $result->refresh();
         });
@@ -208,7 +208,7 @@ class NarrativeResultService
             if ($newImpression !== $oldImpression) {
                 $result->forceFill(['impression_source' => 'typed'])->save();
             }
-            $orderId = (string) DB::table('order_items')->where('id', $item->id)->value('order_id');
+            $orderId = (string) DB::table('order_items')->forCompany()->where('id', $item->id)->value('order_id');
             event(new ResultAmended($orderId, $item->id, $result->id, $result->id, $reason));
 
             return $result->refresh();
@@ -324,7 +324,7 @@ class NarrativeResultService
                 throw new LabRuleViolation('Too many images on this report.', 'image_limit');
             }
 
-            $branch = (string) DB::table('orders as o')->join('order_items as oi', 'oi.order_id', '=', 'o.id')->where('oi.id', $item->id)->value('o.branch_id');
+            $branch = (string) DB::table('orders as o')->forCompany()->join('order_items as oi', 'oi.order_id', '=', 'o.id')->where('oi.id', $item->id)->value('o.branch_id');
             $stored = $this->storage->put("{$result->company_id}/{$branch}/imaging/".Str::uuid7().'.'.self::IMAGE_TYPES[$mime], $bytes);
 
             return Attachment::create([
@@ -346,7 +346,7 @@ class NarrativeResultService
             throw new LabRuleViolation('This test has no narrative report template.', 'not_narrative', 422);
         }
         $template = NarrativeTemplate::query()->with('sections')->findOrFail($line->narrative_template_id);
-        $branch = DB::table('orders')->where('id', $line->order_id)->value('branch_id');
+        $branch = DB::table('orders')->forCompany()->where('id', $line->order_id)->value('branch_id');
         $wf = $this->workflow->forDepartments((string) $this->tenant->companyId(), $branch, [$line->department_id])[$line->department_id];
 
         return [$line, $template, $wf];
@@ -449,7 +449,7 @@ class NarrativeResultService
 
     private function audit(NarrativeResult $result, string $event, array $new): void
     {
-        app(AuditLogger::class)->custom((string) $result->company_id, DB::table('orders as o')->join('order_items as oi', 'oi.order_id', '=', 'o.id')->where('oi.id', $result->order_item_id)->value('o.branch_id'), 'custom', $result->getMorphClass(), (string) $result->getKey(), null, ['event' => $event] + $new);
+        app(AuditLogger::class)->custom((string) $result->company_id, DB::table('orders as o')->forCompany()->join('order_items as oi', 'oi.order_id', '=', 'o.id')->where('oi.id', $result->order_item_id)->value('o.branch_id'), 'custom', $result->getMorphClass(), (string) $result->getKey(), null, ['event' => $event] + $new);
     }
 
     private function guard(User $by, string $permission, string $testName): void
@@ -461,8 +461,8 @@ class NarrativeResultService
 
     private function touchItem(string $itemId, string $to, array $from = ['pending', 'sample_collected', 'in_progress', 'resulted', 'verified']): void
     {
-        $orderId = DB::table('order_items')->where('id', $itemId)->value('order_id');
-        DB::table('order_items')->where('id', $itemId)->whereIn('status', $from)->update(['status' => $to, 'updated_at' => now()]);
+        $orderId = DB::table('order_items')->forCompany()->where('id', $itemId)->value('order_id');
+        DB::table('order_items')->forCompany()->where('id', $itemId)->whereIn('status', $from)->update(['status' => $to, 'updated_at' => now()]);
         $this->status->refresh($orderId);
     }
 

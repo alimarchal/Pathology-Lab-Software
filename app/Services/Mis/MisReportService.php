@@ -142,7 +142,7 @@ class MisReportService
     {
         $ids = array_values(array_unique(array_filter($ids)));
 
-        return $ids === [] ? [] : DB::table('users')->whereIn('id', $ids)->pluck('name', 'id')->all();
+        return $ids === [] ? [] : DB::table('users')->forCompany()->whereIn('id', $ids)->pluck('name', 'id')->all();
     }
 
     /** @return array<string, string> */

@@ -57,7 +57,7 @@ class NumberSequenceService
             $row = $this->lockRow($companyId, $branchId, $type, $year);
         }
 
-        DB::table('number_sequences')->where('id', $row->id)->update(['next_value' => $row->next_value + 1, 'updated_at' => now()]);
+        DB::table('number_sequences')->forCompany($companyId)->where('id', $row->id)->update(['next_value' => $row->next_value + 1, 'updated_at' => now()]);
 
         return $row->prefix.str_pad((string) $row->next_value, $row->padding, '0', STR_PAD_LEFT);
     }

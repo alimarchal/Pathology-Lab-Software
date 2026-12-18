@@ -46,7 +46,8 @@ SQL);
     public function test_every_table_has_a_primary_key_and_a_company_id(): void
     {
         $exempt = ['migrations', 'cache', 'cache_locks', 'jobs', 'job_batches', 'failed_jobs', 'password_reset_tokens', 'sessions', 'companies', 'permissions', 'roles', 'users',
-            'accounting_account_types', 'accounting_voucher_types', 'analyzer_machine_models', 'personal_access_tokens', 'whatsapp_webhook_events' /* provider-wide idempotency ledger, written before a company is known */, 'model_has_permissions', 'model_has_roles', 'role_has_permissions'];
+            'accounting_account_types', 'accounting_voucher_types', 'analyzer_machine_models', 'personal_access_tokens', 'whatsapp_webhook_events' /* provider-wide idempotency ledger, written before a company is known */, 'model_has_permissions', 'model_has_roles', 'role_has_permissions',
+            'backups' /* instance-wide: one database backup covers every company */, 'system_state' /* instance-wide key/value (installed version) */];
         $rows = DB::select(<<<'SQL'
 SELECT c.relname AS t, EXISTS (SELECT 1 FROM pg_index i WHERE i.indrelid = c.oid AND i.indisprimary) AS pk,
        EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attname = 'company_id' AND NOT a.attisdropped) AS co

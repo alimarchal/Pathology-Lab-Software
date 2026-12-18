@@ -239,16 +239,16 @@ class InsuranceOrderService
                     'description' => mb_substr($item->description, 0, 255), 'standard_price' => $values['contract_price']] + $values);
             } else {
                 $lineId = $existing->id;
-                DB::table('order_coverage_lines')->where('id', $lineId)->update($values);
+                DB::table('order_coverage_lines')->forCompany()->where('id', $lineId)->update($values);
             }
             if ($claim !== null) {
                 $cl = DB::table('claim_lines')->where('company_id', $company)->where('order_coverage_line_id', $lineId)->first();
                 if ($l['insurer'] > 0 && $cl === null) {
                     DB::table('claim_lines')->insert(['id' => Str::uuid7()->toString(), 'company_id' => $company, 'claim_id' => $claim->id, 'order_coverage_line_id' => $lineId, 'description' => mb_substr($item->description, 0, 255), 'billed_amount' => Money::fmt($l['insurer'])]);
                 } elseif ($l['insurer'] > 0) {
-                    DB::table('claim_lines')->where('id', $cl->id)->update(['billed_amount' => Money::fmt($l['insurer'])]);
+                    DB::table('claim_lines')->forCompany()->where('id', $cl->id)->update(['billed_amount' => Money::fmt($l['insurer'])]);
                 } elseif ($cl !== null) {
-                    DB::table('claim_lines')->where('id', $cl->id)->delete();
+                    DB::table('claim_lines')->forCompany()->where('id', $cl->id)->delete();
                 }
             }
         }
@@ -256,7 +256,7 @@ class InsuranceOrderService
         $gone = DB::table('order_coverage_lines')->where('company_id', $company)->where('order_coverage_id', $oc->id)->whereNotIn('order_item_id', $keep ?: [Str::uuid7()->toString()])->pluck('id');
         if ($gone->isNotEmpty()) {
             DB::table('claim_lines')->where('company_id', $company)->whereIn('order_coverage_line_id', $gone)->delete();
-            DB::table('order_coverage_lines')->whereIn('id', $gone)->delete();
+            DB::table('order_coverage_lines')->forCompany()->whereIn('id', $gone)->delete();
         }
 
         $oc->forceFill(['billed_total' => Money::fmt($t['billed']), 'copay_total' => Money::fmt($t['copay']), 'over_limit_amount' => Money::fmt($t['over_limit']), 'insurer_share' => Money::fmt($t['insurer']), 'patient_share' => Money::fmt($t['patient'])])->save();
@@ -265,7 +265,7 @@ class InsuranceOrderService
 
         if ($claim !== null) {
             $billed = $t['insurer'];
-            DB::table('claims')->where('id', $claim->id)->update(['billed_amount' => Money::fmt($billed), 'status' => $claim->status === 'ready' ? 'draft' : $claim->status, 'ready_at' => null, 'updated_at' => now()]);
+            DB::table('claims')->forCompany()->where('id', $claim->id)->update(['billed_amount' => Money::fmt($billed), 'status' => $claim->status === 'ready' ? 'draft' : $claim->status, 'ready_at' => null, 'updated_at' => now()]);
             $claim->status === 'ready' && $this->claims->event(Claim::query()->findOrFail($claim->id), 'returned_to_draft', 'ready', 'draft', $by, null, 'The tests on the order changed');
             if ($billed === 0) {
                 $this->claims->cancelForOrder($oc->id, 'Nothing left for the insurer to pay', $by);

@@ -5,6 +5,7 @@ import AppLayout from '@/layouts/AppLayout';
 import { FormAlert } from '@/components/form';
 import { MissingPricesHint } from '@/components/admin/MissingPricesHint';
 import { RangeCoverageHint } from '@/components/admin/RangeCoverageHint';
+import { ClinicalSignoffHint, type SignoffHint } from '@/components/admin/ClinicalSignoffHint';
 import { Select, Input, Skeleton, EmptyState } from '@/components/ui';
 import { BarList, ChartFrame, DataTable, Legend, TrendChart } from '@/components/admin/charts';
 import { A } from '@/lib/admin/api';
@@ -28,7 +29,7 @@ interface Stats {
     };
     can: { operations: boolean; money: boolean };
 }
-interface Props { stats: Stats; branches: Array<{ id: string; name: string }>; missing_prices?: number | null; range_coverage?: { parameters: number; with_range: number; needed: number; percent: number } | null }
+interface Props { clinical_signoff?: SignoffHint | null; stats: Stats; branches: Array<{ id: string; name: string }>; missing_prices?: number | null; range_coverage?: { parameters: number; with_range: number; needed: number; percent: number } | null }
 
 const PRESETS = ['7', '30', '90', 'month', 'custom'] as const;
 type Preset = (typeof PRESETS)[number];
@@ -45,7 +46,7 @@ function rangeFor(p: Preset): { from: string; to: string } | null {
 
 const minutes = (m: number | null | undefined, t: ReturnType<typeof useI18n>['t']) => (m === null || m === undefined ? '-' : m >= 120 ? t('ad.dash.hours', { n: (m / 60).toFixed(1) }) : t('ad.dash.mins', { n: m }));
 
-export default function Dashboard({ stats: initial, branches, missing_prices, range_coverage }: Props) {
+export default function Dashboard({ stats: initial, branches, missing_prices, range_coverage, clinical_signoff }: Props) {
     const { t } = useI18n();
     const moneyFull = useMoney();
     const money = useCallback((v: number) => moneyFull(Math.round(v)).replace(/[.,]00$/, ''), [moneyFull]);
@@ -134,6 +135,7 @@ export default function Dashboard({ stats: initial, branches, missing_prices, ra
                 </div>
                 <FormAlert message={err} />
                 <MissingPricesHint count={missing_prices} />
+                <ClinicalSignoffHint hint={clinical_signoff} />
                 <RangeCoverageHint coverage={range_coverage} />
                 {!hasAnything ? <EmptyState icon={FlaskConical} title={t('ad.dash.emptyTitle')} description={t('ad.dash.emptyHint')} /> : null}
 

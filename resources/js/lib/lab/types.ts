@@ -11,6 +11,8 @@ export interface Bounds {
     range_id?: string | null;
     /** numeric parameter with no numeric reference range for this patient */
     needed?: boolean;
+    /** the range in use has not been clinically reviewed (Settings > Clinical sign-off) */
+    unreviewed?: boolean;
 }
 
 export interface SheetResult {
@@ -101,6 +103,8 @@ export interface Sheet {
     order: { id: string; order_no: string; status: string; priority: string; ordered_at: string | null };
     patient: { id: string; mrn: string; name: string; sex: string; dob?: string | null; age_days: number; age: string; is_pregnant: boolean };
     departments: SheetDepartment[];
+    /** reference ranges in use that are not clinically reviewed yet; `blocking` = the lab refuses approval until they are */
+    range_review?: { unreviewed: number; blocking: boolean };
     order_images?: SheetImageRef[];
 }
 

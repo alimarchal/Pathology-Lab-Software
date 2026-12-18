@@ -200,6 +200,7 @@ export default function ResultSheet({ sheet }: Props) {
                         {sections.map(({ s }) => <JumpChip key={s.order_item_id} store={store} s={s} onJump={jump} />)}
                     </nav>
                 ) : null}
+                {sheet.range_review && sheet.range_review.unreviewed > 0 ? <p role="status" className="mt-2 rounded-lg bg-warning-soft px-3 py-1.5 text-[13px] font-medium text-warning" data-testid="range-review-banner">{t('cso.sheet.banner', { n: sheet.range_review.unreviewed })} {sheet.range_review.blocking ? t('cso.sheet.blocking') : t('cso.sheet.printNote')}</p> : null}
                 {openConflicts > 0 ? <p role="status" className="mt-2 rounded-lg bg-warning-soft px-3 py-1.5 text-[13px] font-medium text-warning" data-testid="conflict-banner">{t('an.conflict.N', { n: openConflicts })}</p> : null}
                 {banner ? <p role="alert" className="mt-2 rounded-lg bg-danger-soft px-3 py-1.5 text-[13px] font-medium text-danger" data-testid="sheet-banner">{banner}</p> : null}
             </div>

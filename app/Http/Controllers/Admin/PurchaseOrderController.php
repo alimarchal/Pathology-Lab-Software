@@ -43,8 +43,8 @@ class PurchaseOrderController extends AdminController
     {
         $p = $this->scoped()->with('supplier:id,name')->findOrFail($po);
         $lines = PurchaseOrderLine::query()->where('purchase_order_id', $p->id)->join('items', 'items.id', '=', 'purchase_order_lines.item_id')->get(['purchase_order_lines.*', 'items.name as item_name', 'items.sku', 'items.uom']);
-        $received = DB::table('stock_batches')->whereIn('purchase_order_line_id', $lines->pluck('id'))->groupBy('purchase_order_line_id')->selectRaw('purchase_order_line_id, sum(quantity_received) as q')->pluck('q', 'purchase_order_line_id');
-        $grns = DB::table('goods_receipts')->where('purchase_order_id', $p->id)->orderByDesc('received_at')->get(['id', 'grn_no', 'received_at', 'supplier_invoice_no']);
+        $received = DB::table('stock_batches')->forCompany()->whereIn('purchase_order_line_id', $lines->pluck('id'))->groupBy('purchase_order_line_id')->selectRaw('purchase_order_line_id, sum(quantity_received) as q')->pluck('q', 'purchase_order_line_id');
+        $grns = DB::table('goods_receipts')->forCompany()->where('purchase_order_id', $p->id)->orderByDesc('received_at')->get(['id', 'grn_no', 'received_at', 'supplier_invoice_no']);
 
         return response()->json(['data' => $this->row($p) + ['notes' => $p->notes, 'lines' => $lines->map(fn ($l) => [
             'id' => $l->id, 'item_id' => $l->item_id, 'item' => $l->item_name, 'sku' => $l->sku, 'uom' => $l->uom, 'qty_ordered' => (string) (float) $l->qty_ordered, 'unit_cost' => (string) $l->unit_cost,

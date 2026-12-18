@@ -153,7 +153,7 @@ class MoneyController extends Controller
         abort_unless($e->created_by === $request->user()->getKey() || $request->user()->can('finance.view'), 403);
         $request->validate(['file' => ['required', 'file', 'max:10240']]);
 
-        if (DB::table('attachments')->where('attachable_type', $e->getMorphClass())->where('attachable_id', $e->id)->whereNull('deleted_at')->exists()) {
+        if (DB::table('attachments')->forCompany()->where('attachable_type', $e->getMorphClass())->where('attachable_id', $e->id)->whereNull('deleted_at')->exists()) {
             abort(422, 'This entry already has a file.');
         }
 
@@ -187,12 +187,12 @@ class MoneyController extends Controller
     private function names($rows): array
     {
         $ids = fn (string $col) => $rows->pluck($col)->filter()->unique()->values()->all();
-        $name = fn (string $table, array $keys) => $keys === [] ? [] : DB::table($table)->whereIn('id', $keys)->pluck('name', 'id')->map(fn ($n) => (string) $n)->all();
+        $name = fn (string $table, array $keys) => $keys === [] ? [] : DB::table($table)->forCompany()->whereIn('id', $keys)->pluck('name', 'id')->map(fn ($n) => (string) $n)->all();
 
         return [
             'suppliers' => $name('suppliers', $ids('supplier_id')), 'clients' => $name('corporate_clients', $ids('corporate_client_id')), 'banks' => $name('accounting_bank_accounts', $ids('bank_account_id')),
             'users' => $name('users', array_values(array_unique(array_merge($ids('created_by'), $ids('approved_by'), $ids('reversed_by'))))),
-            'files' => $rows->isEmpty() ? [] : DB::table('attachments')->where('attachable_type', $rows->first()->getMorphClass())->whereIn('attachable_id', $rows->pluck('id'))->whereNull('deleted_at')->where('status', 'ready')->pluck('original_name', 'attachable_id')->map(fn ($n) => (string) $n)->all(),
+            'files' => $rows->isEmpty() ? [] : DB::table('attachments')->forCompany()->where('attachable_type', $rows->first()->getMorphClass())->whereIn('attachable_id', $rows->pluck('id'))->whereNull('deleted_at')->where('status', 'ready')->pluck('original_name', 'attachable_id')->map(fn ($n) => (string) $n)->all(),
         ];
     }
 

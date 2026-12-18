@@ -54,9 +54,9 @@ class ShiftService
      */
     public function otherCash(string $shiftId): array
     {
-        $fin = DB::table('finance_entries')->where('shift_id', $shiftId)->where('status', 'posted')->groupBy('kind')->selectRaw('kind, SUM(amount) AS total')->pluck('total', 'kind');
-        $party = DB::table('accounting_party_payments')->where('shift_id', $shiftId)->where('status', 'posted')->groupBy('direction')->selectRaw('direction, SUM(amount) AS total')->pluck('total', 'direction');
-        $payouts = DB::table('commission_payouts')->where('shift_id', $shiftId)->where('status', 'paid')->sum('total_amount');
+        $fin = DB::table('finance_entries')->forCompany()->where('shift_id', $shiftId)->where('status', 'posted')->groupBy('kind')->selectRaw('kind, SUM(amount) AS total')->pluck('total', 'kind');
+        $party = DB::table('accounting_party_payments')->forCompany()->where('shift_id', $shiftId)->where('status', 'posted')->groupBy('direction')->selectRaw('direction, SUM(amount) AS total')->pluck('total', 'direction');
+        $payouts = DB::table('commission_payouts')->forCompany()->where('shift_id', $shiftId)->where('status', 'paid')->sum('total_amount');
 
         $sum = fn (array $kinds) => array_sum(array_map(fn ($k) => Money::cents($fin[$k] ?? 0), $kinds));
 
@@ -103,8 +103,8 @@ class ShiftService
      */
     public function totals(string $shiftId): array
     {
-        $payments = DB::table('payments')->where('shift_id', $shiftId)->where('status', 'posted')->groupBy('method')->selectRaw('method, SUM(amount) AS total')->pluck('total', 'method');
-        $refunds = DB::table('refunds')->where('shift_id', $shiftId)->groupBy('method')->selectRaw('method, SUM(amount) AS total')->pluck('total', 'method');
+        $payments = DB::table('payments')->forCompany()->where('shift_id', $shiftId)->where('status', 'posted')->groupBy('method')->selectRaw('method, SUM(amount) AS total')->pluck('total', 'method');
+        $refunds = DB::table('refunds')->forCompany()->where('shift_id', $shiftId)->groupBy('method')->selectRaw('method, SUM(amount) AS total')->pluck('total', 'method');
 
         return [
             'payments' => $payments->map(fn ($v) => Money::cents($v))->all(),
@@ -142,24 +142,27 @@ class ShiftService
     {
         $company = $this->tenant->companyId();
         $branch = $this->tenant->branchId();
-        $from = Carbon::parse($date)->startOfDay();
-        $to = $from->copy()->endOfDay();
+        // the lab's calendar day (its own timezone), cut to UTC for the queries: a sale at 03:30 local time belongs to that local day, not to the UTC day before
+        $tz = (string) (DB::table('companies')->where('id', $company)->value('timezone') ?: config('app.timezone', 'UTC'));
+        $dayStart = Carbon::parse($date, $tz)->startOfDay();
+        $from = $dayStart->copy()->utc();
+        $to = $dayStart->copy()->endOfDay()->utc();
         // no current branch = "all branches the user may see", never "everything in the company"
         $allowed = $branch === null ? $this->tenant->accessibleBranchIds() : [$branch];
         $scope = fn ($q, string $col = 'branch_id') => $q->where('company_id', $company)->whereIn($col, $allowed);
 
-        $payments = $scope(DB::table('payments'))->where('status', 'posted')->whereBetween('received_at', [$from, $to])->groupBy('method')->selectRaw('method, COUNT(*) AS n, SUM(amount) AS total')->get();
-        $refunds = $scope(DB::table('refunds'))->whereBetween('refunded_at', [$from, $to])->groupBy('method')->selectRaw('method, COUNT(*) AS n, SUM(amount) AS total')->get();
-        $invoices = $scope(DB::table('invoices'))->where('status', '<>', 'void')->whereBetween('issued_at', [$from, $to])
+        $payments = $scope(DB::table('payments')->forCompany())->where('status', 'posted')->whereBetween('received_at', [$from, $to])->groupBy('method')->selectRaw('method, COUNT(*) AS n, SUM(amount) AS total')->get();
+        $refunds = $scope(DB::table('refunds')->forCompany())->whereBetween('refunded_at', [$from, $to])->groupBy('method')->selectRaw('method, COUNT(*) AS n, SUM(amount) AS total')->get();
+        $invoices = $scope(DB::table('invoices')->forCompany())->where('status', '<>', 'void')->whereBetween('issued_at', [$from, $to])
             ->selectRaw('COUNT(*) AS n, COALESCE(SUM(subtotal),0) AS gross, COALESCE(SUM(discount_total),0) AS discounts, COALESCE(SUM(total),0) AS net, COALESCE(SUM(balance),0) AS outstanding')->first();
-        $waivers = $scope(DB::table('waivers'))->whereNull('revoked_at')->whereBetween('approved_at', [$from, $to])->selectRaw('COUNT(*) AS n, COALESCE(SUM(amount),0) AS total')->first();
-        $shifts = $scope(DB::table('cashier_shifts'))->whereBetween('opened_at', [$from, $to])->orderBy('opened_at')
+        $waivers = $scope(DB::table('waivers')->forCompany())->whereNull('revoked_at')->whereBetween('approved_at', [$from, $to])->selectRaw('COUNT(*) AS n, COALESCE(SUM(amount),0) AS total')->first();
+        $shifts = $scope(DB::table('cashier_shifts')->forCompany())->whereBetween('opened_at', [$from, $to])->orderBy('opened_at')
             ->get(['id', 'user_id', 'status', 'opened_at', 'closed_at', 'opening_cash', 'expected_cash', 'counted_cash', 'variance']);
 
         $net = fn ($rows, $r) => Money::cents($rows->firstWhere('method', $r)?->total ?? 0);
 
         return [
-            'date' => $from->toDateString(), 'branch_id' => $branch,
+            'date' => $dayStart->toDateString(), 'branch_id' => $branch,
             'collections_by_method' => $payments->mapWithKeys(fn ($r) => [$r->method => ['count' => (int) $r->n, 'total' => Money::fmt(Money::cents($r->total))]])->all(),
             'refunds_by_method' => $refunds->mapWithKeys(fn ($r) => [$r->method => ['count' => (int) $r->n, 'total' => Money::fmt(Money::cents($r->total))]])->all(),
             'net_collection' => Money::fmt($payments->sum(fn ($r) => Money::cents($r->total)) - $refunds->sum(fn ($r) => Money::cents($r->total))),

@@ -96,7 +96,7 @@ class AppointmentService
                 $this->syncItems($a, $items['rows']);
                 $patch['estimated_total'] = Money::fmt($items['total'] + Money::cents($patch['visit_charge'] ?? $a->visit_charge));
             } elseif (array_key_exists('visit_charge', $patch)) {
-                $itemsTotal = Money::cents(DB::table('appointment_items')->where('appointment_id', $a->id)->sum('est_price'));
+                $itemsTotal = Money::cents(DB::table('appointment_items')->forCompany()->where('appointment_id', $a->id)->sum('est_price'));
                 $patch['estimated_total'] = Money::fmt($itemsTotal + Money::cents($patch['visit_charge']));
             }
             if ($patch !== []) {
@@ -136,7 +136,7 @@ class AppointmentService
             }
             $this->syncHomeVisit($a);
             // the new time gets its own reminders
-            DB::table('appointment_messages')->where('appointment_id', $a->id)->whereIn('kind', ['reminder_24h', 'reminder_2h'])->delete();
+            DB::table('appointment_messages')->forCompany()->where('appointment_id', $a->id)->whereIn('kind', ['reminder_24h', 'reminder_2h'])->delete();
 
             return $a->refresh();
         });
@@ -360,7 +360,7 @@ class AppointmentService
     /** @param  list<array<string, mixed>>  $rows */
     private function syncItems(Appointment $a, array $rows): void
     {
-        DB::table('appointment_items')->where('appointment_id', $a->id)->delete();
+        DB::table('appointment_items')->forCompany()->where('appointment_id', $a->id)->delete();
         if ($rows !== []) {
             DB::table('appointment_items')->insert(array_map(fn ($r) => $r + ['id' => (string) Str::uuid7(), 'company_id' => $a->company_id, 'appointment_id' => $a->id], $rows));
         }

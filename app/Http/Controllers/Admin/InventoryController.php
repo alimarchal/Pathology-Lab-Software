@@ -76,7 +76,7 @@ class InventoryController extends AdminController
             ->havingRaw('coalesce(sum(sb.quantity_on_hand),0) <= i.reorder_level')->orderByRaw('coalesce(sum(sb.quantity_on_hand),0)')
             ->get(['i.id', 'i.name', 'i.sku', 'i.uom', 'i.reorder_level', DB::raw('coalesce(sum(sb.quantity_on_hand),0) as on_hand')]);
 
-        $expiring = DB::table('stock_batches as sb')->join('items as i', 'i.id', '=', 'sb.item_id')->whereIn('sb.branch_id', $branchIds)->where('sb.quantity_on_hand', '>', 0)->whereNotNull('sb.expiry_date')
+        $expiring = DB::table('stock_batches as sb')->forCompany()->join('items as i', 'i.id', '=', 'sb.item_id')->whereIn('sb.branch_id', $branchIds)->where('sb.quantity_on_hand', '>', 0)->whereNotNull('sb.expiry_date')
             ->where('sb.expiry_date', '<=', now()->addDays($days)->toDateString())->orderBy('sb.expiry_date')->limit(200)
             ->get(['sb.id', 'i.name', 'sb.batch_no', 'sb.expiry_date', 'sb.quantity_on_hand', DB::raw('(sb.expiry_date < current_date) as expired')]);
 

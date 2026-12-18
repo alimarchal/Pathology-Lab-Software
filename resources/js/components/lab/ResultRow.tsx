@@ -47,6 +47,7 @@ export const ResultRow = memo(function ResultRow({ store, section, row, canAmend
                     {analyzer ? (
                         <span className="inline-flex items-center gap-1 rounded bg-accent-soft px-1.5 text-[11px] font-medium text-accent" data-testid="source-badge" title={row.result?.instrument ? t('an.source.from', { name: row.result.instrument }) : undefined}><Bot className="size-3" aria-hidden />{t(sourceKey[s.source as 'analyzer'])}{row.result?.instrument ? <span className="max-w-[9ch] truncate font-normal text-ink-2">{row.result.instrument}</span> : null}</span>
                     ) : null}
+                    {row.reference?.unreviewed ? <span className="rounded bg-warning-soft px-1.5 text-[11px] font-medium text-warning" title={t('cso.sheet.marker')} data-testid="range-unreviewed">{t('cso.sheet.marker')}</span> : null}
                     {row.reference?.needed ? <span className="rounded bg-warning-soft px-1.5 text-[11px] font-medium text-warning" title={t('rng.neededHint')} data-testid="range-needed">{t('rng.needed')}</span> : null}
                     {s.isDefault ? <span className="rounded bg-warning-soft px-1.5 text-[11px] font-medium text-warning">{t('lab.defaultConfirm')}</span> : null}
                     {s.status === 'draft' && !s.isDefault && !s.dirty ? <span className="text-[11px] text-ink-3">{t('lab.status.draft')}</span> : null}

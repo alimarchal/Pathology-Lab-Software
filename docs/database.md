@@ -1,7 +1,7 @@
 # Database guide
 
 PostgreSQL 19 is the primary target; 16 and 18 are supported (verified on 16.15 and 19.0; 18 was not run by the maintainers). Everything here is plain PostgreSQL: no extension beyond `pg_trgm` and `btree_gist`, and nothing that exists only in 18 or 19.
-Target hardware: one small server, 2 vCPU / 2 GB RAM (see `docs/deploy.md`).
+Starting hardware for one small lab: 2 vCPU / 2 GB RAM. That sizing is a reasoned starting point, not a measured limit; what was measured (an 11 GB, 1M-order load database on a shared 4-core machine) and what was not is stated in `docs/deploy.md` section 1.
 
 1. [ERD summary](#1-erd-summary)
 2. [Conventions](#2-naming-and-typing-conventions)
@@ -17,7 +17,7 @@ Target hardware: one small server, 2 vCPU / 2 GB RAM (see `docs/deploy.md`).
 
 ## 1. ERD summary
 
-145 tables (plus the yearly partitions) from 63 migrations, about 870 indexes and 500 foreign keys (counts include partitions; checked on an empty PostgreSQL 19.0 database on 2026-12-18). Every table carries `company_id` (the tenant); operational tables also carry `branch_id`. Children reference parents with a
+179 tables (189 counting the 10 yearly partitions of `audit_logs` and `stock_movements`) from 73 migrations, 1,058 indexes and 619 foreign keys (index and foreign-key counts include partitions). Counted on 2026-12-18 on an empty PostgreSQL 19 database after `php artisan migrate --force`, with `pg_class` / `pg_indexes` / `pg_constraint` in schema `public`; the table count includes framework tables (`migrations`, `jobs`, `sessions`...) and Spatie's. The permission catalog has 176 permissions. Every table carries `company_id` (the tenant); operational tables also carry `branch_id`. Children reference parents with a
 composite foreign key `(company_id, parent_id) -> parent (company_id, id)`, so a row can never point at another company's row, even through a bug.
 
 ```mermaid

@@ -222,7 +222,7 @@ class SampleTransferService
     {
         try {
             $first = $rows->first();
-            $name = (string) DB::table('branches')->where('id', $first->{$other})->value('name');
+            $name = (string) DB::table('branches')->forCompany()->where('id', $first->{$other})->value('name');
             $this->notifier->toPermission($permission, $make($name, $rows->count()), $first->{$target}, [$by->getKey()]);
         } catch (\Throwable $e) {
             report($e);

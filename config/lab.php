@@ -1,6 +1,11 @@
 <?php
 
+/* The installed code's version comes from the VERSION file at the project root (written by bin/make-release.sh, shown in Settings > Backups and installed.json). */
+$version = is_file(base_path('VERSION')) ? trim((string) file_get_contents(base_path('VERSION'))) : '0.0.0-dev';
+
 return [
+
+    'version' => $version,
 
     /*
     | Key for the patient blind indexes (HMAC of cnic/phone/email). Defaults to a key derived from APP_KEY, so a plain install needs
@@ -48,6 +53,7 @@ return [
         'portal.auto_issue_on_report' => true, // create the patient's portal login when their first report is issued
         'reports.show_range_source' => false, // print "Reference ranges: <source>" footnote (addendum 18)
         'results.allow_self_approval' => false,
+        'results.block_unreviewed_ranges' => false, // refuse approval / report issue while a range used by a result is not clinically reviewed (the installer turns it on in production)
         'results.require_sample_collected' => false,
         'orders.edit_hours' => 24,
         'invoice.due_days' => 7,

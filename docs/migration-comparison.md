@@ -1,6 +1,6 @@
 # Original schema vs the current schema
 
-The original app (Livewire, 20 migration files, bigint ids) had 17 lab tables. They are all kept in some form. The current schema has **145 tables** (plus the yearly partitions of `audit_logs` and `stock_movements`) created by 63 raw-SQL PostgreSQL migrations, UUID v7 keys, and every tenant table carries `company_id` (and `branch_id` where it applies).
+The original app (Livewire, 20 migration files, bigint ids) had 17 lab tables. They are all kept in some form. The current schema has **179 tables** (189 with the yearly partitions of `audit_logs` and `stock_movements`) created by 73 raw-SQL PostgreSQL migrations, UUID v7 keys, and every tenant table carries `company_id` (and `branch_id` where it applies).
 
 | Original table | Now | What changed |
 |---|---|---|
@@ -32,4 +32,4 @@ The original app (Livewire, 20 migration files, bigint ids) had 17 lab tables. T
 - **Stock and quality:** `items`, `stock_batches`, `stock_movements`, `suppliers`, `purchase_orders`, `goods_receipts`, `qc_*`
 - **Operations:** `home_collection_visits`, `collection_centres`, `sample_transfers`, `notifications`, `audit_logs`, `daily_*_stats`
 
-Table counts verified on 2026-12-18 by running all migrations on an empty PostgreSQL 19.0 database (145 parent tables, 155 with the seeded partitions, 63 migrations).
+Table counts verified on 2026-12-18 by running all migrations on an empty PostgreSQL 19.0 database (179 tables, 189 with the 10 seeded partitions, 73 migrations, 1,058 indexes, 619 foreign keys).

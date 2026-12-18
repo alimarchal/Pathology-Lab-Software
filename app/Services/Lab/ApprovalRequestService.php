@@ -173,7 +173,7 @@ class ApprovalRequestService
 
     private function assertRefundable(Payment $payment, int $amountCents): void
     {
-        $left = Money::cents($payment->amount) - Money::cents(DB::table('refunds')->where('payment_id', $payment->id)->sum('amount'));
+        $left = Money::cents($payment->amount) - Money::cents(DB::table('refunds')->forCompany()->where('payment_id', $payment->id)->sum('amount'));
         if ($payment->status !== 'posted' || $amountCents <= 0 || $amountCents > $left) {
             throw new LabRuleViolation('This refund is not possible for that payment.', 'refund_exceeds', 422, ['refundable' => Money::fmt(max(0, $left))]);
         }
@@ -193,6 +193,6 @@ class ApprovalRequestService
     /** What can still be discounted: test/package lines minus what is already discounted. */
     private function discountBase(Invoice $invoice): int
     {
-        return Money::cents(DB::table('invoice_items')->where('invoice_id', $invoice->id)->whereNotNull('order_item_id')->selectRaw('COALESCE(SUM(round(quantity * unit_price, 2) - discount_amount), 0) AS room')->value('room'));
+        return Money::cents(DB::table('invoice_items')->forCompany()->where('invoice_id', $invoice->id)->whereNotNull('order_item_id')->selectRaw('COALESCE(SUM(round(quantity * unit_price, 2) - discount_amount), 0) AS room')->value('room'));
     }
 }

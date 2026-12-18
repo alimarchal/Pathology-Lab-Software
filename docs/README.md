@@ -13,12 +13,15 @@ Start with the [project README](../README.md). Everything below is in this folde
 | [guides/analyzers.md](guides/analyzers.md) | Connecting instruments: wizard, listener, serial bridge, file drop |
 | [guides/storage-s3.md](guides/storage-s3.md) | Local or S3 storage through `.env` |
 | [guides/ai-interpretation.md](guides/ai-interpretation.md) | AI decision support: switches, providers, privacy, Urdu |
+| [guides/backup-restore.md](guides/backup-restore.md) | Encrypted backups, schedule, S3, restore drill, restore, the APP_KEY risk |
+| [guides/data-migration.md](guides/data-migration.md) | Moving in from an old system: patients, referrers, opening balances, legacy report files; sample CSVs |
+| [upgrade.md](upgrade.md) | `lab:upgrade`, version record, migration naming rule, release flow |
 
 ## Operations and data
 
 | Document | Contents |
 |---|---|
-| [deploy.md](deploy.md) | Server sizing, Docker Compose (untested) or nginx + PHP-FPM, queue worker, scheduler, backups, `.env` reference, upgrades |
+| [deploy.md](deploy.md) | Honest sizing (measured vs not), Docker Compose (untested) or nginx + PHP-FPM, queue worker, scheduler, backups, `.env` reference, upgrades |
 | [database.md](database.md) | Schema summary, conventions, indexes, partitioning, concurrency, tuning, backup / restore, PostgreSQL 16 to 19 notes, load-test numbers |
 | [migration-comparison.md](migration-comparison.md) | The original 17-table app mapped to the current schema |
 | [reference-ranges.md](reference-ranges.md) | What ranges ship, how a lab imports its own sourced ranges, CSV rules |
@@ -60,5 +63,7 @@ Start with the [project README](../README.md). Everything below is in this folde
 |---|---|
 | [pricing/](pricing) | Reference-price research from a competitor's public list (see its README). The seeded reference prices came from this work; labs must set their own. |
 | [research/](research) | Catalog gap analysis, data audit, competitor feature notes and coverage CSVs |
+
+Releases: `bin/make-release.sh` builds the client zip (see [upgrade.md](upgrade.md)); [../CHANGELOG.md](../CHANGELOG.md) lists what changed.
 
 [github-about.md](github-about.md) holds the proposed GitHub About text and topics.

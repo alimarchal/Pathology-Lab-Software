@@ -362,8 +362,8 @@ class AppointmentController extends LabController
             ->orderBy('ai.created_at')->get(['ai.id', 'ai.item_type', 'ai.test_id', 'ai.package_id', 'ai.est_price', DB::raw('COALESCE(t.name, p.name) as name'), DB::raw('COALESCE(t.code, p.code) as code')]);
         $history = DB::table('appointment_status_history as h')->leftJoin('users as u', 'u.id', '=', 'h.actor_id')->where('h.appointment_id', $a->id)->where('h.company_id', $a->company_id)->orderBy('h.created_at')
             ->get(['h.id', 'h.event', 'h.from_status', 'h.to_status', 'h.reason', 'h.meta', 'h.created_at', 'u.name as actor']);
-        $order = $a->order_id === null ? null : DB::table('orders')->where('id', $a->order_id)->first(['id', 'order_no', 'status']);
-        $visit = $a->order_id === null || $a->type !== 'home_collection' ? null : DB::table('home_collection_visits')->where('order_id', $a->order_id)->first(['id', 'status', 'phlebotomist_id']);
+        $order = $a->order_id === null ? null : DB::table('orders')->forCompany()->where('id', $a->order_id)->first(['id', 'order_no', 'status']);
+        $visit = $a->order_id === null || $a->type !== 'home_collection' ? null : DB::table('home_collection_visits')->forCompany()->where('order_id', $a->order_id)->first(['id', 'status', 'phlebotomist_id']);
 
         $actions = [];
         if ($user->can('appointments.create')) {

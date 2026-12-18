@@ -112,7 +112,7 @@ class JournalService
             $lines = DB::table('accounting_journal_entry_lines')->where('company_id', $companyId)->where('journal_entry_id', $locked->id)->orderBy('line_no')->get();
             $this->assertPostable($locked, $lines);
 
-            $row = (array) DB::table('accounting_journal_entries')->where('id', $locked->id)->first();
+            $row = (array) DB::table('accounting_journal_entries')->forCompany()->where('id', $locked->id)->first();
             $row['voucher_number'] = $this->numbers->next('voucher_'.strtolower($this->voucherCode($locked->voucher_type_id)), $locked->branch_id, Carbon::parse($locked->entry_date), $companyId);
             $seq = (int) $head->last_seq + 1;
             $hash = $this->chain->hash($row, $lines->all(), (string) $head->last_hash, $this->chain->sealedWithHmac($head, $seq));

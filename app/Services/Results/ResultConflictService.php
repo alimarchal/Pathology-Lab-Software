@@ -45,7 +45,7 @@ class ResultConflictService
         }
 
         return ResultConflict::query()->create($data + [
-            'branch_id' => DB::table('order_items as oi')->join('orders as o', 'o.id', '=', 'oi.order_id')->where('oi.id', $result->order_item_id)->value('o.branch_id'),
+            'branch_id' => DB::table('order_items as oi')->forCompany()->join('orders as o', 'o.id', '=', 'oi.order_id')->where('oi.id', $result->order_item_id)->value('o.branch_id'),
             'result_id' => $result->id, 'order_item_id' => $result->order_item_id, 'parameter_id' => $result->parameter_id,
             'manual_value' => $result->value_text, 'status' => 'pending',
         ]);
@@ -93,7 +93,7 @@ class ResultConflictService
             if (in_array($result->status, ['verified', 'approved', 'amended'], true)) {
                 throw new LabRuleViolation('A verified or released result can only be changed through an amendment.', 'use_amend', 409);
             }
-            $ctx = $this->loader->load((string) DB::table('order_items')->where('id', $result->order_item_id)->value('order_id'));
+            $ctx = $this->loader->load((string) DB::table('order_items')->forCompany()->where('id', $result->order_item_id)->value('order_id'));
             $workflow = $ctx->workflow[$ctx->items[$result->order_item_id]->department_id] ?? null;
             if ($workflow !== null && ! $by->can($workflow['enter_permission'])) {
                 throw new LabRuleViolation('You are not allowed to enter results for this department.', 'forbidden', 403);

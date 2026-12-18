@@ -71,7 +71,7 @@ class WorkflowResolver
     /** Amending / second-signing a released result: imaging lines need imaging.*, everything else results.*. @return 'imaging'|'results' */
     public static function scopeOfItem(string $orderItemId): string
     {
-        $imaging = DB::table('order_items as oi')->join('tests as t', 't.id', '=', 'oi.test_id')->join('departments as d', 'd.id', '=', 't.department_id')
+        $imaging = DB::table('order_items as oi')->forCompany()->join('tests as t', 't.id', '=', 'oi.test_id')->join('departments as d', 'd.id', '=', 't.department_id')
             ->where('oi.id', $orderItemId)->selectRaw(self::IMAGING_SQL.' as imaging')->value('imaging');
 
         return $imaging ? 'imaging' : 'results';

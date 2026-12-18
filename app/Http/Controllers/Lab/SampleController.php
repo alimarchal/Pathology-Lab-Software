@@ -55,8 +55,8 @@ class SampleController extends LabController
     {
         $this->allow('viewAny', Sample::class);
         $sample = Sample::query()->where('barcode', $barcode)->firstOrFail();
-        $tests = DB::table('sample_order_items as soi')->join('order_items as oi', 'oi.id', '=', 'soi.order_item_id')->join('tests as t', 't.id', '=', 'oi.test_id')->where('soi.sample_id', $sample->id)->get(['oi.id as order_item_id', 't.name', 't.code', 'oi.status']);
-        $order = DB::table('orders as o')->join('patients as p', 'p.id', '=', 'o.patient_id')->where('o.id', $sample->order_id)->first(['o.id', 'o.order_no', 'o.priority', 'p.name as patient_name', 'p.mrn', 'p.sex']);
+        $tests = DB::table('sample_order_items as soi')->forCompany()->join('order_items as oi', 'oi.id', '=', 'soi.order_item_id')->join('tests as t', 't.id', '=', 'oi.test_id')->where('soi.sample_id', $sample->id)->get(['oi.id as order_item_id', 't.name', 't.code', 'oi.status']);
+        $order = DB::table('orders as o')->forCompany()->join('patients as p', 'p.id', '=', 'o.patient_id')->where('o.id', $sample->order_id)->first(['o.id', 'o.order_no', 'o.priority', 'p.name as patient_name', 'p.mrn', 'p.sex']);
 
         return response()->json(['data' => ['sample' => $sample->only(['id', 'barcode', 'status', 'order_id', 'collected_at', 'received_at']), 'order' => $order, 'tests' => $tests]]);
     }

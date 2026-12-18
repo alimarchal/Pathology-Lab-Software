@@ -15,7 +15,7 @@ final class SystemUsers
     {
         $email = "analyzer+{$companyId}@system.invalid";
 
-        $id = DB::table('users')->where('email', $email)->value('id');
+        $id = DB::table('users')->forCompany($companyId)->where('email', $email)->value('id');
         if ($id !== null) {
             return $id;
         }
@@ -26,6 +26,6 @@ final class SystemUsers
             'is_active' => false, 'account_type' => 'staff', 'created_at' => now(), 'updated_at' => now(),
         ]);
 
-        return DB::table('users')->where('email', $email)->value('id');
+        return DB::table('users')->forCompany($companyId)->where('email', $email)->value('id');
     }
 }

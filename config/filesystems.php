@@ -89,6 +89,19 @@ return [
             'report' => false,
         ],
 
+        // Backup archives (lab:backup). Local by default (storage/app/backups: keep a copy OFF this server!). LAB_BACKUP_DISK_DRIVER=s3 sends them to
+        // an S3-compatible bucket: LAB_BACKUP_BUCKET (defaults to AWS_BUCKET) under the key prefix `backups`. The archive itself is passphrase-encrypted.
+        'backups' => env('LAB_BACKUP_DISK_DRIVER', 'local') === 's3'
+            ? array_replace($s3('backups', 'private'), array_filter(['bucket' => env('LAB_BACKUP_BUCKET') ?: env('AWS_BUCKET')]))
+            : [
+                'driver' => 'local',
+                'root' => env('LAB_BACKUP_PATH') ?: storage_path('app/backups'),
+                'serve' => false,
+                'visibility' => 'private',
+                'throw' => true,
+                'report' => false,
+            ],
+
         // Branding assets (logo, header/footer images): small and shown on every printout.
         'public_assets' => $driverOf('LAB_PUBLIC_ASSETS_DISK_DRIVER') === 's3' ? $s3('public', 'public') : [
             'driver' => 'local',

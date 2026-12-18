@@ -27,7 +27,7 @@ enum AnalyzerMode: string
         if ($instrument->analyzer_mode !== null) {
             return self::from($instrument->analyzer_mode);
         }
-        $dept = $instrument->department_id === null ? null : DB::table('departments')->where('id', $instrument->department_id)->value('analyzer_mode');
+        $dept = $instrument->department_id === null ? null : DB::table('departments')->forCompany()->where('id', $instrument->department_id)->value('analyzer_mode');
 
         return self::tryFrom((string) $dept) ?? self::ManualOnly;
     }

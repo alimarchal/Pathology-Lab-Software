@@ -10,6 +10,7 @@ use App\Models\Party\Patient;
 use App\Models\Result\Report;
 use App\Models\User;
 use App\Services\Ai\AiAnalysisPresenter;
+use App\Services\Catalog\ClinicalSignoffService;
 use App\Services\PatientPortalService;
 use App\Services\ReportAccessService;
 use App\Services\Reports\Split\ReportGroup;
@@ -79,6 +80,14 @@ class ReportLifecycleService
 
             if (($opts['only_changed'] ?? false) && ! $this->isStale($order, $group)) {
                 continue;
+            }
+
+            // clinical sign-off: with "Block approval while ranges are unreviewed" on, a report is not issued while one of its results uses an unreviewed range
+            if (ClinicalSignoffService::blockEnabled()) {
+                $hits = app(ClinicalSignoffService::class)->unreviewedForItems((string) $order->company_id, $group->itemIds);
+                if ($hits !== []) {
+                    ClinicalSignoffService::refuse($hits, 'issue this report');
+                }
             }
 
             $reports[] = $this->finalizeGroup($order, $signer, $group, $opts + ['_primary' => $group->key === $all[0]->key]);

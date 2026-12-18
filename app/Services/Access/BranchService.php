@@ -62,11 +62,11 @@ class BranchService
             $branch->forceFill(['is_active' => false, 'closed_at' => now()])->save();
 
             // staff whose default branch closed fall back to their first remaining branch (or none)
-            $fallback = fn (string $userId) => DB::table('branch_user as bu')->join('branches as b', 'b.id', '=', 'bu.branch_id')
+            $fallback = fn (string $userId) => DB::table('branch_user as bu')->forCompany()->join('branches as b', 'b.id', '=', 'bu.branch_id')
                 ->where('bu.user_id', $userId)->where('b.is_active', true)->where('b.id', '!=', $branch->id)->orderByDesc('b.is_main')->value('b.id');
 
             foreach (DB::table('users')->where('company_id', $branch->company_id)->where('default_branch_id', $branch->id)->pluck('id') as $userId) {
-                DB::table('users')->where('id', $userId)->update(['default_branch_id' => $fallback($userId)]);
+                DB::table('users')->forCompany()->where('id', $userId)->update(['default_branch_id' => $fallback($userId)]);
             }
 
             $this->audit->log('branch_closed', 'branch', $branch->id);

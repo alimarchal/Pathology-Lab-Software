@@ -18,6 +18,8 @@ import { dpEn } from '@/lib/i18n/dp.en';
 import { rxEn } from '@/lib/i18n/rx.en';
 import { qaEn } from '@/lib/i18n/qa.en';
 import { rngEn } from '@/lib/i18n/rng.en';
+import { opsEn } from '@/lib/i18n/ops.en';
+import { csoEn } from '@/lib/i18n/cso.en';
 import { uxEn } from '@/lib/i18n/ux.en';
 import { setEn } from '@/lib/i18n/set.en';
 import { householdEn } from '@/lib/i18n/household';
@@ -209,6 +211,8 @@ export const en = {
     ...rxEn,
     ...qaEn,
     ...rngEn,
+    ...opsEn,
+    ...csoEn,
     ...uxEn,
     ...integrationsEn,
     ...accEn,

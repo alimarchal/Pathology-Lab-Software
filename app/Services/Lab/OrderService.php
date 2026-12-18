@@ -113,7 +113,7 @@ class OrderService
             $pending = [];
             if ($couponEval !== null) {
                 $coupon = $couponEval['coupon'];
-                $only = $couponEval['only_line_index'] === null ? null : (string) DB::table('invoice_items')->where('invoice_id', $invoice->id)->where('order_item_id', $invoiceLines[$couponEval['only_line_index']]['order_item_id'])->value('id');
+                $only = $couponEval['only_line_index'] === null ? null : (string) DB::table('invoice_items')->forCompany()->where('invoice_id', $invoice->id)->where('order_item_id', $invoiceLines[$couponEval['only_line_index']]['order_item_id'])->value('id');
                 $discount = $this->invoices->applyDiscount(
                     $invoice, $couponEval['amount_cents'], $coupon->kind === 'percent' ? 'percent' : 'amount', $coupon->kind === 'percent' ? (float) $coupon->value : $couponEval['amount_cents'] / 100,
                     'Coupon '.$coupon->code, $by, $by, ['source' => 'coupon', 'coupon_id' => $coupon->id], $only,
@@ -304,7 +304,7 @@ class OrderService
             if ($referrerChanged) {
                 $invoice = $order->invoices()->first();
                 if ($invoice !== null) {
-                    if (DB::table('referrer_commissions as c')->join('invoice_items as ii', 'ii.id', '=', 'c.invoice_item_id')->where('ii.invoice_id', $invoice->id)->whereIn('c.status', ['approved', 'paid'])->exists()) {
+                    if (DB::table('referrer_commissions as c')->forCompany()->join('invoice_items as ii', 'ii.id', '=', 'c.invoice_item_id')->where('ii.invoice_id', $invoice->id)->whereIn('c.status', ['approved', 'paid'])->exists()) {
                         throw new LabRuleViolation('Commission for this order was already approved or paid; the referrer can no longer change.', 'commission_locked');
                     }
                     $this->commissions->reassign($invoice->id);
@@ -358,16 +358,16 @@ class OrderService
                 throw new LabRuleViolation('Cancel the whole package, not one test inside it.', 'package_child');
             }
 
-            $family = DB::table('order_items')->where('order_id', $order->id)->where(fn ($q) => $q->where('id', $item->id)->orWhere('parent_item_id', $item->id))->lockForUpdate()->get(['id', 'status']);
+            $family = DB::table('order_items')->forCompany()->where('order_id', $order->id)->where(fn ($q) => $q->where('id', $item->id)->orWhere('parent_item_id', $item->id))->lockForUpdate()->get(['id', 'status']);
             if ($family->contains(fn ($i) => ! in_array($i->status, ['pending', 'sample_collected', 'cancelled'], true))) {
                 throw new LabRuleViolation('Work has already started on this test; it can no longer be cancelled.', 'item_in_progress');
             }
-            if (DB::table('results')->whereIn('order_item_id', $family->pluck('id'))->whereNotIn('status', ['pending', 'draft'])->exists()) {
+            if (DB::table('results')->forCompany()->whereIn('order_item_id', $family->pluck('id'))->whereNotIn('status', ['pending', 'draft'])->exists()) {
                 throw new LabRuleViolation('A result was already entered for this test.', 'item_in_progress');
             }
 
             // an insured order: the insurer's share shrinks first (the invoice may never owe the insurer more than its total)
-            DB::table('order_items')->whereIn('id', $family->pluck('id'))->update(['status' => 'cancelled', 'updated_at' => now()]);
+            DB::table('order_items')->forCompany()->whereIn('id', $family->pluck('id'))->update(['status' => 'cancelled', 'updated_at' => now()]);
             $this->insurance->recalculate($order, $by);
 
             $invoice = $order->invoices()->where('status', '<>', 'void')->first();
@@ -377,8 +377,8 @@ class OrderService
             }
 
             $ids = $family->pluck('id');
-            DB::table('results')->whereIn('order_item_id', $ids)->delete();
-            DB::table('order_items')->whereIn('id', $ids)->update(['status' => 'cancelled', 'updated_at' => now()]);
+            DB::table('results')->forCompany()->whereIn('order_item_id', $ids)->delete();
+            DB::table('order_items')->forCompany()->whereIn('id', $ids)->update(['status' => 'cancelled', 'updated_at' => now()]);
             $this->detachFromSamples($ids->all());
             $this->status->refresh($order->id);
             $this->audit->custom($order->company_id, $order->branch_id, 'order_item_cancelled', $order->getMorphClass(), $order->id, ['item' => $item->id], ['reason' => $reason]);
@@ -392,8 +392,8 @@ class OrderService
         return DB::transaction(function () use ($order, $reason, $by) {
             $order = $this->lockEditable($order, $by);
 
-            if (DB::table('results as r')->join('order_items as oi', 'oi.id', '=', 'r.order_item_id')->where('oi.order_id', $order->id)->whereNotIn('r.status', ['pending', 'draft'])->exists()
-                || DB::table('narrative_results as n')->join('order_items as oi', 'oi.id', '=', 'n.order_item_id')->where('oi.order_id', $order->id)->where('n.status', '<>', 'draft')->exists()) {
+            if (DB::table('results as r')->forCompany()->join('order_items as oi', 'oi.id', '=', 'r.order_item_id')->where('oi.order_id', $order->id)->whereNotIn('r.status', ['pending', 'draft'])->exists()
+                || DB::table('narrative_results as n')->forCompany()->join('order_items as oi', 'oi.id', '=', 'n.order_item_id')->where('oi.order_id', $order->id)->where('n.status', '<>', 'draft')->exists()) {
                 throw new LabRuleViolation('Results were already entered; the order cannot be cancelled. Amend or refund instead.', 'results_exist');
             }
 
@@ -406,17 +406,17 @@ class OrderService
                 $invoice->void($by, $reason);
                 $this->commissions->cancel($invoice->id);
                 $this->coupons->reverseForInvoice($invoice->id, $by);
-                DB::table('waivers')->where('invoice_id', $invoice->id)->whereNull('revoked_at')->update(['revoked_by' => $by->getKey(), 'revoked_at' => now(), 'revoke_reason' => mb_substr('Order cancelled: '.$reason, 0, 500), 'updated_at' => now()]);
+                DB::table('waivers')->forCompany()->where('invoice_id', $invoice->id)->whereNull('revoked_at')->update(['revoked_by' => $by->getKey(), 'revoked_at' => now(), 'revoke_reason' => mb_substr('Order cancelled: '.$reason, 0, 500), 'updated_at' => now()]);
                 ApprovalRequest::query()->where('subject_type', 'invoice')->where('subject_id', $invoice->id)->where('status', 'pending')->update(['status' => 'cancelled', 'decided_at' => now(), 'updated_at' => now()]);
             }
 
-            DB::table('order_items')->where('order_id', $order->id)->update(['status' => 'cancelled', 'updated_at' => now()]);
-            DB::table('results')->whereIn('order_item_id', DB::table('order_items')->where('order_id', $order->id)->select('id'))->delete();
-            $sampleIds = DB::table('samples')->where('order_id', $order->id)->pluck('id');
-            DB::table('sample_order_items')->whereIn('sample_id', $sampleIds)->delete();
-            DB::table('samples')->whereIn('id', $sampleIds)->where('status', 'pending')->delete();
-            DB::table('samples')->whereIn('id', $sampleIds)->whereIn('status', ['collected', 'received'])->update(['status' => 'disposed', 'updated_at' => now()]);
-            DB::table('home_collection_visits')->where('order_id', $order->id)->whereNotIn('status', ['collected', 'failed', 'cancelled'])->update(['status' => 'cancelled', 'updated_at' => now()]);
+            DB::table('order_items')->forCompany()->where('order_id', $order->id)->update(['status' => 'cancelled', 'updated_at' => now()]);
+            DB::table('results')->forCompany()->whereIn('order_item_id', DB::table('order_items')->forCompany()->where('order_id', $order->id)->select('id'))->delete();
+            $sampleIds = DB::table('samples')->forCompany()->where('order_id', $order->id)->pluck('id');
+            DB::table('sample_order_items')->forCompany()->whereIn('sample_id', $sampleIds)->delete();
+            DB::table('samples')->forCompany()->whereIn('id', $sampleIds)->where('status', 'pending')->delete();
+            DB::table('samples')->forCompany()->whereIn('id', $sampleIds)->whereIn('status', ['collected', 'received'])->update(['status' => 'disposed', 'updated_at' => now()]);
+            DB::table('home_collection_visits')->forCompany()->where('order_id', $order->id)->whereNotIn('status', ['collected', 'failed', 'cancelled'])->update(['status' => 'cancelled', 'updated_at' => now()]);
 
             $order->forceFill(['status' => 'cancelled', 'cancelled_at' => now(), 'cancelled_by' => $by->getKey(), 'cancel_reason' => mb_substr($reason, 0, 255)])->save();
 
@@ -510,31 +510,31 @@ class OrderService
         $tubed = $leaf->filter(fn ($l) => $l->test->sample_type_id !== null)->pluck('order_item_id')->all();
 
         if ($noTube !== []) {
-            DB::table('order_items')->whereIn('id', $noTube)->update(['status' => 'sample_collected']);
+            DB::table('order_items')->forCompany()->whereIn('id', $noTube)->update(['status' => 'sample_collected']);
         }
         if ($collectedNow && $tubed !== []) {
-            DB::table('order_items')->whereIn('id', $tubed)->update(['status' => 'sample_collected']);
+            DB::table('order_items')->forCompany()->whereIn('id', $tubed)->update(['status' => 'sample_collected']);
         }
     }
 
     private function retime(Order $order): void
     {
-        $items = DB::table('order_items as oi')->join('tests as t', 't.id', '=', 'oi.test_id')->where('oi.order_id', $order->id)->whereIn('oi.status', ['pending', 'sample_collected', 'in_progress'])->get(['oi.id', 't.tat_hours']);
+        $items = DB::table('order_items as oi')->forCompany()->join('tests as t', 't.id', '=', 'oi.test_id')->where('oi.order_id', $order->id)->whereIn('oi.status', ['pending', 'sample_collected', 'in_progress'])->get(['oi.id', 't.tat_hours']);
         $cap = config("lab.priority_tat_hours.{$order->priority}");
         foreach ($items as $i) {
             $hours = $cap === null ? (int) $i->tat_hours : min((int) $i->tat_hours, (int) $cap);
-            DB::table('order_items')->where('id', $i->id)->update(['tat_due_at' => $order->ordered_at->copy()->addHours($hours)]);
+            DB::table('order_items')->forCompany()->where('id', $i->id)->update(['tat_due_at' => $order->ordered_at->copy()->addHours($hours)]);
         }
     }
 
     /** @param  list<string>  $itemIds */
     private function detachFromSamples(array $itemIds): void
     {
-        $sampleIds = DB::table('sample_order_items')->whereIn('order_item_id', $itemIds)->pluck('sample_id')->unique();
-        DB::table('sample_order_items')->whereIn('order_item_id', $itemIds)->delete();
-        $empty = DB::table('samples as s')->whereIn('s.id', $sampleIds)->whereNotExists(fn ($q) => $q->selectRaw('1')->from('sample_order_items as x')->whereColumn('x.sample_id', 's.id'))->pluck('s.id');
+        $sampleIds = DB::table('sample_order_items')->forCompany()->whereIn('order_item_id', $itemIds)->pluck('sample_id')->unique();
+        DB::table('sample_order_items')->forCompany()->whereIn('order_item_id', $itemIds)->delete();
+        $empty = DB::table('samples as s')->forCompany()->whereIn('s.id', $sampleIds)->whereNotExists(fn ($q) => $q->selectRaw('1')->from('sample_order_items as x')->whereColumn('x.sample_id', 's.id'))->pluck('s.id');
         if ($empty->isNotEmpty()) {
-            DB::table('samples')->whereIn('id', $empty)->where('status', 'pending')->delete();
+            DB::table('samples')->forCompany()->whereIn('id', $empty)->where('status', 'pending')->delete();
         }
     }
 

@@ -77,7 +77,7 @@ class CommissionService
         }
 
         $byItem = $this->lines($invoiceId)->keyBy('invoice_item_id');
-        $ruleBasis = DB::table('referrer_commission_rules')->whereIn('id', $commissions->pluck('rule_id')->filter()->all())->pluck('basis', 'id');
+        $ruleBasis = DB::table('referrer_commission_rules')->forCompany()->whereIn('id', $commissions->pluck('rule_id')->filter()->all())->pluck('basis', 'id');
 
         foreach ($commissions as $c) {
             $line = $byItem[$c->invoice_item_id] ?? null;
@@ -87,7 +87,7 @@ class CommissionService
             $basis = $this->basisCents($line, $ruleBasis[$c->rule_id] ?? 'net');
             $amount = $this->amount($c->rate_type, (float) $c->rate, $basis);
             if (Money::cents($c->basis_amount) !== $basis || Money::cents($c->commission_amount) !== $amount) {
-                DB::table('referrer_commissions')->where('id', $c->id)->update(['basis_amount' => Money::fmt($basis), 'commission_amount' => Money::fmt($amount), 'updated_at' => now()]);
+                DB::table('referrer_commissions')->forCompany()->where('id', $c->id)->update(['basis_amount' => Money::fmt($basis), 'commission_amount' => Money::fmt($amount), 'updated_at' => now()]);
                 $this->announce($invoiceId);
             }
         }
@@ -100,7 +100,7 @@ class CommissionService
             ->where('c.company_id', $this->tenant->companyId())->where('ii.invoice_id', $invoiceId)->whereIn('c.status', ['accrued', 'approved'])
             ->when($orderItemId, fn ($q) => $q->where('ii.order_item_id', $orderItemId))->pluck('c.id');
 
-        $cancelled = $ids->isEmpty() ? 0 : DB::table('referrer_commissions')->whereIn('id', $ids)->update(['status' => 'cancelled', 'updated_at' => now()]);
+        $cancelled = $ids->isEmpty() ? 0 : DB::table('referrer_commissions')->forCompany()->whereIn('id', $ids)->update(['status' => 'cancelled', 'updated_at' => now()]);
         $cancelled > 0 && $this->announce($invoiceId);
 
         return $cancelled;
@@ -148,7 +148,7 @@ class CommissionService
                 // cash leaves the drawer that is open now: the shift's expected cash must know (see ShiftService::otherCash)
                 'shift_id' => $method === 'cash' ? app(ShiftService::class)->drawerShiftId($by, $branch) : null,
             ]);
-            DB::table('referrer_commissions')->whereIn('id', $rows->pluck('id'))->update(['status' => 'paid', 'payout_id' => $payout->id, 'updated_at' => now()]);
+            DB::table('referrer_commissions')->forCompany()->whereIn('id', $rows->pluck('id'))->update(['status' => 'paid', 'payout_id' => $payout->id, 'updated_at' => now()]);
 
             return $payout->refresh();
         });

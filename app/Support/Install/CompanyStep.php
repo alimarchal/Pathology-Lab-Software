@@ -5,7 +5,9 @@ namespace App\Support\Install;
 use App\Actions\CreateCompanyWithDefaults;
 use App\Models\Branch;
 use App\Models\Company;
+use App\Models\Platform\Setting;
 use App\Models\User;
+use App\Services\Catalog\ClinicalSignoffService;
 use App\Support\Tenancy\CurrentTenant;
 use DateTimeZone;
 use Illuminate\Support\Facades\DB;
@@ -37,6 +39,7 @@ final class CompanyStep
             'owner_name' => ['required', 'string', 'max:150'],
             'owner_email' => ['required', 'email:rfc', 'max:190'],
             'owner_phone' => ['required', 'string', 'max:30'],
+            'block_unreviewed_ranges' => ['sometimes', 'boolean'],
             'owner_password' => [$passwordRequired ? 'required' : 'nullable', 'string', 'max:200', 'confirmed', $pw],
         ];
     }
@@ -67,8 +70,12 @@ final class CompanyStep
                 ['code' => strtoupper(($d['branch_code'] ?? null) ?: 'MAIN'), 'name' => ($d['branch_name'] ?? null) ?: 'Main Branch', 'phone' => $d['phone'], 'email' => $d['email'], 'address' => $d['address'], 'city' => $d['city']],
             );
 
+            $this->storeClinicalDefault($made['company']->id, $d, fresh: true);
+
             return ['company_id' => $made['company']->id, 'branch_id' => $made['branch']->id, 'owner_id' => $made['owner']->id, 'created' => true];
         }
+
+        $this->storeClinicalDefault($company->id, $d, fresh: false);
 
         return DB::transaction(function () use ($tenant, $company, $fields, $slug, $d) {
             return $tenant->withoutTenancy(function () use ($company, $fields, $slug, $d) {
@@ -85,6 +92,22 @@ final class CompanyStep
                 return ['company_id' => $company->id, 'branch_id' => $branch->id, 'owner_id' => $owner->id, 'created' => false];
             });
         });
+    }
+
+    /**
+     * "Block approval while reference ranges are unreviewed" (results.block_unreviewed_ranges). The installer asks for it with a checked box; when nobody
+     * answered (CLI, scripted installs) a PRODUCTION install turns it on and local / testing installs leave it off. A resume only rewrites an explicit answer.
+     *
+     * @param  array<string, mixed>  $d
+     */
+    private function storeClinicalDefault(string $companyId, array $d, bool $fresh): void
+    {
+        if (! $fresh && ! array_key_exists('block_unreviewed_ranges', $d)) {
+            return;
+        }
+        $on = array_key_exists('block_unreviewed_ranges', $d) ? filter_var($d['block_unreviewed_ranges'], FILTER_VALIDATE_BOOLEAN) : app()->isProduction();
+
+        app(CurrentTenant::class)->runAs($companyId, null, fn () => Setting::put('results', ClinicalSignoffService::BLOCK_SETTING, $on));
     }
 
     private function uniqueSlug(string $base, ?string $ignoreId = null): string

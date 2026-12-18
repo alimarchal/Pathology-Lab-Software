@@ -72,14 +72,14 @@ class ImportPricesCommand extends Command
                         DB::table('price_list_items')->insert(['id' => Str::uuid7()->toString(), 'company_id' => $company->id, 'price_list_id' => $listId, $column => $targetId, 'price' => $price]);
                         $stats['inserted']++;
                     } elseif ((float) $existing->price !== (float) $price) {
-                        DB::table('price_list_items')->where('id', $existing->id)->update(['price' => $price, 'updated_at' => now()]);
+                        DB::table('price_list_items')->forCompany($company->id)->where('id', $existing->id)->update(['price' => $price, 'updated_at' => now()]);
                         $stats['updated']++;
                     } else {
                         $stats['unchanged']++;
                     }
 
                     if ($column === 'test_id' && $this->option('set-base')) {
-                        $stats['base_prices_set'] += DB::table('tests')->where('id', $targetId)->where('base_price', '<>', $price)->update(['base_price' => $price, 'updated_at' => now()]);
+                        $stats['base_prices_set'] += DB::table('tests')->forCompany($company->id)->where('id', $targetId)->where('base_price', '<>', $price)->update(['base_price' => $price, 'updated_at' => now()]);
                     }
                 }
 

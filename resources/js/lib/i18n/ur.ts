@@ -18,6 +18,8 @@ import { dpUr } from '@/lib/i18n/dp.ur';
 import { rxUr } from '@/lib/i18n/rx.ur';
 import { qaUr } from '@/lib/i18n/qa.ur';
 import { rngUr } from '@/lib/i18n/rng.ur';
+import { opsUr } from '@/lib/i18n/ops.ur';
+import { csoUr } from '@/lib/i18n/cso.ur';
 import { uxUr } from '@/lib/i18n/ux.ur';
 import { setUr } from '@/lib/i18n/set.ur';
 import { householdUr } from '@/lib/i18n/household';
@@ -199,6 +201,8 @@ export const ur: Record<MessageKey, string> = {
     ...rxUr,
     ...qaUr,
     ...rngUr,
+    ...opsUr,
+    ...csoUr,
     ...uxUr,
     ...integrationsUr,
     ...accUr,

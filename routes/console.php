@@ -2,6 +2,7 @@
 
 use App\Jobs\RefreshDailyStats;
 use App\Models\Platform\DatabaseNotification;
+use App\Services\Ops\Import\ImportStaging;
 use App\Services\PatientPortalService;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -33,5 +34,18 @@ Schedule::command('lab:notify-reminders')->dailyAt('07:00');
 Schedule::command('appointments:send-reminders')->everyFiveMinutes()->withoutOverlapping()->onOneServer();
 Schedule::command('appointments:mark-no-shows')->everyFifteenMinutes()->withoutOverlapping()->onOneServer();
 
+// Import wizard: uploaded files nobody confirmed are removed after a day.
+Schedule::call(fn () => app(ImportStaging::class)->prune(24))->dailyAt('03:50')->name('import-staging-prune');
+
 // Portal: printed temporary passwords are destroyed once they expire (addendum 19).
 Schedule::call(fn () => app(PatientPortalService::class)->purgeExpiredTemporaryPasswords())->hourly()->name('portal-purge-temp-passwords');
+
+// Backups (off until BACKUP_ENABLED=true and a BACKUP_PASSPHRASE is set; a run without a passphrase fails loudly and notifies the Owner).
+if (config('backup.enabled')) {
+    Schedule::command('lab:backup', ['--source' => 'schedule'])->dailyAt((string) config('backup.time'))->withoutOverlapping(180)->onOneServer()->name('lab-backup');
+
+    // lab:upgrade only trusts a backup that was restored successfully, so prove one every week.
+    if (config('backup.verify_weekly')) {
+        Schedule::command('lab:backup:verify')->weeklyOn(0, '04:30')->withoutOverlapping(180)->onOneServer()->name('lab-backup-verify');
+    }
+}

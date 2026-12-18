@@ -83,7 +83,7 @@ class PreauthService
 
             foreach ($items as $it) {
                 $one = $map[$it->id] ?? ($decision === 'rejected' ? 'rejected' : 'approved');
-                DB::table('preauthorization_items')->where('id', $it->id)->update(['decision' => $decision === 'rejected' ? 'rejected' : $one]);
+                DB::table('preauthorization_items')->forCompany()->where('id', $it->id)->update(['decision' => $decision === 'rejected' ? 'rejected' : $one]);
             }
             $decided = DB::table('preauthorization_items')->where('company_id', $p->company_id)->where('preauth_id', $p->id)->get();
             $approvedLines = $decided->where('decision', 'approved');

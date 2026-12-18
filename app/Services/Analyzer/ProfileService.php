@@ -60,8 +60,8 @@ class ProfileService
     {
         return DB::transaction(function () use ($instrument, $profile) {
             $company = (string) $instrument->company_id;
-            $maps = DB::table('analyzer_profile_maps')->where('profile_id', $profile->id)->whereNotNull('parameter_code')->orderBy('sort_order')->get();
-            $existingCodes = DB::table('analyzer_test_maps')->where('instrument_id', $instrument->id)->pluck('parameter_id', 'analyzer_code')->mapWithKeys(fn ($v, $k) => [mb_strtoupper($k) => $v]);
+            $maps = DB::table('analyzer_profile_maps')->forCompany()->where('profile_id', $profile->id)->whereNotNull('parameter_code')->orderBy('sort_order')->get();
+            $existingCodes = DB::table('analyzer_test_maps')->forCompany()->where('instrument_id', $instrument->id)->pluck('parameter_id', 'analyzer_code')->mapWithKeys(fn ($v, $k) => [mb_strtoupper($k) => $v]);
             $usedParams = $existingCodes->values()->flip();
             $mapped = 0;
             $kept = 0;

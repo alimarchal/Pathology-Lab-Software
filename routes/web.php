@@ -90,6 +90,11 @@ require __DIR__.'/integrations.php';
 require __DIR__.'/urdu_font.php';
 // Settings > Features: owner switches for optional features (routes/features.php).
 require __DIR__.'/features.php';
+// Settings > Backups and Settings > Import (data migration from an old system): routes/backups.php, routes/imports.php.
+require __DIR__.'/backups.php';
+require __DIR__.'/imports.php';
+// Settings > Clinical sign-off: a pathologist signs off reference ranges and templates (routes/clinical_signoff.php).
+require __DIR__.'/clinical_signoff.php';
 
 // Platform tools: audit-log viewer (routes/audit.php), MIS reports library (routes/mis.php), SMS gateway settings (routes/sms.php).
 require __DIR__.'/audit.php';

@@ -72,7 +72,7 @@ class PriceImporter
         return DB::transaction(function () use ($companyId, $priceListId, $rows, $setBase, $dryRun) {
             $tests = DB::table('tests')->where('company_id', $companyId)->whereNull('deleted_at')->selectRaw('id, lower(code) as lcode')->pluck('id', 'lcode')->all();
             $packages = DB::table('packages')->where('company_id', $companyId)->whereNull('deleted_at')->selectRaw('id, lower(code) as lcode')->pluck('id', 'lcode')->all();
-            $existing = DB::table('price_list_items')->where('price_list_id', $priceListId)->get(['id', 'test_id', 'package_id', 'price']);
+            $existing = DB::table('price_list_items')->forCompany($companyId)->where('price_list_id', $priceListId)->get(['id', 'test_id', 'package_id', 'price']);
             $byTest = $existing->whereNotNull('test_id')->keyBy('test_id');
             $byPackage = $existing->whereNotNull('package_id')->keyBy('package_id');
 
@@ -95,14 +95,14 @@ class PriceImporter
                     DB::table('price_list_items')->insert(['id' => Str::uuid7()->toString(), 'company_id' => $companyId, 'price_list_id' => $priceListId, $column => $targetId, 'price' => $price]);
                     $stats['inserted']++;
                 } elseif ((float) $row->price !== (float) $price) {
-                    DB::table('price_list_items')->where('id', $row->id)->update(['price' => $price, 'updated_at' => now()]);
+                    DB::table('price_list_items')->forCompany($companyId)->where('id', $row->id)->update(['price' => $price, 'updated_at' => now()]);
                     $stats['updated']++;
                 } else {
                     $stats['unchanged']++;
                 }
 
                 if ($column === 'test_id' && $setBase) {
-                    $stats['base_prices_set'] += DB::table('tests')->where('id', $targetId)->where('base_price', '<>', $price)->update(['base_price' => $price, 'updated_at' => now()]);
+                    $stats['base_prices_set'] += DB::table('tests')->forCompany($companyId)->where('id', $targetId)->where('base_price', '<>', $price)->update(['base_price' => $price, 'updated_at' => now()]);
                 }
             }
 

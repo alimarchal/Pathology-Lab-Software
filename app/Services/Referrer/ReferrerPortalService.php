@@ -34,7 +34,7 @@ class ReferrerPortalService
 
         return DB::transaction(function () use ($referrer, $by) {
             // lock the referrer row so two simultaneous "issue" clicks cannot both create a login
-            DB::table('referrers')->where('id', $referrer->getKey())->lockForUpdate()->value('id');
+            DB::table('referrers')->forCompany()->where('id', $referrer->getKey())->lockForUpdate()->value('id');
 
             if (ReferrerPortalAccount::query()->where('referrer_id', $referrer->getKey())->exists()) {
                 throw new DomainException('This doctor already has a portal login; reset its password instead.');

@@ -89,7 +89,7 @@ class NarrativeTemplateController extends AdminController
     {
         $t = NarrativeTemplate::query()->findOrFail($template);
 
-        if (DB::table('tests')->where('narrative_template_id', $t->id)->whereNull('deleted_at')->exists()) {
+        if (DB::table('tests')->forCompany()->where('narrative_template_id', $t->id)->whereNull('deleted_at')->exists()) {
             return response()->json(['message' => 'Tests use this template. Deactivate it instead of deleting.', 'reason' => 'in_use'], 409);
         }
 

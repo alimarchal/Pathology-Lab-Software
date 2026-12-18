@@ -5,6 +5,7 @@ namespace App\Services\Results;
 use App\Exceptions\LabRuleViolation;
 use App\Models\Order\Order;
 use App\Models\User;
+use App\Services\Catalog\ClinicalSignoffService;
 use App\Services\Lab\LabAudit;
 use App\Support\Lab\FlagCalculator;
 use App\Support\Lab\ReferenceRangeSelector;
@@ -46,7 +47,18 @@ class ResultSheetService
             ];
         }
 
+        $unreviewed = 0;
+        foreach ($sections as $dept) {
+            foreach ($dept['sections'] as $sec) {
+                foreach ($sec['rows'] as $row) {
+                    $unreviewed += ($row['reference']['unreviewed'] ?? false) ? 1 : 0;
+                }
+            }
+        }
+
         return [
+            // reference ranges in use that no clinician has signed off (the setting is read only when there is something to say)
+            'range_review' => ['unreviewed' => $unreviewed, 'blocking' => $unreviewed > 0 && ClinicalSignoffService::blockEnabled()],
             'order' => ['id' => $ctx->order->id, 'order_no' => $ctx->order->order_no, 'status' => $ctx->order->status, 'priority' => $ctx->order->priority, 'ordered_at' => $ctx->order->ordered_at?->toIso8601String()],
             'patient' => ['id' => $ctx->order->patient_id, 'mrn' => $ctx->order->mrn, 'name' => $ctx->order->patient_name, 'dob' => $ctx->order->dob === null ? null : substr((string) $ctx->order->dob, 0, 10), 'sex' => $ctx->order->sex, 'age_days' => $ctx->ageDays, 'age' => self::ageLabel($ctx->ageDays), 'is_pregnant' => (bool) $ctx->order->is_pregnant],
             'unit_system' => $this->system($ctx),
@@ -146,7 +158,9 @@ class ResultSheetService
             'options' => $p->result_type === 'option' ? ($ctx->options[$p->id] ?? collect())->map(fn ($o) => ['label' => $o->label, 'abnormal' => (bool) $o->is_abnormal])->values()->all() : null,
             'reference' => $bounds + ['text' => $r?->ref_text ?? ($range === null ? null : ReferenceRangeSelector::display($range)), 'range_id' => $r?->reference_range_id ?? $range?->id,
                 // numeric or calculated parameter with no numeric limit for this patient: nothing can be flagged until the lab enters a sourced range
-                'needed' => in_array($p->result_type, ['numeric', 'formula'], true) && ($bounds['low'] ?? null) === null && ($bounds['high'] ?? null) === null],
+                'needed' => in_array($p->result_type, ['numeric', 'formula'], true) && ($bounds['low'] ?? null) === null && ($bounds['high'] ?? null) === null,
+                // the range in use is not clinically reviewed yet (Settings > Clinical sign-off): the verifier sees a marker on this row
+                'unreviewed' => ($rid = $r?->reference_range_id ?? $range?->id) !== null && isset($ctx->unreviewedRangeIds[$rid])],
             'result' => $r === null ? null : [
                 'id' => $r->id, 'status' => $r->status, 'value' => $r->value_text ?? ($r->value_numeric === null ? null : (string) (float) $r->value_numeric), 'flag' => $r->flag,
                 'borderline' => $r->value_numeric !== null && FlagCalculator::borderline((float) $r->value_numeric, $bounds), 'critical' => (bool) $r->is_critical,

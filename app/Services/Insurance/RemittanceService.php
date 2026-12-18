@@ -166,7 +166,7 @@ class RemittanceService
             event(new AccountingSourceChanged($claim->company_id, 'claim_write_off', $id));
             $this->claims->recalculate($claim->id, $approver, 'written_off');
 
-            return DB::table('claim_write_offs')->where('id', $id)->first();
+            return DB::table('claim_write_offs')->forCompany()->where('id', $id)->first();
         });
     }
 }

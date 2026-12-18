@@ -84,14 +84,14 @@ class PriceListController extends AdminController
         $n = DB::transaction(function () use ($pl, $d, $factor) {
             $existing = DB::table('price_list_items')->where('price_list_id', $pl->id)->get(['id', 'test_id', 'package_id'])->keyBy(fn ($r) => ($r->test_id ?? 'p'.$r->package_id));
             $count = 0;
-            foreach (DB::table('price_list_items')->where('price_list_id', $d['from_list_id'])->get() as $src) {
+            foreach (DB::table('price_list_items')->forCompany()->where('price_list_id', $d['from_list_id'])->get() as $src) {
                 $key = $src->test_id ?? 'p'.$src->package_id;
                 $price = round((float) $src->price * $factor);
                 if ($e = $existing->get($key)) {
                     if (! ($d['overwrite'] ?? false)) {
                         continue;
                     }
-                    DB::table('price_list_items')->where('id', $e->id)->update(['price' => $price, 'updated_at' => now()]);
+                    DB::table('price_list_items')->forCompany()->where('id', $e->id)->update(['price' => $price, 'updated_at' => now()]);
                 } else {
                     DB::table('price_list_items')->insert(['id' => Str::uuid7()->toString(), 'company_id' => $this->companyId(), 'price_list_id' => $pl->id, 'test_id' => $src->test_id, 'package_id' => $src->package_id, 'price' => $price]);
                 }

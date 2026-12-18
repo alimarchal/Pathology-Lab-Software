@@ -33,7 +33,7 @@ class AnalyzerSheetDecorator
 
         $images = AnalyzerImage::query()->where('order_id', $orderId)->where('match_status', 'matched')->orderBy('sort_order')->orderBy('created_at')->get();
         $attachments = $images->isEmpty() ? collect() : Attachment::query()->whereIn('id', $images->pluck('attachment_id'))->where('status', 'ready')->get()->keyBy('id');
-        $instruments = DB::table('instruments')->whereIn('id', $images->pluck('instrument_id')->all())->pluck('name', 'id');
+        $instruments = DB::table('instruments')->forCompany()->whereIn('id', $images->pluck('instrument_id')->all())->pluck('name', 'id');
         $canView = $user->can('results.view');
         $present = fn (AnalyzerImage $i) => $attachments->has($i->attachment_id) && $canView ? [
             'id' => $i->id, 'kind' => $i->kind, 'label' => $i->label, 'instrument' => $instruments[$i->instrument_id] ?? null, 'print_on_report' => $i->print_on_report,
@@ -43,7 +43,7 @@ class AnalyzerSheetDecorator
         $byItem = $images->groupBy('order_item_id');
 
         $conflicts = $itemIds === [] ? collect() : ResultConflict::query()->whereIn('order_item_id', $itemIds)->where('status', 'pending')->get()->keyBy(fn ($c) => $c->order_item_id.'|'.$c->parameter_id);
-        $instrumentNames = $conflicts->isEmpty() ? collect() : DB::table('instruments')->whereIn('id', $conflicts->pluck('instrument_id')->all())->pluck('name', 'id');
+        $instrumentNames = $conflicts->isEmpty() ? collect() : DB::table('instruments')->forCompany()->whereIn('id', $conflicts->pluck('instrument_id')->all())->pluck('name', 'id');
         $resultInstruments = [];
 
         foreach ($sheet['departments'] as $di => $d) {
@@ -69,7 +69,7 @@ class AnalyzerSheetDecorator
         }
 
         if ($resultInstruments !== []) {
-            $names = DB::table('results as r')->join('instruments as i', 'i.id', '=', 'r.instrument_id')->whereIn('r.id', $resultInstruments)->pluck('i.name', 'r.id');
+            $names = DB::table('results as r')->forCompany()->join('instruments as i', 'i.id', '=', 'r.instrument_id')->whereIn('r.id', $resultInstruments)->pluck('i.name', 'r.id');
             foreach ($sheet['departments'] as $di => $d) {
                 foreach ($d['sections'] as $si => $s) {
                     foreach ($s['rows'] as $ri => $row) {

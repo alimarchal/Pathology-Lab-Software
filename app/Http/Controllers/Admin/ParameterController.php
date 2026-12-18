@@ -53,7 +53,7 @@ class ParameterController extends AdminController
                 $p->fill($data);
                 $unitChanged = $p->isDirty('unit_id'); // DB trigger test_parameters_reset_verified_ranges does the reset; this only audits it
                 $p->save();
-                if ($unitChanged && DB::table('reference_ranges')->where('parameter_id', $p->id)->where('updated_at', '>=', now()->subSeconds(5))->where('source_type', '!=', 'unverified')->exists()) {
+                if ($unitChanged && DB::table('reference_ranges')->forCompany()->where('parameter_id', $p->id)->where('updated_at', '>=', now()->subSeconds(5))->where('source_type', '!=', 'unverified')->exists()) {
                     $this->auditAction('range_verification_reset', 'test_parameter', $p->id, null, ['reason' => 'unit changed']);
                 }
             });
@@ -68,7 +68,7 @@ class ParameterController extends AdminController
     {
         $p = TestParameter::query()->findOrFail($parameter);
 
-        if (DB::table('results')->where('parameter_id', $p->id)->exists()) {
+        if (DB::table('results')->forCompany()->where('parameter_id', $p->id)->exists()) {
             return response()->json(['message' => 'Results exist for this parameter. Deactivate it instead of deleting.', 'reason' => 'in_use'], 409);
         }
 

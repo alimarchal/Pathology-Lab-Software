@@ -1,6 +1,6 @@
 # Feature status: built, remaining, and how we compare
 
-Last updated 2026-12-18. For the owner's decisions.
+Last updated 2026-12-18. For the owner's decisions. Each "Done" below was re-checked against the code and the test suite on this date (routes, screens and tests exist); "Done" never means field-tested.
 
 **Our status:** `Done` = built and covered by automated tests. `Built, not field-tested` = built and tested with fakes, never run against real hardware or a real third-party service. `Partial` = some of it exists. `Not built`.
 
@@ -22,7 +22,7 @@ Last updated 2026-12-18. For the owner's decisions.
 | Home collection visits and collection centres | Done | Yes | Yes | Yes |
 | Referring doctors, commission rules and payouts | Done | Yes | ? | ? |
 | Corporate clients and panels | Done | Partial | Yes | Yes |
-| Insurance / TPA cashless claims | Not built | Yes (India) | ? | ? |
+| Insurance / TPA cashless claims (panels, pre-authorisation, claims, submissions, remittances; optional module, off by default) | Done (no live insurer or TPA connection; claims are prepared and tracked by staff) | Yes (India) | ? | ? |
 
 ## B. Lab bench
 
@@ -54,9 +54,9 @@ Last updated 2026-12-18. For the owner's decisions.
 | Email delivery | Done | Yes | Yes | Yes |
 | SMS delivery | Done (generic HTTP gateway, opt-out, EN/UR; not run against a real provider) | Yes | ? | ? |
 | AI interpretation block (EN/UR, confidence, doctor accepts), off by default | Built, not field-tested | Partial | ? | ? |
-| Trend charts and graphical range bars | Not built | Yes | ? | ? |
-| Smart (patient-friendly) report with BMI and advice | Not built | Yes | ? | ? |
-| Referring-doctor portal | Not built | Yes | ? | ? |
+| Trend charts and graphical range bars (report, staff patient page, portal; off by default) | Done | Yes | ? | ? |
+| Smart (patient-friendly) report page with BMI | Built, needs clinician review (glossary is a draft; enabling needs an explicit acknowledgement) | Yes | ? | ? |
+| Referring-doctor portal (own login, own referred orders, commissions) | Done | Yes | ? | ? |
 | Patient mobile app | Not built (API exists via Sanctum) | Yes | Yes | Yes |
 | Phlebotomist mobile app | Not built (visits exist on the web) | Yes | ? | ? |
 
@@ -69,9 +69,12 @@ Last updated 2026-12-18. For the owner's decisions.
 | Multi-company SaaS, branches, per-branch users | Done | Yes | n/a | n/a |
 | Roles, per-user allow/deny, audit log with viewer, filters, masked diff, CSV | Done | Yes | n/a | n/a |
 | Platform console (create company, plan caps, suspend, usage, audited Enter company) | Done | n/a | n/a | n/a |
-| Web installer wizard | In progress | n/a | n/a | n/a |
+| Web installer wizard (`/install`, `lab:install`, `bin/install.sh`) | Done (tested; the Docker path is not) | n/a | n/a | n/a |
+| Backup, restore, verify (encrypted, scheduled, Settings > Backups) | Done (real pg_dump / pg_restore round trip tested on PostgreSQL 19; S3 not tested against a real bucket) | n/a | n/a | n/a |
+| Upgrade command, version record, migration-order test | Done | n/a | n/a | n/a |
+| Import from an old system: patients, referrers, opening balances (CSV), legacy report files | Done (structured historical results are a separate project) | n/a | n/a | n/a |
 | Dashboards and MIS reports (collection, TAT, referrals) | Done: 20 reports with CSV and A4 print | Yes ("1,000+") | ? | ? |
-| Patient feedback collection | Not built | Yes | ? | ? |
+| Patient feedback collection (single-use link, rating, staff dashboard; off by default) | Done | Yes | ? | ? |
 | Notifications: stored and real-time (Reverb off by default) | Done | Yes | ? | ? |
 | Offline operation (no internet needed) | Done | No (cloud) | ? | ? |
 | Local or S3 storage by `.env` | Done | n/a | n/a | n/a |
@@ -82,11 +85,12 @@ Last updated 2026-12-18. For the owner's decisions.
 2. **Real hardware and service tests:** analyzers, WhatsApp, S3, an AI provider, Docker build. All coded, none run for real.
 3. **SMS gateway:** run against a real Pakistani provider (driver is built and tested with fakes).
 4. ~~Platform tools~~ done (see docs/guides/platform-tools.md).
-5. **Referring-doctor portal** and **trend charts** (both visible in Drlogy).
+5. ~~Referring-doctor portal and trend charts~~ done.
 6. ~~MIS report library~~ done; field-check figures with an accountant.
 7. **Patient and phlebotomist mobile apps** on the existing API.
-8. **Smart report**, patient feedback, insurance claims (lower priority).
-9. **Legal:** license file, terms text reviewed by a lawyer, decision on competitor price data in the repo.
+8. **Smart report glossary review** by a clinician. (Patient feedback and insurance claims are done.)
+9. **Legal:** terms text reviewed by a lawyer (the `LICENSE` file exists, proprietary); decision on the competitor-derived reference prices (the seeder creates a price list named "Standard (Chughtai-reference)" from `database/seeders/Catalog/prices.php`; the research files under `docs/pricing` stay out of the client release).
+10. **Operations drills:** run `lab:backup:verify` and a full `lab:restore` on the real server and, if used, against a real S3 bucket; run `lab:upgrade` once on a copy of a real installation. Tested here only with local disks and scratch databases.
 
 ## F. Known honest gaps in data
 

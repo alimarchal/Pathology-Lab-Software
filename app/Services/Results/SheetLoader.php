@@ -47,14 +47,17 @@ class SheetLoader
         $leafIds = $params->where('kind', 'parameter')->pluck('id')->values();
 
         $rangesByParam = $leafIds->isEmpty() ? collect() : DB::table('reference_ranges')->where('company_id', $company)->whereIn('parameter_id', $leafIds)->whereNull('deleted_at')
-            ->get(['id', 'parameter_id', 'sex', 'age_min_days', 'age_max_days', 'low', 'high', 'critical_low', 'critical_high', 'text_range', 'effective_from', 'effective_to', 'deleted_at'])->groupBy('parameter_id');
+            ->get(['id', 'parameter_id', 'sex', 'age_min_days', 'age_max_days', 'low', 'high', 'critical_low', 'critical_high', 'text_range', 'effective_from', 'effective_to', 'deleted_at', 'context', 'condition'])->groupBy('parameter_id');
         $ranges = [];
         $numeric = $params->where('result_type', 'numeric')->pluck('id')->flip();
         foreach ($leafIds as $pid) {
-            $ranges[$pid] = ReferenceRangeSelector::select($rangesByParam[$pid] ?? [], $order->sex, $ageDays, $order->ordered_at)
+            $ranges[$pid] = ReferenceRangeSelector::select($rangesByParam[$pid] ?? [], $order->sex, $ageDays, $order->ordered_at, (bool) $order->is_pregnant)
                 // a child outside every stored band gets an explicit "no paediatric range" text, never the adult range and never a silent blank
                 ?? (isset($numeric[$pid]) ? ReferenceRangeSelector::paediatricGap($rangesByParam[$pid] ?? [], $ageDays) : null);
         }
+
+        // ranges a clinician has not signed off yet (Settings > Clinical sign-off): the sheet marks every row that uses one
+        $unreviewed = $rangesByParam->flatten(1)->filter(fn ($r) => $r->condition === 'needs_review')->pluck('id')->flip()->all();
 
         $optionIds = $params->where('result_type', 'option')->pluck('id')->values();
         $options = $optionIds->isEmpty() ? collect() : DB::table('parameter_options')->where('company_id', $company)->whereIn('parameter_id', $optionIds)->orderBy('sort_order')
@@ -71,6 +74,6 @@ class SheetLoader
         $skips = DB::table('result_skips')->where('company_id', $company)->whereIn('order_item_id', $items->keys())->get(['order_item_id', 'parameter_id', 'reason', 'skipped_at'])
             ->keyBy(fn ($r) => $r->order_item_id.'|'.$r->parameter_id)->all();
 
-        return new SheetContext($order, $ageDays, $items, $paramsByTest, $ranges, $options, $results, collect($previous), $workflow, $history, $skips);
+        return new SheetContext($order, $ageDays, $items, $paramsByTest, $ranges, $options, $results, collect($previous), $workflow, $history, $skips, $unreviewed);
     }
 }

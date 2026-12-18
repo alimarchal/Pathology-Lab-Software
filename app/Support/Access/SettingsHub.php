@@ -2,6 +2,8 @@
 
 namespace App\Support\Access;
 
+use App\Models\Company;
+use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Support\Facades\Route;
 
 /**
@@ -27,6 +29,7 @@ final class SettingsHub
             ['key' => 'packages', 'route' => 'catalog.packages', 'perm' => 'packages.view', 'earn' => 'packages.update'],
             ['key' => 'price_lists', 'route' => 'catalog.price-lists', 'perm' => 'price_lists.view', 'earn' => 'price_lists.manage'],
             ['key' => 'range_import', 'route' => 'catalog.ranges.import', 'perm' => 'catalog.ranges_import'],
+            ['key' => 'signoff', 'route' => 'settings.signoff.show', 'perm' => 'catalog.clinical_signoff'],
             ['key' => 'narrative', 'route' => 'catalog.narrative', 'perm' => 'narrative_templates.view', 'earn' => 'narrative_templates.manage'],
             ['key' => 'workflow', 'route' => 'catalog.workflow', 'perm' => 'workflow.manage'],
         ]],
@@ -50,6 +53,11 @@ final class SettingsHub
         ]],
         ['key' => 'ai', 'items' => [
             ['key' => 'ai', 'route' => 'ai.settings.show', 'perm' => 'ai.configure'],
+        ]],
+        // Data: backups (Owner only) and the import wizard for data from an old system. Each card shows only to who may use it.
+        ['key' => 'data', 'items' => [
+            ['key' => 'backups', 'route' => 'settings.backups.show', 'perm' => 'backups.manage'],
+            ['key' => 'import', 'route' => 'settings.import.show', 'perm' => 'patients.import|referrers.import|accounting.opening_balances'],
         ]],
         ['key' => 'integrations', 'items' => [
             ['key' => 'features', 'route' => 'settings.features.show', 'perm' => 'settings.update'],
@@ -78,7 +86,7 @@ final class SettingsHub
             $items = [];
 
             foreach ($group['items'] as $item) {
-                if (self::holds($has, $item['perm']) && Route::has($item['route'])) {
+                if (self::holds($has, $item['perm']) && Route::has($item['route']) && self::shown($item['key'])) {
                     $items[] = ['key' => $item['key'], 'href' => route($item['route'], [], false), 'route' => $item['route']];
                 }
             }
@@ -102,13 +110,21 @@ final class SettingsHub
             }
 
             foreach ($group['items'] as $item) {
-                if (self::holds($has, $item['perm']) && self::holds($has, $item['earn'] ?? $item['perm']) && Route::has($item['route'])) {
+                if (self::holds($has, $item['perm']) && self::holds($has, $item['earn'] ?? $item['perm']) && Route::has($item['route']) && self::shown($item['key'])) {
                     return true;
                 }
             }
         }
 
         return false;
+    }
+
+    /** Backups hold every company's data: on a host with several companies the card is not offered to a lab Owner (the page refuses them too); the platform operator always sees it. */
+    private static function shown(string $key): bool
+    {
+        $tenant = app(CurrentTenant::class);
+
+        return $key !== 'backups' || $tenant->user()?->isPlatformAdmin() === true || $tenant->withoutTenancy(fn () => Company::query()->count()) === 1;
     }
 
     /** @param array<string, mixed> $has permission => anything */

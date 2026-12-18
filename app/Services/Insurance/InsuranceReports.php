@@ -89,8 +89,8 @@ class InsuranceReports
     public function turnaround(): array
     {
         $rows = $this->claimsQuery()->join('insurers as i', fn ($j) => $j->on('i.id', '=', 'c.insurer_id')->on('i.company_id', '=', 'c.company_id'))->whereNotNull('c.submitted_at')
-            ->leftJoinSub(DB::table('claim_events')->where('event', 'decision')->groupBy('claim_id')->selectRaw('claim_id, MIN(created_at) AS at'), 'd', 'd.claim_id', '=', 'c.id')
-            ->leftJoinSub(DB::table('claim_events')->where('event', 'payment_received')->groupBy('claim_id')->selectRaw('claim_id, MIN(created_at) AS at'), 'p', 'p.claim_id', '=', 'c.id')
+            ->leftJoinSub(DB::table('claim_events')->forCompany()->where('event', 'decision')->groupBy('claim_id')->selectRaw('claim_id, MIN(created_at) AS at'), 'd', 'd.claim_id', '=', 'c.id')
+            ->leftJoinSub(DB::table('claim_events')->forCompany()->where('event', 'payment_received')->groupBy('claim_id')->selectRaw('claim_id, MIN(created_at) AS at'), 'p', 'p.claim_id', '=', 'c.id')
             ->groupBy('i.id', 'i.name')->orderBy('i.name')
             ->selectRaw('i.name AS insurer, COUNT(d.at) AS decided, AVG(EXTRACT(EPOCH FROM (d.at - c.submitted_at)) / 86400) AS d_days, COUNT(p.at) AS paid, AVG(EXTRACT(EPOCH FROM (p.at - c.submitted_at)) / 86400) AS p_days')->get();
 

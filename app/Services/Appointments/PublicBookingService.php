@@ -45,7 +45,7 @@ class PublicBookingService
         $exp = $a->starts_at->copy()->addHours((int) config('appointments.public.link_grace_hours', 6));
 
         return [
-            'lab' => (string) DB::table('companies')->where('id', $a->company_id)->value('name'), 'branch' => (string) DB::table('branches')->where('id', $a->branch_id)->value('name'),
+            'lab' => (string) DB::table('companies')->where('id', $a->company_id)->value('name'), 'branch' => (string) DB::table('branches')->forCompany()->where('id', $a->branch_id)->value('name'),
             'name' => explode(' ', trim((string) $a->patient?->name))[0] ?? '', 'appointment_no' => $a->appointment_no, 'status' => $a->status, 'type' => $a->type,
             'date' => $a->appointment_date->toDateString(), 'time' => substr((string) $a->slot_start, 0, 5), 'when' => $a->starts_at->setTimezone($this->slots->timezone())->format('D j M Y, H:i'),
             'can_change' => $open && ! $tooLate, 'too_late' => $open && $tooLate, 'cutoff_minutes' => (int) $settings->public_cancel_cutoff_minutes,
@@ -144,7 +144,7 @@ class PublicBookingService
         ], null, false);
 
         // flag for the front desk: the identity is unverified and not matched to an existing patient record
-        DB::table('appointments')->where('id', $appointment->id)->update(['notes' => mb_substr('ONLINE BOOKING - not matched to an existing patient. Confirm identity by phone, then match or merge the patient record. '.($appointment->notes ?? ''), 0, 1000)]);
+        DB::table('appointments')->forCompany()->where('id', $appointment->id)->update(['notes' => mb_substr('ONLINE BOOKING - not matched to an existing patient. Confirm identity by phone, then match or merge the patient record. '.($appointment->notes ?? ''), 0, 1000)]);
 
         return $appointment->refresh()->load('items');
     }

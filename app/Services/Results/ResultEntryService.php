@@ -12,6 +12,7 @@ use App\Notifications\CriticalResultNeedsCall;
 use App\Notifications\ResultReadyAtProcessingBranch;
 use App\Notifications\ResultReadyToApprove;
 use App\Notifications\ResultReadyToVerify;
+use App\Services\Catalog\ClinicalSignoffService;
 use App\Services\Lab\LabAudit;
 use App\Services\Lab\LabNotifier;
 use App\Services\Lab\OrderStatusSync;
@@ -72,7 +73,7 @@ class ResultEntryService
                     $inputs[$p->id] = $row['value'] ?? null;
                     $remarks[$p->id] = $row['remarks'] ?? null;
                     if (trim((string) ($row['value'] ?? '')) !== '' && isset($ctx->skips[$ctx->key($itemId, $p->id)])) {
-                        DB::table('result_skips')->where('order_item_id', $itemId)->where('parameter_id', $p->id)->delete(); // a value always wins over "not performed"
+                        DB::table('result_skips')->forCompany()->where('order_item_id', $itemId)->where('parameter_id', $p->id)->delete(); // a value always wins over "not performed"
                     }
                 }
 
@@ -329,6 +330,16 @@ class ResultEntryService
             $skipped = [];
             $itemIds = [];
 
+            // Clinical sign-off: with "Block approval while ranges are unreviewed" on, nothing is approved while a result of this batch uses an unreviewed
+            // range (reference or critical limits); the 422 names the parameters. Off by default; the installer turns it on for production labs.
+            if (ClinicalSignoffService::blockEnabled()) {
+                $mine = array_values(array_filter($targets, fn ($t) => $by->can($ctx->workflow[$ctx->items[$t->order_item_id]->department_id]['approve_permission'])));
+                $hits = app(ClinicalSignoffService::class)->unreviewedForResults((string) $order->company_id, array_map(fn ($t) => $t->id, $mine));
+                if ($hits !== []) {
+                    ClinicalSignoffService::refuse($hits, 'approve these results');
+                }
+            }
+
             foreach ($targets as $r) {
                 $wf = $ctx->workflow[$ctx->items[$r->order_item_id]->department_id];
                 $why = match (true) {
@@ -403,7 +414,7 @@ class ResultEntryService
                 throw new LabRuleViolation("Only a released result can be amended, this one is {$result->status}.", 'not_released', 409);
             }
 
-            $param = DB::table('test_parameters')->where('id', $result->parameter_id)->first(['id', 'test_id', 'code', 'name', 'result_type', 'decimals', 'formula']);
+            $param = DB::table('test_parameters')->forCompany()->where('id', $result->parameter_id)->first(['id', 'test_id', 'code', 'name', 'result_type', 'decimals', 'formula']);
             if ($param->result_type === 'formula') {
                 throw new LabRuleViolation('Amend the measured values; calculated values follow automatically.', 'calculated_parameter');
             }
@@ -411,8 +422,8 @@ class ResultEntryService
             $amendment = $this->applyAmendment($result, $param, $newValue, $reason, $by, $criticalCall);
 
             // recompute calculated parameters of the same test that use this value
-            $item = DB::table('order_items')->where('id', $result->order_item_id)->first(['id', 'order_id']);
-            $siblings = DB::table('results as r')->join('test_parameters as tp', 'tp.id', '=', 'r.parameter_id')->where('r.order_item_id', $result->order_item_id)
+            $item = DB::table('order_items')->forCompany()->where('id', $result->order_item_id)->first(['id', 'order_id']);
+            $siblings = DB::table('results as r')->forCompany()->join('test_parameters as tp', 'tp.id', '=', 'r.parameter_id')->where('r.order_item_id', $result->order_item_id)
                 ->get(['r.id', 'r.value_numeric', 'tp.code', 'tp.result_type', 'tp.formula', 'tp.decimals', 'tp.id as pid', 'tp.name', 'r.status']);
             $values = [];
             foreach ($siblings as $s) {
@@ -440,7 +451,7 @@ class ResultEntryService
     /** Second signature on an amendment that was not self-approvable (stamp only: the amendment row itself stays append-only). */
     public function approveAmendment(ResultAmendment $amendment, User $by): ResultAmendment
     {
-        $itemId = (string) DB::table('result_amendments as ra')->join('results as r', 'r.id', '=', 'ra.result_id')->where('ra.id', $amendment->id)->value('r.order_item_id');
+        $itemId = (string) DB::table('result_amendments as ra')->forCompany()->join('results as r', 'r.id', '=', 'ra.result_id')->where('ra.id', $amendment->id)->value('r.order_item_id');
         if (! $by->can(WorkflowResolver::scopeOfItem($itemId).'.approve')) {
             throw new LabRuleViolation('You are not allowed to approve amendments.', 'forbidden', 403);
         }
@@ -453,7 +464,7 @@ class ResultEntryService
             if ($row->amended_by === $by->getKey() && ! WorkflowResolver::allowSelfApproval()) {
                 throw new LabRuleViolation('The amendment must be approved by someone else.', 'self_approval', 403);
             }
-            DB::table('result_amendments')->where('id', $amendment->id)->update(['approved_by' => $by->getKey(), 'approved_at' => now()]);
+            DB::table('result_amendments')->forCompany()->where('id', $amendment->id)->update(['approved_by' => $by->getKey(), 'approved_at' => now()]);
             $this->audit->custom((string) $row->company_id, null, 'result_amendment_approved', 'result_amendment', $amendment->id, null, ['approved_by' => $by->getKey()]);
 
             return $amendment->refresh();
@@ -477,11 +488,11 @@ class ResultEntryService
             return 0;
         }
 
-        $meta = DB::table('order_items as oi')->join('tests as t', 't.id', '=', 'oi.test_id')->join('orders as o', 'o.id', '=', 'oi.order_id')
+        $meta = DB::table('order_items as oi')->forCompany()->join('tests as t', 't.id', '=', 'oi.test_id')->join('orders as o', 'o.id', '=', 'oi.order_id')
             ->whereIn('oi.id', $results->pluck('order_item_id')->unique())->get(['oi.id', 't.department_id', 'o.branch_id', 'o.id as order_id'])->keyBy('id');
         $first = $meta->first();
         $workflow = app(WorkflowResolver::class)->forDepartments($company, $first->branch_id, $meta->pluck('department_id')->unique()->values()->all());
-        $codes = DB::table('test_parameters')->whereIn('id', $results->pluck('parameter_id'))->pluck('code', 'id');
+        $codes = DB::table('test_parameters')->forCompany()->whereIn('id', $results->pluck('parameter_id'))->pluck('code', 'id');
         $system = User::query()->find(SystemUsers::analyzer($company));
 
         $done = 0;
@@ -514,7 +525,7 @@ class ResultEntryService
         $text = $raw;
 
         if ($param->result_type === 'option') {
-            $opt = DB::table('parameter_options')->where('parameter_id', $param->id)->whereRaw('lower(label) = ?', [mb_strtolower($raw)])->first();
+            $opt = DB::table('parameter_options')->forCompany()->where('parameter_id', $param->id)->whereRaw('lower(label) = ?', [mb_strtolower($raw)])->first();
             if ($opt === null) {
                 throw new LabRuleViolation('That is not a valid choice for this parameter.', 'invalid_option');
             }
@@ -531,15 +542,18 @@ class ResultEntryService
             throw new LabRuleViolation('The corrected value cannot be blank.', 'value_required');
         }
 
-        // a corrected value that is critical needs its own documented call BEFORE the row can be saved (DB rule)
-        if (FlagCalculator::isCritical($flag) && $result->critical_notified_at === null) {
+        // A corrected value that is critical needs its own documented, read-back call BEFORE the row can be saved (DB rule). A call logged for the
+        // ORIGINAL value never covers a different value or direction: only an amendment to the very same critical value keeps the existing call.
+        if (FlagCalculator::isCritical($flag) && ! $this->existingCallCovers($result, $flag, $numeric, $text)) {
             if ($criticalCall === null) {
-                throw new LabRuleViolation('The corrected value is critical: document the phone call first.', 'critical_call_required');
+                throw new LabRuleViolation('The corrected value is critical: document a new phone call (read-back of the corrected value) first.', 'critical_call_required');
             }
             if (! ($criticalCall['read_back_confirmed'] ?? false)) {
                 throw new LabRuleViolation('The recipient must read the critical value back.', 'read_back_required');
             }
-            $result->markCriticalNotified($by, $criticalCall['called_to_name'], $criticalCall['called_to_role'], true, $criticalCall['contact'] ?? null, $criticalCall['notes'] ?? null);
+            $tag = ' [amended value: '.mb_substr($text, 0, 60).']';   // the log says which value was read back
+            $note = mb_substr(trim((string) ($criticalCall['notes'] ?? '')), 0, 500 - mb_strlen($tag));
+            $result->markCriticalNotified($by, $criticalCall['called_to_name'], $criticalCall['called_to_role'], true, $criticalCall['contact'] ?? null, trim($note.$tag));
         }
 
         $originalApprover = $result->approved_by;
@@ -553,10 +567,23 @@ class ResultEntryService
 
         // self-approvable when the amender may approve and is not the original approver (or self-approval is enabled)
         if ($by->can(WorkflowResolver::scopeOfItem((string) $result->order_item_id).'.approve') && ($originalApprover !== $by->getKey() || WorkflowResolver::allowSelfApproval())) {
-            DB::table('result_amendments')->where('id', $amendment->id)->update(['approved_by' => $by->getKey(), 'approved_at' => now()]);
+            DB::table('result_amendments')->forCompany()->where('id', $amendment->id)->update(['approved_by' => $by->getKey(), 'approved_at' => now()]);
         }
 
         return $amendment->refresh();
+    }
+
+    /** True when the call already logged for this result still covers the (new) critical value: same flag/direction and same value as the one that was called. */
+    private function existingCallCovers(Result $result, ?string $newFlag, ?float $newNumeric, string $newText): bool
+    {
+        if ($result->critical_notified_at === null || ! FlagCalculator::isCritical($result->flag) || $result->flag !== $newFlag) {
+            return false;
+        }
+        if ($newNumeric !== null && $result->value_numeric !== null) {
+            return abs((float) $result->value_numeric - $newNumeric) < 1e-9;
+        }
+
+        return mb_strtolower(trim((string) $result->value_text)) === mb_strtolower(trim($newText));
     }
 
     /** @return Collection<int, Result> */
@@ -605,7 +632,7 @@ class ResultEntryService
     private function assertItemsEnterable(SheetContext $ctx, array $itemIds, User $by): void
     {
         $requireCollected = (bool) LabSettings::get('results.require_sample_collected', false);
-        $samples = DB::table('sample_order_items as soi')->join('samples as s', 's.id', '=', 'soi.sample_id')->whereIn('soi.order_item_id', $itemIds)->get(['soi.order_item_id', 's.status'])->groupBy('order_item_id');
+        $samples = DB::table('sample_order_items as soi')->forCompany()->join('samples as s', 's.id', '=', 'soi.sample_id')->whereIn('soi.order_item_id', $itemIds)->get(['soi.order_item_id', 's.status'])->groupBy('order_item_id');
 
         foreach ($itemIds as $id) {
             $item = $ctx->items[$id] ?? throw new LabRuleViolation('That test is not on this order.', 'unknown_item', 422, ['order_item_id' => $id]);
@@ -636,7 +663,7 @@ class ResultEntryService
     /** @param  list<string>  $itemIds @return array<string, string> order_item_id => sample id (only when the line has exactly one tube) */
     private function sampleByItem(array $itemIds): array
     {
-        return DB::table('sample_order_items as soi')->join('samples as s', 's.id', '=', 'soi.sample_id')->whereIn('soi.order_item_id', $itemIds)->where('s.status', '<>', 'rejected')
+        return DB::table('sample_order_items as soi')->forCompany()->join('samples as s', 's.id', '=', 'soi.sample_id')->whereIn('soi.order_item_id', $itemIds)->where('s.status', '<>', 'rejected')
             ->get(['soi.order_item_id', 'soi.sample_id'])->groupBy('order_item_id')->filter(fn ($g) => $g->count() === 1)->map(fn ($g) => $g->first()->sample_id)->all();
     }
 
@@ -646,7 +673,7 @@ class ResultEntryService
         if ($itemIds === []) {
             return;
         }
-        $rows = DB::table('results')->whereIn('order_item_id', $itemIds)->groupBy('order_item_id', 'status')->selectRaw('order_item_id, status, COUNT(*) AS n')->get()->groupBy('order_item_id');
+        $rows = DB::table('results')->forCompany()->whereIn('order_item_id', $itemIds)->groupBy('order_item_id', 'status')->selectRaw('order_item_id, status, COUNT(*) AS n')->get()->groupBy('order_item_id');
 
         foreach ($itemIds as $id) {
             $set = ($rows[$id] ?? collect())->pluck('status')->all();
@@ -659,7 +686,7 @@ class ResultEntryService
                 (bool) array_intersect($set, ['draft', 'pending']) => 'in_progress',
                 default => 'resulted',
             };
-            DB::table('order_items')->where('id', $id)->whereIn('status', ['pending', 'sample_collected', 'in_progress', 'resulted', 'verified', 'approved'])->update(['status' => $new, 'updated_at' => now()]);
+            DB::table('order_items')->forCompany()->where('id', $id)->whereIn('status', ['pending', 'sample_collected', 'in_progress', 'resulted', 'verified', 'approved'])->update(['status' => $new, 'updated_at' => now()]);
         }
     }
 
@@ -674,7 +701,7 @@ class ResultEntryService
     /** Tubes processed at another branch: the people there who can act on the next step hear about it too (the order's own branch was told above). */
     private function notifyProcessingBranches(Order $order, int $count, string $stage, User $by): void
     {
-        $branches = DB::table('sample_transfers as t')->join('samples as s', 's.id', '=', 't.sample_id')
+        $branches = DB::table('sample_transfers as t')->forCompany()->join('samples as s', 's.id', '=', 't.sample_id')
             ->where('s.order_id', $order->id)->where('t.status', 'received')->where('t.to_branch_id', '<>', $order->branch_id)->distinct()->pluck('t.to_branch_id');
         foreach ($branches as $branchId) {
             $this->notifier->toPermission($stage === 'verify' ? 'results.verify' : 'results.approve', new ResultReadyAtProcessingBranch($order->id, $order->order_no, $count, $stage), $branchId, [$by->getKey()]);

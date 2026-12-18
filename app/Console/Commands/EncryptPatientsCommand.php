@@ -57,7 +57,7 @@ class EncryptPatientsCommand extends Command
                     $update[$column.'_bidx'] = BlindIndex::hash($row->company_id, $column, $plain[$column]);
                 }
 
-                DB::table('patients')->where('id', $row->id)->update($update);
+                DB::table('patients')->forCompany($row->company_id)->where('id', $row->id)->update($update);
                 $encrypted += count(array_intersect_key($update, array_flip(self::ENCRYPTED))) > 0 ? 1 : 0;
             }
         });

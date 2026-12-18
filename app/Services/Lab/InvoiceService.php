@@ -84,7 +84,7 @@ class InvoiceService
 
         foreach (Money::allocate($amountCents, $room) as $i => $part) {
             if ($part > 0) {
-                DB::table('invoice_items')->where('id', $lines[$i]->id)->update(['discount_amount' => Money::fmt(Money::cents($lines[$i]->discount_amount) + $part)]);
+                DB::table('invoice_items')->forCompany()->where('id', $lines[$i]->id)->update(['discount_amount' => Money::fmt(Money::cents($lines[$i]->discount_amount) + $part)]);
             }
         }
 
@@ -135,11 +135,11 @@ class InvoiceService
         }
 
         // accrued / cancelled commission rows point at the line; approved or paid ones are frozen and keep the line alive
-        if (DB::table('referrer_commissions')->where('invoice_item_id', $line->id)->whereIn('status', ['approved', 'paid'])->exists()) {
+        if (DB::table('referrer_commissions')->forCompany()->where('invoice_item_id', $line->id)->whereIn('status', ['approved', 'paid'])->exists()) {
             throw new LabRuleViolation('Commission for this test was already approved or paid; it cannot be removed.', 'commission_locked');
         }
-        DB::table('referrer_commissions')->where('invoice_item_id', $line->id)->delete();
-        DB::table('invoice_items')->where('id', $line->id)->delete();
+        DB::table('referrer_commissions')->forCompany()->where('invoice_item_id', $line->id)->delete();
+        DB::table('invoice_items')->forCompany()->where('id', $line->id)->delete();
         $invoice->forceFill(['subtotal' => Money::fmt($newSubtotal), 'discount_total' => Money::fmt($newDiscount)])->save();
         $this->refreshPaid($invoice);
     }

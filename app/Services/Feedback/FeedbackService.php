@@ -60,7 +60,7 @@ class FeedbackService
                 'token_hash' => hash('sha256', $this->token($id)), 'channel' => $channel, 'expires_at' => now()->addDays($this->expiryDays($cid)),
                 'created_by' => $by, 'created_at' => now(), 'updated_at' => now(),
             ]);
-            $row = DB::table('feedback_requests')->where('id', $id)->first();
+            $row = DB::table('feedback_requests')->forCompany()->where('id', $id)->first();
         }
 
         return ['id' => $row->id, 'url' => url('/feedback/'.$this->token($row->id)), 'expires_at' => CarbonImmutable::parse($row->expires_at)->toIso8601String(), 'answered' => $row->answered_at !== null];
@@ -106,7 +106,7 @@ class FeedbackService
         }
 
         $comment = $comment === null ? null : trim(strip_tags($comment));
-        $comment = $comment === '' ? null : mb_substr($comment, 0, 1000);
+        $comment = $comment === null || $comment === '' ? null : mb_substr($comment, 0, 1000);
 
         return app(CurrentTenant::class)->withoutTenancy(fn () => DB::transaction(function () use ($r, $rating, $comment): bool {
             $req = DB::table('feedback_requests')->where('id', $r['request']->id)->lockForUpdate()->first();
@@ -119,7 +119,7 @@ class FeedbackService
                 'id' => (string) Str::uuid7(), 'company_id' => $req->company_id, 'branch_id' => $req->branch_id, 'request_id' => $req->id,
                 'rating' => max(1, min(5, $rating)), 'comment' => $comment, 'created_at' => now(),
             ]);
-            DB::table('feedback_requests')->where('id', $req->id)->update(['answered_at' => now(), 'updated_at' => now()]);
+            DB::table('feedback_requests')->forCompany()->where('id', $req->id)->update(['answered_at' => now(), 'updated_at' => now()]);
 
             return true;
         }));
@@ -130,12 +130,13 @@ class FeedbackService
      *
      * @return array<string, mixed>
      */
-    public function summary(string $companyId, ?string $branchId = null, int $days = 90): array
+    public function summary(string $companyId, string|array|null $branchId = null, int $days = 90): array
     {
         $from = now()->subDays($days);
-        $base = fn () => DB::table('feedback_responses as r')->where('r.company_id', $companyId)->when($branchId, fn ($q) => $q->where('r.branch_id', $branchId))->where('r.created_at', '>=', $from);
+        $branchIds = $branchId === null ? null : (array) $branchId; // one branch, a list of branches (empty = none), or null = every branch
+        $base = fn () => DB::table('feedback_responses as r')->where('r.company_id', $companyId)->when($branchIds !== null, fn ($q) => $q->whereIn('r.branch_id', $branchIds))->where('r.created_at', '>=', $from);
         $agg = $base()->selectRaw('count(*) AS n, round(avg(rating)::numeric, 2) AS avg')->first();
-        $asked = DB::table('feedback_requests')->where('company_id', $companyId)->when($branchId, fn ($q) => $q->where('branch_id', $branchId))->where('created_at', '>=', $from)->count();
+        $asked = DB::table('feedback_requests')->where('company_id', $companyId)->when($branchIds !== null, fn ($q) => $q->whereIn('branch_id', $branchIds))->where('created_at', '>=', $from)->count();
         $weeks = $base()->selectRaw("date_trunc('week', r.created_at) AS wk, count(*) AS n, round(avg(rating)::numeric, 2) AS avg")->groupBy('wk')->orderBy('wk')->get()
             ->map(fn ($w) => ['week' => CarbonImmutable::parse($w->wk)->toDateString(), 'n' => (int) $w->n, 'avg' => (float) $w->avg])->all();
         $dist = $base()->selectRaw('rating, count(*) AS n')->groupBy('rating')->pluck('n', 'rating')->all();

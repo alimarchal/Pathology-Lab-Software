@@ -189,7 +189,7 @@ final class Masters
                     'valid_from' => ['nullable', 'date'], 'valid_to' => ['nullable', 'date', 'after_or_equal:valid_from'], 'is_active' => $active,
                 ],
                 usage: [['orders', 'price_list_id', false], ['branches', 'price_list_id', true], ['corporate_clients', 'price_list_id', true], ['collection_centres', 'price_list_id', true], ['referrers', 'default_price_list_id', true]],
-                present: fn ($m) => ['items_count' => (int) DB::table('price_list_items')->where('price_list_id', $m->id)->count()],
+                present: fn ($m) => ['items_count' => (int) DB::table('price_list_items')->forCompany()->where('price_list_id', $m->id)->count()],
                 saving: function (Model $m, array $data) {
                     // only one default per company (partial unique index): demote the current one first
                     if (($data['is_default'] ?? false) === true) {

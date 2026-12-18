@@ -152,7 +152,7 @@ class AuditLogController extends Controller
     {
         $userIds = array_values(array_unique(array_filter(array_merge(array_column($rows, 'user_id'), array_column($rows, 'platform_user_id')))));
         $branchIds = array_values(array_unique(array_filter(array_column($rows, 'branch_id'))));
-        $users = $userIds === [] ? collect() : DB::table('users')->whereIn('id', $userIds)->pluck('name', 'id');
+        $users = $userIds === [] ? collect() : DB::table('users')->forCompany()->whereIn('id', $userIds)->pluck('name', 'id');
         $branches = $branchIds === [] ? collect() : DB::table('branches')->where('company_id', $company)->whereIn('id', $branchIds)->pluck('name', 'id');
 
         return array_map(function ($r) use ($users, $branches, $maxFields) {

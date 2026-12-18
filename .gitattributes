@@ -6,6 +6,39 @@
 *.md diff=markdown
 *.php diff=php
 
+
+# `git archive` ships what bin/make-release.sh ships: only what a client needs to run the software.
+# (The release script uses an allow-list; keep these two in step. tests/Feature/Ops/ReleasePackagingTest.php checks both.)
 /.github export-ignore
-CHANGELOG.md export-ignore
-.styleci.yml export-ignore
+/.claude export-ignore
+/.npmrc export-ignore
+/.gitattributes export-ignore
+/.gitignore export-ignore
+/.styleci.yml export-ignore
+/.editorconfig export-ignore
+/tests export-ignore
+/tools export-ignore
+/node_modules export-ignore
+/dist export-ignore
+/phpunit.xml export-ignore
+/phpunit.*.xml export-ignore
+/package.json export-ignore
+/package-lock.json export-ignore
+/vite.config.js export-ignore
+/tsconfig.json export-ignore
+/docs/research export-ignore
+/docs/pricing export-ignore
+/docs/_private export-ignore
+/docs/screenshots export-ignore
+/docs/superpowers export-ignore
+/docs/ui export-ignore
+/docs/api export-ignore
+/docs/clinical export-ignore
+/docs/security export-ignore
+/docs/*.md export-ignore
+/docs/migration-baseline.txt export-ignore
+/docs/README.md -export-ignore
+/docs/deploy.md -export-ignore
+/docs/upgrade.md -export-ignore
+/storage/framework/mpdf export-ignore
+/storage/perf export-ignore

@@ -9,6 +9,7 @@ use App\Services\Access\EffectivePermissions;
 use App\Services\Insurance\EligibilityGateway;
 use App\Services\Insurance\NullEligibilityGateway;
 use App\Support\Tenancy\CurrentTenant;
+use App\Support\Tenancy\RawQueryScope;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
@@ -62,6 +63,9 @@ class AppServiceProvider extends ServiceProvider
 
             return $this->app->isProduction() || config('access.password.check_breached') ? $rule->uncompromised(3) : $rule;
         });
+
+        // DB::table(...)->forCompany(): the company filter for raw queries that bypass the Eloquent scope
+        RawQueryScope::register();
 
         $this->rateLimiters();
 

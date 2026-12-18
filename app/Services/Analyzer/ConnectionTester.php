@@ -49,7 +49,7 @@ class ConnectionTester
                 : $add('inbox', 'warn', 'The inbox folder has not been created yet.', 'Run "php artisan analyzer:watch --init" and share the inbox folder with the analyzer PC.');
         }
 
-        $maps = (int) DB::table('analyzer_test_maps')->where('instrument_id', $i->id)->where('is_active', true)->count();
+        $maps = (int) DB::table('analyzer_test_maps')->forCompany()->where('instrument_id', $i->id)->where('is_active', true)->count();
         $maps > 0 || $i->image_kind !== null
             ? $add('maps', 'ok', $maps.' code(s) are mapped to catalog parameters.')
             : $add('maps', 'warn', 'No codes are mapped yet, so values would wait in the review queue as "unmapped".', 'Use "Map missing codes" or add codes on the instrument page.');

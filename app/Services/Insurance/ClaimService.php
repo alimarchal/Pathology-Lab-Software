@@ -183,7 +183,7 @@ class ClaimService
             }
 
             foreach ($updates as $id => $u) {
-                DB::table('claim_lines')->where('id', $id)->update($u);
+                DB::table('claim_lines')->forCompany()->where('id', $id)->update($u);
             }
             $c->forceFill(['approved_amount' => Money::fmt($approvedTotal), 'rejected_amount' => Money::fmt($billedTotal - $approvedTotal)]);
 
@@ -202,7 +202,7 @@ class ClaimService
             $rows = DB::table('claim_lines')->where('company_id', $c->company_id)->where('claim_id', $c->id)->orderBy('id')->get();
             $cuts = Money::allocate($shortfall, $rows->map(fn ($r) => Money::cents($r->billed_amount))->all());
             foreach ($rows as $i => $r) {
-                DB::table('claim_lines')->where('id', $r->id)->update(['approved_amount' => Money::fmt(Money::cents($r->billed_amount) - $cuts[$i]), 'rejected_amount' => Money::fmt($cuts[$i]), 'denial_reason_id' => $cuts[$i] > 0 ? $denialReasonId : null]);
+                DB::table('claim_lines')->forCompany()->where('id', $r->id)->update(['approved_amount' => Money::fmt(Money::cents($r->billed_amount) - $cuts[$i]), 'rejected_amount' => Money::fmt($cuts[$i]), 'denial_reason_id' => $cuts[$i] > 0 ? $denialReasonId : null]);
             }
             $c->forceFill(['approved_amount' => Money::fmt($billed - $shortfall), 'rejected_amount' => Money::fmt($shortfall)]);
 

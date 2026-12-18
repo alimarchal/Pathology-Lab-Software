@@ -77,7 +77,7 @@ class PaymentService
             throw new LabRuleViolation('A refund must be greater than zero.', 'refund_amount');
         }
 
-        $already = Money::cents(DB::table('refunds')->where('payment_id', $payment->id)->sum('amount'));
+        $already = Money::cents(DB::table('refunds')->forCompany()->where('payment_id', $payment->id)->sum('amount'));
         $left = Money::cents($payment->amount) - $already;
         if ($amountCents > $left) {
             throw new LabRuleViolation('The refund is more than what is left of this payment.', 'refund_exceeds', 422, ['refundable' => Money::fmt($left)]);

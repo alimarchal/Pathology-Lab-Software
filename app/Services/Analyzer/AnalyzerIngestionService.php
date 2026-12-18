@@ -97,7 +97,7 @@ class AnalyzerIngestionService
 
             return ['message_id' => $existing->id, 'status' => 'duplicate', 'created' => 0, 'queued' => 0, 'duplicate' => true, 'images' => 0, 'images_rejected' => 0, 'mode' => $mode->value];
         }
-        DB::table('instruments')->where('id', $instrument->id)->update(['last_message_at' => now()]);
+        DB::table('instruments')->forCompany()->where('id', $instrument->id)->update(['last_message_at' => now()]);
 
         if ($mode === AnalyzerMode::Off) { // logged, never applied
             $message->forceFill(['status' => 'discarded', 'processed_at' => now()])->save();
@@ -188,11 +188,11 @@ class AnalyzerIngestionService
 
             $itemId = $orderItemId ?? $this->orderItemFor($item->sample_id, $parameterId)
                 ?? throw new LabRuleViolation('Choose the order line this value belongs to.', 'order_item_required', 422);
-            $line = DB::table('order_items as oi')->join('tests as t', 't.id', '=', 'oi.test_id')->join('test_parameters as tp', 'tp.test_id', '=', 't.id')
+            $line = DB::table('order_items as oi')->forCompany()->join('tests as t', 't.id', '=', 'oi.test_id')->join('test_parameters as tp', 'tp.test_id', '=', 't.id')
                 ->where('oi.id', $itemId)->where('tp.id', $parameterId)->where('oi.status', '<>', 'cancelled')->first(['oi.order_id', 'oi.id']);
             if ($line === null && $orderItemId !== null) {
                 // the picked line carries the same analyte under its own parameter row (HB inside "Hb only" instead of CBC)
-                $code = (string) DB::table('test_parameters')->where('id', $parameterId)->value('code');
+                $code = (string) DB::table('test_parameters')->forCompany()->where('id', $parameterId)->value('code');
                 $alt = DB::table('order_items as oi')->join('test_parameters as tp', 'tp.test_id', '=', 'oi.test_id')->where('oi.id', $orderItemId)->where('oi.status', '<>', 'cancelled')
                     ->where('tp.kind', 'parameter')->whereRaw('lower(tp.code) = ?', [mb_strtolower($code)])->first(['oi.order_id', 'oi.id', 'tp.id as parameter_id']);
                 if ($alt !== null) {
@@ -280,10 +280,10 @@ class AnalyzerIngestionService
     {
         $review = $mode === AnalyzerMode::AutoImportReview;
         $maps = DB::table('analyzer_test_maps')->where('instrument_id', $instrument->id)->where('is_active', true)->get()->keyBy(fn ($m) => mb_strtoupper($m->analyzer_code));
-        $mapCodes = $maps->isEmpty() ? collect() : DB::table('test_parameters')->whereIn('id', $maps->pluck('parameter_id'))->pluck('code', 'id');
+        $mapCodes = $maps->isEmpty() ? collect() : DB::table('test_parameters')->forCompany()->whereIn('id', $maps->pluck('parameter_id'))->pluck('code', 'id');
         $barcodes = collect($parsed->results)->pluck('barcode')->filter()->unique()->values();
         $samples = $barcodes->isEmpty() ? collect() : DB::table('samples')->where('company_id', $instrument->company_id)->whereIn('barcode', $barcodes)->get(['id', 'barcode', 'status', 'order_id'])->keyBy('barcode');
-        $links = $samples->isEmpty() ? collect() : DB::table('sample_order_items as soi')->join('order_items as oi', 'oi.id', '=', 'soi.order_item_id')->join('test_parameters as tp', 'tp.test_id', '=', 'oi.test_id')
+        $links = $samples->isEmpty() ? collect() : DB::table('sample_order_items as soi')->forCompany()->join('order_items as oi', 'oi.id', '=', 'soi.order_item_id')->join('test_parameters as tp', 'tp.test_id', '=', 'oi.test_id')
             ->whereIn('soi.sample_id', $samples->pluck('id'))->where('oi.status', '<>', 'cancelled')->get(['soi.sample_id', 'oi.id as item_id', 'oi.order_id', 'tp.id as parameter_id', 'tp.code as parameter_code'])->groupBy('sample_id');
 
         $queue = [];
@@ -407,7 +407,7 @@ class AnalyzerIngestionService
         $results = [];
         $criticals = [];
         $existing = Result::query()->whereIn('id', $ctx->results->pluck('id'))->lockForUpdate()->get()->keyBy('id');
-        $samples = DB::table('sample_order_items as soi')->join('samples as s', 's.id', '=', 'soi.sample_id')->whereIn('soi.order_item_id', array_keys($entries))->where('s.status', '<>', 'rejected')
+        $samples = DB::table('sample_order_items as soi')->forCompany()->join('samples as s', 's.id', '=', 'soi.sample_id')->whereIn('soi.order_item_id', array_keys($entries))->where('s.status', '<>', 'rejected')
             ->get(['soi.order_item_id', 'soi.sample_id'])->groupBy('order_item_id')->filter(fn ($g) => $g->count() === 1)->map(fn ($g) => $g->first()->sample_id);
 
         foreach ($entries as $itemId => $params) {
@@ -457,7 +457,7 @@ class AnalyzerIngestionService
         if ($written['results'] === []) {
             return;
         }
-        $order = DB::table('orders')->where('id', $orderId)->first(['id', 'order_no', 'branch_id']);
+        $order = DB::table('orders')->forCompany()->where('id', $orderId)->first(['id', 'order_no', 'branch_id']);
         $this->entry->refreshItems(collect($written['results'])->pluck('order_item_id')->unique()->all());
         $this->status->refresh($orderId);
         $this->entry->autoVerify(collect($written['results'])->pluck('id')->all());
@@ -474,7 +474,7 @@ class AnalyzerIngestionService
             return null;
         }
 
-        return DB::table('sample_order_items as soi')->join('order_items as oi', 'oi.id', '=', 'soi.order_item_id')->join('test_parameters as tp', 'tp.test_id', '=', 'oi.test_id')
+        return DB::table('sample_order_items as soi')->forCompany()->join('order_items as oi', 'oi.id', '=', 'soi.order_item_id')->join('test_parameters as tp', 'tp.test_id', '=', 'oi.test_id')
             ->where('soi.sample_id', $sampleId)->where('tp.id', $parameterId)->where('oi.status', '<>', 'cancelled')->value('oi.id');
     }
 

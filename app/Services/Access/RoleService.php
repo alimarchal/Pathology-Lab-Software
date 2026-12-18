@@ -119,7 +119,7 @@ class RoleService
     {
         $this->assertEditable($role);
 
-        if (DB::table('model_has_roles')->where('role_id', $role->id)->exists()) {
+        if (DB::table('model_has_roles')->forCompany()->where('role_id', $role->id)->exists()) {
             throw ValidationException::withMessages(['role' => 'This role is still assigned to users. Move them to another role first.']);
         }
 

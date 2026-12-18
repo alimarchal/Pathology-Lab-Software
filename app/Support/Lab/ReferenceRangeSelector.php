@@ -28,8 +28,10 @@ final class ReferenceRangeSelector
 
     /**
      * @param  iterable<object|array>  $ranges  rows of reference_ranges for ONE parameter
+     * @param  bool  $pregnant  a `pregnancy` context range applies (and beats a general one) only for a pregnant patient; for everybody else it is ignored.
+     *                          No pregnancy values are shipped (docs/clinical/pregnancy-ranges.md): without one, the general range is used as before.
      */
-    public static function select(iterable $ranges, string $sex, int $ageDays, CarbonInterface|string|null $on = null): object|array|null
+    public static function select(iterable $ranges, string $sex, int $ageDays, CarbonInterface|string|null $on = null, bool $pregnant = false): object|array|null
     {
         $day = Carbon::parse($on ?? now())->toDateString();
         $best = null;
@@ -45,6 +47,10 @@ final class ReferenceRangeSelector
             if ($rowSex !== 'any' && $rowSex !== $sex) {
                 continue;
             }
+            $pregnancyRow = $get('context') === 'pregnancy';
+            if ($pregnancyRow && ! $pregnant) {
+                continue;
+            }
             $min = (int) $get('age_min_days');
             $max = $get('age_max_days');
             if ($ageDays < $min || ($max !== null && $ageDays >= (int) $max)) {
@@ -56,7 +62,7 @@ final class ReferenceRangeSelector
                 continue;
             }
 
-            $key = [$rowSex === 'any' ? 0 : 1, $from ?? '0000-00-00', -(($max === null ? 2147483647 : (int) $max) - $min)];
+            $key = [$pregnancyRow ? 1 : 0, $rowSex === 'any' ? 0 : 1, $from ?? '0000-00-00', -(($max === null ? 2147483647 : (int) $max) - $min)];
             if ($bestKey === null || $key > $bestKey) {
                 $best = $r;
                 $bestKey = $key;

@@ -1,6 +1,6 @@
 # Guide: roles, permissions and counter setup
 
-The application has 158 permissions (`module.action`, for example `orders.create`). A user's effective permissions decide which menu items, buttons, dashboard cards and API calls they get, and every screen is also forbidden at the route and policy level, so a hidden screen cannot be opened by typing its address.
+The application has 176 permissions (`module.action`, for example `orders.create`). A user's effective permissions decide which menu items, buttons, dashboard cards and API calls they get, and every screen is also forbidden at the route and policy level, so a hidden screen cannot be opened by typing its address.
 
 ## 1. Default roles
 

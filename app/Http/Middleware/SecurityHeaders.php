@@ -18,7 +18,7 @@ class SecurityHeaders
 {
     public function handle(Request $request, Closure $next): Response
     {
-        $mode = (string) config('access.security.csp_mode', 'report-only');
+        $mode = $this->mode();
         $nonce = $mode === 'off' || $request->is('api/*') ? null : Vite::useCspNonce();
 
         $response = $next($request);
@@ -45,6 +45,21 @@ class SecurityHeaders
         }
 
         return $response;
+    }
+
+    /**
+     * off | report-only | enforce. Anything else (an empty or misspelled value) is the environment default: enforce in production, report-only
+     * elsewhere, so a typo can never turn the production policy into report-only.
+     */
+    private function mode(): string
+    {
+        $mode = strtolower(trim((string) config('access.security.csp_mode', '')));
+
+        if (in_array($mode, ['off', 'report-only', 'enforce'], true)) {
+            return $mode;
+        }
+
+        return config('app.env') === 'production' ? 'enforce' : 'report-only';
     }
 
     private function policy(string $nonce, Request $request): string

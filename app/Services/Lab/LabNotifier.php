@@ -81,7 +81,7 @@ class LabNotifier
             ->where(fn ($q) => $q->whereIn('id', $viaRole)->orWhereIn('id', $direct))
             ->when($exceptUserIds !== [], fn ($q) => $q->whereNotIn('id', $exceptUserIds))
             ->when($branchId, fn ($q) => $q->where(fn ($w) => $w->where('default_branch_id', $branchId)
-                ->orWhereIn('id', DB::table('branch_user')->where('branch_id', $branchId)->select('user_id'))
+                ->orWhereIn('id', DB::table('branch_user')->forCompany()->where('branch_id', $branchId)->select('user_id'))
                 ->orWhereIn('id', DB::table('model_has_roles as vr')->join('role_has_permissions as vrp', 'vrp.role_id', '=', 'vr.role_id')->join('permissions as vp', 'vp.id', '=', 'vrp.permission_id')->where('vr.company_id', $company)->where('vp.name', 'branches.view_all')->select('vr.model_id'))))
             ->get();
     }

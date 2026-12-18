@@ -22,7 +22,7 @@ class MachineSimulator
             return ['supported' => false, 'reason' => 'This instrument has no interface type yet. Choose HL7, ASTM or file first.'];
         }
 
-        $maps = DB::table('analyzer_test_maps as m')->join('test_parameters as tp', 'tp.id', '=', 'm.parameter_id')->join('tests as t', 't.id', '=', 'tp.test_id')->leftJoin('units as u', 'u.id', '=', 'tp.unit_id')
+        $maps = DB::table('analyzer_test_maps as m')->forCompany()->join('test_parameters as tp', 'tp.id', '=', 'm.parameter_id')->join('tests as t', 't.id', '=', 'tp.test_id')->leftJoin('units as u', 'u.id', '=', 'tp.unit_id')
             ->where('m.instrument_id', $instrument->id)->where('m.is_active', true)->orderBy('m.analyzer_code')->limit(60)->get(['m.analyzer_code', 'm.multiplier', 'tp.code as parameter_code', 'tp.name as parameter', 't.name as test', 'u.code as unit']);
         if ($maps->isEmpty() && ! $withUnknownCode) {
             return ['supported' => false, 'reason' => 'This instrument has no mapped codes yet, so there is nothing to simulate. Apply a profile or add codes first.'];

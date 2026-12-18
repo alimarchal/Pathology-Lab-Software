@@ -15,5 +15,11 @@
     @endif
 @endforeach
 @if (! empty($doc['range_source']))<div style="margin-top:2mm; font-size:7pt; color:#444444">{!! \App\Services\Reports\Pdf\Text::e($doc['range_source']) !!}</div>@endif
+@if (! empty($doc['ranges_unreviewed']))
+<table style="width:100%; margin-top:1.5mm" data-footer="ranges-unreviewed"><tr>
+    <td style="width:50%; font-size:6.5pt; color:#555555; vertical-align:top">{{ \App\Services\Catalog\ClinicalSignoffService::FOOTER_EN }}.</td>
+    <td dir="rtl" class="ur" style="width:50%; font-size:7.5pt; color:#555555; text-align:right; vertical-align:top">{!! \App\Services\Reports\Pdf\Text::e(\App\Services\Catalog\ClinicalSignoffService::FOOTER_UR.'۔') !!}</td>
+</tr></table>
+@endif
 </body>
 </html>

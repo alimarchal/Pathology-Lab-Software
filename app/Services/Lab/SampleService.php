@@ -97,11 +97,11 @@ class SampleService
                 DB::table('sample_order_items')->insert($itemIds->map(fn ($id) => [
                     'id' => Str::uuid7()->toString(), 'company_id' => $sample->company_id, 'sample_id' => $replacement->id, 'order_item_id' => $id,
                 ])->all());
-                DB::table('order_items')->whereIn('id', $itemIds)->whereIn('status', ['sample_collected', 'in_progress'])->update(['status' => 'pending', 'updated_at' => now()]);
+                DB::table('order_items')->forCompany()->whereIn('id', $itemIds)->whereIn('status', ['sample_collected', 'in_progress'])->update(['status' => 'pending', 'updated_at' => now()]);
             }
 
             $this->status->refresh($sample->order_id);
-            $orderNo = (string) DB::table('orders')->where('id', $sample->order_id)->value('order_no');
+            $orderNo = (string) DB::table('orders')->forCompany()->where('id', $sample->order_id)->value('order_no');
             $this->notifier->toPermission('samples.collect', new SampleRejected($sample->id, $sample->order_id, $sample->barcode, $reason->name), $sample->branch_id, [$by->getKey()]);
 
             return ['sample' => $sample->refresh(), 'replacement' => $replacement, 'order_no' => $orderNo];
@@ -132,14 +132,14 @@ class SampleService
 
     private function moveItems(string $sampleId, string $from, string $to): void
     {
-        $itemIds = DB::table('sample_order_items')->where('sample_id', $sampleId)->pluck('order_item_id');
-        $orderId = DB::table('samples')->where('id', $sampleId)->value('order_id');
+        $itemIds = DB::table('sample_order_items')->forCompany()->where('sample_id', $sampleId)->pluck('order_item_id');
+        $orderId = DB::table('samples')->forCompany()->where('id', $sampleId)->value('order_id');
 
         // a line with several tubes only moves when every tube has been collected/received
-        $blocking = DB::table('sample_order_items as soi')->join('samples as s', 's.id', '=', 'soi.sample_id')->whereIn('soi.order_item_id', $itemIds)
+        $blocking = DB::table('sample_order_items as soi')->forCompany()->join('samples as s', 's.id', '=', 'soi.sample_id')->whereIn('soi.order_item_id', $itemIds)
             ->where('s.id', '<>', $sampleId)->whereIn('s.status', $to === 'in_progress' ? ['pending', 'collected'] : ['pending'])->pluck('soi.order_item_id');
 
-        DB::table('order_items')->whereIn('id', $itemIds->diff($blocking))->where('status', $from)->update(['status' => $to, 'updated_at' => now()]);
+        DB::table('order_items')->forCompany()->whereIn('id', $itemIds->diff($blocking))->where('status', $from)->update(['status' => $to, 'updated_at' => now()]);
         $this->status->refresh($orderId);
     }
 

@@ -99,7 +99,7 @@ class AppointmentSettingsController extends LabController
     {
         $this->allow('manage', Appointment::class);
         $r = AppointmentResource::query()->findOrFail($resource);
-        if (DB::table('appointments')->where('resource_id', $r->id)->whereIn('status', Appointment::LIVE)->where('appointment_date', '>=', now()->toDateString())->exists()) {
+        if (DB::table('appointments')->forCompany()->where('resource_id', $r->id)->whereIn('status', Appointment::LIVE)->where('appointment_date', '>=', now()->toDateString())->exists()) {
             throw new LabRuleViolation('This resource still has upcoming bookings. Move or cancel them first.', 'resource_in_use', 409);
         }
         $r->delete();

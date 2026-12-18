@@ -236,7 +236,7 @@ class AnalyzerController extends LabController
             ->where(fn ($w) => $w->where('o.order_no', 'ilike', $like)->orWhereExists(fn ($e) => $e->selectRaw('1')->from('samples as s')->whereColumn('s.order_id', 'o.id')->where('s.barcode', 'ilike', $like)))
             ->whereIn('o.branch_id', app(CurrentTenant::class)->accessibleBranchIds())
             ->orderByDesc('o.ordered_at')->limit(8)->get(['o.id', 'o.order_no', 'o.ordered_at', 'p.name as patient', 'p.mrn']);
-        $items = $orders->isEmpty() ? collect() : DB::table('order_items as oi')->join('tests as t', 't.id', '=', 'oi.test_id')->whereIn('oi.order_id', $orders->pluck('id'))->where('oi.item_type', 'test')->where('oi.status', '<>', 'cancelled')
+        $items = $orders->isEmpty() ? collect() : DB::table('order_items as oi')->forCompany()->join('tests as t', 't.id', '=', 'oi.test_id')->whereIn('oi.order_id', $orders->pluck('id'))->where('oi.item_type', 'test')->where('oi.status', '<>', 'cancelled')
             ->orderBy('t.sort_order')->get(['oi.id', 'oi.order_id', 't.name', 't.code', 'oi.test_id'])->groupBy('order_id');
         $withParam = $paramCode === null ? collect() : DB::table('test_parameters')->where('company_id', $company)->whereRaw('lower(code) = ?', [mb_strtolower($paramCode)])->whereNull('deleted_at')->pluck('test_id')->flip();
 

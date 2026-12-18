@@ -104,8 +104,8 @@ class TestController extends AdminController
     {
         $t = Test::query()->findOrFail($test);
 
-        $ordered = DB::table('order_items')->where('test_id', $t->id)->exists();
-        $inPackage = DB::table('package_items')->where('test_id', $t->id)->exists();
+        $ordered = DB::table('order_items')->forCompany()->where('test_id', $t->id)->exists();
+        $inPackage = DB::table('package_items')->forCompany()->where('test_id', $t->id)->exists();
 
         if ($ordered || $inPackage) {
             return response()->json(['message' => $inPackage ? 'This test is part of a package. Remove it from the package or deactivate the test.' : 'This test has been ordered. Deactivate it instead of deleting.', 'reason' => 'in_use'], 409);

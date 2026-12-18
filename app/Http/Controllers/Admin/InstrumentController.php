@@ -105,7 +105,7 @@ class InstrumentController extends AdminController
     {
         $i = $this->scoped()->findOrFail($instrument);
 
-        if (DB::table('results')->where('instrument_id', $i->id)->exists() || DB::table('analyzer_messages')->where('instrument_id', $i->id)->exists()) {
+        if (DB::table('results')->forCompany()->where('instrument_id', $i->id)->exists() || DB::table('analyzer_messages')->forCompany()->where('instrument_id', $i->id)->exists()) {
             return response()->json(['message' => 'This instrument has produced results. Mark it retired instead of deleting.', 'reason' => 'in_use'], 409);
         }
 
@@ -227,7 +227,7 @@ class InstrumentController extends AdminController
         $row = DB::table('departments')->where('company_id', $this->companyId())->whereNull('deleted_at')->where('id', $department)->first(['id', 'analyzer_mode']);
         abort_if($row === null, 404);
         if ($row->analyzer_mode !== $d['analyzer_mode']) {
-            DB::table('departments')->where('id', $department)->update(['analyzer_mode' => $d['analyzer_mode'], 'updated_at' => now()]);
+            DB::table('departments')->forCompany()->where('id', $department)->update(['analyzer_mode' => $d['analyzer_mode'], 'updated_at' => now()]);
             $this->auditAction('department_analyzer_mode_changed', 'department', $department, null, ['from' => $row->analyzer_mode, 'to' => $d['analyzer_mode']]);
         }
 

@@ -32,7 +32,7 @@ class OrderStatusSync
         };
 
         if ($status !== $order->status) {
-            DB::table('orders')->where('id', $orderId)->update(['status' => $status, 'updated_at' => now()]);
+            DB::table('orders')->forCompany()->where('id', $orderId)->update(['status' => $status, 'updated_at' => now()]);
             if ($status === 'completed') {
                 event(new ResultsReleased($orderId));
             }

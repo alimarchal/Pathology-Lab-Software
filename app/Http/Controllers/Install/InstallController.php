@@ -245,7 +245,7 @@ class InstallController extends Controller
 
         InstallerState::update(function (array $s) use ($d, $made) {
             $s['company'] = ['id' => $made['company_id'], 'branch_id' => $made['branch_id'], 'name' => $d['name'], 'owner_name' => $d['owner_name'], 'owner_email' => $d['owner_email'], 'country' => strtoupper($d['country']), 'timezone' => $d['timezone'], 'currency' => strtoupper($d['currency']), 'short_code' => $d['short_code'] ?? null,
-                'phone' => $d['phone'], 'email' => $d['email'], 'address' => $d['address'], 'city' => $d['city'], 'owner_phone' => $d['owner_phone'], 'legal_name' => $d['legal_name'] ?? null, 'ntn' => $d['ntn'] ?? null, 'branch_name' => $d['branch_name'] ?? 'Main Branch', 'branch_code' => $d['branch_code'] ?? 'MAIN'];
+                'phone' => $d['phone'], 'email' => $d['email'], 'address' => $d['address'], 'city' => $d['city'], 'owner_phone' => $d['owner_phone'], 'block_unreviewed_ranges' => array_key_exists('block_unreviewed_ranges', $d) ? (bool) $d['block_unreviewed_ranges'] : app()->isProduction(), 'legal_name' => $d['legal_name'] ?? null, 'ntn' => $d['ntn'] ?? null, 'branch_name' => $d['branch_name'] ?? 'Main Branch', 'branch_code' => $d['branch_code'] ?? 'MAIN'];
             $s['tasks']['provision'] = [];
 
             return $s;
@@ -372,7 +372,7 @@ class InstallController extends Controller
             'options' => $state['options'] + ['demo_available' => app()->environment('local')],
             'tasks' => ['infra' => InstallTasks::view('infra', $state), 'provision' => InstallTasks::view('provision', $state), 'finish' => InstallTasks::view('finish', $state)],
             'company' => $state['company'],
-            'defaults' => ['country' => 'PK', 'timezone' => 'Asia/Karachi', 'currency' => 'PKR', 'branch_name' => 'Main Branch', 'branch_code' => 'MAIN', 'password_min' => (int) config('access.password.min_length', 10),
+            'defaults' => ['country' => 'PK', 'timezone' => 'Asia/Karachi', 'currency' => 'PKR', 'branch_name' => 'Main Branch', 'branch_code' => 'MAIN', 'block_unreviewed_ranges' => app()->isProduction(), 'password_min' => (int) config('access.password.min_length', 10),
                 'timezones' => DateTimeZone::listIdentifiers()],
             'branding' => $state['branding'],
             'integrations' => $state['integrations'],

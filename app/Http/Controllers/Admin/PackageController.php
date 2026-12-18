@@ -79,13 +79,13 @@ class PackageController extends AdminController
     {
         $p = Package::query()->findOrFail($package);
 
-        if (DB::table('order_items')->where('package_id', $p->id)->exists()) {
+        if (DB::table('order_items')->forCompany()->where('package_id', $p->id)->exists()) {
             return response()->json(['message' => 'This package has been ordered. Deactivate it instead of deleting.', 'reason' => 'in_use'], 409);
         }
 
         DB::transaction(function () use ($p) {
             PackageItem::query()->where('package_id', $p->id)->delete();
-            DB::table('price_list_items')->where('package_id', $p->id)->delete();
+            DB::table('price_list_items')->forCompany()->where('package_id', $p->id)->delete();
             $p->delete();
         });
 

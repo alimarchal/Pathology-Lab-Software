@@ -2,6 +2,7 @@
 
 namespace App\Services\Reports;
 
+use App\Exceptions\LabRuleViolation;
 use App\Jobs\AutoFinalizeReports;
 use App\Models\Order\Order;
 use App\Models\Result\Report;
@@ -112,7 +113,16 @@ class AutoFinalizeService
                 continue;
             }
 
-            foreach ($this->lifecycle->finalizeAll($order, $approver, ['groups' => [$group->key]]) as $report) {
+            try {
+                $reports = $this->lifecycle->finalizeAll($order, $approver, ['groups' => [$group->key]]);
+            } catch (LabRuleViolation $e) {
+                // a range turned unreviewed since approval and the lab blocks that: leave the report for a person (the reason is audited)
+                $this->audit->custom((string) $order->company_id, (string) $order->branch_id, 'report_auto_finalize_skipped', 'order', (string) $order->getKey(), null, ['group' => $group->key, 'reason' => $e->reason]);
+
+                continue;
+            }
+
+            foreach ($reports as $report) {
                 $held = $report->released_at === null;
                 $this->audit->custom((string) $order->company_id, (string) $order->branch_id, 'report_auto_finalized', $report->getMorphClass(), (string) $report->getKey(), null, ['group' => $group->key, 'held_unpaid' => $held]);
                 $made[] = $report;

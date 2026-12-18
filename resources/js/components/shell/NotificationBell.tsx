@@ -19,6 +19,7 @@ const EVENT_LABELS: Record<string, MessageKey> = {
     shift_reminder: 'notif.event.shift_reminder',
     approval_requested: 'notif.event.approval_requested',
     approval_decided: 'notif.event.approval_decided',
+    backup_failed: 'notif.event.backup_failed',
 };
 
 /** Bell with unread badge. Polls GET /lab/notifications/unread-count every ~25 s; an Echo/Reverb adapter is added when the server flags `realtime`. */

@@ -12,7 +12,7 @@ class PasswordState
     public function pending(User $user): ?array
     {
         if ($user->isPortalUser()) {
-            $account = DB::table('patient_portal_accounts')->where('user_id', $user->getKey())->whereNull('deleted_at')->first(['must_change_password', 'temp_password_expires_at']);
+            $account = DB::table('patient_portal_accounts')->forCompany((string) $user->company_id)->where('user_id', $user->getKey())->whereNull('deleted_at')->first(['must_change_password', 'temp_password_expires_at']);
 
             if ($account === null || ! $account->must_change_password) {
                 return null;

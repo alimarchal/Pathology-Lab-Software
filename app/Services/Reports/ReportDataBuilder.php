@@ -5,6 +5,7 @@ namespace App\Services\Reports;
 use App\Models\Order\Order;
 use App\Models\Result\NarrativeResult;
 use App\Services\Analyzer\Images\ReportImageProvider;
+use App\Services\Catalog\ClinicalSignoffService;
 use App\Services\PreviousResultLookup;
 use App\Services\Reports\Pdf\RangeBar;
 use App\Services\Reports\Pdf\TrendChart;
@@ -283,6 +284,8 @@ class ReportDataBuilder
             'ai' => $opts['ai'] ?? null,
             'portal' => $opts['portal'] ?? null,
             'range_source' => ReferenceRangeFootnote::forRanges($cid, array_map(fn ($r) => $r->reference_range_id, $results), $this->showRangeSource($cid, $head->branch_id)),
+            // discreet footer "Some reference ranges in this report have not been clinically reviewed": true only while one of the ranges printed is still needs_review
+            'ranges_unreviewed' => app(ClinicalSignoffService::class)->anyUnreviewed($cid, array_map(fn ($r) => $r->reference_range_id, $results)),
             'signers' => $opts['signers'] ?? [],
             'approver_ids' => array_values(array_unique(array_filter($approverIds))),
         ];

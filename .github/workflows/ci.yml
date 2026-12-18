@@ -1,0 +1,149 @@
+# Continuous integration. NOTE: this workflow was written and checked for syntax locally; it has not been run on GitHub yet.
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: PHP tests, TypeScript, build, Pint
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      postgres:
+        # PostgreSQL 19 is the primary target. If the `postgres:19` image tag is not available to your runner, use `postgres:18`
+        # (supported; the suite has been run by the maintainers on 16 and 19, not on 18).
+        image: postgres:19
+        env:
+          POSTGRES_USER: lab
+          POSTGRES_PASSWORD: lab
+          POSTGRES_DB: pathlab_test
+          POSTGRES_INITDB_ARGS: --encoding=UTF8
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U lab -d pathlab_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      DB_CONNECTION: pgsql
+      DB_HOST: 127.0.0.1
+      DB_PORT: 5432
+      DB_DATABASE: pathlab_test
+      DB_USERNAME: lab
+      DB_PASSWORD: lab
+      CACHE_STORE: array
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_pgsql, mbstring, intl, zip, gd, bcmath, curl, xml, fileinfo, openssl
+          coverage: none
+          tools: composer:v2
+
+      # pg_dump / pg_restore of the same major version as the server are used by the backup round-trip tests; those tests skip when they are missing.
+      - name: PostgreSQL client tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y postgresql-client-19 || sudo apt-get install -y postgresql-client-18 || sudo apt-get install -y postgresql-client
+
+      - uses: actions/cache@v4
+        with:
+          path: ~/.composer/cache
+          key: composer-${{ hashFiles('composer.lock') }}
+
+      - run: composer install --no-interaction --prefer-dist --no-progress
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      - run: npx tsc --noEmit
+
+      - name: Prepare environment
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+
+      - name: Pint (style, no changes made)
+        run: vendor/bin/pint --test
+
+      - name: Test suite
+        run: php artisan test
+
+  e2e:
+    name: Playwright subset (manual)
+    # Manual only (Actions tab > CI > Run workflow): it needs a seeded demo database, a running server and a browser, and it takes a while.
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    services:
+      postgres:
+        image: postgres:19   # or postgres:18, see the note above
+        env:
+          POSTGRES_USER: lab
+          POSTGRES_PASSWORD: lab
+          POSTGRES_DB: pathlab_e2e
+          POSTGRES_INITDB_ARGS: --encoding=UTF8
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U lab -d pathlab_e2e"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      DB_CONNECTION: pgsql
+      DB_HOST: 127.0.0.1
+      DB_PORT: 5432
+      DB_DATABASE: pathlab_e2e
+      DB_USERNAME: lab
+      DB_PASSWORD: lab
+      CACHE_STORE: array
+      BASE_URL: http://127.0.0.1:8841
+      DB_URL: postgresql://lab:lab@127.0.0.1:5432/pathlab_e2e
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_pgsql, mbstring, intl, zip, gd, bcmath, curl, xml, fileinfo, openssl
+          coverage: none
+          tools: composer:v2
+      - run: composer install --no-interaction --prefer-dist --no-progress
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - name: Seed the demo database and start the server
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+          php artisan migrate --force
+          php artisan db:seed --class=DemoSeeder --force
+          nohup php artisan serve --host=127.0.0.1 --port=8841 > /tmp/serve.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8841/up >/dev/null && break; sleep 1; done
+      # The navigation check needs no external service (no WhatsApp, S3, AI or SMS provider).
+      - name: Navigation e2e
+        run: node tests/e2e/navigation.mjs
+      - name: Server log
+        if: failure()
+        run: tail -n 100 /tmp/serve.log

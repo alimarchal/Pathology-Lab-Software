@@ -27,7 +27,7 @@ class SmsOptOuts
         if ($row === null) {
             DB::table('sms_opt_outs')->insert(['id' => Str::uuid7()->toString(), 'company_id' => $companyId, 'phone_hash' => $hash, 'phone_masked' => SmsNumber::mask($digits), 'source' => $source, 'opted_out_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
         } elseif ($row->resumed_at !== null) {
-            DB::table('sms_opt_outs')->where('id', $row->id)->update(['resumed_at' => null, 'opted_out_at' => now(), 'source' => $source, 'updated_at' => now()]);
+            DB::table('sms_opt_outs')->forCompany($companyId)->where('id', $row->id)->update(['resumed_at' => null, 'opted_out_at' => now(), 'source' => $source, 'updated_at' => now()]);
         }
     }
 

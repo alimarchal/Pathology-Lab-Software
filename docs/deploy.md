@@ -1,11 +1,27 @@
 # Deploying the Pathology LIS
 
-Target: one small server (2 vCPU, 2 GB RAM, 20+ GB SSD), PostgreSQL 19 (primary target; 16 and 18 also supported) on the same host or a managed instance. PHP 8.3 or newer (the Docker image uses 8.4), Node 22 only to build the assets.
+Starting point for **one small lab**: a server with 2 vCPU, 2 GB RAM and a 20+ GB SSD (what was and was not measured is in section 1), PostgreSQL 19 (primary target; 16 and 18 also supported) on the same host or a managed instance. PHP 8.3 or newer (the Docker image uses 8.4), Node 22 only to build the assets.
 
 Status of these instructions: the application, its migrations and its test suite were developed against PostgreSQL 19.0 and 16.15. The `Dockerfile` and `docker-compose.yml` have **not** been built or run by the maintainers; treat Option A as a starting point and test it on a staging server first. Option B (nginx + PHP-FPM) follows the standard Laravel layout.
 The application is PostgreSQL only (partitioned audit table, composite tenant foreign keys, triggers, jsonb).
 
-## 1. Sizing for 2 vCPU / 2 GB
+## 1. Sizing: what was measured and what was not
+
+**Measured** (details in [database.md](database.md) section 10):
+
+* A load database of 3 companies, 1,000,000 orders, 3.8 million order items, 4.2 million results and 2 million audit rows was built and queried. On PostgreSQL 16.15 it was **about 11 GB** (12 GB after the extra indexes); on PostgreSQL 19.0 a 300,000-order version was 3.9 GB.
+* The 1M-order run was on a **shared 4-core machine** (load average 10 to 26 from other jobs) with PostgreSQL at default memory settings (`shared_buffers` 128 MB). Page latency budgets (p95 over 20 requests, whole Laravel stack) were met there.
+
+**Not measured:** the application on a 2 vCPU / 2 GB machine; the PHP-FPM, PostgreSQL and queue settings below are reasoned starting values, not tested limits; concurrent users; many companies on one host; backup and restore time at the 11 GB size; WAL archiving; Redis.
+
+**What follows, honestly:**
+
+* The 2 GB box is for **a single small lab**. By the load-test ratio (roughly 11 KB of database per order, including results, accounting and audit; an extrapolation, not a measurement) a lab doing 100 orders a day adds about 0.4 GB a year. Its working set can stay in RAM for years.
+* It is **not** a 100-company host. At the 1M-order size the database (11 GB) is far larger than 2 GB of RAM; expect disk reads and slower first requests. Plan RAM of at least a quarter of the database size for the hot data, an SSD, and more cores.
+* Scaling guidance, in order: more RAM and `shared_buffers`; PgBouncer in transaction mode beyond about 30 busy connections; move `QUEUE_CONNECTION` and `CACHE_STORE` to **Redis** and run several queue workers once reminders, WhatsApp, AI and reports queue up; run PostgreSQL on its own host; keep yearly partitions of `audit_logs` and `stock_movements` maintained (`lab:partitions:maintain`) and archive old years (`lab:partitions:archive`); use cursor pagination for deep lists; keep one database per host and add hosts rather than packing hundreds of companies into one.
+* Backups: `pg_dump` size and time grow with the database; schedule `lab:backup` for a quiet hour and watch the first runs. For databases beyond a few GB, add WAL archiving (database.md section 8) next to `lab:backup`.
+
+Starting values for the 2 vCPU / 2 GB single-lab box:
 
 | Part | Setting |
 |---|---|
@@ -29,7 +45,7 @@ Services: `app` (nginx + php-fpm, runs migrations at start, port 8080 behind you
 Optional profiles: `docker compose --profile analyzer up -d` (TCP instrument listener, publish the instrument ports in `docker-compose.yml`) and
 `--profile realtime` (Reverb, see section 7). In `.env` set `DB_HOST=postgres`, and the same `DB_PASSWORD` the postgres container uses.
 First company and platform admin: there is no sign-up screen; create them once from the command line as described in [guides/going-live.md](guides/going-live.md) (`docker compose exec app php artisan tinker`), then load the catalog with `php artisan lab:seed-catalog <company-id>`.
-After a release: `docker compose up -d --build` (migrations run on the `app` container start; workers restart with the new image).
+After a release: `docker compose up -d --build` (migrations run on the `app` container start; workers restart with the new image). For the checked, backup-guarded path run `docker compose exec app php artisan lab:upgrade` ([upgrade.md](upgrade.md)).
 
 ## 3. Option B: bare metal (Ubuntu/Debian)
 
@@ -97,16 +113,13 @@ Details, per-instrument allowed IPs and firewalling: `docs/analyzers.md`. Restar
 
 ## 4. Backups
 
-Nightly, off the box:
+Use the built-in commands (full guide: [guides/backup-restore.md](guides/backup-restore.md)): `php artisan lab:backup` writes one passphrase-encrypted archive (database, PHI and private files, `.env`, `APP_KEY`) to the backup disk; set `BACKUP_PASSPHRASE` and `BACKUP_ENABLED=true` and the scheduler runs it nightly and a restore drill (`lab:backup:verify`) weekly. `lab:restore` restores into a new database.
 
-```
-pg_dump -Fc -h 127.0.0.1 -U lab pathlab > /backup/pathlab-$(date +%F).dump
-```
+**APP_KEY risk:** patient data is encrypted with `APP_KEY`. A restored database without the matching key is unreadable. Keep the passphrase and a copy of the key off the server (a password manager, not git).
 
-Keep 14 dailies and 12 monthlies, test a restore monthly (`createdb -T template0 -E UTF8 restore_test && pg_restore -d restore_test file.dump`).
-Files: with `FILESYSTEM_DISK=local` back up `storage/app` (reports, images, attachments); with S3 enable bucket versioning instead.
-Also keep a copy of `.env` (in a password manager, not in git), above all `APP_KEY` (encrypted patient fields and portal temporary passwords cannot be read without it)
-and `ACCOUNTING_LEDGER_HMAC_KEY` if used.
+Copy the archives off the box (S3 via `LAB_BACKUP_DISK_DRIVER=s3`, or a synced folder). A bare `pg_dump -Fc` still works for ad-hoc copies; it does not include the files or the key.
+
+Upgrades: [upgrade.md](upgrade.md). Moving data in from an old system: [guides/data-migration.md](guides/data-migration.md).
 
 ## 5. PostgreSQL 16 to 19 notes (19 is the primary target)
 
@@ -146,7 +159,7 @@ Off by default: the bell polls every 25 s from stored (database) notifications, 
 
 ## 8. Upgrading existing companies
 
-After deploying a release that adds permissions: `php artisan migrate --force` (the role-upgrade migration adds new stock permissions to untouched
+After deploying a release run `php artisan lab:upgrade` ([upgrade.md](upgrade.md)); it includes the migration and role-upgrade steps below, which you can still run by hand. Releases that add permissions: `php artisan migrate --force` (the role-upgrade migration adds new stock permissions to untouched
 default roles only and never touches customised roles). Preview or repeat by hand: `php artisan lab:upgrade-roles --dry-run`.
 
 ## 9. Health checklist

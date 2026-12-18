@@ -61,6 +61,7 @@ class InstallCommand extends Command
         {--logo= : Path of a PNG/JPG logo}
         {--accent=#0B5FA5 : Report accent colour}
         {--preset=classic : Report layout classic|modern|compact}
+        {--allow-unreviewed-ranges : Do not block approval while reference ranges are unreviewed (production installs block by default; see Settings > Clinical sign-off)}
         {--demo : Install the demo company (APP_ENV=local only)}
         {--no-optimize : Do not build the config/route/view caches}';
 
@@ -290,6 +291,9 @@ class InstallCommand extends Command
         $d['owner_password'] = $pw;
         $d['owner_password_confirmation'] = $pw;
         $d['locale'] = 'en';
+        if ($this->option('allow-unreviewed-ranges')) {
+            $d['block_unreviewed_ranges'] = false;   // otherwise the company step decides: ON for production, OFF for local / testing
+        }
 
         $v = Validator::make($d, CompanyStep::rules());
         if ($v->fails()) {

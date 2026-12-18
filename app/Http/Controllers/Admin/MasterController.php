@@ -90,7 +90,7 @@ class MasterController extends AdminController
         $model = $this->find($def, $id);
 
         foreach ($def->usage as [$table, $column, $soft]) {
-            $used = DB::table($table)->where($column, $model->getKey())->when($soft ?? false, fn ($q) => $q->whereNull('deleted_at'))->exists();
+            $used = DB::table($table)->forCompany()->where($column, $model->getKey())->when($soft ?? false, fn ($q) => $q->whereNull('deleted_at'))->exists();
 
             if ($used) {
                 return response()->json(['message' => "This {$def->label} entry is in use. Deactivate it instead of deleting.", 'reason' => 'in_use'], 409);
@@ -98,7 +98,7 @@ class MasterController extends AdminController
         }
 
         if ($def->slug === 'qc-materials') {
-            DB::table('qc_targets')->where('material_id', $model->getKey())->delete();
+            DB::table('qc_targets')->forCompany()->where('material_id', $model->getKey())->delete();
         }
 
         $old = $model->getAttributes();

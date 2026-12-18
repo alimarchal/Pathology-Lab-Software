@@ -1,6 +1,6 @@
 import { useMemo, useState, type ChangeEvent } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
-import { Input, Select, Textarea } from '@/components/ui';
+import { Checkbox, Input, Select, Textarea } from '@/components/ui';
 import { post, ApiError } from '../api';
 import { useT } from '../i18n';
 import type { Payload, Task } from '../types';
@@ -35,6 +35,8 @@ export default function Company({ s, merge, go, prev, next }: StepProps) {
         branch_name: c?.branch_name ?? d.branch_name, branch_code: c?.branch_code ?? d.branch_code,
         owner_name: c?.owner_name ?? '', owner_email: c?.owner_email ?? '', owner_phone: c?.owner_phone ?? '', owner_password: '', owner_password_confirmation: '',
     });
+    // ON by default for a production install (the server decides); the lab can change it later in Settings > Clinical sign-off
+    const [blockRanges, setBlockRanges] = useState<boolean>(c?.block_unreviewed_ranges ?? d.block_unreviewed_ranges ?? false);
     const [show, setShow] = useState(false);
     const [touched, setTouched] = useState(false);
     const [errors, setErrors] = useState<Record<string, string[]>>({});
@@ -75,7 +77,7 @@ export default function Company({ s, merge, go, prev, next }: StepProps) {
         setErrors({});
         try {
             if (!demo) {
-                const p = await post<Payload>('company', { ...f, owner_password: f.owner_password || undefined, owner_password_confirmation: f.owner_password_confirmation || undefined });
+                const p = await post<Payload>('company', { ...f, owner_password: f.owner_password || undefined, owner_password_confirmation: f.owner_password_confirmation || undefined, block_unreviewed_ranges: blockRanges });
                 merge(p);
             }
             await provision();
@@ -172,6 +174,11 @@ export default function Company({ s, merge, go, prev, next }: StepProps) {
                             <PasswordMeter password={f.owner_password} min={d.password_min} />
                         </div>
                         <Input label={t('co.owner.password2')} value={f.owner_password_confirmation} onChange={set('owner_password_confirmation')} type={show ? 'text' : 'password'} required={pwRequired} autoComplete="new-password" error={f.owner_password_confirmation !== '' || touched ? mismatch : undefined} dir="ltr" data-testid="owner-password2" />
+                    </Section>
+                    <Section title={t('co.section.clinical')}>
+                        <div className="sm:col-span-2">
+                            <Checkbox label={t('co.block.label')} hint={t('co.block.hint')} checked={blockRanges} onChange={(e) => setBlockRanges(e.target.checked)} data-testid="block-unreviewed-ranges" />
+                        </div>
                     </Section>
                     {err ? <div className="mt-4"><Notice tone="danger" role="alert">{err}</Notice></div> : null}
                     <StepFooter onBack={() => prev && go(prev)} onNext={() => void submit()} nextLabel={editing ? t('co.update') : t('co.create')} busy={busy} />

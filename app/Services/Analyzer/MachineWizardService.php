@@ -72,7 +72,7 @@ class MachineWizardService
 
                 continue;
             }
-            DB::table('analyzer_test_maps')->where('id', $r->id)->update(['multiplier' => round((float) $r->multiplier / (float) $r->factor, 6), 'updated_at' => now()]);
+            DB::table('analyzer_test_maps')->forCompany()->where('id', $r->id)->update(['multiplier' => round((float) $r->multiplier / (float) $r->factor, 6), 'updated_at' => now()]);
             $converted++;
         }
 
@@ -119,7 +119,7 @@ class MachineWizardService
     /** Lowest unused listener port from the start of the range (global: a port belongs to one instrument on this server). */
     private function freePort(int $attempt): int
     {
-        $used = DB::table('instruments')->whereNotNull('tcp_port')->whereNull('deleted_at')->pluck('tcp_port')->map(fn ($p) => (int) $p)->flip();
+        $used = DB::table('instruments')->forCompany()->whereNotNull('tcp_port')->whereNull('deleted_at')->pluck('tcp_port')->map(fn ($p) => (int) $p)->flip();
         $port = (int) config('analyzer.library_port_start', 5100);
         while ($used->has($port)) {
             $port++;

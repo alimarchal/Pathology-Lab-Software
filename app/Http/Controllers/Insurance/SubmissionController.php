@@ -70,7 +70,7 @@ class SubmissionController extends LabController
     public function csv(string $submission): HttpResponse
     {
         ClaimSubmission::query()->findOrFail($submission);
-        $no = DB::table('claim_submissions')->where('id', $submission)->value('submission_no');
+        $no = DB::table('claim_submissions')->forCompany()->where('id', $submission)->value('submission_no');
 
         return response($this->submissions->csv($submission), 200, ['Content-Type' => 'text/csv; charset=UTF-8', 'Content-Disposition' => 'attachment; filename="'.$no.'.csv"']);
     }

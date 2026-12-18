@@ -56,7 +56,7 @@ class QcService
     /** @return list<float> previous z-scores of one parameter, newest first */
     public function history(string $materialId, ?string $instrumentId, string $parameterId, int $n): array
     {
-        return DB::table('qc_results as r')->join('qc_runs as q', 'q.id', '=', 'r.qc_run_id')->where('q.material_id', $materialId)->where('r.parameter_id', $parameterId)
+        return DB::table('qc_results as r')->forCompany()->join('qc_runs as q', 'q.id', '=', 'r.qc_run_id')->where('q.material_id', $materialId)->where('r.parameter_id', $parameterId)
             ->when($instrumentId, fn ($q) => $q->where('q.instrument_id', $instrumentId), fn ($q) => $q->whereNull('q.instrument_id'))
             ->orderByDesc('q.run_at')->limit($n)->pluck('r.z_score')->map(fn ($z) => (float) $z)->all();
     }

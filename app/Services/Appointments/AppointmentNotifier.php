@@ -65,7 +65,7 @@ class AppointmentNotifier
     public function text(Appointment $a, string $kind): string
     {
         $locale = $this->locale();
-        $lab = (string) DB::table('branches')->where('id', $a->branch_id)->value('name');
+        $lab = (string) DB::table('branches')->forCompany()->where('id', $a->branch_id)->value('name');
         $first = Str::before(trim((string) $a->patient?->name), ' ');
         $when = $this->whenText($a);
         $link = $this->links->manage($a);
@@ -140,14 +140,14 @@ class AppointmentNotifier
             'id' => $id, 'company_id' => $a->company_id, 'branch_id' => $a->branch_id, 'appointment_id' => $a->id, 'kind' => $kind, 'channel' => $channel, 'status' => 'pending', 'attempts' => 1, 'sent_by' => $sentBy,
         ]);
         if ($inserted === 1) {
-            return DB::table('appointment_messages')->where('id', $id)->first();
+            return DB::table('appointment_messages')->forCompany()->where('id', $id)->first();
         }
 
         // an automatic message exists already: retry it only when it failed (bounded) or was claimed and then abandoned
-        $row = DB::table('appointment_messages')->where('appointment_id', $a->id)->where('kind', $kind)->where('channel', $channel)->lockForUpdate()->first();
+        $row = DB::table('appointment_messages')->forCompany()->where('appointment_id', $a->id)->where('kind', $kind)->where('channel', $channel)->lockForUpdate()->first();
         $stale = $row && $row->status === 'pending' && now()->diffInMinutes($row->updated_at, true) > 10;
         if ($row && ($stale || ($row->status === 'failed' && $row->attempts < (int) config('appointments.max_attempts', 3)))) {
-            DB::table('appointment_messages')->where('id', $row->id)->update(['status' => 'pending', 'attempts' => $row->attempts + 1, 'updated_at' => now()]);
+            DB::table('appointment_messages')->forCompany()->where('id', $row->id)->update(['status' => 'pending', 'attempts' => $row->attempts + 1, 'updated_at' => now()]);
 
             return $row;
         }
@@ -157,7 +157,7 @@ class AppointmentNotifier
 
     private function finish(object $row, string $status, ?string $ref, ?string $error, ?string $logId = null): string
     {
-        DB::table('appointment_messages')->where('id', $row->id)->update([
+        DB::table('appointment_messages')->forCompany()->where('id', $row->id)->update([
             'status' => $status, 'error' => $error, 'notification_log_id' => $logId, 'sent_at' => in_array($status, ['sent', 'link'], true) ? now() : null, 'updated_at' => now(),
         ]);
 
@@ -186,7 +186,7 @@ class AppointmentNotifier
         return $wa->sendTemplate(
             str_starts_with($kind, 'reminder') ? 'appointment_reminder' : 'appointment_confirmation',
             $to,
-            ['lab' => (string) DB::table('companies')->where('id', $a->company_id)->value('name'), 'when' => $this->whenText($a), 'where' => (string) DB::table('branches')->where('id', $a->branch_id)->value('name')],
+            ['lab' => (string) DB::table('companies')->where('id', $a->company_id)->value('name'), 'when' => $this->whenText($a), 'where' => (string) DB::table('branches')->forCompany()->where('id', $a->branch_id)->value('name')],
             new SendContext(branchId: $a->branch_id, relatedType: 'appointment', relatedId: $a->id, locale: $this->locale(), createdBy: $sentBy, idempotencyKey: "appt:{$a->id}:{$kind}"),
         );
     }

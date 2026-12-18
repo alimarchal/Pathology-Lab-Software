@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Models\Branch;
 use App\Services\Access\EffectivePermissions;
 use App\Services\Admin\DashboardService;
+use App\Services\Catalog\ClinicalSignoffService;
 use App\Services\Catalog\MissingPrices;
 use App\Services\Catalog\RangeCoverage;
 use App\Support\Tenancy\CurrentTenant;
@@ -23,6 +24,7 @@ class DashboardController extends AdminController
         $data = $this->data($request);
 
         return $request->expectsJson() ? response()->json($data) : Inertia::render('Dashboard', ['stats' => $data, 'branches' => $this->branches($request), 'missing_prices' => $request->user()->can('price_lists.manage') ? app(MissingPrices::class)->count() : null,
+            'clinical_signoff' => $request->user()->can('catalog.clinical_signoff') ? app(ClinicalSignoffService::class)->hint((string) app(CurrentTenant::class)->companyId()) : null,
             'range_coverage' => $request->user()->can('catalog.ranges_import') ? app(RangeCoverage::class)->summary((string) app(CurrentTenant::class)->companyId()) : null]);
     }
 

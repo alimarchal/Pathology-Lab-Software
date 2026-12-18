@@ -138,7 +138,7 @@ class AnalyzerImageService
     public function classify(Instrument $instrument, string $code, ?string $label): string
     {
         if ($instrument->profile_id !== null) {
-            $k = DB::table('analyzer_profile_maps')->where('profile_id', $instrument->profile_id)->whereNotNull('image_kind')->whereRaw('lower(analyzer_code) = ?', [mb_strtolower($code)])->value('image_kind');
+            $k = DB::table('analyzer_profile_maps')->forCompany()->where('profile_id', $instrument->profile_id)->whereNotNull('image_kind')->whereRaw('lower(analyzer_code) = ?', [mb_strtolower($code)])->value('image_kind');
             if (is_string($k) && in_array($k, AnalyzerImage::KINDS, true)) {
                 return $k;
             }
@@ -173,7 +173,7 @@ class AnalyzerImageService
             $items = DB::table('sample_order_items as soi')->join('order_items as oi', 'oi.id', '=', 'soi.order_item_id')->join('tests as t', 't.id', '=', 'oi.test_id')
                 ->where('soi.sample_id', $sample->id)->where('oi.status', '<>', 'cancelled')->where('oi.item_type', 'test')->orderBy('t.sort_order')
                 ->get(['oi.id', 'oi.test_id', 't.print_analyzer_images']);
-            $mapped = $items->isEmpty() ? collect() : DB::table('analyzer_test_maps as m')->join('test_parameters as tp', 'tp.id', '=', 'm.parameter_id')
+            $mapped = $items->isEmpty() ? collect() : DB::table('analyzer_test_maps as m')->forCompany()->join('test_parameters as tp', 'tp.id', '=', 'm.parameter_id')
                 ->where('m.instrument_id', $instrument->id)->whereIn('tp.test_id', $items->pluck('test_id'))->pluck('tp.test_id');
             $item = $items->first(fn ($x) => $mapped->contains($x->test_id)) ?? $items->first();
 
@@ -185,7 +185,7 @@ class AnalyzerImageService
         if ($order === null) {
             return null;
         }
-        $item = DB::table('order_items as oi')->join('tests as t', 't.id', '=', 'oi.test_id')->where('oi.order_id', $order->id)->where('oi.status', '<>', 'cancelled')->where('oi.item_type', 'test')
+        $item = DB::table('order_items as oi')->forCompany()->join('tests as t', 't.id', '=', 'oi.test_id')->where('oi.order_id', $order->id)->where('oi.status', '<>', 'cancelled')->where('oi.item_type', 'test')
             ->orderByRaw('(t.department_id = ?) DESC', [$instrument->department_id])->orderBy('t.sort_order')->first(['oi.id', 't.print_analyzer_images']);
 
         return ['order_id' => $order->id, 'order_item_id' => $item?->id, 'sample_id' => null, 'print' => (bool) ($item?->print_analyzer_images ?? false)];

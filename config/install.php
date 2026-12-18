@@ -7,7 +7,7 @@
 
 return [
     // Written into installed.json and shown in the installation summary.
-    'version' => env('LAB_VERSION', '1.0.0'),
+    'version' => env('LAB_VERSION') ?: (is_file(base_path('VERSION')) ? trim((string) file_get_contents(base_path('VERSION'))) : '1.0.0'),
 
     // Paths are resolved lazily (see App\Support\Install\InstallPaths) so tests can point them at a scratch directory.
     'paths' => [

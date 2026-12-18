@@ -132,7 +132,7 @@ class MachineLibraryController extends AdminController
 
     private function modelOf(Instrument $i): ?AnalyzerMachineModel
     {
-        $code = $i->profile_id ? DB::table('analyzer_profiles')->where('id', $i->profile_id)->value('code') : null;
+        $code = $i->profile_id ? DB::table('analyzer_profiles')->forCompany()->where('id', $i->profile_id)->value('code') : null;
         if ($code === null || ! str_starts_with((string) $code, 'LIB-')) {
             return null;
         }

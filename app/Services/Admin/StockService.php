@@ -102,7 +102,7 @@ class StockService
         return DB::transaction(function () use ($po, $lines, $by, $invoiceNo, $notes) {
             $po = PurchaseOrder::query()->whereKey($po->id)->lockForUpdate()->firstOrFail();
             $poLines = PurchaseOrderLine::query()->where('purchase_order_id', $po->id)->get()->keyBy('id');
-            $already = DB::table('stock_batches')->whereIn('purchase_order_line_id', $poLines->keys())->groupBy('purchase_order_line_id')->selectRaw('purchase_order_line_id, sum(quantity_received) as q')->pluck('q', 'purchase_order_line_id');
+            $already = DB::table('stock_batches')->forCompany()->whereIn('purchase_order_line_id', $poLines->keys())->groupBy('purchase_order_line_id')->selectRaw('purchase_order_line_id, sum(quantity_received) as q')->pluck('q', 'purchase_order_line_id');
 
             $grn = GoodsReceipt::query()->create([
                 'grn_no' => $this->numbers->next('goods_receipt', $po->branch_id), 'purchase_order_id' => $po->id, 'supplier_id' => $po->supplier_id,

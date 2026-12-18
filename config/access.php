@@ -25,7 +25,10 @@ return [
 
     'security' => [
         // off | report-only | enforce. Production defaults to enforce, everything else to report-only (violations are logged, nothing breaks).
-        'csp_mode' => env('LAB_CSP_MODE', env('APP_ENV') === 'production' ? 'enforce' : 'report-only'),
+        // An empty LAB_CSP_MODE= line (as in .env.example) or an unknown word falls back to that default: it must never silently downgrade production.
+        'csp_mode' => in_array($cspMode = strtolower(trim((string) env('LAB_CSP_MODE', ''))), ['off', 'report-only', 'enforce'], true)
+            ? $cspMode
+            : (env('APP_ENV') === 'production' ? 'enforce' : 'report-only'),
         'csp_report_uri' => env('LAB_CSP_REPORT_URI', '/csp-report'),
         'hsts' => (bool) env('LAB_HSTS', env('APP_ENV') === 'production'),
         // Extra origins (space separated) appended to connect-src / img-src, e.g. a Reverb host or a CDN for logos.
@@ -81,6 +84,9 @@ return [
         // prescription, ID-card copy, authorisation letter, remittance advice (Insurance & claims)
         'insurance_file' => ['disk' => 'phi', 'encrypt' => true, 'max_kb' => 10240, 'view' => 'insurance.view', 'upload' => 'insurance.view',
             'mimes' => ['application/pdf', 'image/jpeg', 'image/png'], 'thumbnail' => true],
+        // Reports brought over from an old system (lab:import legacy-reports): read-only documents on a patient, never structured results.
+        'legacy_report' => ['disk' => 'phi', 'encrypt' => true, 'max_kb' => 10240, 'view' => 'patients.view', 'upload' => 'patients.import',
+            'mimes' => ['application/pdf', 'image/jpeg', 'image/png'], 'thumbnail' => false],
         'order_file' => ['disk' => 'phi', 'encrypt' => true, 'max_kb' => 10240, 'view' => 'orders.view', 'upload' => 'orders.update',
             'mimes' => ['application/pdf', 'image/jpeg', 'image/png'], 'thumbnail' => true],
     ],
