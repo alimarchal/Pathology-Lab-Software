@@ -134,7 +134,11 @@ class BrandingController extends Controller
 
     public function signatures(): JsonResponse
     {
-        return response()->json(['data' => UserSignature::query()->orderBy('display_name')->get()->map(fn ($s) => $this->sig($s))->values()]);
+        $me = request()->user();
+        $all = $me->can('branding.view') || $me->can('signatures.manage');
+
+        // a signer who may only sign (no profile management) sees just his own profile
+        return response()->json(['data' => UserSignature::query()->when(! $all, fn ($q) => $q->where('user_id', $me->getKey()))->orderBy('display_name')->get()->map(fn ($s) => self::signatureRow($s, $me->getKey()))->values()]);
     }
 
     public function storeSignature(Request $request): JsonResponse
@@ -149,7 +153,7 @@ class BrandingController extends Controller
         $s = new UserSignature($data);
         $s->save();
 
-        return response()->json(['data' => $this->sig($s->refresh())], 201);
+        return response()->json(['data' => self::signatureRow($s->refresh(), $request->user()->getKey())], 201);
     }
 
     public function updateSignature(Request $request, string $userSignature): JsonResponse
@@ -157,22 +161,7 @@ class BrandingController extends Controller
         $s = UserSignature::query()->findOrFail($userSignature);
         $s->fill($request->validate($this->sigRules(true)))->save();
 
-        return response()->json(['data' => $this->sig($s->refresh())]);
-    }
-
-    public function signatureImage(Request $request, string $userSignature): JsonResponse
-    {
-        $request->validate(['file' => ['required', 'file', 'max:2048', 'mimes:png,jpg,jpeg,webp']]);
-        $s = UserSignature::query()->findOrFail($userSignature);
-        $img = ImageTools::normalise((string) file_get_contents($request->file('file')->getRealPath()), 600, 250);
-        abort_if($img === null, 422, 'That file is not a usable image.');
-
-        // handwritten signatures are identity material: stored encrypted
-        $stored = $this->storage->putAsset($this->storage->assetPath((string) $s->company_id, null, 'signatures', 'bin'), $img[0], encrypt: true);
-        $this->storage->deleteAsset($s->signature_disk, $s->signature_path);
-        $s->forceFill(['signature_disk' => $stored['disk'], 'signature_path' => $stored['path'], 'signature_sha256' => $stored['sha256']])->save();
-
-        return response()->json(['data' => $this->sig($s->refresh())]);
+        return response()->json(['data' => self::signatureRow($s->refresh(), $request->user()->getKey())]);
     }
 
     public function destroySignature(string $userSignature): JsonResponse
@@ -252,8 +241,9 @@ class BrandingController extends Controller
     }
 
     /** @return array<string, mixed> */
-    private function sig(UserSignature $s): array
+    public static function signatureRow(UserSignature $s, ?string $viewerId = null): array
     {
-        return $s->only(['id', 'user_id', 'display_name', 'qualification', 'designation', 'registration_body', 'registration_no', 'is_active']) + ['has_image' => $s->signature_path !== null];
+        return $s->only(['id', 'user_id', 'display_name', 'qualification', 'designation', 'registration_body', 'registration_no', 'is_active', 'auto_sign_enabled', 'signature_source', 'consent_at'])
+            + ['has_image' => $s->signature_path !== null, 'is_owner' => $viewerId !== null && $viewerId === $s->user_id];
     }
 }

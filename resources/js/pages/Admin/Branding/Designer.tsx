@@ -2,9 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ImagePlus, Paintbrush, Plus, Trash2 } from 'lucide-react';
 import AppLayout from '@/layouts/AppLayout';
 import { FormAlert } from '@/components/form';
+import { SignaturePad } from '@/components/admin/SignaturePad';
 import { Badge, Button, Input, Select, Sheet, Skeleton, Tabs, Textarea, EmptyState, useToast } from '@/components/ui';
 import { Section, StickyBar, ToggleRow, useUnsavedGuard } from '@/components/admin/kit';
-import { api, HttpError } from '@/lib/http';
+import { api, HttpError, httpBlob } from '@/lib/http';
 import { useI18n, type MessageKey } from '@/lib/i18n';
 import { usePermission } from '@/lib/permissions';
 import { cn } from '@/lib/cn';
@@ -17,7 +18,7 @@ interface Profile {
     header_blocks?: Blocks | null; footer_blocks?: Blocks | null;
 }
 type Blocks = { style?: string; name?: string; tagline?: string; accreditation?: string; branch_line?: string; left?: string[]; center?: string[]; right?: string[] };
-interface Sig { id: string; user_id: string; display_name: string; qualification: string | null; designation: string | null; registration_body: string | null; registration_no: string | null; is_active: boolean; has_image: boolean }
+interface Sig { id: string; user_id: string; display_name: string; qualification: string | null; designation: string | null; registration_body: string | null; registration_no: string | null; is_active: boolean; has_image: boolean; auto_sign_enabled: boolean; signature_source: 'upload' | 'drawn' | null; consent_at: string | null; is_owner: boolean }
 type Preset = 'classic' | 'modern' | 'compact';
 type AssetKind = 'logo' | 'header_image' | 'footer_image' | 'watermark_logo';
 
@@ -31,8 +32,10 @@ const toLines = (v: string) => v.split('\n').map((s) => s.trim()).filter(Boolean
 export default function Designer() {
     const { t } = useI18n();
     const { can } = usePermission();
-    const [tab, setTab] = useState<'letterhead' | 'style' | 'signatures'>('letterhead');
-    const tabs = [{ key: 'letterhead' as const, label: t('ad.br.tabLetterhead') }, { key: 'style' as const, label: t('ad.br.tabStyle') }, { key: 'signatures' as const, label: t('ad.br.tabSignatures') }];
+    // a signer without letterhead rights (a pathologist) sees only the Signatures tab, where he sets up his own digital signature
+    const design = can('branding.view');
+    const [tab, setTab] = useState<'letterhead' | 'style' | 'signatures'>(design ? 'letterhead' : 'signatures');
+    const tabs = [...(design ? [{ key: 'letterhead' as const, label: t('ad.br.tabLetterhead') }, { key: 'style' as const, label: t('ad.br.tabStyle') }] : []), { key: 'signatures' as const, label: t('ad.br.tabSignatures') }];
     return (
         <AppLayout title={t('ad.settings.i.branding')} wide>
             <div className="no-print mb-4"><Tabs items={tabs} value={tab} onChange={setTab} /></div>
@@ -281,9 +284,15 @@ function Signatures({ canManage }: { canManage: boolean }) {
     const [err, setErr] = useState<string | null>(null);
     const load = useCallback(() => api.get<{ data: Sig[] }>('/branding/signatures').then((r) => setRows(r.data)).catch(() => setErr(t('common.error'))), [t]);
     useEffect(() => { void load(); }, [load]);
+    const [labAllows, setLabAllows] = useState<boolean | null>(null);
+    useEffect(() => { api.get<{ data: { allowed: boolean } }>('/branding/signatures/settings').then((r) => setLabAllows(r.data.allowed)).catch(() => setLabAllows(null)); }, []);
+    const { can: canPerm } = usePermission();
+    const canLab = canPerm('branding.manage');
+    const toggleLab = async (v: boolean) => { setLabAllows(v); try { await api.put('/branding/signatures/settings', { allowed: v }); } catch { setLabAllows(!v); setErr(t('common.error')); } };
     return (
         <div className="flex max-w-4xl flex-col gap-4">
             <FormAlert message={err} />
+            {labAllows !== null ? <Section title={t('ad.ds.labTitle')} hint={t('ad.ds.labHint')}><ToggleRow label={t('ad.ds.labAllow')} checked={labAllows} onChange={(v) => void toggleLab(v)} disabled={!canLab} /></Section> : null}
             <Section title={t('ad.br.sigTitle')} hint={t('ad.br.sigHint')} action={canManage ? <Button variant="primary" icon={<Plus className="size-4" aria-hidden />} onClick={() => setEdit('new')}>{t('ad.br.sigNew')}</Button> : undefined}>
                 {!rows ? <Skeleton className="h-24 w-full" /> : rows.length === 0 ? <p className="py-4 text-sm text-ink-3">{t('ad.br.sigEmpty')}</p> : (
                     <ul className="divide-y divide-[var(--border)]">
@@ -291,7 +300,7 @@ function Signatures({ canManage }: { canManage: boolean }) {
                             <li key={s.id}>
                                 <button type="button" className="flex w-full flex-wrap items-center justify-between gap-2 py-3 text-start hover:bg-hover" onClick={() => setEdit(s)}>
                                     <span className="min-w-0"><span className="block font-medium text-ink">{s.display_name}</span><span className="block text-[13px] text-ink-3">{[s.qualification, s.designation].filter(Boolean).join(' · ')}{s.registration_no ? ` · ${s.registration_body ?? ''} ${s.registration_no}` : ''}</span></span>
-                                    <span className="flex gap-2">{s.has_image ? <Badge tone="success">{t('ad.br.sigImage')}</Badge> : <Badge tone="warning">{t('ad.br.sigNoImage')}</Badge>}{s.is_active ? null : <Badge>{t('ad.inactive')}</Badge>}</span>
+                                    <span className="flex gap-2">{s.has_image ? <Badge tone="success">{t('ad.br.sigImage')}</Badge> : <Badge tone="warning">{t('ad.br.sigNoImage')}</Badge>}{s.auto_sign_enabled ? <Badge tone="accent">{t('ad.ds.auto')}</Badge> : null}{s.is_active ? null : <Badge>{t('ad.inactive')}</Badge>}</span>
                                 </button>
                             </li>
                         ))}
@@ -312,7 +321,6 @@ function SigSheet({ sig, canManage, existing, onClose, onSaved }: { sig: Sig | '
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [err, setErr] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
-    const file = useRef<HTMLInputElement>(null);
     useEffect(() => { if (isNew) api.get<{ users: { data: Array<{ id: string; name: string }> } }>('/access/users', { per_page: 100 }).then((r) => setUsers(r.users.data)).catch(() => setUsers([])); }, [isNew]);
     const free = useMemo(() => users.filter((u) => !existing.some((e) => e.user_id === u.id)), [users, existing]);
     const save = async () => {
@@ -322,11 +330,6 @@ function SigSheet({ sig, canManage, existing, onClose, onSaved }: { sig: Sig | '
             if (isNew) await api.post('/branding/signatures', body); else { const { user_id: _u, ...rest } = body; void _u; await api.patch(`/branding/signatures/${sig.id}`, rest); }
             toast.success(t('ad.saved')); onSaved();
         } catch (e) { if (e instanceof HttpError && e.status === 422 && Object.keys(e.errors).length) setErrors(e.firstErrors); else setErr(e instanceof Error ? e.message : t('common.error')); } finally { setBusy(false); }
-    };
-    const upload = async (file: File) => {
-        if (isNew) return;
-        const fd = new FormData(); fd.append('file', file);
-        try { await api.post(`/branding/signatures/${sig.id}/image`, fd); toast.success(t('ad.br.uploaded')); onSaved(); } catch (e) { setErr(e instanceof Error ? e.message : t('common.error')); }
     };
     const set = (k: keyof typeof f, v: string | boolean) => setF((x) => ({ ...x, [k]: v }));
     return (
@@ -342,15 +345,80 @@ function SigSheet({ sig, canManage, existing, onClose, onSaved }: { sig: Sig | '
                     <Input label={t('ad.br.sigRegNo')} value={f.registration_no} onChange={(e) => set('registration_no', e.target.value)} disabled={!canManage} />
                 </div>
                 <ToggleRow label={t('ad.active')} checked={f.is_active} onChange={(v) => set('is_active', v)} disabled={!canManage} />
-                {!isNew && canManage ? (
-                    <div>
-                        <p className="mb-1 text-sm font-medium text-ink">{t('ad.br.sigImageLabel')}</p>
-                        <input ref={file} type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" tabIndex={-1} aria-label={t('ad.br.sigImageLabel')} onChange={(e) => { const x = e.target.files?.[0]; if (x) void upload(x); e.target.value = ''; }} />
-                        <Button size="sm" icon={<ImagePlus className="size-4" aria-hidden />} onClick={() => file.current?.click()}>{sig.has_image ? t('ad.br.replace') : t('ad.br.upload')}</Button>
-                        <p className="mt-1 text-[13px] text-ink-3">{t('ad.br.sigImageHint')}</p>
-                    </div>
-                ) : null}
+                {!isNew ? <DigitalSignaturePanel sig={sig} canManage={canManage} onChanged={onSaved} setErr={setErr} /> : null}
             </div>
         </Sheet>
+    );
+}
+
+/** Image (upload or draw) + the "apply my digital signature automatically" switch with its consent. Only the signer can switch it on. */
+function DigitalSignaturePanel({ sig: initial, canManage, onChanged, setErr }: { sig: Sig; canManage: boolean; onChanged: () => void; setErr: (m: string | null) => void }) {
+    const { t } = useI18n();
+    const toast = useToast();
+    const [sig, setSig] = useState<Sig>(initial);
+    const [mode, setMode] = useState<'upload' | 'draw'>('upload');
+    const [preview, setPreview] = useState<string | null>(null);
+    const [consent, setConsent] = useState(false);
+    const [busy, setBusy] = useState(false);
+    const file = useRef<HTMLInputElement>(null);
+    const dirty = useRef(false);
+    useEffect(() => () => { if (dirty.current) onChanged(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+    const mine = sig.is_owner;
+    const mayEdit = mine || canManage;
+
+    useEffect(() => {
+        let url: string | null = null;
+        let live = true;
+        if (sig.has_image) httpBlob('GET', `/branding/signatures/${sig.id}/image`).then((r) => { if (live) { url = URL.createObjectURL(r.blob); setPreview(url); } }).catch(() => setPreview(null));
+        else setPreview(null);
+        return () => { live = false; if (url) URL.revokeObjectURL(url); };
+    }, [sig.id, sig.has_image, sig.signature_source, sig.consent_at, sig.auto_sign_enabled]);
+
+    const run = async (fn: () => Promise<{ data: Sig }>, ok: string) => {
+        setBusy(true); setErr(null);
+        try { const r = await fn(); setSig(r.data); toast.success(ok); dirty.current = true; } catch (e) { setErr(e instanceof Error ? e.message : t('common.error')); } finally { setBusy(false); }
+    };
+    const send = (blob: Blob, name: string, source: 'upload' | 'drawn') => { const fd = new FormData(); fd.append('file', blob, name); fd.append('source', source); return run(() => api.post<{ data: Sig }>(`/branding/signatures/${sig.id}/image`, fd), t('ad.br.uploaded')); };
+    const toggle = (on: boolean) => run(() => api.patch<{ data: Sig }>(`/branding/signatures/${sig.id}/auto-sign`, { enabled: on, consent: on ? consent : false }), on ? t('ad.ds.on') : t('ad.ds.off'));
+
+    return (
+        <div className="flex flex-col gap-4 rounded-xl border border-[var(--border)] p-4">
+            <div>
+                <p className="text-sm font-semibold text-ink">{t('ad.ds.title')}</p>
+                <p className="text-[13px] text-ink-3">{t('ad.ds.hint')}</p>
+            </div>
+            <div className="flex h-28 items-center justify-center rounded-lg bg-white ring-1 ring-[var(--border)]" aria-label={t('ad.ds.preview')}>
+                {preview ? <img src={preview} alt={t('ad.ds.preview')} className="max-h-24 max-w-full object-contain" /> : <span className="text-[13px] text-ink-3">{t('ad.br.sigNoImage')}</span>}
+            </div>
+            {mayEdit ? (
+                <>
+                    <div className="flex gap-2" role="tablist" aria-label={t('ad.br.sigImageLabel')}>
+                        {(['upload', 'draw'] as const).map((m) => <Button key={m} size="sm" variant={mode === m ? 'primary' : 'secondary'} onClick={() => setMode(m)}>{t(m === 'upload' ? 'ad.ds.modeUpload' : 'ad.ds.modeDraw')}</Button>)}
+                    </div>
+                    {mode === 'upload' ? (
+                        <div>
+                            <input ref={file} type="file" accept="image/png,image/jpeg" className="sr-only" tabIndex={-1} aria-label={t('ad.br.sigImageLabel')} onChange={(e) => { const x = e.target.files?.[0]; if (x) void send(x, x.name, 'upload'); e.target.value = ''; }} />
+                            <Button size="sm" icon={<ImagePlus className="size-4" aria-hidden />} loading={busy} onClick={() => file.current?.click()}>{sig.has_image ? t('ad.br.replace') : t('ad.br.upload')}</Button>
+                            <p className="mt-1 text-[13px] text-ink-3">{t('ad.ds.imageHint')}</p>
+                        </div>
+                    ) : <SignaturePad label={t('ad.ds.canvas')} clearLabel={t('ad.ds.clear')} useLabel={t('ad.ds.useDrawn')} busy={busy} onUse={(b) => void send(b, 'signature.png', 'drawn')} />}
+                    {sig.has_image ? <Button size="sm" variant="ghost" icon={<Trash2 className="size-4" aria-hidden />} onClick={() => void run(() => api.delete<{ data: Sig }>(`/branding/signatures/${sig.id}/image`), t('ad.ds.removed'))}>{t('ad.ds.remove')}</Button> : null}
+                </>
+            ) : null}
+            <div className="border-t border-[var(--border)] pt-3">
+                {sig.auto_sign_enabled ? (
+                    <ToggleRow label={t('ad.ds.toggle')} hint={sig.consent_at ? t('ad.ds.consentedAt', { at: new Date(sig.consent_at).toLocaleString() }) : undefined} checked onChange={() => void toggle(false)} disabled={!mayEdit} />
+                ) : mine ? (
+                    <div className="flex flex-col gap-3">
+                        <ToggleRow label={t('ad.ds.toggle')} hint={sig.has_image ? undefined : t('ad.ds.needImage')} checked={false} onChange={() => { if (consent) void toggle(true); }} disabled={!sig.has_image || !consent} />
+                        <label className="flex items-start gap-2 text-sm text-ink">
+                            <input type="checkbox" className="mt-0.5 size-4 accent-[var(--accent)]" checked={consent} disabled={!sig.has_image} onChange={(e) => setConsent(e.target.checked)} />
+                            <span>{t('ad.ds.consent')}</span>
+                        </label>
+                    </div>
+                ) : <p className="text-[13px] text-ink-3">{t('ad.ds.ownerOnly')}</p>}
+                <p className="mt-2 text-[13px] text-ink-3">{t('ad.ds.offHint')}</p>
+            </div>
+        </div>
     );
 }

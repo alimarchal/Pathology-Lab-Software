@@ -170,14 +170,14 @@ class ReportLifecycleService
 
     /**
      * The accepted AI interpretation to print at the very end of THIS report, frozen into the report (reports.ai_print) so a re-render never
-     * swaps in a newer analysis. Needs the company / branch setting `reports.print_ai_interpretation` (default off) or opts['print_ai'];
+     * swaps in a newer analysis. Printed when the doctor accepted it with 'Print on report'; the company / branch setting `reports.print_ai_interpretation` can switch it off (default on) and opts['print_ai'] overrides;
      * an analysis tied to one test prints on the report that carries that test, an order-level one on the first report of the visit.
      *
      * @return array<string, mixed>|null
      */
     private function aiPayload(Order $order, ReportGroup $group, bool $primary, array $opts): ?array
     {
-        $on = $opts['print_ai'] ?? $this->settingOn((string) $order->company_id, $order->branch_id, 'reports.print_ai_interpretation');
+        $on = $opts['print_ai'] ?? $this->settingOn((string) $order->company_id, $order->branch_id, 'reports.print_ai_interpretation', true);
 
         if (! $on || ($payload = app(AiAnalysisPresenter::class)->printable($order)) === null) {
             return null;
@@ -213,12 +213,12 @@ class ReportLifecycleService
         return $portal->printBlock($patient);
     }
 
-    private function settingOn(string $companyId, ?string $branchId, string $key): bool
+    private function settingOn(string $companyId, ?string $branchId, string $key, bool $default = false): bool
     {
         $v = DB::table('settings')->where('company_id', $companyId)->where('key', $key)
             ->where(fn ($q) => $q->whereNull('branch_id')->when($branchId, fn ($w) => $w->orWhere('branch_id', $branchId)))->orderByRaw('branch_id IS NULL')->value('value');
 
-        return $v !== null && (bool) json_decode((string) $v, true);
+        return $v === null ? $default : (bool) json_decode((string) $v, true);
     }
 
     /** @param  list<string>  $liveGroupKeys */
@@ -517,15 +517,22 @@ class ReportLifecycleService
         $primary = in_array($signer->getKey(), $userIds, true) ? $signer->getKey() : ($userIds[0] ?? $signer->getKey());
         $profiles = DB::table('user_signatures')->where('company_id', $cid)->where('is_active', true)->whereNull('deleted_at')->whereIn('user_id', $userIds)->get()->keyBy('user_id');
         $names = DB::table('users')->where('company_id', $cid)->whereIn('id', $userIds)->pluck('name', 'id');
+        $stamps = app(DigitalSignature::class);
+        $labAllows = $stamps->labAllows($cid);
+        $now = now();
 
         foreach ($userIds as $i => $uid) {
             $p = $profiles->get($uid);
+            // the stamp is applied only for a person who really approved lines of THIS report, with his own switch + consent, and the lab's switch on
+            $stamp = $p !== null && in_array($uid, $own, true) && $stamps->canStamp($p, $labAllows);
             DB::table('report_signers')->insert([
                 'id' => (string) Str::uuid7(), 'company_id' => $cid, 'report_id' => $report->getKey(), 'user_id' => $uid, 'signature_id' => $p?->id,
                 'role' => $uid === $primary ? 'approver' : 'co_signer', 'sort_order' => $i,
                 'signer_name' => $p->display_name ?? $names[$uid] ?? 'Authorised signatory', 'qualification' => $p->qualification ?? null, 'designation' => $p->designation ?? null,
                 'registration_no' => ($p->registration_no ?? null) ? trim(($p->registration_body ?: 'Reg.').' No. '.$p->registration_no) : null,
-                'signature_disk' => $p->signature_disk ?? null, 'signature_path' => $p->signature_path ?? null, 'signed_at' => now(),
+                'signature_disk' => $stamp ? $p->signature_disk : null, 'signature_path' => $stamp ? $p->signature_path : null, 'signature_sha256' => $stamp ? $p->signature_sha256 : null,
+                'stamped' => $stamp, 'stamp_ref' => $stamp ? $stamps->reference((string) $report->getKey(), $uid, (int) $report->version) : null,
+                'consent_at' => $stamp ? $p->consent_at : null, 'signed_at' => $now,
             ]);
         }
     }

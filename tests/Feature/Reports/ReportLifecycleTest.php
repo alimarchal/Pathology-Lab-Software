@@ -7,7 +7,6 @@ use App\Models\Order\Order;
 use App\Models\Result\Report;
 use App\Services\Reports\ReportEngine;
 use App\Services\Reports\ReportLifecycleService;
-use App\Services\Reports\ReportStorage;
 use App\Services\Reports\VerificationLinks;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -213,18 +212,7 @@ class ReportLifecycleTest extends TestCase
 
     public function test_signature_image_is_decrypted_and_embedded_in_the_pdf(): void
     {
-        $sig = $this->signatureProfile($this->lab, $this->lab['owner']);
-        $png = (function () {
-            $im = imagecreatetruecolor(200, 60);
-            imagefilledrectangle($im, 0, 0, 200, 60, imagecolorallocate($im, 255, 255, 255));
-            imageline($im, 5, 50, 190, 10, imagecolorallocate($im, 0, 0, 120));
-            ob_start();
-            imagepng($im);
-
-            return ob_get_clean();
-        })();
-        $stored = app(ReportStorage::class)->putAsset('c/all/signatures/test.bin', $png, encrypt: true);
-        $this->asSystem(fn () => DB::table('user_signatures')->where('id', $sig)->update(['signature_disk' => $stored['disk'], 'signature_path' => $stored['path'], 'signature_sha256' => $stored['sha256']]));
+        $this->enableDigitalSignature($this->lab, $this->lab['owner']);
 
         $x = $this->orderWithApprovedCbc($this->lab);
         $report = $this->inLab($this->lab, fn () => $this->svc()->finalize($x['order'], $this->lab['owner']));

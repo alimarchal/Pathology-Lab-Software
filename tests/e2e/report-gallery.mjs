@@ -2,7 +2,7 @@
  * Report gallery (Playwright, plain node script): one SAMPLE REPORT WITH REAL DATA ENTRY for every report family of the seeded catalogue.
  *
  * For each family: (1) the result-entry screen with the values typed (1440 wide), (2) the approved report page, (3) page 1 of the printed A4 PDF
- * rasterised with pdftoppm (~110 dpi). Files: docs/screenshots/report-gallery/NN-<family>-<step>.png in one strict sequence, INDEX.md, and
+ * rasterised with pdftoppm (~110 dpi). Files: docs/screenshots/report-gallery/NNN-<family>-<step>.png in one strict sequence, INDEX.md, and
  * docs/screenshots/report-gallery.zip. Also checks on the REAL rendered PDF text that every typed value prints and that parameters nobody typed do not.
  *
  *   # private database + private app copy + own port (never run against a real database)
@@ -35,7 +35,7 @@ const PASSWORD = 'demo-password-123';
 const ONLY = (process.env.ONLY ?? '').split(',').map((s) => s.trim()).filter(Boolean);
 mkdirSync(OUT, { recursive: true });
 mkdirSync(WORK, { recursive: true });
-for (const f of readdirSync(OUT)) if (/^\d\d-.*\.png$/.test(f) || f === 'INDEX.md') rmSync(join(OUT, f)); // only our own earlier output
+for (const f of readdirSync(OUT)) if (/^\d{2,3}-.*\.png$/.test(f) || f === 'INDEX.md') rmSync(join(OUT, f)); // only our own earlier output
 
 const results = [];
 const problems = [];
@@ -129,14 +129,14 @@ const FAMILIES = [
     { id: 'imaging-doppler', title: 'Imaging - Doppler abdomen', patient: P('Iftikhar Ahmad', 'male', 59), narr: { code: 'DOP-ABDO', sections: { indication: 'Known cirrhosis, assess portal flow.', region: 'Portal venous system', patency: 'Main portal vein is patent with hepatopetal flow.', psv: '28' }, impression: 'Hepatopetal portal flow. No portal vein thrombosis.' } },
     { id: 'imaging-dexa', title: 'Imaging - DEXA bone density', patient: P('Zubaida Khatoon', 'female', 63), narr: { code: 'DXA-DEXA', sections: { indication: 'Post-menopausal screening.', l1l4_bmd: '0.862', l1l4_t: '-1.8', l1l4_z: '-0.6', fn_bmd: '0.801', fn_t: '-0.9', classification: 'Low bone mass' }, impression: 'Osteopenia of the lumbar spine (T-score -1.8). Femoral neck is normal.' } },
     // ---- Visit shapes
-    { id: 'multi-test-visit', title: 'Multi-test visit - CBC + fasting glucose + TSH + urine R/E on one order', patient: P('Kashif Raza', 'male', 43), multi: true, leaveDefaults: true,
+    { id: 'multi-test-visit', title: 'Multi-test visit - CBC + fasting glucose + TSH + urine R/E on one order', patient: P('Kashif Raza', 'male', 43), multi: true,
         tests: [
             { code: 'CBC', values: { HB: '14.6', WBC: '6.9', PLT: '262' } },
             { code: 'FBS', values: { FBS: '96' } },
             { code: 'TSH', values: { TSH: '2.3' } },
             { code: 'URE', values: { 'UR-COL': 'Amber', 'UR-SG': '1.025', 'UR-PH': '5.5', 'UR-PRO': '1+', 'UR-LEU': 'Trace' } },
         ] },
-    { id: 'package-basic-health', title: 'Package - Basic Health Package (every member test, mid-range values)', patient: P('Nadia Anwar', 'female', 35), pkg: 'PKG-BASIC', auto: true },
+    { id: 'package-basic-health', title: 'Package - Basic Health Package (every member test, mid-range or plausible values)', patient: P('Nadia Anwar', 'female', 35), pkg: 'PKG-BASIC', auto: true },
 ];
 
 // ------------------------------------------------------------------ browser kit ------------------------------------------------------------------
@@ -177,16 +177,23 @@ const settle = async (p) => { await p.waitForLoadState('networkidle'); await p.w
 // strict numbering across the whole gallery
 let seq = 0;
 const index = [];
-const nextName = (family, step) => `${String(++seq).padStart(2, '0')}-${family}-${step}.png`;
+const nextName = (family, step) => `${String(++seq).padStart(3, '0')}-${family}-${step}.png`;
+/** 1440 wide, as tall as the page (capped): the viewport is grown instead of using fullPage, which smears the sticky header and the sidebar across long pages. */
 const shotPage = async (p, family, step, line, { full = true } = {}) => {
     const file = nextName(family, step);
-    await p.screenshot({ path: join(OUT, file), fullPage: full });
+    if (full) {
+        const h = await p.evaluate(() => Math.max(document.documentElement.scrollHeight, document.body.scrollHeight, ...[...document.querySelectorAll('main, [data-scroll], .overflow-y-auto')].map((e) => e.scrollHeight)));
+        await p.setViewportSize({ width: 1440, height: Math.min(Math.max(h, 900), 3600) });
+        await p.waitForTimeout(350);
+    }
+    await p.screenshot({ path: join(OUT, file) });
+    if (full) await p.setViewportSize({ width: 1440, height: 900 });
     index.push([file, line]);
 };
-const rasterise = (pdf, family, line) => {
-    const file = nextName(family, 'print');
+const rasterise = (pdf, family, line, { page = 1, step = 'print' } = {}) => {
+    const file = nextName(family, step);
     const base = join(OUT, file.replace(/\.png$/, ''));
-    execFileSync('pdftoppm', ['-r', '110', '-png', '-f', '1', '-l', '1', '-singlefile', pdf, base]);
+    execFileSync('pdftoppm', ['-r', '110', '-png', '-f', String(page), '-l', String(page), '-singlefile', pdf, base]);
     index.push([file, line]);
 };
 
@@ -224,10 +231,12 @@ const pdfRaw = (file) => execFileSync('pdftotext', [file, '-']).toString();
 const pdfPages = (file) => Number((execFileSync('pdfinfo', [file]).toString().match(/Pages:\s+(\d+)/) ?? [])[1] ?? 0);
 const flat = (s) => s.replace(/\s+/g, ' ');
 
-/** Value to type for a row of a package / auto test: mid-range for a numeric row with a range, the first normal option for an option row. */
+/** Value to type for a row of a package: mid-range for a numeric row with a range, the first normal option for an option row, a plausible figure where the catalogue has no range. */
+const FALLBACK = { ESR: '14', DBIL: '0.2', ALT: '28', AST: '24', ALP: '95', GGT: '30', TP: '7.0', UREA: '28', LDL: '110', NEUP: '58', LYMP: '33', MONP: '6' };
 const autoValue = (row) => {
     if (row.result_type === 'numeric' && row.reference?.low != null && row.reference?.high != null) return String(Math.round(((row.reference.low + row.reference.high) / 2) * 100) / 100);
     if (row.result_type === 'option') return (row.options ?? []).find((x) => !x.abnormal)?.label ?? null;
+    if (row.result_type === 'numeric') return FALLBACK[row.code] ?? null;
     return null;
 };
 
@@ -262,7 +271,7 @@ const lab = async (fam, T, O, P1, P2, ctx) => {
         const code = s.test.code;
         const btn = T.getByTestId(`confirm-${code}`);
         if (fam.leaveDefaults || !(await btn.count())) continue; // leaveDefaults: the untouched Negative / Normal defaults stay drafts and never print
-        const defaults = await T.locator(`[data-testid=section-${code}] tr[data-testid^=row-]`).evaluateAll((trs) => trs.filter((tr) => /Default - confirm/.test(tr.textContent ?? '')).map((tr) => ({ code: tr.getAttribute('data-testid').slice(4), value: tr.querySelector('input[data-grid]')?.value ?? '' })));
+        const defaults = await T.locator(`[data-testid=section-${code}] tr[data-testid^=row-]`).evaluateAll((trs) => trs.filter((tr) => /default\s*[–-]\s*confirm/i.test(tr.textContent ?? '')).map((tr) => ({ code: tr.getAttribute('data-testid').slice(4), value: tr.querySelector('input[data-grid]')?.value ?? '' })));
         await btn.click();
         await T.waitForTimeout(900);
         for (const d of defaults) {
@@ -425,6 +434,8 @@ const reportStep = async (fam, O, P1, ctx) => {
         if (!ok) continue;
         ctx.reports.push({ id, file, text: pdfText(file), raw: pdfRaw(file), pages: pdfPages(file) });
         rasterise(file, fam.id, `${fam.title}: printed A4 PDF, page 1 of ${pdfPages(file)}${reps.length > 1 ? ` (report ${k} of ${reps.length})` : ''}`);
+        // the AI block prints at the very end of the report: show the page that carries it
+        if (fam.ai && pdfPages(file) > 1) rasterise(file, fam.id, `${fam.title}: printed A4 PDF, last page (page ${pdfPages(file)}) with the doctor-accepted AI block, bilingual, review time in the lab's zone`, { page: pdfPages(file), step: 'print-ai-page' });
     }
 };
 
@@ -443,7 +454,13 @@ const contentChecks = (fam, ctx) => {
     }
     if (ctx.reports.length) record(/Imran|[A-Z][a-z]+ [A-Z][a-z]+/.test(ctx.reports[0].text) && ctx.reports[0].text.includes(fam.patient.name), `${fam.id}: report carries the patient name`, fam.patient.name);
     if (fam.critical) record(/CRITICAL/i.test(text), `${fam.id}: the report marks the critical value`, (text.match(/CRITICAL[^.]{0,40}/i) ?? [''])[0]);
-    if (fam.ai) record(/AI-assisted|artificial intelligence|AI interpretation|AI-generated/i.test(text) , `${fam.id}: the report carries the accepted AI block`, (text.match(/.{0,30}AI.{0,60}/) ?? [''])[0]);
+    if (fam.ai) {
+        record(/AI-generated interpretation/.test(text) && /AI-assisted analysis - ?may be wrong|AI-assisted analysis/.test(text), `${fam.id}: the report carries the accepted AI block with its fixed warning`, (text.match(/AI-generated interpretation/) ?? [''])[0]);
+        const lab = ctx.reports[0].text;
+        const t1 = (lab.match(/signed on (\d\d-\w{3}-\d{4} \d\d:\d\d)/) ?? [])[1];
+        const t2 = (lab.match(/Accepted by:? .*? on (\d\d-\w{3}-\d{4} \d\d:\d\d)/) ?? [])[1];
+        record(!!t1 && !!t2 && t1.slice(0, 11) === t2.slice(0, 11) && Math.abs(Number(t1.slice(12, 14)) - Number(t2.slice(12, 14))) <= 1, `${fam.id}: signature time and AI review time are in the same (lab) time zone`, `signed ${t1} / AI accepted ${t2}`);
+    }
 };
 
 // ================================================================ run ================================================================
@@ -515,6 +532,19 @@ for (const fam of FAMILIES) {
     record(noise.length === 0, `${fam.id}: no console errors or failed requests`, noise.join(' | '));
 }
 
+// ------------------------------------------------------------------ shrink (optional: needs python3 with Pillow) ------------------------------------------------------------------
+try {
+    execFileSync('python3', ['-c', `
+import os, sys
+from PIL import Image
+for f in sorted(os.listdir(sys.argv[1])):
+    if f.endswith('.png'):
+        p = os.path.join(sys.argv[1], f)
+        Image.open(p).convert('RGB').quantize(colors=128, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).save(p, optimize=True)
+`, OUT]);
+    console.log('PNG files reduced to a 128-colour palette (screens and print pages are flat UI colours; text stays sharp)');
+} catch { console.log('Pillow not available: PNG files left at full colour (about 3 times larger)'); }
+
 // ------------------------------------------------------------------ index + zip ------------------------------------------------------------------
 const md = [
     '# Report gallery',
@@ -525,7 +555,7 @@ const md = [
     '',
     '| # | File | What it shows |',
     '|---|------|----------------|',
-    ...index.map(([f, line]) => `| ${f.slice(0, 2)} | [${f}](${f}) | ${line.replace(/\|/g, '/')} |`),
+    ...index.map(([f, line]) => `| ${f.split('-')[0]} | [${f}](${f}) | ${line.replace(/\|/g, '/')} |`),
     '',
 ].join('\n');
 writeFileSync(join(OUT, 'INDEX.md'), md);

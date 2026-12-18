@@ -9,6 +9,7 @@
 use App\Http\Controllers\Reports\AutoFinalizeSettingsController;
 use App\Http\Controllers\Reports\BrandingController;
 use App\Http\Controllers\Reports\DeliveryController;
+use App\Http\Controllers\Reports\DigitalSignatureController;
 use App\Http\Controllers\Reports\PortalAccountController;
 use App\Http\Controllers\Reports\PortalReportController;
 use App\Http\Controllers\Reports\PrintController;
@@ -84,10 +85,16 @@ Route::middleware('auth')->group(function () {
             Route::delete('/profiles/{brandingProfile}/assets/{kind}', [BrandingController::class, 'removeAsset'])->whereUuid('brandingProfile')->middleware('permission:branding.manage')->name('asset.remove');
             Route::get('/profiles/{brandingProfile}/preview', [BrandingController::class, 'preview'])->whereUuid('brandingProfile')->middleware('permission:branding.view')->name('preview');
 
-            Route::get('/signatures', [BrandingController::class, 'signatures'])->middleware('permission:branding.view')->name('signatures.index');
+            Route::get('/signatures', [BrandingController::class, 'signatures'])->middleware('permission:branding.view|signatures.manage|reports.sign')->name('signatures.index');
             Route::post('/signatures', [BrandingController::class, 'storeSignature'])->middleware('permission:signatures.manage')->name('signatures.store');
             Route::patch('/signatures/{userSignature}', [BrandingController::class, 'updateSignature'])->whereUuid('userSignature')->middleware('permission:signatures.manage')->name('signatures.update');
-            Route::post('/signatures/{userSignature}/image', [BrandingController::class, 'signatureImage'])->whereUuid('userSignature')->middleware(['permission:signatures.manage', 'throttle:upload'])->name('signatures.image');
+            // digital signature stamp: the signer himself (reports.sign) or a profile manager; ownership is re-checked in the controller
+            Route::get('/signatures/settings', [DigitalSignatureController::class, 'settings'])->middleware('permission:branding.view|signatures.manage|reports.sign')->name('signatures.settings');
+            Route::put('/signatures/settings', [DigitalSignatureController::class, 'updateSettings'])->middleware('permission:branding.manage')->name('signatures.settings.update');
+            Route::get('/signatures/{userSignature}/image', [DigitalSignatureController::class, 'image'])->whereUuid('userSignature')->middleware('permission:signatures.manage|reports.sign')->name('signatures.image.show');
+            Route::post('/signatures/{userSignature}/image', [DigitalSignatureController::class, 'storeImage'])->whereUuid('userSignature')->middleware(['permission:signatures.manage|reports.sign', 'throttle:upload'])->name('signatures.image');
+            Route::delete('/signatures/{userSignature}/image', [DigitalSignatureController::class, 'destroyImage'])->whereUuid('userSignature')->middleware('permission:signatures.manage|reports.sign')->name('signatures.image.destroy');
+            Route::patch('/signatures/{userSignature}/auto-sign', [DigitalSignatureController::class, 'autoSign'])->whereUuid('userSignature')->middleware('permission:signatures.manage|reports.sign')->name('signatures.auto');
             Route::delete('/signatures/{userSignature}', [BrandingController::class, 'destroySignature'])->whereUuid('userSignature')->middleware('permission:signatures.manage')->name('signatures.destroy');
         });
 

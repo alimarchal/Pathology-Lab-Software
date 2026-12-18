@@ -29,9 +29,14 @@ class ReportEngine
         $doc = $this->data->build($order, $opts);
         $companyId = (string) $order->company_id;
 
+        // Signature and AI-review times use the lab's own zone, the same one the header uses.
+        $tz = (string) (DB::table('companies')->where('id', $companyId)->value('timezone') ?: 'UTC');
+
+        if (is_array($doc['ai'] ?? null)) {
+            $doc['ai']['timezone'] = $tz;
+        }
+
         if (! array_key_exists('signers', $opts)) {
-            // Signature times use the lab's own zone, the same one the header uses.
-            $tz = (string) (DB::table('companies')->where('id', $companyId)->value('timezone') ?: 'UTC');
             $doc['signers'] = isset($opts['report_id'])
                 ? $this->signers->forReport($companyId, (string) $opts['report_id'], $tz)
                 : $this->signers->forUsers($companyId, $doc['approver_ids']);

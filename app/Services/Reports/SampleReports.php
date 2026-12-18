@@ -111,9 +111,31 @@ class SampleReports
 
         return [
             ['name' => 'Ms. Sana Iqbal', 'qualification' => 'BSc (Hons) MLT', 'designation' => 'Medical Lab Technologist', 'registration' => 'PMLTC Reg. No. 4521', 'signature' => null, 'signed_at' => $when],
-            ['name' => 'Dr. Farhan Ahmed', 'qualification' => 'MBBS, FCPS (Pathology)', 'designation' => 'Consultant Pathologist', 'registration' => 'PMDC Reg. No. 28771-P', 'signature' => null, 'signed_at' => $when],
+            ['name' => 'Dr. Farhan Ahmed', 'qualification' => 'MBBS, FCPS (Pathology)', 'designation' => 'Consultant Pathologist', 'registration' => 'PMDC Reg. No. 28771-P', 'signature' => self::sampleSignature(), 'stamped' => true, 'ref' => 'A1B2C3D4', 'signed_at' => $when],
             ['name' => 'Dr. Nadia Rauf', 'qualification' => 'MBBS, MCPS', 'designation' => 'Consultant Hematologist', 'registration' => 'PMDC Reg. No. 31102-P', 'signature' => null, 'signed_at' => $when],
         ];
+    }
+
+    /** A synthetic scribble (never a real person's signature) so the sample report shows how a digital stamp looks. */
+    private static function sampleSignature(): string
+    {
+        $im = imagecreatetruecolor(300, 100);
+        imagesavealpha($im, true);
+        imagefill($im, 0, 0, imagecolorallocatealpha($im, 0, 0, 0, 127));
+        imagesetthickness($im, 3);
+        $ink = imagecolorallocate($im, 20, 40, 120);
+        $pts = [[10, 70], [30, 30], [50, 75], [70, 25], [95, 72], [120, 40], [150, 68], [175, 30], [205, 70], [240, 45], [290, 55]];
+
+        foreach ($pts as $i => $pt) {
+            if ($i > 0) {
+                imageline($im, $pts[$i - 1][0], $pts[$i - 1][1], $pt[0], $pt[1], $ink);
+            }
+        }
+
+        ob_start();
+        imagepng($im);
+
+        return 'data:image/png;base64,'.base64_encode((string) ob_get_clean());
     }
 
     private static function p(string $name, string $value, string $ref, string $unit, string $flag = 'normal', ?string $method = null, ?array $prev = null): array

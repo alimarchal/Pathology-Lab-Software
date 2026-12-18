@@ -38,7 +38,7 @@ Branches: users only see branches assigned to them (Access > Users > branches, o
 
 1. Create the staff accounts at Access > Users: one per person, never shared. Give a temporary password; the user must change it at first login. Optionally enable two-factor at Account > Two-factor.
 2. Receptionist: role Receptionist, the branch, `cash_shift_rule = required` if you want every payment tied to a shift, a `discount_limit_percent` (for example 10).
-3. Technician / Phlebotomist / Pathologist / Radiologist: the matching role. Pathologists and radiologists upload their signature image at Settings > Report design > Signatures so reports print it with the registration number.
+3. Technician / Phlebotomist / Pathologist / Radiologist: the matching role. Pathologists and radiologists upload their signature image at Settings > Report design > Signatures so reports print it with the registration number. Each signer can also switch on the digital signature stamp for himself ([digital-signature.md](digital-signature.md)).
 4. Unpriced tests: leave `orders.price_override` off the Receptionist. The Owner or Branch Manager sets missing prices at Settings > Catalog > Missing prices (`/catalog/missing-prices`), or lets the receptionist enter a price for one order by granting that single permission to that single user.
 5. Money in / out: grant `finance.expense_create` (and `finance.view` if they should see the day's entries) to the receptionist who handles petty cash. Leave approval and undo with the manager.
 6. Check as the user: sign in as that account (or read the effective-permissions screen) and walk through a day: new order, payment, shift close. The sidebar should show only Front desk for a receptionist.

@@ -40,7 +40,7 @@ final class SettingsHub
             ['key' => 'insurance', 'route' => 'insurance.settings', 'perm' => 'settings.update'],
         ]],
         ['key' => 'reports', 'items' => [
-            ['key' => 'branding', 'route' => 'branding', 'perm' => 'branding.view'],
+            ['key' => 'branding', 'route' => 'branding', 'perm' => 'branding.view|signatures.manage|reports.sign'],
             ['key' => 'report_extras', 'route' => 'settings.report-extras.show', 'perm' => 'settings.update'],
             ['key' => 'feedback', 'route' => 'feedback.index', 'perm' => 'feedback.view'],
         ]],

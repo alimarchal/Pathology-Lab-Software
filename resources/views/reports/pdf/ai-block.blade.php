@@ -6,7 +6,7 @@
     $conf = $ai['confidence'] ?? null;
     $cl = $lbl[strtolower((string) ($conf['label'] ?? ''))] ?? [ucfirst((string) ($conf['label'] ?? '')), (string) ($conf['label'] ?? '')];
     $edited = ($ai['decision'] ?? '') === 'edited';
-    $at = ! empty($ai['reviewed_at']) ? \Carbon\CarbonImmutable::parse($ai['reviewed_at'])->format('d-M-Y H:i') : null;
+    $at = ! empty($ai['reviewed_at']) ? \Carbon\CarbonImmutable::parse($ai['reviewed_at'])->setTimezone((string) ($ai['timezone'] ?? 'UTC'))->format('d-M-Y H:i') : null;
     // one row = the same content in English (left, LTR) and Urdu (right, RTL)
     $row = function (string $titleEn, string $titleUr, ?string $bodyEn, ?string $bodyUr) use ($en, $ur) {
         if (($bodyEn === null || $bodyEn === '' || ! $en) && ($bodyUr === null || $bodyUr === '' || ! $ur)) { return ''; }

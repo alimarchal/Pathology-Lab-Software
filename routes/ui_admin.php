@@ -42,5 +42,5 @@ Route::middleware('auth')->group(function () {
     Route::get('/inventory/movements', [PagesController::class, 'movements'])->middleware('permission:stock.view')->name('inventory.movements');
 
     Route::get('/qc', [PagesController::class, 'qc'])->middleware('permission:qc.view')->name('qc');
-    Route::get('/branding', [PagesController::class, 'branding'])->middleware('permission:branding.view')->name('branding');
+    Route::get('/branding', [PagesController::class, 'branding'])->middleware('permission:branding.view|signatures.manage|reports.sign')->name('branding');
 });

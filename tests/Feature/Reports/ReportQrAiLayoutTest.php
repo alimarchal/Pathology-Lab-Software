@@ -74,6 +74,20 @@ class ReportQrAiLayoutTest extends TestCase
         $this->assertStringContainsString('Overall confidence: Medium (66%).', str_replace("\n", ' ', $r['text']));
     }
 
+    /** Found by the report gallery: "Accepted by ... on <time>" in the AI block was printed in UTC while the header and signature use the lab's zone. */
+    public function test_the_ai_block_review_time_uses_the_labs_timezone(): void
+    {
+        $r = $this->render('cbc', [], function ($d) {
+            $d = SampleReports::withAi($d);
+            $d['ai']['reviewed_at'] = '2026-12-18T16:15:00+00:00';
+            $d['ai']['timezone'] = 'Asia/Karachi';
+
+            return $d;
+        });
+
+        $this->assertStringContainsString('on 18-Dec-2026 21:15', $r['text']);
+    }
+
     public function test_the_ai_block_is_the_last_thing_on_the_report_bilingual_and_a4_fitting(): void
     {
         $with = $this->render('cbc', [], fn ($d) => SampleReports::withAi($d));
@@ -116,13 +130,14 @@ class ReportQrAiLayoutTest extends TestCase
             'reviewed_at' => now(), 'printed_on_report' => true,
         ])->create());
 
-        // setting off (default): never printed
+        // the lab switched it off explicitly: never printed (the default is on, following the doctor's accept + print switch)
+        $this->asSystem(fn () => $this->ins('settings', ['company_id' => $cid, 'group' => 'reports', 'key' => 'reports.print_ai_interpretation', 'value' => json_encode(false)]));
         $r1 = $this->inLab($lab, fn () => $svc()->finalizeAll($x['order'], $lab['owner']))[0];
         $this->assertNull($r1->ai_print);
         $this->assertStringNotContainsString('AI-generated', $text($r1));
 
         // setting on + accepted + marked for print: printed at the very end, frozen into the report
-        $this->asSystem(fn () => $this->ins('settings', ['company_id' => $cid, 'group' => 'reports', 'key' => 'reports.print_ai_interpretation', 'value' => json_encode(true)]));
+        $this->asSystem(fn () => DB::table('settings')->where('company_id', $cid)->where('key', 'reports.print_ai_interpretation')->update(['value' => json_encode(true)]));
         $r2 = $this->inLab($lab, fn () => $svc()->finalizeAll($x['order'], $lab['owner'], ['amendment_reason' => 'AI added']))[0];
         $this->assertSame($a->id, $r2->ai_print['analysis_id']);
         $this->assertStringContainsString('AI-generated interpretation', $text($r2));

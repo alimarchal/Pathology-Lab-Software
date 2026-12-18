@@ -8,18 +8,18 @@ use Illuminate\Support\Facades\DB;
 /** Signature block data: frozen report_signers rows for released reports, live user_signatures profiles for previews. */
 class SignerResolver
 {
-    public function __construct(private readonly ReportStorage $storage) {}
+    public function __construct(private readonly ReportStorage $storage, private readonly DigitalSignature $stamps) {}
 
     /** @return list<array<string, mixed>> */
     public function forReport(string $companyId, string $reportId, string $tz = 'UTC'): array
     {
         $rows = DB::select(
-            'SELECT signer_name, qualification, designation, registration_no, signature_disk, signature_path, signed_at
+            'SELECT signer_name, qualification, designation, registration_no, signature_disk, signature_path, signed_at, stamped, stamp_ref
              FROM report_signers WHERE company_id = ? AND report_id = ? ORDER BY sort_order, signed_at LIMIT 5',
             [$companyId, $reportId],
         );
 
-        return array_map(fn ($r) => $this->shape($r->signer_name, $r->qualification, $r->designation, $r->registration_no, $r->signature_disk, $r->signature_path, $r->signed_at, $tz), $rows);
+        return array_map(fn ($r) => $this->shape($r->signer_name, $r->qualification, $r->designation, $r->registration_no, $r->stamped ? $r->signature_disk : null, $r->stamped ? $r->signature_path : null, $r->signed_at, $tz, (bool) $r->stamped, $r->stamp_ref), $rows);
     }
 
     /**
@@ -33,26 +33,34 @@ class SignerResolver
         }
 
         $rows = DB::select(
-            'SELECT display_name, qualification, designation, registration_body, registration_no, signature_disk, signature_path
+            'SELECT display_name, qualification, designation, registration_body, registration_no, signature_disk, signature_path, user_id, is_active, auto_sign_enabled, consent_at, consent_user_id
              FROM user_signatures WHERE company_id = ? AND is_active AND deleted_at IS NULL AND user_id IN ('.implode(',', array_fill(0, count($userIds), '?')).')
              ORDER BY display_name LIMIT 5',
             [$companyId, ...$userIds],
         );
 
-        return array_map(fn ($r) => $this->shape(
-            $r->display_name, $r->qualification, $r->designation,
-            $r->registration_no ? trim(($r->registration_body ?: 'Reg.').' No. '.$r->registration_no) : null,
-            $r->signature_disk, $r->signature_path, null, $tz,
-        ), $rows);
+        // preview of approved-but-not-yet-issued results: same rule as the issued report (the stamp only for a consenting approver)
+        $labAllows = $this->stamps->labAllows($companyId);
+
+        return array_map(function ($r) use ($tz, $labAllows) {
+            $stamp = $this->stamps->canStamp($r, $labAllows);
+
+            return $this->shape(
+                $r->display_name, $r->qualification, $r->designation,
+                $r->registration_no ? trim(($r->registration_body ?: 'Reg.').' No. '.$r->registration_no) : null,
+                $stamp ? $r->signature_disk : null, $stamp ? $r->signature_path : null, null, $tz, $stamp, $stamp ? 'PREVIEW' : null,
+            );
+        }, $rows);
     }
 
     /** @return array<string, mixed> */
-    private function shape(string $name, ?string $qualification, ?string $designation, ?string $registration, ?string $disk, ?string $path, mixed $signedAt, string $tz): array
+    private function shape(string $name, ?string $qualification, ?string $designation, ?string $registration, ?string $disk, ?string $path, mixed $signedAt, string $tz, bool $stamped = false, ?string $ref = null): array
     {
         return [
             'name' => $name, 'qualification' => $qualification, 'designation' => $designation,
             'registration' => $registration !== null && $registration !== '' && ! preg_match('/Reg|No\./i', $registration) ? 'Reg. No. '.$registration : $registration,
-            'signature' => $this->storage->dataUri($disk, $path, 360, 160),
+            'signature' => $stamped ? $this->storage->dataUri($disk, $path, 360, 160) : null,
+            'stamped' => $stamped, 'ref' => $stamped ? $ref : null,
             'signed_at' => $signedAt === null ? null : CarbonImmutable::parse($signedAt)->setTimezone($tz)->format('d-M-Y H:i'),
         ];
     }

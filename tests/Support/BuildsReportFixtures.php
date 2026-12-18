@@ -9,6 +9,7 @@ use App\Models\Party\Patient;
 use App\Models\Result\Report;
 use App\Models\User;
 use App\Services\Reports\ReportLifecycleService;
+use App\Services\Reports\ReportStorage;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -105,6 +106,33 @@ trait BuildsReportFixtures
             'company_id' => $lab['company']->id, 'user_id' => $user->id, 'display_name' => 'Dr. Farhan Ahmed', 'qualification' => 'MBBS, FCPS (Pathology)',
             'designation' => 'Consultant Pathologist', 'registration_body' => 'PMDC', 'registration_no' => '28771-P',
         ]));
+    }
+
+    /** A small synthetic signature PNG (never a real signature). */
+    protected function fakeSignaturePng(): string
+    {
+        $im = imagecreatetruecolor(240, 80);
+        imagefilledrectangle($im, 0, 0, 240, 80, imagecolorallocate($im, 255, 255, 255));
+        imagesetthickness($im, 3);
+        imageline($im, 8, 60, 120, 14, imagecolorallocate($im, 0, 0, 120));
+        imageline($im, 120, 14, 230, 60, imagecolorallocate($im, 0, 0, 120));
+        ob_start();
+        imagepng($im);
+
+        return (string) ob_get_clean();
+    }
+
+    /** Give the user's profile an image and switch the digital signature on, with the consent the user must have given himself. */
+    protected function enableDigitalSignature(array $lab, User $user, bool $autoSign = true): string
+    {
+        $id = $this->signatureProfile($lab, $user);
+        $stored = app(ReportStorage::class)->putAsset('c/all/signatures/'.$id.'.bin', $this->fakeSignaturePng(), encrypt: true);
+        $this->asSystem(fn () => DB::table('user_signatures')->where('id', $id)->update([
+            'signature_disk' => $stored['disk'], 'signature_path' => $stored['path'], 'signature_sha256' => $stored['sha256'], 'signature_source' => 'upload',
+            'auto_sign_enabled' => $autoSign, 'consent_user_id' => $autoSign ? $user->id : null, 'consent_at' => $autoSign ? now() : null, 'consent_version' => $autoSign ? 1 : null,
+        ]));
+
+        return $id;
     }
 
     protected function pdfText(string $pdf): string

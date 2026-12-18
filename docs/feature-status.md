@@ -54,6 +54,7 @@ Last updated 2026-12-18. For the owner's decisions. Each "Done" below was re-che
 | Email delivery | Done | Yes | Yes | Yes |
 | SMS delivery | Done (generic HTTP gateway, opt-out, EN/UR; not run against a real provider) | Yes | ? | ? |
 | AI interpretation block (EN/UR, confidence, doctor accepts), off by default | Built, not field-tested | Partial | ? | ? |
+| Digital signature stamp (signer's own image uploaded or drawn, auto-applied only on reports that signer approved, consent + audit, lab-level switch; visible stamp + verification reference + QR, not a PKCS#7/PAdES file signature) | Done | ? | ? | ? |
 | Trend charts and graphical range bars (report, staff patient page, portal; off by default) | Done | Yes | ? | ? |
 | Smart (patient-friendly) report page with BMI | Built, needs clinician review (glossary is a draft; enabling needs an explicit acknowledgement) | Yes | ? | ? |
 | Referring-doctor portal (own login, own referred orders, commissions) | Done | Yes | ? | ? |
