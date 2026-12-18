@@ -1,6 +1,8 @@
+import { useState } from 'react';
 import { router, usePage } from '@inertiajs/react';
-import { Globe, KeyRound, LogOut, Moon, ShieldCheck, Sun } from 'lucide-react';
-import { Popover, MenuItem } from '@/components/ui';
+import { Bookmark, Globe, LogOut, Moon, Settings2, Sun } from 'lucide-react';
+import { Button, Input, MenuItem, Popover, Sheet, useToast } from '@/components/ui';
+import { saveView } from '@/lib/preferences';
 import { useI18n } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme';
 import { cn } from '@/lib/cn';
@@ -15,15 +17,19 @@ const initials = (name: string): string =>
         .map((w) => w[0]?.toUpperCase() ?? '')
         .join('');
 
-/** Account menu: password, 2FA, language, theme, sign out. */
+/** Account menu: My settings (password, two-factor, notifications... live there), language, theme, save this view, sign out. */
 export function UserMenu({ rail }: { rail: boolean }) {
     const { t, locale, setLocale } = useI18n();
     const { theme, toggle } = useTheme();
     const auth = usePage<SharedProps>().props.auth;
+    const toast = useToast();
+    const [naming, setNaming] = useState(false);
+    const [name, setName] = useState('');
     if (!auth) return null;
     const role = auth.roles[0] ?? '';
 
     return (
+        <>
         <Popover
             label={t('user.menu')}
             role="menu"
@@ -52,12 +58,14 @@ export function UserMenu({ rail }: { rail: boolean }) {
                         <p className="truncate text-[12px] text-ink-3">{auth.user.email}</p>
                     </div>
                     <div className="my-1 h-px bg-line" role="separator" />
-                    <MenuItem icon={<KeyRound className="size-4 text-ink-3" aria-hidden />} onClick={() => { close(); router.visit('/account/password'); }}>
-                        {t('user.password')}
+                    <MenuItem icon={<Settings2 className="size-4 text-ink-3" aria-hidden />} onClick={() => { close(); router.visit('/account/settings'); }}>
+                        {t('user.settings')}
                     </MenuItem>
-                    <MenuItem icon={<ShieldCheck className="size-4 text-ink-3" aria-hidden />} onClick={() => { close(); router.visit('/account/two-factor'); }}>
-                        {t('user.twofactor')}
-                    </MenuItem>
+                    {window.location.search !== '' ? (
+                        <MenuItem icon={<Bookmark className="size-4 text-ink-3" aria-hidden />} onClick={() => { close(); setName(document.title.split(' · ')[0] ?? ''); setNaming(true); }}>
+                            {t('ms.viewSave')}
+                        </MenuItem>
+                    ) : null}
                     <MenuItem icon={<Globe className="size-4 text-ink-3" aria-hidden />} onClick={() => { setLocale(locale === 'en' ? 'ur' : 'en'); close(); }}>
                         {locale === 'en' ? 'اردو' : 'English'}
                     </MenuItem>
@@ -71,5 +79,12 @@ export function UserMenu({ rail }: { rail: boolean }) {
                 </>
             )}
         </Popover>
+        <Sheet open={naming} onClose={() => setNaming(false)} title={t('ms.viewSave')} placement="center">
+            <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); if (name.trim() === '') return; saveView(name, window.location.pathname, window.location.search); setNaming(false); toast.success(t('ms.viewSaved')); }}>
+                <Input label={t('ms.viewName')} value={name} onChange={(e) => setName(e.target.value)} maxLength={60} required data-autofocus />
+                <div className="flex justify-end"><Button type="submit" variant="primary">{t('ms.viewSave')}</Button></div>
+            </form>
+        </Sheet>
+        </>
     );
 }

@@ -1,7 +1,7 @@
 @extends('reports.verify.layout')
-@section('title', 'Link not valid')
+@section('title', 'Link not valid / لنک درست نہیں')
 @section('content')
-    <div class="badge bad">Not valid</div>
-    <h1>{{ $message ?? 'This link is not valid.' }}</h1>
-    <p>If you scanned a code on a printed report, please contact the laboratory that issued it.</p>
+    <div class="badge bad">{{ new \Illuminate\Support\HtmlString(\App\Support\Reports\VerifyText::both('not_valid')) }}</div>
+    <h1>{{ new \Illuminate\Support\HtmlString(\App\Support\Reports\VerifyText::message($message ?? 'This link is not valid.')) }}</h1>
+    <p>{{ new \Illuminate\Support\HtmlString(\App\Support\Reports\VerifyText::both('contact')) }}</p>
 @endsection

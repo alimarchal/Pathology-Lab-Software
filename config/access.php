@@ -1,6 +1,10 @@
 <?php
 
 use App\Models\Branch;
+use App\Models\Insurance\Claim;
+use App\Models\Insurance\InsurerRemittance;
+use App\Models\Insurance\PatientCoverage;
+use App\Models\Insurance\Preauthorization;
 use App\Models\Order\Order;
 use App\Models\Party\Patient;
 
@@ -74,6 +78,9 @@ return [
             'mimes' => ['application/pdf', 'image/jpeg', 'image/png', 'text/csv', 'text/plain'], 'thumbnail' => false],
         'finance_receipt' => ['disk' => 'phi', 'encrypt' => true, 'max_kb' => 10240, 'view' => 'finance.view', 'upload' => 'finance.expense_create',
             'mimes' => ['application/pdf', 'image/jpeg', 'image/png'], 'thumbnail' => false],
+        // prescription, ID-card copy, authorisation letter, remittance advice (Insurance & claims)
+        'insurance_file' => ['disk' => 'phi', 'encrypt' => true, 'max_kb' => 10240, 'view' => 'insurance.view', 'upload' => 'insurance.view',
+            'mimes' => ['application/pdf', 'image/jpeg', 'image/png'], 'thumbnail' => true],
         'order_file' => ['disk' => 'phi', 'encrypt' => true, 'max_kb' => 10240, 'view' => 'orders.view', 'upload' => 'orders.update',
             'mimes' => ['application/pdf', 'image/jpeg', 'image/png'], 'thumbnail' => true],
     ],
@@ -83,5 +90,9 @@ return [
         'patient' => Patient::class,
         'order' => Order::class,
         'branch' => Branch::class,
+        'insurance_coverage' => PatientCoverage::class,
+        'insurance_preauth' => Preauthorization::class,
+        'insurance_claim' => Claim::class,
+        'insurance_remittance' => InsurerRemittance::class,
     ],
 ];

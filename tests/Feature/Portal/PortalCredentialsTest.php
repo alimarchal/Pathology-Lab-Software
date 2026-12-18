@@ -166,9 +166,9 @@ class PortalCredentialsTest extends TestCase
         $pass = $acct->temp_password_enc;
 
         // the printed code alone is a valid login name
-        $this->guest()->login(['login' => $code, 'password' => $pass])->assertSessionHasErrors('second_check');
+        $this->guest()->login(['login' => $code, 'password' => $pass])->assertSessionHasErrors(['second_check' => 'portal.err.second_needed']);
         $this->assertGuest('web');
-        $this->guest()->login(['login' => $code, 'password' => $pass, 'second_check' => '01/01/2000'])->assertSessionHasErrors('second_check');
+        $this->guest()->login(['login' => $code, 'password' => $pass, 'second_check' => '01/01/2000'])->assertSessionHasErrors(['second_check' => 'portal.err.second_wrong']);
         $this->assertSame(1, (int) $this->account($x['patient'])->second_check_failures);
 
         // last 4 phone digits work too, but only after the misses below lock it
@@ -176,7 +176,8 @@ class PortalCredentialsTest extends TestCase
             $this->guest()->login(['login' => $code, 'password' => $pass, 'second_check' => '0000']);
         }
         $this->assertNotNull($this->account($x['patient'])->locked_until);
-        $this->guest()->login(['login' => $code, 'password' => $pass, 'second_check' => '4567'])->assertStatus(302)->assertSessionHasErrors('login');
+        $locked = $this->guest()->login(['login' => $code, 'password' => $pass, 'second_check' => '4567'])->assertStatus(302)->assertSessionHasErrors('login');
+        $this->assertMatchesRegularExpression('/^portal\.err\.locked\|\d+$/', session('errors')->first('login'), 'the page turns this code into Urdu or English with the minutes left');
         $this->assertGuest('web');
         $this->assertGreaterThanOrEqual(1, DB::table('audit_logs')->where('new_values->action', 'portal_login_locked')->count());
 

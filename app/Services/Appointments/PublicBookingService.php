@@ -7,6 +7,7 @@ use App\Models\Appointment\Appointment;
 use App\Models\Appointment\AppointmentResource;
 use App\Models\Appointment\AppointmentSetting;
 use App\Models\Branch;
+use App\Services\Insurance\InsuranceSettings;
 use App\Support\Tenancy\CurrentTenant;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -26,8 +27,8 @@ class PublicBookingService
     {
         return $this->tenant->withoutTenancy(function () use ($branchId, $version) {
             $branch = Branch::query()->where('is_active', true)->find($branchId);
-            if ($branch === null) {
-                return null;
+            if ($branch === null || ! InsuranceSettings::moduleOn($branch->company_id, 'appointments')) {
+                return null;   // a company without the appointments module has no public booking page
             }
             $settings = AppointmentSetting::query()->where('branch_id', $branch->id)->first();
 

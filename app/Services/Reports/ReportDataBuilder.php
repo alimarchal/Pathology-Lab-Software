@@ -6,6 +6,9 @@ use App\Models\Order\Order;
 use App\Models\Result\NarrativeResult;
 use App\Services\Analyzer\Images\ReportImageProvider;
 use App\Services\PreviousResultLookup;
+use App\Services\Reports\Pdf\RangeBar;
+use App\Services\Reports\Pdf\TrendChart;
+use App\Services\Reports\Smart\SmartReportBuilder;
 use App\Support\Lab\ReferenceRangeFootnote;
 use App\Support\Lab\UnitConverter;
 use Carbon\CarbonImmutable;
@@ -29,7 +32,17 @@ class ReportDataBuilder
         'abnormal' => ['Abnormal', 'f-abn'], 'borderline' => ['Borderline', 'f-border'],
     ];
 
-    public function __construct(private readonly ReportStorage $storage, private readonly PreviousResultLookup $history, private readonly UnitConverter $units) {}
+    /** @var array{range_bar: bool, trend_chart: bool, smart_page: bool} switches of the report being built (labSection reads them) */
+    private array $extras = ['range_bar' => false, 'trend_chart' => false, 'smart_page' => false];
+
+    /** @var list<array<string, mixed>> parameters of the report being built that get a trend chart on the extra page */
+    private array $trendItems = [];
+
+    private const TREND_MAX = 24;
+
+    private string $cid = '';
+
+    public function __construct(private readonly ReportStorage $storage, private readonly PreviousResultLookup $history, private readonly UnitConverter $units, private readonly ReportExtras $reportExtras, private readonly SmartReportBuilder $smart) {}
 
     /**
      * @param  array<string, mixed>  $opts
@@ -169,8 +182,11 @@ class ReportDataBuilder
 
         $layout = is_string($layoutJson) ? (json_decode($layoutJson, true) ?: []) : [];
         $history = [];
+        $this->extras = $this->reportExtras->resolve($cid, (string) $head->branch_id, $layout);
+        $this->trendItems = [];
+        $this->cid = $cid;
 
-        if (($layout['show_trend'] ?? false) || ($opts['with_history'] ?? false)) {
+        if (($layout['show_trend'] ?? false) || ($opts['with_history'] ?? false) || $this->extras['trend_chart']) {
             // up to 5 earlier RELEASED values per parameter, older orders only (a re-rendered report never changes), in ONE query
             $paramIds = array_values(array_unique(array_map(fn ($r) => $r->parameter_id, $results)));
             $history = $this->history->historyForPatient($head->patient_id, $paramIds, $head->order_id, PreviousResultLookup::HISTORY_LIMIT, $orderedAt, true, $cid)->all();
@@ -218,6 +234,13 @@ class ReportDataBuilder
         }
 
         $sections = $this->decorate($sections);
+        $smartDoc = null;
+
+        if ($this->extras['smart_page']) {
+            // approved numbers only; no AI text ever goes in (the AI block is a separate switch and prints on its own)
+            $smartDoc = $this->smart->build($cid, (string) $head->patient_id, $sections, ['sex' => strtolower((string) $head->sex), 'dob' => $head->dob, 'order_date' => $orderedAt]);
+        }
+
         $generated = $opts['generated_at'] ?? CarbonImmutable::now($tz);
         $generated = $generated instanceof CarbonInterface ? CarbonImmutable::instance($generated)->setTimezone($tz) : CarbonImmutable::parse($generated)->setTimezone($tz);
         $partial = (bool) ($opts['is_partial'] ?? false);
@@ -237,8 +260,10 @@ class ReportDataBuilder
                 'report_no' => $reportNo, 'version' => $version, 'status' => $status, 'is_partial' => $partial, 'generated_at' => $generated,
                 'watermark' => $watermark, 'amendment_reason' => $opts['amendment_reason'] ?? null, 'verify_url' => $opts['verify_url'] ?? null,
                 'group_label' => $opts['group_label'] ?? null,
-                'branding_profile_id' => $brandingProfileId, 'layout' => $layout,
+                'branding_profile_id' => $brandingProfileId, 'layout' => $layout, 'extras' => $this->extras,
             ],
+            'trends' => $this->trendItems,
+            'smart' => $smartDoc,
             'lab' => [
                 'name' => $head->company_name, 'legal_name' => $head->legal_name, 'branch_name' => $head->branch_name,
                 'address' => $head->branch_address ?: $head->company_address, 'city' => $head->branch_city ?: $head->company_city,
@@ -358,8 +383,15 @@ class ReportDataBuilder
                 ];
             }
 
+            $barUnit = (string) ($r->unit_snapshot ?? '');
+            $rangeBar = $this->extras['range_bar'] && $r->value_numeric !== null ? RangeBar::dataUri((float) $r->value_numeric, $r->ref_low === null ? null : (float) $r->ref_low, $r->ref_high === null ? null : (float) $r->ref_high, $r->flag) : null;
+
+            if ($this->extras['trend_chart'] && $r->value_numeric !== null && count($this->trendItems) < self::TREND_MAX) {
+                $this->addTrend($this->cid, $r, $history[$r->parameter_id] ?? [], $tz, $barUnit);
+            }
+
             $out[] = [
-                'history' => $hist, 'low' => $r->ref_low === null ? null : (float) $r->ref_low, 'high' => $r->ref_high === null ? null : (float) $r->ref_high, 'numeric' => $r->value_numeric === null ? null : (float) $r->value_numeric,
+                'code' => $r->parameter_code ?? null, 'range_bar' => $rangeBar, 'history' => $hist, 'low' => $r->ref_low === null ? null : (float) $r->ref_low, 'high' => $r->ref_high === null ? null : (float) $r->ref_high, 'numeric' => $r->value_numeric === null ? null : (float) $r->value_numeric,
                 'type' => 'param', 'name' => $r->parameter_name, 'method' => $r->range_method ?: $it->test_method, 'value' => (string) ($r->value_text ?? $this->num($r->value_numeric, $r->decimals)),
                 'flag' => $r->flag, 'flag_word' => $word, 'flag_class' => $class, 'ref' => $this->refText($r), 'unit' => $r->unit_snapshot ?? '', 'prev' => $prev,
             ];
@@ -383,6 +415,48 @@ class ReportDataBuilder
             'layout' => $isSemen ? 'semen' : 'lab', 'title' => mb_strtoupper($it->test_name), 'department' => $it->department,
             'sample_type' => $it->sample_type, 'rows' => $out, 'notes' => $notes,
         ], $latest];
+    }
+
+    /**
+     * Trend of one parameter for the extra page: earlier RELEASED values (already limited to older orders) in this row's unit; a point whose unit has no
+     * defined conversion is left out, never guessed. Needs at least one earlier numeric point (two dots make a trend).
+     *
+     * @param  list<object>  $history  newest first
+     */
+    private function addTrend(string $cid, object $r, array $history, string $tz, string $unit): void
+    {
+        $points = [];
+
+        foreach (array_reverse($history) as $h) {
+            if ($h->value_numeric === null) {
+                continue;
+            }
+
+            $v = $this->units->convertBetween($cid, (string) ($r->parameter_code ?? ''), $h->unit, $unit, (float) $h->value_numeric);
+
+            if ($v !== null) {
+                $points[] = ['value' => round($v, 4), 'flag' => $h->flag, 'at' => CarbonImmutable::parse($h->at)->getTimestamp(), 'label' => CarbonImmutable::parse($h->at)->setTimezone($tz)->format('d-M-y')];
+            }
+        }
+
+        if ($points === []) {
+            return;
+        }
+
+        $now = ['value' => (float) $r->value_numeric, 'flag' => $r->flag, 'at' => CarbonImmutable::parse($r->approved_at ?? now())->getTimestamp(), 'label' => 'This report'];
+        $all = [...$points, $now];
+        $low = $r->ref_low === null ? null : (float) $r->ref_low;
+        $high = $r->ref_high === null ? null : (float) $r->ref_high;
+        $chart = TrendChart::dataUri($all, $low, $high);
+
+        if ($chart === null) {
+            return;
+        }
+
+        $this->trendItems[] = [
+            'name' => $r->parameter_name, 'unit' => $unit, 'chart' => $chart, 'low' => $low, 'high' => $high,
+            'points' => array_map(fn ($p) => ['label' => $p['label'], 'value' => $this->num($p['value'], $r->decimals), 'colour' => TrendChart::colour($p['flag'])], $all),
+        ];
     }
 
     /**

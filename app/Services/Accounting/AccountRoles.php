@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\DB;
 class AccountRoles
 {
     /** Roles added to the chart template after companies were first seeded; mapped on first use. A role an admin removed on purpose is never re-created (posting fails loud instead). @var list<string> */
-    public const ADDED_AFTER_FIRST_RELEASE = ['courier_expense'];
+    public const ADDED_AFTER_FIRST_RELEASE = ['courier_expense', 'ar_insurer', 'contractual_adjustment'];
 
     /** @var array<string, array<int, object>> company id => role rows */
     private array $cache = [];

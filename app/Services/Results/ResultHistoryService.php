@@ -3,6 +3,7 @@
 namespace App\Services\Results;
 
 use App\Services\PreviousResultLookup;
+use App\Support\Lab\UnitConverter;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
@@ -13,7 +14,7 @@ use Illuminate\Support\Facades\DB;
  */
 class ResultHistoryService
 {
-    public function __construct(private readonly PreviousResultLookup $lookup) {}
+    public function __construct(private readonly PreviousResultLookup $lookup, private readonly UnitConverter $units) {}
 
     /**
      * @return array{parameter: array<string, mixed>, points: list<array<string, mixed>>, reference: array{low: ?float, high: ?float}, direction: ?string}|null null = unknown parameter
@@ -23,7 +24,7 @@ class ResultHistoryService
         $param = DB::table('test_parameters as tp')->join('tests as t', fn ($j) => $j->on('t.company_id', '=', 'tp.company_id')->on('t.id', '=', 'tp.test_id'))
             ->leftJoin('units as u', fn ($j) => $j->on('u.company_id', '=', 'tp.company_id')->on('u.id', '=', 'tp.unit_id'))
             ->where('tp.company_id', $companyId)->where('tp.id', $parameterId)->where('tp.kind', 'parameter')
-            ->first(['tp.id', 'tp.name', 'tp.decimals', 'tp.result_type', 'u.code as unit', 't.name as test']);
+            ->first(['tp.id', 'tp.code', 'tp.name', 'tp.decimals', 'tp.result_type', 'u.code as unit', 't.name as test']);
 
         if ($param === null) {
             return null;
@@ -31,11 +32,32 @@ class ResultHistoryService
 
         $rows = $this->lookup->historyForPatient($patientId, [$parameterId], null, $limit, null, $releasedOnly, $companyId)->get($parameterId, []);
         $points = [];
+        $target = ($rows[0]->unit ?? null) ?: $param->unit; // every point is shown in the unit of the NEWEST result (its range is the one drawn)
+        $excluded = 0;
+        $converted = 0;
 
         foreach (array_reverse($rows) as $h) { // oldest -> newest: the order a chart wants
+            $unit = $h->unit ?? $param->unit;
+            $numeric = $h->value_numeric === null ? null : (float) $h->value_numeric;
+            $value = $h->value_text ?? ($numeric === null ? null : (string) $numeric);
+
+            if ($numeric !== null && mb_strtolower((string) $unit) !== mb_strtolower((string) $target)) {
+                $c = $this->units->convertBetween($companyId, (string) $param->code, $unit, $target, $numeric);
+
+                if ($c === null) {
+                    $excluded++; // a different unit without a defined conversion: never plotted on the same axis
+
+                    continue;
+                }
+
+                $numeric = round($c, max(1, min(4, (int) ($param->decimals ?? 1))));
+                $value = (string) $numeric;
+                $unit = $target;
+                $converted++;
+            }
+
             $points[] = [
-                'result_id' => $h->result_id, 'value' => $h->value_text ?? ($h->value_numeric === null ? null : (string) (float) $h->value_numeric),
-                'numeric' => $h->value_numeric === null ? null : (float) $h->value_numeric, 'flag' => $h->flag, 'unit' => $h->unit ?? $param->unit,
+                'result_id' => $h->result_id, 'value' => $value, 'numeric' => $numeric, 'flag' => $h->flag, 'unit' => $unit,
                 'date' => CarbonImmutable::parse($h->at)->toIso8601String(), 'order_no' => $h->order_no, 'branch' => $h->branch_name,
             ];
         }
@@ -45,10 +67,11 @@ class ResultHistoryService
         $before = count($points) >= 2 ? $points[count($points) - 2]['numeric'] : null;
 
         return [
-            'parameter' => ['id' => $param->id, 'name' => $param->name, 'test' => $param->test, 'unit' => $param->unit, 'decimals' => $param->decimals, 'result_type' => $param->result_type],
+            'parameter' => ['id' => $param->id, 'name' => $param->name, 'test' => $param->test, 'unit' => $target, 'decimals' => $param->decimals, 'result_type' => $param->result_type],
             'points' => $points,
             'reference' => ['low' => $newest?->ref_low === null ? null : (float) $newest->ref_low, 'high' => $newest?->ref_high === null ? null : (float) $newest->ref_high],
             'direction' => ResultComputer::direction($before, $last),
+            'converted' => $converted, 'excluded' => $excluded,
         ];
     }
 

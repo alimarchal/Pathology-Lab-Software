@@ -209,3 +209,30 @@ Owner: money events must reach the books by themselves (invoices, receipts, disc
 6. **Undo, never delete:** an entry is undone with a mandatory reason by anyone with `reverse`, or by its maker on the day they made it; the books get an opposite entry dated today, the supplier/client payment or invoice receipts are voided, and everything is audited. Entries created here are marked as source `finance_entry`, so the accountant sees them in the full journal but reverses them from this screen (a receipt already refunded from billing cannot be undone here).
 7. **Optional bill attachment** (JPG/PNG/PDF up to 10 MB) uses the encrypted attachment service (kind `finance_receipt`).
 8. **Known limits, decided:** client receipts into a bank use the main bank account (invoice receipts carry no bank-account field); client receipts only settle invoices of the branch the user works in; a cash movement with no drawer open anywhere at that branch is allowed and attached to no shift (back office).
+
+## 30. Books are provisioned when a company is created (Dec 2026)
+`CreateCompanyWithDefaults` now also runs `AccountingProvisioner` in the same transaction: Pakistani lab chart of accounts (PKR), role-to-account mapping, a cash drawer per branch, a revenue account per department and the current period. Before this, a new company had no chart and the auto-poster skipped it silently. Migration `2027_01_11_000001` gave every existing company without a chart the same set and posted its existing documents (`accounting:backfill`). `lab:seed-chart <company>` re-runs the provisioning idempotently (for example after departments are added). Tests that need a bare company switch provisioning off explicitly.
+
+## 31. Unpriced tests: never invent a price (Dec 2026)
+A test is "unpriced" when it is active, its base price is 0 and the default price list has no positive row for it. The catalog seeder only fills reference prices it has a basis for (282 of 1,170 tests on a fresh seed); the rest are unpriced on purpose.
+1. **Ordering:** an unpriced test cannot be added to an order by default; the picker shows "price needed".
+2. **Override:** `orders.price_override` lets a person type a price for that order line (default Owner and Branch Manager; Receptionist can be granted it per lab or per user). Migration `2027_01_11_000002` adds it to untouched default roles.
+3. **Fix at the source:** Settings > Catalog > Missing prices (`/catalog/missing-prices`, `price_lists.manage`) sets the walk-in price (base price and the default list row, audited) or imports `code,price` CSV (`lab:import-prices`). The dashboard shows a hint while any are missing.
+
+## 32. Reference ranges: import the lab's own, never overstate (Dec 2026)
+The software ships ranges only where the source is firm (1,313 rows on a fresh seed, 152 of them numeric, all `needs_review`); each lab loads its own sourced ranges.
+1. **CSV import** (`lab:import-ranges`, `lab:ranges-template`, and Settings > Catalog > Import reference ranges, permission `catalog.ranges_import`, default Owner and Branch Manager via migration `2027_01_13_000001`): all rows or none, `--dry-run` previews, every saved row needs a `source_name`, units are converted through the stored factors, the whole import is audited.
+2. **Verification is a declaration by a person:** `verified_by` and `verified_date` stamp a range verified only when the importing user holds `results.approve`; otherwise the row imports as `needs_review`. `verified_from_primary_source` is never set by the software.
+3. **Coverage** (parameters with a numeric range, open bands) is shown on the import screen and the dashboard; `lab:ranges:report` counts per source type.
+Details: `docs/reference-ranges.md`.
+
+## 33. Department-scoped result permissions (Dec 2026)
+Departments carry `is_imaging` (set for codes starting `RAD`). Imaging results are entered, verified, approved and amended with `imaging.enter|verify|approve|amend`; laboratory results keep `results.*`. A Radiologist therefore no longer holds `results.enter|verify|approve|amend` (removed from untouched stock roles by migration `2027_01_12_000001`); Technician gets `imaging.enter`, Pathologist keeps the laboratory permissions only. Customised roles are never rewritten (`lab:upgrade-roles` reports them).
+
+## 34. Platform console (Dec 2026)
+A platform administrator is a user with no company (`users.company_id IS NULL`) and lands on `/platform`: companies with plan, user and branch counts. "Enter company" goes through `ActAsCompany` (explicit; entering is audited in the entered company's log). Company users get 403 on the console. Companies are created from the command line (`CreateCompanyWithDefaults`), plan caps through `PUT /platform/companies/{id}/plan`; there is no sign-up and no company-creation screen yet.
+
+## 35. Documentation corrections (18 Dec 2026)
+- PostgreSQL 19 is the primary target; 16 and 18 are supported. The schema is 145 tables from 63 migrations (migration-comparison previously said 134).
+- Section 15 describes `lab:storage:migrate local s3`. Attachments record their disk by name (`phi`, `private`, `public_assets`), and switching `FILESYSTEM_DISK` changes the driver behind those names, so existing files must be copied to the bucket under the same relative path before switching (see `docs/guides/storage-s3.md`). The command only repoints rows between two differently named disks. Not exercised against a real bucket.
+- The audit log has no in-app viewer; `audit.view` exists in the catalog but no screen uses it.

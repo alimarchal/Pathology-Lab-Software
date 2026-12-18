@@ -23,7 +23,7 @@ class ObserveSourceModels
         $tell = fn (string $type) => fn (Model $m) => event(new AccountingSourceChanged((string) $m->getAttribute('company_id'), $type, (string) $m->getKey()));
 
         // paid/partially_paid flips and amount_paid refreshes do not change what the books say; money, issue and void do
-        Invoice::saved(fn (Invoice $m) => ($m->wasRecentlyCreated || $m->wasChanged(['issued_at', 'subtotal', 'discount_total', 'tax_total']) || ($m->status === 'void' && $m->wasChanged('status'))) ? $tell('invoice')($m) : null);
+        Invoice::saved(fn (Invoice $m) => ($m->wasRecentlyCreated || $m->wasChanged(['issued_at', 'subtotal', 'discount_total', 'tax_total', 'insurer_share']) || ($m->status === 'void' && $m->wasChanged('status'))) ? $tell('invoice')($m) : null);
         Payment::saved(fn (Payment $m) => ($m->wasRecentlyCreated || $m->wasChanged(['status', 'amount', 'method', 'invoice_id'])) ? $tell('payment')($m) : null);
         Refund::created($tell('refund'));
         CommissionPayout::saved(fn (CommissionPayout $m) => ($m->wasRecentlyCreated || $m->wasChanged(['status', 'total_amount', 'method'])) ? $tell('commission_payout')($m) : null);

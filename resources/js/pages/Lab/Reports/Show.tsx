@@ -7,7 +7,7 @@ import { Badge, Button, Card, CardHeader, Checkbox, Input, Select, Sheet, useToa
 import { StatusBadge, useLabError } from '@/components/lab/badges';
 import { ReleaseBadge } from '@/components/lab/ReleaseBadge';
 import type { ReportRow } from '@/lib/lab/types';
-import { usePermission } from '@/lib/permissions';
+import { useFeature, usePermission } from '@/lib/permissions';
 import { useI18n } from '@/lib/i18n';
 import { api, HttpError } from '@/lib/http';
 import { formatDate } from '@/lib/format';
@@ -35,7 +35,7 @@ interface Delivery {
 
 interface WaMeta { cloud: boolean; auto_mode: string; waiting: number }
 
-const CHANNELS = ['whatsapp', 'email', 'sms', 'print', 'portal'] as const;
+const ALL_CHANNELS = ['whatsapp', 'email', 'sms', 'print', 'portal'] as const;
 
 export default function ReportShow({ reportId }: { reportId: string }) {
     const { t } = useI18n();
@@ -43,6 +43,8 @@ export default function ReportShow({ reportId }: { reportId: string }) {
     const err = useLabError();
     const confirm = useConfirm();
     const { can } = usePermission();
+    const waOn = useFeature('whatsapp');
+    const CHANNELS = ALL_CHANNELS.filter((c) => c !== 'whatsapp' || waOn);   // WhatsApp off = not offered at all
     const [r, setR] = useState<Detail | null>(null);
     const [deliveries, setDeliveries] = useState<Delivery[]>([]);
     const [loadError, setLoadError] = useState<string | null>(null);
@@ -53,7 +55,7 @@ export default function ReportShow({ reportId }: { reportId: string }) {
     const [busy, setBusy] = useState<string | null>(null);
     const [wa, setWa] = useState<WaMeta | null>(null);
     const [secret, setSecret] = useState<{ pin: string | null; wa: string | null } | null>(null);
-    const [form, setForm] = useState({ channel: 'whatsapp' as (typeof CHANNELS)[number], recipient: '', mode: 'link', via: 'link', pin: false, require_dob: true, expires_days: '30' });
+    const [form, setForm] = useState({ channel: (waOn ? 'whatsapp' : 'email') as (typeof ALL_CHANNELS)[number], recipient: '', mode: 'link', via: 'link', pin: false, require_dob: true, expires_days: '30' });
 
     const load = useCallback(() => {
         api.get<{ data: Detail }>(`/reports/${reportId}`).then((x) => setR(x.data)).catch((e: unknown) => setLoadError(err(e)));

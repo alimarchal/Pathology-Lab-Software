@@ -9,7 +9,7 @@ import type { AiAnalysis, OrderAiPayload } from '@/lib/ai/types';
 import { api, HttpError } from '@/lib/http';
 import { formatDate } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
-import { usePermission } from '@/lib/permissions';
+import { useFeature, usePermission } from '@/lib/permissions';
 import { cn } from '@/lib/cn';
 
 const POLL_MS = 1500;
@@ -37,7 +37,8 @@ export function AiPanel({ orderId }: { orderId: string }) {
     const [online, setOnline] = useState(typeof navigator === 'undefined' ? true : navigator.onLine);
     const alive = useRef(true);
 
-    const allowed = can('ai.view');
+    const aiOn = useFeature('ai');   // off = the panel is not there at all (no "AI is off" note); the switch lives in Settings > AI
+    const allowed = can('ai.view') && aiOn;
 
     const load = useCallback(async () => {
         try {

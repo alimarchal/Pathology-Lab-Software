@@ -40,6 +40,10 @@ class AuthController extends Controller
             abort(403, 'Platform accounts cannot use the tenant API.');
         }
 
+        if ($user->isReferrerUser()) {
+            abort(403, 'Doctor-portal accounts cannot use the API.');
+        }
+
         if ($user->isPortalUser()) {
             $account = app(CurrentTenant::class)->withoutTenancy(fn () => PatientPortalAccount::query()->where('user_id', $user->getKey())->where('is_active', true)->first());
 

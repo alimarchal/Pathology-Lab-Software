@@ -21,6 +21,18 @@ export function BooksPage({ title, subtitle, crumbs = [], actions, children, nar
     const simple = (usePage<SharedProps>().props.auth?.permissions ?? []).some((p) => p.startsWith('finance.'));
     return (
         <AppLayout title={title} wide={!narrow} crumbs={crumbs.length ? [{ label: t('acc.crumb.root'), href: '/books' }, ...crumbs] : undefined}>
+            <SubNav
+                label={t('books.tabs.label')}
+                items={[
+                    { href: '/books', label: t('acc.nav.overview'), perm: 'accounting.view' },
+                    { href: '/books/journal', label: t('acc.nav.journal'), perm: 'accounting.view' },
+                    { href: '/books/ledger', label: t('acc.nav.ledger'), perm: 'accounting.reports' },
+                    { href: '/books/reports', label: t('acc.nav.reports'), perm: 'accounting.reports' },
+                    { href: '/books/accounts', label: t('acc.nav.accounts'), perm: 'accounting.view' },
+                    { href: '/books/periods', label: t('acc.nav.periods'), perm: 'accounting.view' },
+                    { href: '/books/banks', label: t('acc.nav.banks'), perm: 'accounting.view' },
+                ]}
+            />
             {simple ? <p className="no-print mb-3 text-[13px] text-ink-3"><Link href="/finance/money" className="rounded text-accent hover:underline">{t('fin.books.link')}</Link></p> : null}
             {subtitle || actions ? (
                 <div className="mb-5 flex flex-wrap items-start justify-between gap-3">

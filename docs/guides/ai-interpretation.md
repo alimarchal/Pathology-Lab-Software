@@ -1,0 +1,66 @@
+# Guide: AI interpretation (decision support, off by default)
+
+The AI never enters, verifies, approves or releases a result and never changes a flag. It writes a suggested interpretation that a doctor must Accept, Edit or Reject. Only an accepted analysis can be switched on to print on the report, always under a fixed, non-removable warning ("AI-assisted analysis, may be wrong, not a diagnosis"). Design notes: [../ai-analysis.md](../ai-analysis.md).
+
+## Three switches, all must be on
+
+1. Platform: `AI_ENABLED=true` in `.env` (default `false`).
+2. Company: an owner (`ai.configure`) turns AI on at Lab > AI analysis > Settings and accepts the current terms (a new terms version needs new consent).
+3. At least one provider with a key: a platform key in `.env` or the company's own key (entered in the Advanced section, stored encrypted, never shown again).
+
+## Configure providers
+
+```dotenv
+AI_ENABLED=true
+AI_DEFAULT_PROVIDERS=anthropic,openai,gemini     # first AI_DEFAULT_ENSEMBLE_SIZE names that have a key are used
+AI_DEFAULT_ENSEMBLE_SIZE=2                       # 2 or 3 models: confidence uses their agreement
+AI_DEFAULT_MONTHLY_BUDGET_USD=25
+AI_DEFAULT_RATE_PER_HOUR=30
+ANTHROPIC_API_KEY=<key>      # AI_ANTHROPIC_MODEL overrides the model name
+OPENAI_API_KEY=<key>         # AI_OPENAI_MODEL
+GEMINI_API_KEY=<key>         # AI_GEMINI_MODEL
+DEEPSEEK_API_KEY=<key>       # AI_DEEPSEEK_MODEL
+```
+
+Self-hosted or medical-tuned model (any OpenAI-compatible endpoint, for example Ollama on your LAN):
+
+```dotenv
+AI_CUSTOM_BASE_URL=http://10.0.0.5:11434/v1     # without /chat/completions
+AI_CUSTOM_KEY=<key or empty>
+AI_CUSTOM_MODEL=<model name>
+AI_CUSTOM_JSON_MODE=json_object                  # none | json_object | json_schema
+AI_ALLOW_PRIVATE_HOSTS=true                      # needed for a LAN address; a company-typed URL must otherwise be public https
+```
+
+The queue worker must run (analyses are queued jobs): `php artisan queue:work`. After editing `.env`: `php artisan config:clear && php artisan queue:restart`.
+
+## What leaves the server
+
+Only an allow-listed, de-identified payload: age band, sex, pregnancy flag, scrubbed clinical note, and results with units, ranges and flags. No name, CNIC, phone, address, MRN, order number or dates. A scrubber removes emails, links, phone and ID-like numbers, dates and titled names, then re-checks the finished JSON; a hit refuses the request. The exact payload sent is stored encrypted with its SHA-256 so an auditor can prove what was sent. Not sent at all unless the company has consented.
+
+## Day-to-day use
+
+1. A user with `ai.request` (Owner, Branch Manager, Pathologist and Radiologist by default) opens Lab > AI analysis > (order) and requests an analysis. Optional auto-run on "result entered" is an Advanced setting, off by default.
+2. A user with `ai.review` (Owner, Pathologist, Radiologist by default) reads the summary, "also consider", "what could make this wrong", the doctor note and the confidence, then Accepts, Edits (English required, Urdu optional) or Rejects. Every decision is audited.
+3. "Print on report" adds the accepted block to the end of the report, after the signatures. English is left-to-right; Urdu is right-to-left with English terms, values and units kept readable inline.
+4. Optional plain-language patient summary (English or Urdu) is shown to the patient only after staff approval.
+
+## Confidence
+
+A computed score, not the model's own claim: agreement between models (45%), consistency with the lab's flags and simple deterministic rules (40%), the models' stated certainty shrunk toward neutral (15%). It is shown with its parts (High at 80% and above, Medium 50-79%, Low below 50%). A contradiction with the lab's flags caps a finding at Low; a critical lab flag always makes the finding critical.
+
+## Urdu text, quality guard and the Urdu font
+
+Models return English and Urdu together. A guard checks Arabic-script share, length, forbidden scripts and that parameter codes stay inline; if Urdu still fails, the Urdu part is hidden and the English text stands. Company language choice: English, Urdu or both (Lab > AI analysis > Settings).
+
+Urdu typeface: Settings > Urdu font (company choice, plus an optional personal choice for your own screens while the company allows it). On screens all fonts are self-hosted. Printed PDFs embed the font through mPDF; four choices (Noto Nastaliq, Noto Naskh, Noto Sans Arabic, Harmattan) cannot be shaped by mPDF and print with the nearest safe face, which the Settings screen states next to the choice. Compare: [pdf-ai-block-compare.png](../screenshots/urdu-fonts/pdf-ai-block-compare.png).
+
+## Budget and limits
+
+Per-company monthly budget (estimated from tokens, `config/ai.php` prices) and per-hour rate limit; repeats of the same input are free. Usage: Lab > AI analysis > Usage. Offline or no key: the panel says so and nothing else changes.
+
+## Honest limits
+
+- Decision support only. It has not been clinically validated by the maintainers; a doctor owns every conclusion.
+- Provider calls were tested against faked HTTP responses, not against live provider accounts.
+- Data sent to a cloud provider leaves your server (de-identified). Decide with your pathologist and your data-protection obligations before enabling it, or use a self-hosted endpoint.

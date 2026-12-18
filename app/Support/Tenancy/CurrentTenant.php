@@ -40,6 +40,9 @@ class CurrentTenant
     /** @var array{0: string, 1: ?string}|null [user id, patient id] */
     private ?array $portalPatientCache = null;
 
+    /** @var array{0: string, 1: ?string}|null [user id, referrer id] */
+    private ?array $referrerCache = null;
+
     /** Company a platform admin explicitly entered (from the session); ignored for tenant users. */
     private ?string $actingCompanyId = null;
 
@@ -72,6 +75,33 @@ class CurrentTenant
         }
 
         return $this->portalPatientCache[1];
+    }
+
+    /** True for a referring-doctor portal login (users.account_type = 'referrer'): such a user only sees the orders that name their referrer. */
+    public function isReferrerUser(): bool
+    {
+        return $this->bypass === 0 && $this->user()?->account_type === 'referrer';
+    }
+
+    /** The referrer (doctor / clinic) a doctor-portal user belongs to (memoised per request); null for anyone else or when the account is missing / disabled. */
+    public function portalReferrerId(): ?string
+    {
+        $user = $this->user();
+
+        if ($user === null || $user->account_type !== 'referrer') {
+            return null;
+        }
+
+        if ($this->referrerCache === null || $this->referrerCache[0] !== $user->getKey()) {
+            // a doctor who was deactivated or deleted in the referrer master loses the portal with it
+            $id = DB::table('referrer_portal_accounts as a')
+                ->join('referrers as r', fn ($j) => $j->on('r.company_id', '=', 'a.company_id')->on('r.id', '=', 'a.referrer_id'))
+                ->where('a.user_id', $user->getKey())->where('a.is_active', true)->whereNull('a.deleted_at')
+                ->where('r.is_active', true)->whereNull('r.deleted_at')->value('a.referrer_id');
+            $this->referrerCache = [$user->getKey(), $id];
+        }
+
+        return $this->referrerCache[1];
     }
 
     public function allowTransferred(bool $on = true): void

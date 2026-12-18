@@ -7,7 +7,7 @@
     @if ($mcol)<td class="ref" style="width:{{ $w[1] }}%">{!! Text::e($r['method'] ?? '') !!}</td>@endif
     <td class="val {{ $r['flag_class'] ?? '' }}" style="width:{{ $w[2] }}%">{!! Text::nl2br($r['value']) !!}</td>
     <td class="{{ $r['flag_class'] ?? '' }}" style="width:{{ $w[3] }}%; font-size:{{ $short ? 7.8 : 8.5 }}pt; white-space:nowrap">{!! Text::flagWord($r['flag_word'] ?? '', $short) !!}</td>
-    <td class="ref" style="width:{{ $w[4] }}%">{!! Text::nl2br($r['ref'] ?? '') !!}</td>
+    <td class="ref" style="width:{{ $w[4] }}%">{!! Text::nl2br($r['ref'] ?? '') !!}@if (! empty($r['range_bar']))<div style="margin-top:0.4mm"><img src="{{ $r['range_bar'] }}" style="width:22mm; height:2.5mm" /></div>@endif</td>
     <td class="unit" style="width:{{ $w[5] }}%">{!! Text::unit($r['unit'] ?? '') !!}</td>
     @if ($trend)
         @php

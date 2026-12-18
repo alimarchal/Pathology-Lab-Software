@@ -1,4 +1,4 @@
-export interface CatalogueGroup { group: string; label: string; module: string | null; permissions: Array<{ name: string; action: string }> }
+export interface CatalogueGroup { group: string; label: string; module: string | null; module_enabled?: boolean; permissions: Array<{ name: string; action: string; enabled?: boolean }> }
 export interface PlanUsage { users: { used: number; max: number | null }; branches: { used: number; max: number | null }; enabled_modules: string[] | null }
 export interface BranchOption { id: string; code?: string; name: string }
 export interface UserRow {

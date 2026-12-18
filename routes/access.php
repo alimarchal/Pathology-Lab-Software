@@ -10,6 +10,7 @@ use App\Http\Controllers\Access\BranchController;
 use App\Http\Controllers\Access\PlanController;
 use App\Http\Controllers\Access\RoleController;
 use App\Http\Controllers\Access\UserController;
+use App\Http\Controllers\Account\AccountSettingsController;
 use App\Http\Controllers\Account\PasswordController;
 use App\Http\Controllers\Account\TwoFactorController;
 use App\Http\Controllers\AttachmentController;
@@ -34,6 +35,13 @@ Route::middleware('guest')->group(function () {
 
 // ---- any signed-in account --------------------------------------------------------------------------------------------------
 Route::middleware('auth')->group(function () {
+    // My settings: personal, separate from the company Settings hub
+    Route::get('/account/settings', [AccountSettingsController::class, 'show'])->name('account.settings');
+    Route::get('/account/preferences', [AccountSettingsController::class, 'preferences'])->middleware('throttle:60,1')->name('account.preferences.show');
+    Route::put('/account/preferences', [AccountSettingsController::class, 'update'])->middleware('throttle:60,1')->name('account.preferences');
+    Route::put('/account/default-branch', [AccountSettingsController::class, 'defaultBranch'])->middleware('throttle:30,1')->name('account.default-branch');
+    Route::post('/account/sessions/sign-out-others', [AccountSettingsController::class, 'signOutOthers'])->middleware('throttle:password-change')->name('account.sessions.sign-out-others');
+
     Route::get('/account/password', [PasswordController::class, 'edit'])->name('password.change');
     Route::put('/account/password', [PasswordController::class, 'update'])->middleware('throttle:password-change')->name('password.update');
 

@@ -11,6 +11,7 @@ import { Sheet } from '@/components/ui';
 import { useViewport } from '@/hooks/useMediaQuery';
 import { useI18n } from '@/lib/i18n';
 import { crumbsFor, type Crumb } from '@/lib/nav';
+import { usePreferenceSync } from '@/lib/preferences';
 import { setRecentUser } from '@/lib/recentPatients';
 import { useTheme } from '@/lib/theme';
 import { cn } from '@/lib/cn';
@@ -58,6 +59,7 @@ export default function AppLayout({ title, actions, wide, crumbs, children }: Pr
     const [drawer, setDrawer] = useState(false);
     const isDark = theme === 'dark';
     const closePalette = useCallback(() => setPaletteOpen(false), []);
+    usePreferenceSync();
     const closeDrawer = useCallback(() => setDrawer(false), []);
 
     useEffect(() => {
@@ -126,7 +128,7 @@ export default function AppLayout({ title, actions, wide, crumbs, children }: Pr
                     <div className="flex-1" />
                     <button
                         onClick={() => setPaletteOpen(true)}
-                        aria-keyshortcuts="Control+K /" data-testid="global-search"
+                        aria-keyshortcuts="Control+K /" data-testid="global-search" title={t('ux.search.shortcut')}
                         className="flex h-9 w-72 items-center gap-2 rounded-[10px] bg-active px-3 text-[13px] text-ink-2 transition hover:bg-[var(--border-strong)] max-md:w-9 max-md:justify-center max-md:px-0"
                                     >
                         <Search className="size-4" aria-hidden />

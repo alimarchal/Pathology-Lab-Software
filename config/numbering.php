@@ -20,6 +20,11 @@ return [
         'appointment' => ['prefix' => 'APT-{yy}-', 'padding' => 6, 'yearly' => true, 'scope' => 'branch'],
         'sample_transfer' => ['prefix' => 'TRF-{yy}-', 'padding' => 5, 'yearly' => true, 'scope' => 'branch'],
         'finance_entry' => ['prefix' => 'MIO-{yy}-', 'padding' => 5, 'yearly' => true, 'scope' => 'branch'],
+        // insurance & claims: one counter per company (a claim number is quoted to the insurer, branches must not collide)
+        'claim' => ['prefix' => 'CLM-{yy}-', 'padding' => 6, 'yearly' => true, 'scope' => 'company'],
+        'preauth' => ['prefix' => 'PRE-{yy}-', 'padding' => 5, 'yearly' => true, 'scope' => 'company'],
+        'claim_submission' => ['prefix' => 'SUB-{yy}-', 'padding' => 5, 'yearly' => true, 'scope' => 'company'],
+        'insurer_remittance' => ['prefix' => 'REM-{yy}-', 'padding' => 5, 'yearly' => true, 'scope' => 'company'],
         'goods_receipt' => ['prefix' => 'GRN-{yy}-', 'padding' => 5, 'yearly' => true, 'scope' => 'branch'],
     ],
 ];

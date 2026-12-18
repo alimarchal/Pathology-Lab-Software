@@ -5,6 +5,7 @@ import AppLayout from '@/layouts/AppLayout';
 import { DateField, TimeField, MoneyInput, useConfirm } from '@/components/form';
 import { Badge, Button, Card, CardHeader, Input, Select, Switch, Tabs, Textarea, useToast } from '@/components/ui';
 import { HttpError, api } from '@/lib/http';
+import { useFeature } from '@/lib/permissions';
 import { useI18n } from '@/lib/i18n';
 import { aptType, dayLabel, today } from '@/lib/appointments';
 import { APT_TYPES, type AptChannel, type AptResource, type AptSettings, type Blackout, type ScheduleWindow } from '@/types/appointments';
@@ -204,6 +205,7 @@ function Closed({ blackouts, resources }: Props) {
 }
 
 function Online({ settings: s }: Props) {
+    const waOn = useFeature('whatsapp');
     const { t } = useI18n();
     const toast = useToast();
     const confirm = useConfirm();
@@ -242,7 +244,7 @@ function Online({ settings: s }: Props) {
                     <Toggle label={t('apt.set.sendConfirm')} checked={v.send_confirmation} onChange={(x) => patch({ send_confirmation: x })} />
                     <Toggle label={t('apt.set.sendRemind')} checked={v.send_reminders} onChange={(x) => patch({ send_reminders: x })} />
                     <fieldset className="flex flex-wrap gap-4"><legend className="mb-1 text-[13px] text-ink-2">{t('apt.set.channels')}</legend>
-                        {(['whatsapp', 'sms', 'email'] as const).map((c) => <label key={c} className="flex items-center gap-2 text-[14px]"><input type="checkbox" checked={v.channels.includes(c)} onChange={() => { const n = toggle(v.channels, c); if (n.length > 0) patch({ channels: n }); }} />{t(`apt.chan.${c}` as 'apt.chan.sms')}</label>)}
+                        {(['whatsapp', 'sms', 'email'] as const).filter((c) => c !== 'whatsapp' || waOn).map((c) => <label key={c} className="flex items-center gap-2 text-[14px]"><input type="checkbox" checked={v.channels.includes(c)} onChange={() => { const n = toggle(v.channels, c); if (n.length > 0) patch({ channels: n }); }} />{t(`apt.chan.${c}` as 'apt.chan.sms')}</label>)}
                     </fieldset>
                 </div>
             </Card>

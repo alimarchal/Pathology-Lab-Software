@@ -12,6 +12,7 @@ use App\Services\Lab\PatientService;
 use App\Services\Messaging\WhatsApp\InvalidPhoneNumber;
 use App\Services\Messaging\WhatsApp\OptOuts;
 use App\Services\Messaging\WhatsApp\PhoneNumber;
+use App\Support\Access\Features;
 use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -176,8 +177,7 @@ class PatientController extends LabController
             'phone' => $p->phone, 'cnic' => $p->cnic, 'email' => $p->email, 'address' => $p->address, 'city' => $p->city, 'guardian_name' => $p->guardian_name, 'blood_group' => $p->blood_group,
             'household_id' => $p->household_id, 'household_relation' => $p->household_id === null ? null : $p->household_relation, 'is_guardian' => (bool) $p->is_guardian,
             'dob_is_estimated' => (bool) $p->dob_is_estimated, 'is_difficult_draw' => (bool) $p->is_difficult_draw, 'merged_into_id' => $p->merged_into_id, 'registered_branch_id' => $p->registered_branch_id,
-            'do_not_whatsapp' => (bool) $p->do_not_whatsapp, 'whatsapp_opted_out' => $this->optedOut($p),
-        ];
+        ] + (Features::whatsapp() ? ['do_not_whatsapp' => (bool) $p->do_not_whatsapp, 'whatsapp_opted_out' => $this->optedOut($p)] : []);   // no WhatsApp fields at all while the feature is off
     }
 
     /** Did this patient's number reply STOP on WhatsApp? (company-wide registry keyed by a hash of the number; nothing readable is stored) */

@@ -30,9 +30,11 @@ class LookupController extends LabController
 
     public function __construct(private PricingService $pricing, private CurrentTenant $tenant, private RepeatTestLookup $repeats) {}
 
-    private function guard(Request $request): void
+    /** @param ?string $must the permission of the thing being searched: a denied or switched-off referrers.view / coupons.view cannot search it even with other counter permissions */
+    private function guard(Request $request, ?string $must = null): void
     {
         abort_unless($request->user()?->canAny(self::ANY), 403);
+        abort_if($must !== null && ! $request->user()->can($must), 403);
     }
 
     /** Escape LIKE wildcards in user input. */
@@ -134,23 +136,23 @@ class LookupController extends LabController
 
     public function referrers(Request $request): JsonResponse
     {
-        return $this->simple($request, Referrer::query()->where('is_active', true), ['id', 'code', 'name', 'kind as type']);
+        return $this->simple($request, Referrer::query()->where('is_active', true), ['id', 'code', 'name', 'kind as type'], 'referrers.view');
     }
 
     public function centres(Request $request): JsonResponse
     {
-        return $this->simple($request, CollectionCentre::query()->where('is_active', true), ['id', 'code', 'name', 'city as type']);
+        return $this->simple($request, CollectionCentre::query()->where('is_active', true), ['id', 'code', 'name', 'city as type'], 'collection_centres.view');
     }
 
     public function corporates(Request $request): JsonResponse
     {
-        return $this->simple($request, CorporateClient::query()->where('is_active', true), ['id', 'code', 'name']);
+        return $this->simple($request, CorporateClient::query()->where('is_active', true), ['id', 'code', 'name'], 'corporate_clients.view');
     }
 
     /** @param  Builder<Model>  $query */
-    private function simple(Request $request, $query, array $columns): JsonResponse
+    private function simple(Request $request, $query, array $columns, string $must): JsonResponse
     {
-        $this->guard($request);
+        $this->guard($request, $must);
         $d = $request->validate(['q' => ['nullable', 'string', 'max:80'], 'id' => ['nullable', 'uuid'], 'limit' => ['nullable', 'integer', 'between:1,30']]);
         $rows = $query->when(! empty($d['id']), fn ($w) => $w->whereKey($d['id']))->when(! empty($d['q']), fn ($w) => $w->where(fn ($x) => $x->where('name', 'ilike', $this->like($d['q']))->orWhere('code', 'ilike', $this->like($d['q']))))
             ->orderBy('name')->limit((int) ($d['limit'] ?? 15))->get($columns);

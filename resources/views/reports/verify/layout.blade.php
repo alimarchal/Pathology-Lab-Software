@@ -5,13 +5,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow">
     <meta name="referrer" content="no-referrer">
-    <title>@yield('title', 'Report verification')</title>
+    <title>@yield('title', 'Report verification / رپورٹ کی تصدیق')</title>
     <link rel="stylesheet" href="{{ asset('css/verify.css') }}">
 </head>
 <body>
 <main class="card">
     @yield('content')
-    <p class="foot">Report verification service. We never show test results on this page without your confirmation.</p>
+    <p class="foot">{{ new \Illuminate\Support\HtmlString(\App\Support\Reports\VerifyText::both('foot')) }}</p>
 </main>
 </body>
 </html>

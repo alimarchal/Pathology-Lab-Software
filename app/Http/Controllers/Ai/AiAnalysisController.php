@@ -31,6 +31,7 @@ class AiAnalysisController extends LabController
 
     public function index(Request $request): Response|JsonResponse
     {
+        abort_unless($this->settings->isActive(), 404);   // a feature that is off has no screen, no list and no API
         $this->allow('viewAny', AiAnalysis::class);
 
         $list = QueryBuilder::for(AiAnalysis::query()->with('order:id,order_no,status'))
@@ -51,6 +52,7 @@ class AiAnalysisController extends LabController
 
     public function forOrder(Request $request, string $order): Response|JsonResponse
     {
+        abort_unless($this->settings->isActive(), 404);
         $this->allow('viewAny', AiAnalysis::class);
         $o = Order::query()->findOrFail($order);
 

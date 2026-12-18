@@ -110,7 +110,8 @@ class CatalogTest extends AdminTestCase
 
     public function test_test_list_query_budget_and_filters(): void
     {
-        $this->assertQueryCountAtMost(12, fn () => $this->as($this->owner())->getJson($this->api('catalog/tests?filter[search]=hemo&per_page=50'))->assertOk());
+        // 13: one more than before for the company-active check (CompanyLifecycle) that API requests now run
+        $this->assertQueryCountAtMost(13, fn () => $this->as($this->owner())->getJson($this->api('catalog/tests?filter[search]=hemo&per_page=50'))->assertOk());
         $this->as($this->owner())->getJson($this->api('catalog/tests?filter[evil]=1'))->assertStatus(400);
     }
 }

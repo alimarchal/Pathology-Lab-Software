@@ -16,7 +16,7 @@ class BranchScope implements Scope
 
         // A patient login has no branch (a patient is company-level and may be seen at several branches). Models that carry PortalPatientScope are
         // limited to that one patient instead; every other branch-level model stays invisible to patient logins (fail closed).
-        if ($branchId === null && $tenant->isPortalUser() && $model::hasGlobalScope(PortalPatientScope::class)) {
+        if ($branchId === null && ($tenant->isPortalUser() || $tenant->isReferrerUser()) && $model::hasGlobalScope(PortalPatientScope::class)) {
             return;
         }
 

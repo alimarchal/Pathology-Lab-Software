@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Services\Platform\CompanyLifecycle;
 use App\Support\Tenancy\CurrentTenant;
 use Closure;
 use Illuminate\Http\Request;
@@ -24,6 +25,10 @@ class ResolveApiTenant
             $user?->currentAccessToken()?->delete();
 
             return response()->json(['error' => ['code' => 'unauthenticated', 'message' => 'Unauthenticated.', 'status' => 401]], 401);
+        }
+
+        if ($user->company_id !== null && ! CompanyLifecycle::isActive($user->company_id)) {
+            return response()->json(['error' => ['code' => 'company_suspended', 'message' => CompanyLifecycle::message(), 'status' => 403]], 403);
         }
 
         $companyId = $this->tenant->companyId();

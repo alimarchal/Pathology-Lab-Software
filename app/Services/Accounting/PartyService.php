@@ -9,7 +9,7 @@ use Illuminate\Support\Str;
 /** Sub-ledger parties: one accounting_parties row per patient / corporate client / supplier / referrer, created on first posting. */
 class PartyService
 {
-    private const COLUMNS = ['patient' => 'patient_id', 'corporate' => 'corporate_client_id', 'supplier' => 'supplier_id', 'referrer' => 'referrer_id'];
+    private const COLUMNS = ['patient' => 'patient_id', 'corporate' => 'corporate_client_id', 'supplier' => 'supplier_id', 'referrer' => 'referrer_id', 'insurer' => 'insurer_id'];
 
     /** @var array<string, string> */
     private array $cache = [];

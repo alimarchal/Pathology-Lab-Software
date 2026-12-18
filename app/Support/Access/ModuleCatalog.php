@@ -25,6 +25,8 @@ final class ModuleCatalog
         'ai' => ['ai'],
         'accounting' => ['accounting', 'finance'],
         'appointments' => ['appointments'],
+        // optional: also needs the company's own switch (Settings > Insurance), see App\Services\Insurance\InsuranceSettings
+        'insurance' => ['insurance', 'claims'],
     ];
 
     /** Permission groups that are always on. */

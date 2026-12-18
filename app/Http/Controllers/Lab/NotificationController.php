@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Lab;
 
 use App\Http\Requests\Lab\NotificationRequest;
-use App\Models\Platform\DatabaseNotification;
 use App\Services\Lab\NotificationInbox;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -18,7 +17,7 @@ class NotificationController extends LabController
 
     public function index(Request $request): Response|JsonResponse
     {
-        $list = QueryBuilder::for(DatabaseNotification::query()->where('notifiable_id', $request->user()->getKey()))
+        $list = QueryBuilder::for($this->inbox->visible($request->user()))
             ->allowedFilters(
                 AllowedFilter::callback('unread', fn ($q, $v) => filter_var($v, FILTER_VALIDATE_BOOLEAN) ? $q->whereNull('read_at') : $q),
                 AllowedFilter::callback('event', fn ($q, $v) => $q->whereRaw("data ->> 'event' = ?", [(string) $v])),

@@ -34,31 +34,32 @@ final class SettingsHub
             ['key' => 'masters', 'route' => 'masters', 'perm' => 'masters.view'],
             ['key' => 'instruments', 'route' => 'instruments', 'perm' => 'instruments.view', 'earn' => 'instruments.manage'],
             ['key' => 'appointments', 'route' => 'appointments.settings.index', 'perm' => 'appointments.manage'],
+            ['key' => 'insurance', 'route' => 'insurance.settings', 'perm' => 'settings.update'],
         ]],
         ['key' => 'reports', 'items' => [
             ['key' => 'branding', 'route' => 'branding', 'perm' => 'branding.view'],
+            ['key' => 'report_extras', 'route' => 'settings.report-extras.show', 'perm' => 'settings.update'],
+            ['key' => 'feedback', 'route' => 'feedback.index', 'perm' => 'feedback.view'],
         ]],
         ['key' => 'people', 'items' => [
             ['key' => 'users', 'route' => 'access.users.index', 'perm' => 'users.view'],
             ['key' => 'roles', 'route' => 'access.roles.index', 'perm' => 'roles.view'],
             ['key' => 'branches', 'route' => 'access.branches.index', 'perm' => 'branches.view'],
             ['key' => 'plan', 'route' => 'access.plan', 'perm' => 'users.view'],
+            ['key' => 'audit', 'route' => 'audit.index', 'perm' => 'audit.view'],
         ]],
         ['key' => 'ai', 'items' => [
             ['key' => 'ai', 'route' => 'ai.settings.show', 'perm' => 'ai.configure'],
         ]],
         ['key' => 'integrations', 'items' => [
-            ['key' => 'integrations', 'route' => 'integrations.index', 'perm' => 'settings.view'],
-        ]],
-        ['key' => 'account', 'items' => [
-            ['key' => 'urdu_font', 'route' => 'settings.urdu-font.show', 'perm' => 'dashboard.view'],
-            ['key' => 'password', 'route' => 'password.change', 'perm' => 'dashboard.view'],
-            ['key' => 'two_factor', 'route' => 'account.two-factor', 'perm' => 'dashboard.view'],
+            ['key' => 'features', 'route' => 'settings.features.show', 'perm' => 'settings.update'],
+            ['key' => 'integrations', 'route' => 'integrations.index', 'perm' => 'settings.update'],
+            ['key' => 'sms', 'route' => 'integrations.sms.index', 'perm' => 'settings.update'],
         ]],
     ];
 
-    /** Groups whose items alone do NOT earn a sidebar entry (everyone has them; they are also in the account menu). */
-    private const PERSONAL = ['account'];
+    /** Groups whose items alone do NOT earn a sidebar entry. Personal settings now live on /account/settings (user menu), so none today. */
+    private const PERSONAL = [];
 
     /**
      * @param  array<string, mixed>|list<string>  $allowed  permission names (flipped map or plain list)

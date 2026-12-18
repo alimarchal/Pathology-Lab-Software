@@ -11,6 +11,7 @@ use App\Services\Appointments\AppointmentLinks;
 use App\Services\Appointments\AppointmentService;
 use App\Services\Appointments\PublicBookingService;
 use App\Services\Appointments\SlotService;
+use App\Services\Insurance\InsuranceSettings;
 use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -137,6 +138,7 @@ class PublicAppointmentController extends Controller
     private function within(string $id, \Closure $callback): mixed
     {
         $row = $this->tenant->withoutTenancy(fn () => DB::table('appointments')->where('id', $id)->first(['id', 'company_id', 'branch_id'])) ?? abort(403);
+        abort_unless(InsuranceSettings::moduleOn($row->company_id, 'appointments'), 404);   // appointments module off: the signed link is dead
 
         return $this->tenant->runAs($row->company_id, $row->branch_id, function () use ($id, $callback) {
             $a = Appointment::query()->with('patient:id,name')->findOrFail($id);

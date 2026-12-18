@@ -12,7 +12,7 @@ import { RELATIONS } from '@/types/household';
 
 const empty = {
     name: '', sex: 'male', dob: '', age_years: '', age_months: '', phone: '', cnic: '', email: '', address: '', city: '', guardian_name: '', blood_group: '', alert_note: '',
-    is_vip: false, is_infectious_risk: false, is_pregnant: false, is_difficult_draw: false,
+    is_vip: false, is_infectious_risk: false, is_pregnant: false, is_difficult_draw: false, referrer_report_access: 'inherit',
 };
 
 export default function PatientEdit({ patientId }: { patientId: string | null }) {
@@ -34,6 +34,7 @@ export default function PatientEdit({ patientId }: { patientId: string | null })
                     ...empty, name: p.name, sex: p.sex ?? 'male', dob: p.dob ?? '', phone: p.phone ?? '', cnic: p.cnic ?? '', email: p.email ?? '', address: p.address ?? '', city: p.city ?? '',
                     guardian_name: p.guardian_name ?? '', blood_group: p.blood_group ?? '', alert_note: p.alert_note ?? '', is_vip: p.is_vip, is_infectious_risk: p.is_infectious_risk,
                     is_pregnant: p.is_pregnant, is_difficult_draw: p.is_difficult_draw,
+                    referrer_report_access: (p as { referrer_report_access?: string }).referrer_report_access ?? 'inherit',
                 });
             })
             .catch(() => toast.error(t('common.loadError')))
@@ -154,6 +155,10 @@ export default function PatientEdit({ patientId }: { patientId: string | null })
                                 <Checkbox label={t('cn.flag.infectious')} checked={form.data.is_infectious_risk} onChange={(e) => form.set('is_infectious_risk', e.target.checked)} />
                                 <Checkbox label={t('cn.flag.pregnant')} checked={form.data.is_pregnant} onChange={(e) => form.set('is_pregnant', e.target.checked)} />
                                 <Checkbox label={t('cn.flag.difficult')} checked={form.data.is_difficult_draw} onChange={(e) => form.set('is_difficult_draw', e.target.checked)} />
+                            </div>
+                            <div className="sm:col-span-2">
+                                <Select label={t('dp.patient.consent')} hint={t('dp.patient.consentHint')} value={form.data.referrer_report_access} onChange={(e) => form.set('referrer_report_access', e.target.value)}
+                                    options={[{ value: 'inherit', label: t('dp.patient.consent.inherit') }, { value: 'allow', label: t('dp.patient.consent.allow') }, { value: 'deny', label: t('dp.patient.consent.deny') }]} />
                             </div>
                             <div className="sm:col-span-2">
                                 <Input label={t('cn.patient.alertNote')} value={form.data.alert_note} onChange={(e) => form.set('alert_note', e.target.value)} error={form.errors.alert_note} />

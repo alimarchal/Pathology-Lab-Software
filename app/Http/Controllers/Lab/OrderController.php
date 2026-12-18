@@ -81,7 +81,7 @@ class OrderController extends LabController
             'order' => $this->orderRow($r['order']), 'invoice' => $this->invoiceRow($r['invoice']),
             'samples' => collect($r['samples'])->map(fn ($s) => ['id' => $s->id, 'barcode' => $s->barcode, 'status' => $s->status, 'sample_type_id' => $s->sample_type_id, 'container_id' => $s->container_id])->values(),
             'pending_approvals' => collect($r['pending_approvals'])->map(fn ($a) => ['id' => $a->id, 'kind' => $a->kind, 'status' => $a->status])->values(),
-            'warnings' => $r['warnings'], 'receipt' => $r['receipt'],
+            'warnings' => $r['warnings'], 'receipt' => $r['receipt'], 'insurance' => $r['insurance'] ?? null,
         ], 201);
     }
 

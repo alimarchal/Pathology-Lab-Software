@@ -22,7 +22,7 @@ class TransferBadgeTest extends TestCase
     {
         $items = collect($this->as($user)->withHeaders(['Accept' => 'text/html'])->get('/dashboard')->viewData('page')['props']['nav']['items']);
 
-        return $items->firstWhere('key', 'transfers')['badge'] ?? null;
+        return $items->firstWhere('key', 'samples')['badge'] ?? null;
     }
 
     public function test_badge_counts_what_waits_for_this_branch_and_clears_after_receiving(): void
@@ -42,7 +42,7 @@ class TransferBadgeTest extends TestCase
 
         $this->as($recv)->postJson('/lab/transfers/receive', ['barcodes' => $d['barcodes']])->assertOk();
         $this->assertSame(0, $this->badge($recv), 'received tubes no longer wait');
-        $this->assertNull($this->badge($this->w['A']['rec'][2]), 'a receptionist has no Transfers entry at all');
+        $this->assertNull($this->badge($this->w['A']['rec'][2]), 'a receptionist has no transfer badge on Samples');
     }
 
     public function test_another_company_never_counts(): void

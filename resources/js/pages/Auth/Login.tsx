@@ -1,11 +1,13 @@
 import { type FormEvent } from 'react';
-import { Head, useForm } from '@inertiajs/react';
+import { Head, useForm, usePage } from '@inertiajs/react';
 import { Moon, Sun } from 'lucide-react';
 import { Button, Input } from '@/components/ui';
 import { useTheme } from '@/lib/theme';
+import type { SharedProps } from '@/types/shared';
 
 export default function Login() {
     const { theme, toggle } = useTheme();
+    const flashError = usePage<SharedProps>().props.flash?.error;
     const { data, setData, post, processing, errors } = useForm({ email: '', password: '', remember: false });
 
     const submit = (e: FormEvent) => {
@@ -25,6 +27,7 @@ export default function Login() {
                     <h1 className="text-[28px] leading-9 font-semibold tracking-tight text-ink">Sign in</h1>
                     <p className="mt-1 text-[15px] text-ink-3">to Pathology Lab ERP</p>
                 </div>
+                {flashError ? <p role="alert" data-testid="login-flash-error" className="mb-4 rounded-2xl bg-danger-soft px-4 py-3 text-[14px] text-danger">{flashError}</p> : null}
                 <form onSubmit={submit} className="flex flex-col gap-4 rounded-2xl bg-surface p-6 shadow-md">
                     <Input label="Email" type="email" autoComplete="email" placeholder="you@lab.com" value={data.email} onChange={(e) => setData('email', e.target.value)} required />
                     <Input label="Password" type="password" autoComplete="current-password" placeholder="••••••••" value={data.password} onChange={(e) => setData('password', e.target.value)} error={errors.email ?? errors.password} required />

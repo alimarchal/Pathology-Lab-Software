@@ -4,7 +4,7 @@
     "type": "project",
     "description": "The skeleton application for the Laravel framework.",
     "keywords": ["laravel", "framework"],
-    "license": "MIT",
+    "license": "proprietary",
     "require": {
         "php": "^8.3",
         "bacon/bacon-qr-code": "^3.1",
@@ -39,6 +39,9 @@
         }
     },
     "scripts": {
+        "install-app": [
+            "@php artisan lab:install --web"
+        ],
         "setup": [
             "composer install",
             "@php -r \"file_exists('.env') || copy('.env.example', '.env');\"",

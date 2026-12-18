@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use App\Actions\CreateCompanyWithDefaults;
 use App\Models\Company;
 use App\Services\Accounting\AccountingProvisioner;
+use App\Services\Insurance\InsuranceSeeder;
 use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Database\Seeder;
 use RuntimeException;
@@ -40,5 +41,8 @@ class DemoSeeder extends Seeder
 
         // departments now exist: add their revenue accounts (and, for a pre-existing demo company, the chart itself). Idempotent.
         app(AccountingProvisioner::class)->provision($company->id);
+
+        // the demo lab uses Insurance & Claims (off for every other lab by default): a few clearly-labelled sample insurers so screens are not empty
+        app(InsuranceSeeder::class)->seedDemo($company->id);
     }
 }

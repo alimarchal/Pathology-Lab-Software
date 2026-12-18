@@ -1,0 +1,5 @@
+Copyright (c) 2026. All rights reserved.
+
+This software and its documentation are proprietary. No licence is granted to use, copy, modify, merge, publish, distribute, sublicense or sell copies of it, in whole or in part, except under a written agreement with the copyright holder. Unauthorised use is prohibited.
+
+Third-party components (Laravel, React, Spatie packages and others) remain under their own open-source licences, listed in composer.lock and package-lock.json.

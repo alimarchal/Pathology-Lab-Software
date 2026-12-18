@@ -5,11 +5,14 @@ import AppLayout from '@/layouts/AppLayout';
 import { Badge, Button, Card, Checkbox, EmptyState, Select, Sheet, Switch, Tabs, useToast } from '@/components/ui';
 import { AsyncSelect, FormAlert, patientLoader, useApiForm, type AsyncOption } from '@/components/form';
 import { FlagBadges, KeyValue, SectionTitle } from '@/components/counter/CounterBits';
+import { TrendsPanel } from '@/components/trends/TrendsPanel';
+import { VitalsCard } from '@/components/trends/VitalsCard';
 import { FamilyMemberSheet } from '@/components/counter/FamilyMemberSheet';
 import { PatientCardBody } from '@/components/counter/PatientFinder';
 import { useAgo } from '@/components/counter/RepeatBadge';
 import { PrintButton, PrintHeader } from '@/components/print';
-import { Can, usePermission } from '@/lib/permissions';
+import { PatientCoverage } from '@/components/insurance/PatientCoverage';
+import { Can, useFeature, usePermission } from '@/lib/permissions';
 import { api } from '@/lib/http';
 import { useI18n, type MessageKey } from '@/lib/i18n';
 import { formatDate } from '@/lib/format';
@@ -27,11 +30,12 @@ export default function PatientShow({ patient, timeline, family: initialFamily }
     const money = useMoney();
     const [summary, setSummary] = useState<PatientSummary | null>(null);
     const [mergeOpen, setMergeOpen] = useState(false);
-    const [tab, setTab] = useState<'overview' | 'family'>(() => (new URLSearchParams(window.location.search).get('tab') === 'family' ? 'family' : 'overview'));
+    const [tab, setTab] = useState<'overview' | 'family' | 'coverage'>(() => { const q = new URLSearchParams(window.location.search).get('tab'); return q === 'family' || q === 'coverage' ? q : 'overview'; });
     const [family, setFamily] = useState<FamilyPayload | undefined>(initialFamily);
     const [addFor, setAddFor] = useState<Pick<PatientCard, 'id' | 'name' | 'phone_hint'> | null>(null);
     const [recent, setRecent] = useState<RepeatTest[] | null>(null);
-    const [noWa, setNoWa] = useState(patient.do_not_whatsapp);
+    const waOn = useFeature('whatsapp');
+    const [noWa, setNoWa] = useState(patient.do_not_whatsapp ?? false);
     const [waBusy, setWaBusy] = useState(false);
     const toast = useToast();
     const ago = useAgo();
@@ -90,8 +94,8 @@ export default function PatientShow({ patient, timeline, family: initialFamily }
             }
         >
             <PrintHeader title={`${t('cn.patient.sheet')}: ${patient.name}`} />
-            <div className="no-print mb-4"><Tabs items={[{ key: 'overview', label: t('hh.fam.overview') }, { key: 'family', label: t('hh.fam.tab'), count: members.length > 1 ? members.length : undefined }]} value={tab} onChange={(k) => { setTab(k); const u = new URL(window.location.href); u.searchParams.set('tab', k); window.history.replaceState(window.history.state, '', u); }} /></div>
-            {tab === 'family' ? (
+            <div className="no-print mb-4"><Tabs items={[{ key: 'overview', label: t('hh.fam.overview') }, { key: 'family', label: t('hh.fam.tab'), count: members.length > 1 ? members.length : undefined }, ...(can('insurance.view') ? [{ key: 'coverage' as const, label: t('ins.cov.tab') }] : [])]} value={tab} onChange={(k) => { setTab(k); const u = new URL(window.location.href); u.searchParams.set('tab', k); window.history.replaceState(window.history.state, '', u); }} /></div>
+            {tab === 'coverage' ? <PatientCoverage patientId={patient.id} /> : tab === 'family' ? (
                 <Card className="p-5 sm:p-6" data-testid="family-tab">
                     <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
                         <h2 className="flex items-center gap-2 text-[15px] font-semibold text-ink"><UsersRound className="size-4" aria-hidden />{t('hh.fam.title2')} {family?.household?.phone_hint ? <span className="ltr-iso font-normal text-ink-3">{family.household.phone_hint}</span> : null}</h2>
@@ -128,7 +132,7 @@ export default function PatientShow({ patient, timeline, family: initialFamily }
                                 <p className="mt-0.5 text-[14px] text-ink-3">
                                     <span className="ltr-iso">{patient.mrn}</span> · {patient.sex ? t(`patient.${patient.sex}`) : ''} · {ageLabel(patient.dob)}
                                 </p>
-                                <div className="mt-2 flex flex-wrap gap-1.5"><FlagBadges vip={patient.is_vip} infectious={patient.is_infectious_risk} pregnant={patient.is_pregnant} />{patient.is_difficult_draw ? <Badge tone="warning">{t('cn.flag.difficult')}</Badge> : null}{noWa ? <Badge tone="neutral"><BellOff className="size-3.5" aria-hidden />{t('ia.wa.badge')}</Badge> : null}{patient.whatsapp_opted_out ? <Badge tone="warning">{t('ia.wa.optBadge')}</Badge> : null}</div>
+                                <div className="mt-2 flex flex-wrap gap-1.5"><FlagBadges vip={patient.is_vip} infectious={patient.is_infectious_risk} pregnant={patient.is_pregnant} />{patient.is_difficult_draw ? <Badge tone="warning">{t('cn.flag.difficult')}</Badge> : null}{waOn && noWa ? <Badge tone="neutral"><BellOff className="size-3.5" aria-hidden />{t('ia.wa.badge')}</Badge> : null}{waOn && patient.whatsapp_opted_out ? <Badge tone="warning">{t('ia.wa.optBadge')}</Badge> : null}</div>
                             </div>
                             <div className="no-print flex flex-wrap gap-2">
                                 <Can perm="patients.update"><Link href={`/patients/${patient.id}/edit`} className="inline-flex h-9 items-center gap-2 rounded-[10px] bg-surface px-4 text-sm font-medium shadow-sm hover:bg-hover"><Pencil className="size-4" aria-hidden />{t('cn.edit')}</Link></Can>
@@ -203,7 +207,9 @@ export default function PatientShow({ patient, timeline, family: initialFamily }
                 </div>
 
                 <aside className="flex min-w-0 flex-col gap-5">
-                    <Card className="p-5 sm:p-6" data-testid="whatsapp-card">
+                    <Can perm="results.view"><TrendsPanel base={`/patients/${patient.id}/result-history`} testId="staff-trends" /></Can>
+                    <Can perm="patients.view"><VitalsCard patientId={patient.id} /></Can>
+                    {waOn ? <Card className="p-5 sm:p-6" data-testid="whatsapp-card">
                         <SectionTitle>{t('ia.wa.title')}</SectionTitle>
                         <div className="flex items-start gap-3">
                             <MessageCircle className="mt-0.5 size-5 shrink-0 text-ink-3" aria-hidden />
@@ -214,7 +220,7 @@ export default function PatientShow({ patient, timeline, family: initialFamily }
                             <Switch checked={noWa} onChange={(v) => void saveWhatsApp(v)} label={t('ia.wa.switch')} disabled={waBusy || !can('patients.update')} data-testid="wa-switch" />
                         </div>
                         {patient.whatsapp_opted_out ? <p role="note" className="mt-4 rounded-xl bg-warning-soft px-4 py-3 text-[13px] text-warning" data-testid="wa-optout">{t('ia.wa.optedOut')}</p> : null}
-                    </Card>
+                    </Card> : null}
 
                     <Card className="p-5 sm:p-6" data-testid="balance-card">
                         <SectionTitle>{t('cn.patient.balance')}</SectionTitle>

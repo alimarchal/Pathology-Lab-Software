@@ -52,20 +52,20 @@ const browser = await chromium.launch({ executablePath: CHROME, args: ['--no-san
 
 // ---------------------------------------------------------------- the people: one fresh login per default role
 const ROLES = [
-    { role: 'Owner', email: 'owner@demo-lab.test', groups: ['front_desk', 'lab', 'finance', 'accounting', 'store', 'insights', 'settings'],
-      must: ['New order', 'Patients', 'Orders', 'Appointments', 'Samples', 'Worklist', 'Approvals', 'Analyzer queue', 'Sample transfers', 'Reports', 'Billing', 'Journal', 'Ledger', 'Inventory', 'Purchase orders', 'Suppliers', 'Quality control', 'Dashboard', 'Notifications', 'Settings'], mustNot: [] },
-    { role: 'Branch Manager', email: 'nav.manager@demo-lab.test', groups: ['front_desk', 'lab', 'finance', 'accounting', 'store', 'insights', 'settings'],
-      must: ['New order', 'Orders', 'Approvals', 'Billing', 'Journal', 'Inventory', 'Settings'], mustNot: [] },
-    { role: 'Receptionist', email: 'nav.reception@demo-lab.test', groups: ['front_desk', 'lab', 'finance', 'insights'],
-      must: ['New order', 'Patients', 'Orders', 'Appointments', 'Billing', 'Dashboard'], mustNot: ['Journal', 'Ledger', 'Inventory', 'Purchase orders', 'Suppliers', 'Approvals', 'Analyzer queue', 'Settings', 'Commissions', 'Worklist'] },
-    { role: 'Technician', email: 'nav.tech@demo-lab.test', groups: ['front_desk', 'lab', 'store', 'insights'],
-      must: ['Samples', 'Worklist', 'Analyzer queue', 'Dashboard'], mustNot: ['New order', 'Patients', 'Billing', 'Journal', 'Approvals', 'Settings', 'Commissions', 'Coupons and discounts', 'Purchase orders'] },
-    { role: 'Pathologist', email: 'nav.path@demo-lab.test', groups: ['front_desk', 'lab', 'store', 'insights', 'settings'],
-      must: ['Worklist', 'Approvals', 'Reports', 'Dashboard', 'Settings'], mustNot: ['New order', 'Billing', 'Journal', 'Inventory', 'Purchase orders', 'Appointments'] },
-    { role: 'Accountant', email: 'nav.acct@demo-lab.test', groups: ['front_desk', 'finance', 'accounting', 'store', 'insights'],
-      must: ['Billing', 'Day close', 'Commissions', 'Overview', 'Journal', 'Ledger', 'Financial reports', 'Chart of accounts', 'Periods', 'Dashboard'], mustNot: ['New order', 'Worklist', 'Samples', 'Approvals', 'Settings', 'Inventory'] },
-    { role: 'Store Keeper', email: 'nav.store@demo-lab.test', groups: ['store', 'insights'],
-      must: ['Inventory', 'Purchase orders', 'Suppliers', 'Dashboard'], mustNot: ['New order', 'Patients', 'Orders', 'Billing', 'Journal', 'Worklist', 'Settings', 'Quality control'] },
+    { role: 'Owner', email: 'owner@demo-lab.test', groups: ['overview', 'front_desk', 'lab', 'money', 'insurance', 'books', 'store', 'settings'],
+      must: ['New order', 'Patients', 'Orders', 'Appointments', 'Samples', 'Enter results', 'Approvals', 'Analyzer queue', 'Reports', 'Billing', 'Books', 'Inventory', 'Purchase orders', 'Suppliers', 'Quality control', 'Dashboard', 'Settings'], mustNot: ['Sample transfers', 'Transfers', 'Notifications', 'Worklist', 'Journal', 'Ledger'] },
+    { role: 'Branch Manager', email: 'nav.manager@demo-lab.test', groups: ['overview', 'front_desk', 'lab', 'money', 'insurance', 'books', 'store', 'settings'],
+      must: ['New order', 'Orders', 'Approvals', 'Billing', 'Books', 'Inventory', 'Settings'], mustNot: ['Notifications'] },
+    { role: 'Receptionist', email: 'nav.reception@demo-lab.test', groups: ['overview', 'front_desk', 'lab', 'money', 'insurance'],
+      must: ['New order', 'Patients', 'Orders', 'Appointments', 'Billing', 'Dashboard'], mustNot: ['Books', 'Inventory', 'Purchase orders', 'Suppliers', 'Approvals', 'Analyzer queue', 'Settings', 'Commissions', 'Enter results', 'Notifications'] },
+    { role: 'Technician', email: 'nav.tech@demo-lab.test', groups: ['overview', 'front_desk', 'lab', 'store'],
+      must: ['Samples', 'Enter results', 'Analyzer queue', 'Dashboard'], mustNot: ['New order', 'Patients', 'Billing', 'Books', 'Approvals', 'Settings', 'Commissions', 'Coupons and discounts', 'Purchase orders'] },
+    { role: 'Pathologist', email: 'nav.path@demo-lab.test', groups: ['overview', 'front_desk', 'lab', 'store', 'settings'],
+      must: ['Enter results', 'Approvals', 'Reports', 'Dashboard', 'Settings'], mustNot: ['New order', 'Billing', 'Books', 'Inventory', 'Purchase orders', 'Appointments'] },
+    { role: 'Accountant', email: 'nav.acct@demo-lab.test', groups: ['overview', 'front_desk', 'money', 'insurance', 'books', 'store'],
+      must: ['Billing', 'Day close', 'Commissions', 'Books', 'Dashboard'], mustNot: ['New order', 'Enter results', 'Samples', 'Approvals', 'Settings', 'Inventory', 'Journal'] },
+    { role: 'Store Keeper', email: 'nav.store@demo-lab.test', groups: ['overview', 'store'],
+      must: ['Inventory', 'Purchase orders', 'Suppliers', 'Dashboard'], mustNot: ['New order', 'Patients', 'Orders', 'Billing', 'Books', 'Enter results', 'Settings', 'Quality control'] },
 ];
 
 const cid = psql("select company_id from users where email='owner@demo-lab.test'");
@@ -141,11 +141,20 @@ const sidebar = (p) =>
     p.evaluate(() => {
         const groups = [...document.querySelectorAll('[data-testid=sidebar] [data-nav-group]')].map((g) => ({
             key: g.getAttribute('data-nav-group'),
-            heading: g.querySelector(':scope > p')?.textContent?.trim() ?? '',
+            heading: g.querySelector(':scope > button[data-nav-toggle]')?.textContent?.trim() ?? '',
             links: [...g.querySelectorAll('a[data-nav-key]')].map((a) => ({ key: a.getAttribute('data-nav-key'), href: a.getAttribute('href'), label: (a.querySelector('span.truncate')?.textContent ?? '').trim() })),
         }));
         return groups;
     });
+/** Sidebar groups are collapsible and only the current page's group starts open: open the group that holds `key` (a toggle is not a navigation click). */
+const reveal = async (p, key) => {
+    const toggle = p.locator(`[data-testid=sidebar] [data-nav-group]:has(a[data-nav-key="${key}"]) > button[data-nav-toggle]`);
+    if ((await toggle.count()) && (await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click();
+};
+const expandAll = async (p) => {
+    const closed = p.locator('[data-testid=sidebar] button[data-nav-toggle][aria-expanded=false]');
+    while (await closed.count()) await closed.first().click();
+};
 const hubCards = (p) => p.evaluate(() => [...document.querySelectorAll('main ul li a[href]')].map((a) => ({ href: a.getAttribute('href'), label: (a.querySelector('span.block')?.textContent ?? '').trim() })));
 const shot = (p, name) => p.screenshot({ path: join(OUT, `ia-${name}.png`) });
 
@@ -194,7 +203,8 @@ async function rolePass(r, locale) {
     const groups = await sidebar(p);
     const keys = groups.map((g) => g.key);
     record(JSON.stringify(keys) === JSON.stringify(r.groups), `${r.role} [${locale}] sees exactly the groups ${r.groups.join(', ')}`, `got ${keys.join(', ')}`);
-    record(groups.length <= 7 && groups.every((g) => g.links.length <= 7), `${r.role} [${locale}] max 7 groups and 7 entries per group`, groups.map((g) => `${g.key}:${g.links.length}`).join(' '));
+    // the demo company has the optional Insurance module on: that one group may make it eight
+    record(groups.filter((g) => g.key !== 'insurance').length <= 7 && groups.every((g) => g.links.length <= 7), `${r.role} [${locale}] max 7 groups (Insurance, when enabled, aside) and 7 entries per group`, groups.map((g) => `${g.key}:${g.links.length}`).join(' '));
     const all = groups.flatMap((g) => g.links);
     if (r.role === 'Owner' && locale === 'en') ownerKeys = all.map((l) => l.key);
     record(new Set(all.map((l) => l.href)).size === all.length && new Set(all.map((l) => l.label)).size === all.length, `${r.role} [${locale}] no duplicated or orphaned entry`, all.map((l) => l.label).join(' | '));
@@ -205,9 +215,38 @@ async function rolePass(r, locale) {
     }
     await shot(p, `${r.role.toLowerCase().replace(/\s+/g, '-')}-sidebar-${locale}`);
 
+    // collapsible groups: only the group holding the current page starts open; the choice is remembered per user; keyboard operable
+    const openGroups = async () => p.evaluate(() => [...document.querySelectorAll('[data-testid=sidebar] button[data-nav-toggle][aria-expanded=true]')].map((b) => b.getAttribute('data-nav-toggle')));
+    const currentGroup = await p.evaluate(() => document.querySelector('[data-testid=sidebar] a[aria-current=page]')?.closest('[data-nav-group]')?.getAttribute('data-nav-group') ?? null);
+    const startOpen = await openGroups();
+    record(currentGroup !== null && JSON.stringify(startOpen) === JSON.stringify([currentGroup]), `${r.role} [${locale}] only the current page's group (${currentGroup}) starts open`, `open: ${startOpen.join(', ')}`);
+    if (r.role === 'Owner' && locale === 'en') {
+        record(await p.locator('[data-testid=sidebar] a[data-nav-key="transfers"]').count() === 0 && (await p.locator('[data-testid=sidebar] a[data-nav-key="samples"]').count()) === 1, 'Owner: no separate Sample transfers entry, Samples is still listed');
+        const toggle = p.locator('[data-testid=sidebar] button[data-nav-toggle="lab"]');
+        await toggle.focus();
+        await p.keyboard.press('Enter');
+        record((await toggle.getAttribute('aria-expanded')) === 'true' && await p.locator('[data-testid=sidebar] a[data-nav-key="samples"]').isVisible(), 'Owner: Enter on a group heading opens it');
+        await p.reload();
+        await settle(p);
+        record((await p.locator('[data-testid=sidebar] button[data-nav-toggle="lab"]').getAttribute('aria-expanded')) === 'true', 'Owner: an opened group stays open after a reload (localStorage, per user)');
+        await p.locator('[data-testid=sidebar] button[data-nav-toggle="lab"]').focus();
+        await p.keyboard.press('Space');
+        await p.reload();
+        await settle(p);
+        record((await p.locator('[data-testid=sidebar] button[data-nav-toggle="lab"]').getAttribute('aria-expanded')) === 'false', 'Owner: a manually closed group stays closed after a reload');
+        // tablet icon rail: the "/" hint is on the search button, no horizontal scroll
+        await p.setViewportSize({ width: 900, height: 700 });
+        await settle(p);
+        const hint = await p.locator('[data-testid=global-search]').getAttribute('title');
+        const o = await overflow(p);
+        record(hint === 'Press / to search' && o.sw <= o.cw && (await p.locator('[data-testid=sidebar] button[data-nav-toggle]').count()) === 0, 'Owner: tablet rail shows the "/" search hint, lists every icon and does not scroll sideways', `title=${hint} ${o.sw}/${o.cw}`);
+        await p.setViewportSize({ width: 1280, height: 720 });
+        await settle(p);
+    }
+
     for (const l of all) {
         const ok = await check(p, { name: `${r.role} > ${l.label}`, locale, label: l.label, breadcrumb: l.key.startsWith('books.') || l.key === 'accounting' ? false : false,
-            click: async () => { await p.locator(`[data-testid=sidebar] a[data-nav-key="${l.key}"]`).click(); await p.waitForURL((u) => u.pathname === l.href || u.pathname.startsWith(l.href)); } });
+            click: async () => { await reveal(p, l.key); await p.locator(`[data-testid=sidebar] a[data-nav-key="${l.key}"]`).click(); await p.waitForURL((u) => u.pathname === l.href || u.pathname.startsWith(l.href)); } });
         if (ok && r.role === 'Owner') {
             visited.set(l.href, l.label);
             linksOnPage.set(l.href, new Set(await internalLinks(p)));
@@ -218,6 +257,7 @@ async function rolePass(r, locale) {
 
     // Settings hub cards: every card opens, carries a breadcrumb back to Settings and the page title is the card label
     if (all.some((l) => l.key === 'settings')) {
+        await reveal(p, 'settings');
         await p.locator('[data-testid=sidebar] a[data-nav-key="settings"]').click();
         await settle(p);
         const cards = await hubCards(p);
@@ -232,7 +272,8 @@ async function rolePass(r, locale) {
                 linksOnPage.set(c.href, new Set(await internalLinks(p)));
                 if (locale === 'en') await axe(p, `Settings > ${c.label}`);
             }
-            await p.locator('[data-testid=sidebar] a[data-nav-key="settings"]').click();
+            await reveal(p, 'settings');
+        await p.locator('[data-testid=sidebar] a[data-nav-key="settings"]').click();
             await settle(p);
         }
     }
@@ -251,12 +292,12 @@ const TASKS = [
     ['Receptionist', 'find a patient', ['Patients'], 'Patients'],
     ['Receptionist', 'book an appointment', ['Appointments'], 'Appointments'],
     ['Receptionist', 'take a payment', ['Billing'], 'Billing'],
-    ['Technician', 'enter results', ['Worklist'], 'Worklist'],
+    ['Technician', 'enter results', ['Enter results'], 'Enter results'],
     ['Technician', 'check the analyzer queue', ['Analyzer queue'], 'Analyzer queue'],
     ['Pathologist', 'approve results', ['Approvals'], 'Approvals'],
     ['Pathologist', 'edit a report template', ['Settings', 'Narrative templates'], 'Narrative templates'],
-    ['Accountant', 'post a journal entry', ['Journal'], 'Journal'],
-    ['Accountant', 'see the balance sheet', ['Financial reports'], 'Financial reports'],
+    ['Accountant', 'post a journal entry', ['Books', 'Journal'], 'Journal'],
+    ['Accountant', 'see the balance sheet', ['Books', 'Reports'], 'Financial reports'],
     ['Accountant', 'close the day', ['Day close'], 'Day close'],
     ['Store Keeper', 'raise a purchase order', ['Purchase orders'], 'Purchase orders'],
     ['Store Keeper', 'add a supplier', ['Suppliers'], 'Suppliers'],
@@ -274,6 +315,7 @@ for (const role of PHASES.has('tasks') ? [...new Set(TASKS.map((t) => t[0]))] : 
         current = `task ${role}: ${task}`;
         await p.goto(`${BASE}/dashboard`);
         await settle(p);
+        await expandAll(p);   // opening a group heading is not a navigation click
         for (const [i, label] of steps.entries()) {
             // first click: the sidebar; later clicks: a card on the Settings hub (its name carries a one-line description, so match the start)
             const link = i === 0 ? p.getByRole('link', { name: label, exact: true }).first() : p.locator('main a[href]').filter({ hasText: new RegExp(`^\\s*${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`) }).first();
@@ -290,7 +332,7 @@ for (const role of PHASES.has('tasks') ? [...new Set(TASKS.map((t) => t[0]))] : 
 if (PHASES.has('tasks')) {
     const ctx = await newContext(1280, 720);
     const p = await login(ctx, 'owner@demo-lab.test', '/palette');
-    for (const [q, expect] of [['Price lists', 'Price lists'], ['Journal', 'Journal'], ['Suppliers', 'Suppliers']]) {
+    for (const [q, expect] of [['Price lists', 'Price lists'], ['Suppliers', 'Suppliers']]) {
         current = `palette ${q}`;
         await p.goto(`${BASE}/dashboard`);
         await settle(p);

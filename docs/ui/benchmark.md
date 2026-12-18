@@ -8,6 +8,7 @@ Goal: a lab counter, a bench and a pathologist's desk that nobody can get lost i
 - **Established LIS/HIS UX** (Orchard, Sunquest, Epic Beaker, Bahmni, OpenELIS, Odoo lab modules), from general professional knowledge: patient banner always visible, worklists as the home of the bench, result entry as one grid per order, reflex/delta flags inline, audit trail on every state change.
 - **Standards:** WCAG 2.2 AA (contrast, focus, target size, labels matching visible text, no keyboard traps), ISO 9241 (effectiveness, efficiency, error tolerance: undo instead of confirm dialogs, visible system status), ISO 15189 (two patient identifiers on every screen and label, accurate sample labelling, defaults never released unreviewed).
 - Layout and flow ideas only. Nothing here reproduces a competitor's wording or artwork.
+- Scope of the statements above: they describe this UX pass only. Separate research files record their own, different access notes: `docs/pricing/README.md` (a public price list read on 2026-12-17) and `docs/research/` (public marketing pages and name lists). Check those before publishing the repository.
 
 ## Table: screen by screen
 

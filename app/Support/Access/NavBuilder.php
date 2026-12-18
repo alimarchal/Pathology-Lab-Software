@@ -38,56 +38,63 @@ class NavBuilder
     ];
 
     /**
-     * Sidebar groups in display order (addendum 23: at most seven, a small lab sees three or four). `portal` is the patient's own app.
+     * Sidebar groups in display order: at most seven top-level entries for any default role (a lab without Insurance sees at most seven even as owner).
+     * A group with ONE entry (Books, Settings) is shown as a plain link; the rest are collapsible. `portal` is the patient's own app.
      * Settings is ONE entry that opens the hub page (cards), so rarely used screens never crowd the sidebar.
      *
      * @var list<string>
      */
-    public const GROUPS = ['front_desk', 'lab', 'finance', 'accounting', 'store', 'insights', 'settings', 'portal'];
+    public const GROUPS = ['overview', 'front_desk', 'lab', 'money', 'insurance', 'books', 'store', 'settings', 'portal'];
 
     /**
      * Menu: key, label, route name (resolved to href when it exists), permission (`a|b` = any of), group. `unless` skips an entry when an
      * earlier key was listed, so alternatives for one place never show twice. Order inside a group is display order (at most seven each).
+     * Sections that are tabs inside another screen (Transfers in Samples; Journal, Ledger, Reports, Accounts, Periods and Banks in Books) are NOT entries.
      *
      * @var list<array{key: string, label: string, route: string, permission: string, group: string, unless?: string}>
      */
     private const ITEMS = [
+        ['key' => 'dashboard', 'label' => 'Dashboard', 'route' => 'dashboard', 'permission' => 'dashboard.view', 'group' => 'overview'],
+        ['key' => 'mis', 'label' => 'MIS reports', 'route' => 'mis.index', 'permission' => 'reports.view|analytics.view', 'group' => 'overview'],
+
         ['key' => 'new_order', 'label' => 'New order', 'route' => 'orders.create', 'permission' => 'orders.create', 'group' => 'front_desk'],
         ['key' => 'patients', 'label' => 'Patients', 'route' => 'patients', 'permission' => 'patients.view', 'group' => 'front_desk'],
         ['key' => 'orders', 'label' => 'Orders', 'route' => 'orders', 'permission' => 'orders.view', 'group' => 'front_desk'],
         ['key' => 'appointments', 'label' => 'Appointments', 'route' => 'appointments', 'permission' => 'appointments.view', 'group' => 'front_desk'],
 
-        ['key' => 'samples', 'label' => 'Samples', 'route' => 'samples', 'permission' => 'samples.view', 'group' => 'lab'],
-        // Worklist and Results are ONE screen (the department worklist opens the result sheet), so one entry
-        ['key' => 'results', 'label' => 'Worklist', 'route' => 'results.worklist', 'permission' => 'results.view', 'group' => 'lab'],
+        // Branch transfers are a tab inside Samples (not a sidebar entry of their own): the waiting-tubes badge sits on this entry. A user who may
+        // handle transfers but not browse tubes still gets the entry, opening the Transfers tab.
+        ['key' => 'samples', 'label' => 'Samples', 'route' => 'samples', 'permission' => 'samples.view|samples.transfer|samples.receive_transfer', 'group' => 'lab'],
+        // The department worklist opens the result sheet: named for what the person does there
+        ['key' => 'results', 'label' => 'Enter results', 'route' => 'results.worklist', 'permission' => 'results.view', 'group' => 'lab'],
         ['key' => 'approvals', 'label' => 'Approvals', 'route' => 'results.approvals', 'permission' => 'results.verify|results.approve|imaging.verify|imaging.approve', 'group' => 'lab'],
         ['key' => 'analyzer', 'label' => 'Analyzer queue', 'route' => 'lab.analyzer.queue', 'permission' => 'analyzer.view', 'group' => 'lab'],
-        ['key' => 'transfers', 'label' => 'Transfers', 'route' => 'samples.transfers', 'permission' => 'samples.transfer|samples.receive_transfer', 'group' => 'lab'],
         ['key' => 'reports', 'label' => 'Reports', 'route' => 'reports', 'permission' => 'reports.view', 'group' => 'lab'],
+        ['key' => 'ai', 'label' => 'AI analysis', 'route' => 'ai.analyses.index', 'permission' => 'ai.view', 'group' => 'lab'],
 
-        ['key' => 'billing', 'label' => 'Billing', 'route' => 'billing', 'permission' => 'invoices.view', 'group' => 'finance'],
-        ['key' => 'shifts', 'label' => 'Shifts and day close', 'route' => 'shifts.index', 'permission' => 'shifts.open', 'group' => 'finance'],
-        ['key' => 'day_close', 'label' => 'Day close', 'route' => 'billing.day-close', 'permission' => 'shifts.view_all', 'group' => 'finance', 'unless' => 'shifts'],
-        ['key' => 'commissions', 'label' => 'Commissions', 'route' => 'billing.commissions', 'permission' => 'commissions.view', 'group' => 'finance'],
-        ['key' => 'coupons', 'label' => 'Coupons and discounts', 'route' => 'billing.coupons', 'permission' => 'coupons.view', 'group' => 'finance'],
-        ['key' => 'money', 'label' => 'Money in / out', 'route' => 'finance.money', 'permission' => 'finance.view|finance.expense_create|finance.income_create|finance.supplier_pay|finance.client_receive|finance.cash_transfer|finance.expense_approve', 'group' => 'finance'],
+        ['key' => 'billing', 'label' => 'Billing', 'route' => 'billing', 'permission' => 'invoices.view', 'group' => 'money'],
+        ['key' => 'shifts', 'label' => 'Shifts and day close', 'route' => 'shifts.index', 'permission' => 'shifts.open', 'group' => 'money'],
+        ['key' => 'day_close', 'label' => 'Day close', 'route' => 'billing.day-close', 'permission' => 'shifts.view_all', 'group' => 'money', 'unless' => 'shifts'],
+        ['key' => 'money', 'label' => 'Money in / out', 'route' => 'finance.money', 'permission' => 'finance.view|finance.expense_create|finance.income_create|finance.supplier_pay|finance.client_receive|finance.cash_transfer|finance.expense_approve', 'group' => 'money'],
+        ['key' => 'commissions', 'label' => 'Commissions', 'route' => 'billing.commissions', 'permission' => 'commissions.view', 'group' => 'money'],
+        ['key' => 'coupons', 'label' => 'Coupons and discounts', 'route' => 'billing.coupons', 'permission' => 'coupons.view', 'group' => 'money'],
 
-        ['key' => 'accounting', 'label' => 'Overview', 'route' => 'books.overview', 'permission' => 'accounting.view', 'group' => 'accounting'],
-        ['key' => 'books.journal', 'label' => 'Journal', 'route' => 'books.journal', 'permission' => 'accounting.view', 'group' => 'accounting'],
-        ['key' => 'books.ledger', 'label' => 'Ledger', 'route' => 'books.ledger', 'permission' => 'accounting.reports', 'group' => 'accounting'],
-        ['key' => 'books.reports', 'label' => 'Financial reports', 'route' => 'books.reports', 'permission' => 'accounting.reports', 'group' => 'accounting'],
-        ['key' => 'books.accounts', 'label' => 'Chart of accounts', 'route' => 'books.accounts', 'permission' => 'accounting.view', 'group' => 'accounting'],
-        ['key' => 'books.periods', 'label' => 'Periods', 'route' => 'books.periods', 'permission' => 'accounting.view', 'group' => 'accounting'],
-        ['key' => 'books.banks', 'label' => 'Banks and payments', 'route' => 'books.banks', 'permission' => 'accounting.view', 'group' => 'accounting'],
+        // Insurance & Claims: optional, its permissions exist only while the lab has switched the module on, so a lab without it never sees this group
+        ['key' => 'insurance', 'label' => 'Insurance', 'route' => 'insurance.dashboard', 'permission' => 'claims.create|claims.submit|claims.post_remittance|insurance.reports', 'group' => 'insurance'],
+        ['key' => 'insurers', 'label' => 'Insurers and panels', 'route' => 'insurance.insurers', 'permission' => 'insurance.view', 'group' => 'insurance'],
+        ['key' => 'preauths', 'label' => 'Pre-authorisations', 'route' => 'insurance.preauths', 'permission' => 'insurance.preauth', 'group' => 'insurance'],
+        ['key' => 'claims', 'label' => 'Claims', 'route' => 'insurance.claims', 'permission' => 'claims.create|claims.submit|claims.post_remittance|insurance.reports', 'group' => 'insurance'],
+        ['key' => 'submissions', 'label' => 'Submissions', 'route' => 'insurance.submissions', 'permission' => 'claims.create|claims.submit|claims.post_remittance|insurance.reports', 'group' => 'insurance'],
+        ['key' => 'remittances', 'label' => 'Remittances', 'route' => 'insurance.remittances', 'permission' => 'claims.create|claims.submit|claims.post_remittance|insurance.reports', 'group' => 'insurance'],
+        ['key' => 'insurance_reports', 'label' => 'Insurance reports', 'route' => 'insurance.reports', 'permission' => 'insurance.reports', 'group' => 'insurance'],
+
+        // ONE entry: Journal, Ledger, Financial reports, Chart of accounts, Periods and Banks are tabs inside Books
+        ['key' => 'accounting', 'label' => 'Books', 'route' => 'books.overview', 'permission' => 'accounting.view', 'group' => 'books'],
 
         ['key' => 'inventory', 'label' => 'Inventory', 'route' => 'inventory', 'permission' => 'items.view|stock.view', 'group' => 'store'],
         ['key' => 'purchase_orders', 'label' => 'Purchase orders', 'route' => 'inventory.purchase-orders', 'permission' => 'purchase_orders.view', 'group' => 'store'],
         ['key' => 'suppliers', 'label' => 'Suppliers', 'route' => 'inventory.suppliers', 'permission' => 'suppliers.view', 'group' => 'store'],
         ['key' => 'qc', 'label' => 'Quality control', 'route' => 'qc', 'permission' => 'qc.view', 'group' => 'store'],
-
-        ['key' => 'dashboard', 'label' => 'Dashboard', 'route' => 'dashboard', 'permission' => 'dashboard.view', 'group' => 'insights'],
-        ['key' => 'ai', 'label' => 'AI analysis', 'route' => 'ai.analyses.index', 'permission' => 'ai.view', 'group' => 'insights'],
-        ['key' => 'notifications', 'label' => 'Notifications', 'route' => 'lab.notifications.index', 'permission' => 'dashboard.view', 'group' => 'insights'],
 
         ['key' => 'settings', 'label' => 'Settings', 'route' => 'settings', 'permission' => '', 'group' => 'settings'],
 
@@ -111,7 +118,6 @@ class NavBuilder
 
         $items = [];
         $seen = [];
-        $badges = null;
 
         foreach (self::ITEMS as $item) {
             if ($item['key'] === 'ai' && ! app(AiSettings::class)->isActive()) {
@@ -126,6 +132,10 @@ class NavBuilder
                 continue;
             }
 
+            if ($item['key'] === 'samples' && ! isset($allowed['samples.view']) && Route::has('samples.transfers')) {
+                $item['route'] = 'samples.transfers';   // transfer-only users land on the tab they may open
+            }
+
             $ok = $item['key'] === 'settings' ? SettingsHub::visibleFor($allowed) : $this->holds($allowed, $item['permission']);
 
             if (! $ok || ! Route::has($item['route'])) {
@@ -135,9 +145,8 @@ class NavBuilder
             $seen[$item['key']] = true;
             $row = ['key' => $item['key'], 'label' => $item['label'], 'href' => route($item['route'], [], false), 'route' => $item['route'], 'group' => $item['group']];
 
-            if ($item['key'] === 'transfers') {
-                $badges ??= $this->transferBadge($user, $allowed);
-                $row['badge'] = $badges;
+            if ($item['key'] === 'samples' && $this->holds($allowed, 'samples.transfer|samples.receive_transfer')) {
+                $row['badge'] = $this->transferBadge($user, $allowed);
             }
 
             $items[] = $row;
@@ -169,7 +178,7 @@ class NavBuilder
 
     /**
      * Tubes waiting for this user at the current branch: on the road TO it (to receive) and requested BY it (still to hand over).
-     * The sidebar shows the number as a small badge on Transfers; the same scope as the Transfers screen applies.
+     * The sidebar shows the number as a small badge on Samples; the same scope as the Transfers tab applies.
      *
      * @param  array<string, int>  $allowed
      */

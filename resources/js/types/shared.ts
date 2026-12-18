@@ -65,6 +65,8 @@ export interface SharedProps {
     auth: AuthProps | null;
     flash: FlashProps | null;
     nav: NavProps | null;
+    /** Owner-switchable features and integrations that are really on for this company (whatsapp, ai, coupons, referrers, ...). */
+    features?: Record<string, boolean>;
     [key: string]: unknown;
 }
 

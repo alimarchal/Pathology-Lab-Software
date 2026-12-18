@@ -1,6 +1,7 @@
 import {
     Boxes, Building2, CalendarCheck, CircleDot, Cpu, Gauge, ListTree, Paintbrush, Sparkles, CreditCard, FileText, FlaskConical, KeyRound, LayoutDashboard, ListChecks, Microscope, Settings, ShieldCheck, TestTubes, Users,
-    BookOpen, Landmark, Scale, BookText, CalendarRange, FileBarChart, PackagePlus, Truck, Bell, Wallet, Percent, TicketPercent, CalendarX2, ClipboardCheck, Plus, ArrowLeftRight, HandCoins,
+    BookOpen, Landmark, Scale, BookText, CalendarRange, FileBarChart, PackagePlus, Truck, Bell, Wallet, Percent, TicketPercent, CalendarX2, ClipboardCheck, Plus, HandCoins,
+    ShieldPlus, Building2 as InsurerIcon, ClipboardList, FileStack, Send as SendIcon, Banknote, BarChart3,
     type LucideIcon,
 } from 'lucide-react';
 import type { MessageKey } from '@/lib/i18n';
@@ -8,6 +9,7 @@ import type { MessageKey } from '@/lib/i18n';
 /** Icons are a UI concern; the server only sends keys. Unknown keys fall back to a dot. */
 const ICONS: Record<string, LucideIcon> = {
     dashboard: LayoutDashboard,
+    mis: BarChart3,
     patients: Users,
     orders: ListChecks,
     appointments: CalendarCheck,
@@ -37,7 +39,6 @@ const ICONS: Record<string, LucideIcon> = {
     new_order: Plus,
     approvals: ClipboardCheck,
     analyzer: Cpu,
-    transfers: ArrowLeftRight,
     shifts: Wallet,
     day_close: CalendarX2,
     commissions: Percent,
@@ -46,6 +47,13 @@ const ICONS: Record<string, LucideIcon> = {
     purchase_orders: PackagePlus,
     suppliers: Truck,
     notifications: Bell,
+    insurance: ShieldPlus,
+    insurers: InsurerIcon,
+    preauths: ClipboardList,
+    claims: FileStack,
+    submissions: SendIcon,
+    remittances: Banknote,
+    insurance_reports: BarChart3,
 };
 
 export function navIcon(key: string): LucideIcon {
@@ -53,11 +61,11 @@ export function navIcon(key: string): LucideIcon {
 }
 
 /** Display order of server groups. Unknown groups are appended in server order. */
-export const GROUP_ORDER: ReadonlyArray<string> = ['front_desk', 'lab', 'finance', 'accounting', 'store', 'insights', 'settings', 'portal'];
+export const GROUP_ORDER: ReadonlyArray<string> = ['overview', 'front_desk', 'lab', 'money', 'insurance', 'books', 'store', 'settings', 'portal'];
 
 const GROUP_LABELS: Record<string, MessageKey> = {
-    front_desk: 'nav.group.front_desk', lab: 'nav.group.lab', finance: 'nav.group.finance', accounting: 'nav.group.accounting', store: 'nav.group.store',
-    insights: 'nav.group.insights', settings: 'nav.group.settings', portal: 'nav.group.portal',
+    overview: 'nav.group.overview', front_desk: 'nav.group.front_desk', lab: 'nav.group.lab', money: 'nav.group.money', insurance: 'ins.nav.group', books: 'nav.group.books', store: 'nav.group.store',
+    settings: 'nav.group.settings', portal: 'nav.group.portal',
 };
 
 export function groupLabelKey(group: string): MessageKey | null {
@@ -66,10 +74,11 @@ export function groupLabelKey(group: string): MessageKey | null {
 
 const KEY_LABELS: Record<string, MessageKey> = {
     new_order: 'nav.i.new_order', patients: 'nav.i.patients', orders: 'nav.i.orders', appointments: 'nav.i.appointments', samples: 'nav.i.samples', results: 'nav.i.results',
-    approvals: 'nav.i.approvals', analyzer: 'nav.i.analyzer', transfers: 'nav.i.transfers', reports: 'nav.i.reports', billing: 'nav.i.billing', shifts: 'nav.i.shifts',
-    day_close: 'nav.i.day_close', commissions: 'nav.i.commissions', coupons: 'nav.i.coupons', money: 'fin.nav', inventory: 'nav.i.inventory', purchase_orders: 'nav.i.purchase_orders',
+    approvals: 'nav.i.approvals', analyzer: 'nav.i.analyzer', reports: 'nav.i.reports', billing: 'nav.i.billing', shifts: 'nav.i.shifts',
+    day_close: 'nav.i.day_close', commissions: 'nav.i.commissions', coupons: 'nav.i.coupons', money: 'fin.title', inventory: 'nav.i.inventory', purchase_orders: 'nav.i.purchase_orders',
     suppliers: 'nav.i.suppliers', qc: 'nav.i.qc', dashboard: 'nav.i.dashboard', ai: 'nav.i.ai', notifications: 'nav.i.notifications', settings: 'nav.i.settings', portal: 'nav.i.portal',
-    accounting: 'acc.nav.overview', 'books.journal': 'acc.nav.journal', 'books.ledger': 'acc.nav.ledger', 'books.reports': 'acc.nav.reports', 'books.accounts': 'acc.nav.accounts', 'books.periods': 'acc.nav.periods', 'books.banks': 'acc.nav.banks',
+    insurance: 'ins.nav.dashboard', insurers: 'ins.nav.insurers', preauths: 'ins.nav.preauths', claims: 'ins.nav.claims', submissions: 'ins.sub.title', remittances: 'ins.nav.remittances', insurance_reports: 'ins.nav.reports',
+    accounting: 'nav.i.books', 'books.journal': 'acc.nav.journal', 'books.ledger': 'acc.nav.ledger', 'books.reports': 'acc.nav.reports', 'books.accounts': 'acc.nav.accounts', 'books.periods': 'acc.nav.periods', 'books.banks': 'acc.nav.banks',
 };
 
 /** Translated label for a server nav key, falling back to the server's own (English) label. */
@@ -105,14 +114,10 @@ export function crumbsFor(
         if (path !== hubHit.href && title && title !== label) out.push({ label: title });
         return out;
     }
-    const books = nav.items.filter((i) => i.group === 'accounting').sort((a, b) => b.href.length - a.href.length).find((i) => on(i.href));
+    const books = nav.items.find((i) => i.group === 'books' && on(i.href));
     if (books) {
-        const root = nav.items.find((i) => i.key === 'accounting');
-        const lk = navLabelKey(books.key);
-        const label = lk ? t(lk) : books.key;
-        const out: Crumb[] = [{ label: t('nav.group.accounting' as MessageKey), href: root?.href }];
-        if (books.key !== 'accounting') out.push({ label, href: path === books.href ? undefined : books.href });
-        if (path !== books.href && title && title !== label) out.push({ label: title });
+        const out: Crumb[] = [{ label: t('nav.i.books'), href: path === books.href ? undefined : books.href }];
+        if (path !== books.href && title) out.push({ label: title });
         return out.length > 1 ? out : [];
     }
     return [];
@@ -121,6 +126,8 @@ export function crumbsFor(
 /** Sibling screens that belong to a sidebar entry although their address is not under it (tabs inside the same area). */
 const ALSO_ACTIVE: Record<string, ReadonlyArray<string>> = {
     results: ['/results'],
+    accounting: ['/books'],
+    samples: ['/samples'],
     coupons: ['/billing/discounts'],
     commissions: ['/billing/payouts'],
     billing: ['/billing/approvals'],

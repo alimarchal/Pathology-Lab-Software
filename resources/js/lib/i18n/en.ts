@@ -10,10 +10,16 @@ import { counterEn } from '@/lib/i18n/counter';
 import { aptEn } from '@/lib/i18n/apt.en';
 import { iaEn } from '@/lib/i18n/ia.en';
 import { urdufontEn } from '@/lib/i18n/urdufont.en';
+import { insEn } from '@/lib/i18n/ins.en';
 import { xferEn } from '@/lib/i18n/xfer.en';
+import { misEn } from '@/lib/i18n/mis.en';
+import { ptEn } from '@/lib/i18n/pt.en';
+import { dpEn } from '@/lib/i18n/dp.en';
+import { rxEn } from '@/lib/i18n/rx.en';
 import { qaEn } from '@/lib/i18n/qa.en';
 import { rngEn } from '@/lib/i18n/rng.en';
 import { uxEn } from '@/lib/i18n/ux.en';
+import { setEn } from '@/lib/i18n/set.en';
 import { householdEn } from '@/lib/i18n/household';
 import { labEn } from '@/lib/i18n/lab.en';
 
@@ -197,6 +203,10 @@ export const en = {
     ...householdEn,
     ...aptEn,
     ...xferEn,
+    ...misEn,
+    ...ptEn,
+    ...dpEn,
+    ...rxEn,
     ...qaEn,
     ...rngEn,
     ...uxEn,
@@ -205,6 +215,8 @@ export const en = {
     ...finEn,
     ...iaEn,
     ...urdufontEn,
+    ...insEn,
+    ...setEn,
 } as const;
 
 export type MessageKey = keyof typeof en;

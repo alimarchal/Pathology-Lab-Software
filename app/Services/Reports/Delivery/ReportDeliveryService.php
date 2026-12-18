@@ -12,6 +12,7 @@ use App\Models\Result\ReportDelivery;
 use App\Models\User;
 use App\Services\ReportAccessService;
 use App\Services\Reports\ReportLifecycleService;
+use App\Services\Sms\SmsTemplates;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use InvalidArgumentException;
@@ -119,16 +120,13 @@ class ReportDeliveryService
     public function payload(Report $report, string $recipient, string $linkKey, string $mode, bool $hasPin, bool $requireDob, ?\Closure $pdf = null): DeliveryPayload
     {
         $lab = (string) DB::table('companies')->where('id', $report->company_id)->value('name');
-        $hint = match (true) {
-            $hasPin && $requireDob => "To open it, enter the patient's date of birth and the PIN given to you by the laboratory.",
-            $hasPin => 'To open it, enter the PIN given to you by the laboratory.',
-            $requireDob => "To open it, enter the patient's date of birth.",
-            default => '',
-        };
+        $locale = $report->language === 'ur' ? 'ur' : 'en';
+        $hint = SmsTemplates::hint($hasPin, $requireDob, 'en');
 
         return new DeliveryPayload(
             recipient: $recipient, link: route('reports.v.show', ['key' => $linkKey]), labName: $lab, reportNo: (string) $report->report_no,
             mode: $mode, pinHint: $hint, pdf: $pdf ?? fn () => $this->lifecycle->pdf($report),
+            locale: $locale,
             bundleCount: $this->bundleSize($report),
         );
     }

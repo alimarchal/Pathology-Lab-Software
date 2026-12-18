@@ -55,11 +55,11 @@ export default function Overview() {
         return { rows: rows.sort((a, b) => b.balance - a.balance), total: rows.reduce((s, r) => s + r.balance, 0) };
     }, [accounts.data, tb.data]);
 
-    if (ov.error) return <BooksPage title={t('acc.nav.overview')}><ErrorBox error={ov.error} onRetry={ov.reload} /></BooksPage>;
-    if (!ov.data) return <BooksPage title={t('acc.nav.overview')}><Card><SkeletonBlock rows={8} /></Card></BooksPage>;
+    if (ov.error) return <BooksPage title={t('nav.i.books')}><ErrorBox error={ov.error} onRetry={ov.reload} /></BooksPage>;
+    if (!ov.data) return <BooksPage title={t('nav.i.books')}><Card><SkeletonBlock rows={8} /></Card></BooksPage>;
     if (!ov.data.enabled) {
         return (
-            <BooksPage title={t('acc.nav.overview')}>
+            <BooksPage title={t('nav.i.books')}>
                 <Card><EmptyState icon={Landmark} title={t('acc.overview.notReadyTitle')} description={t('acc.overview.notReadyHint')} /></Card>
             </BooksPage>
         );
@@ -74,7 +74,7 @@ export default function Overview() {
 
     return (
         <BooksPage
-            title={t('acc.nav.overview')}
+            title={t('nav.i.books')}
             subtitle={t('acc.overview.intro')}
             actions={
                 <>

@@ -26,7 +26,7 @@ class Invoice extends Model
     protected $table = 'invoices';
 
     /** Workflow/approval columns are written only by the transition methods below, never by mass assignment. */
-    protected $guarded = ['id', 'company_id', 'total', 'balance', 'status', 'issued_at', 'amount_paid', 'voided_at', 'voided_by', 'void_reason', 'created_by'];
+    protected $guarded = ['id', 'company_id', 'total', 'balance', 'status', 'issued_at', 'amount_paid', 'voided_at', 'voided_by', 'void_reason', 'created_by', 'insurer_id', 'insurer_share'];
 
     /** Patient-portal users see only their own patient's rows (defence in depth, see PortalPatientScope). */
     protected static function booted(): void
@@ -45,6 +45,7 @@ class Invoice extends Model
             'total' => 'decimal:2',
             'amount_paid' => 'decimal:2',
             'balance' => 'decimal:2',
+            'insurer_share' => 'decimal:2',
             'voided_at' => 'datetime',
             'created_at' => 'datetime',
             'updated_at' => 'datetime',
@@ -105,7 +106,7 @@ class Invoice extends Model
         $this->assertStatus(['issued', 'partially_paid', 'paid'], 'record a payment on');
         // integer cents: no float drift, no bcmath dependency
         $cents = fn ($v): int => (int) round(((float) $v) * 100);
-        $due = $cents($this->subtotal) - $cents($this->discount_total) + $cents($this->tax_total) - $cents($amountPaid);
+        $due = $cents($this->subtotal) - $cents($this->discount_total) + $cents($this->tax_total) - $cents($this->insurer_share) - $cents($amountPaid);
         $status = $cents($amountPaid) === 0 ? 'issued' : ($due <= 0 ? 'paid' : 'partially_paid');
         $this->forceFill(['amount_paid' => $amountPaid, 'status' => $status])->save();
 

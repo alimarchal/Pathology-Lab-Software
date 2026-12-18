@@ -7,7 +7,7 @@ use App\Models\Company;
 use App\Models\Party\Patient;
 use App\Models\Rbac\Role;
 use App\Models\User;
-use App\Notifications\CriticalResultNeedsCall;
+use App\Notifications\InvoiceDue;
 use App\Support\Rbac\PermissionCatalog;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -172,7 +172,7 @@ trait BuildsMultiBranchWorld
         $this->app['auth']->forgetGuards();
 
         // a stored notification for the branch's receptionist, and an attachment on the branch's order
-        $w['rec'][$i]->notifyNow(new CriticalResultNeedsCall(Str::uuid7()->toString(), Str::uuid7()->toString(), "Potassium {$k}{$i}"));
+        $w['rec'][$i]->notifyNow(new InvoiceDue(Str::uuid7()->toString(), "INV-{$k}{$i}", '100.00'));
         $d['notification'] = $this->asSystem(fn () => DB::table('notifications')->where('notifiable_id', $w['rec'][$i]->id)->value('id'));
 
         $png = $this->png();

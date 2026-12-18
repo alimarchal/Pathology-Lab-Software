@@ -1,6 +1,6 @@
 <?php
 
-use App\Services\Reports\Delivery\LogSmsProvider;
+use App\Services\Sms\SmsGatewayProvider;
 
 /*
 | Printed reports, verification links and delivery. Everything here can be changed from .env; nothing needs code.
@@ -56,12 +56,12 @@ return [
         'default_country_code' => env('WHATSAPP_DEFAULT_COUNTRY_CODE', '92'),
     ],
 
-    /* SMS provider: "log" (stub, writes to the log without the message body) until a gateway driver is plugged in. */
+    /* SMS: SmsGatewayProvider picks the driver from config/sms.php (SMS_DRIVER=log stub by default, or http). Details: docs/guides/sms.md */
     'sms' => [
         'driver' => env('SMS_DRIVER', 'log'),
         'sender' => env('SMS_SENDER'),
         /* class implementing App\Services\Reports\Delivery\SmsProvider (bound through the container) */
-        'provider_class' => env('SMS_PROVIDER_CLASS', LogSmsProvider::class),
+        'provider_class' => env('SMS_PROVIDER_CLASS', SmsGatewayProvider::class),
     ],
 
     /* Printable tables (generic list/report PDF). */

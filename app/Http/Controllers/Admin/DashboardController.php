@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Models\Branch;
+use App\Services\Access\EffectivePermissions;
 use App\Services\Admin\DashboardService;
 use App\Services\Catalog\MissingPrices;
 use App\Services\Catalog\RangeCoverage;
@@ -29,7 +30,7 @@ class DashboardController extends AdminController
     {
         $v = $request->validate(['from' => ['nullable', 'date'], 'to' => ['nullable', 'date'], 'branch_id' => ['nullable', 'uuid']]);
         $user = $request->user();
-        $perms = $user->getAllPermissions()->pluck('name')->all();
+        $perms = app(EffectivePermissions::class)->names($user);
 
         return $this->service->build($user, $v['from'] ?? null, $v['to'] ?? null, $v['branch_id'] ?? null, $perms);
     }

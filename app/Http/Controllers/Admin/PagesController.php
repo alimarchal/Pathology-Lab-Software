@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Catalog\Test;
 use App\Models\Inventory\Instrument;
+use App\Services\Access\EffectivePermissions;
 use App\Support\Access\SettingsHub;
 use App\Support\Admin\Masters;
 use App\Support\Tenancy\CurrentTenant;
@@ -31,7 +32,7 @@ class PagesController extends Controller
     /** The Settings hub: cards grouped by purpose, built from the same list as the sidebar entry (App\Support\Access\SettingsHub). */
     public function settings(Request $request): Response
     {
-        $groups = SettingsHub::for($request->user()->getAllPermissions()->pluck('name')->all());
+        $groups = SettingsHub::for(app(EffectivePermissions::class)->names($request->user()));
         abort_if($groups === [], 403);
 
         return $this->page($request, 'Admin/Settings', ['groups' => array_map(fn (array $g) => ['key' => $g['key'], 'items' => array_map(fn (array $i) => ['key' => $i['key'], 'href' => $i['href']], $g['items'])], $groups)]);

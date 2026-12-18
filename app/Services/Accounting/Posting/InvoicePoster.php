@@ -61,8 +61,13 @@ class InvoicePoster extends SourcePoster
             $state->add($this->roles->accountId($companyId, 'tax_payable'), -$tax);
         }
 
+        // an insured order: the insurer owes its share (its own receivable account and party, same invoice reference), the patient only the rest
+        $insurer = $this->cents($inv->insurer_share ?? 0);
         [$ar, $party] = $this->receivable($companyId, $inv->corporate_client_id, $inv->patient_id);
-        $state->add($ar, $gross - $discount + $tax, null, null, $party, 'invoice', $id);
+        $state->add($ar, $gross - $discount + $tax - $insurer, null, null, $party, 'invoice', $id);
+        if ($insurer > 0 && $inv->insurer_id !== null) {
+            $state->add($this->roles->accountId($companyId, 'ar_insurer'), $insurer, null, null, $this->parties->forEntity($companyId, 'insurer', $inv->insurer_id), 'invoice', $id);
+        }
 
         $commissions = DB::table('referrer_commissions as rc')
             ->join('invoice_items as ii', fn ($j) => $j->on('ii.id', '=', 'rc.invoice_item_id')->on('ii.company_id', '=', 'rc.company_id'))

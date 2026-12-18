@@ -11,7 +11,7 @@ import { TestPicker } from '@/components/counter/TestPicker';
 import { SlotPicker } from '@/components/appointments/SlotPicker';
 import { HttpError, api } from '@/lib/http';
 import { useI18n } from '@/lib/i18n';
-import { usePermission } from '@/lib/permissions';
+import { useFeature, usePermission } from '@/lib/permissions';
 import { useMoney } from '@/lib/counter';
 import { APT_CHANGED_EVENT, QUICK_BOOK_EVENT, aptSource, aptType, dayLabel, shiftDay, today, type QuickBookPrefill } from '@/lib/appointments';
 import { APT_SOURCES, APT_TYPES, type AptResource, type AptType, type DaySlots } from '@/types/appointments';
@@ -87,6 +87,7 @@ export function QuickBookLauncher() {
 }
 
 function QuickBookDrawer({ onClose, prefill }: { onClose: () => void; prefill?: QuickBookPrefill }) {
+    const waOn = useFeature('whatsapp');
     const { t, locale } = useI18n();
     const toast = useToast();
     const money = useMoney();
@@ -300,7 +301,7 @@ function QuickBookDrawer({ onClose, prefill }: { onClose: () => void; prefill?: 
                             <ul className="list-disc ps-5 text-[13px] text-ink-2">{booked.prep.map((p) => <li key={p}>{p}</li>)}</ul>
                         </div>
                     ) : null}
-                    {booked.whatsapp_url ? (
+                    {waOn && booked.whatsapp_url ? (
                         <a href={booked.whatsapp_url} target="_blank" rel="noreferrer" className="inline-flex h-10 items-center justify-center gap-2 rounded-[10px] bg-success-soft px-4 text-sm font-medium text-success hover:brightness-95" data-testid="quick-book-wa">
                             <MessageCircle className="size-4" aria-hidden />{t('apt.quick.whatsapp')}
                         </a>

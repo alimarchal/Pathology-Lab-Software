@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Services\AuditLogger;
+use App\Services\Platform\CompanyLifecycle;
 use App\Support\Access\NavBuilder;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Http\RedirectResponse;
@@ -61,10 +62,19 @@ class AuthenticatedSessionController extends Controller
 
         RateLimiter::clear($throttleKey);
         RateLimiter::clear($emailKey);
-        $request->session()->regenerate();
 
         /** @var User $user */
         $user = Auth::user();
+
+        // a suspended company cannot sign in (its data stays intact); only someone who typed the right password learns why
+        if ($user->company_id !== null && ! CompanyLifecycle::isActive($user->company_id)) {
+            Auth::guard('web')->logout();
+            $this->auditAttempt($audit, $credentials['email'], 'login_failed');
+
+            throw ValidationException::withMessages(['email' => CompanyLifecycle::message()]);
+        }
+
+        $request->session()->regenerate();
 
         // Second factor (optional per user): park the half-authenticated login until the TOTP / recovery code is entered.
         if ($user->hasTwoFactorEnabled()) {

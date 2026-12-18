@@ -97,6 +97,12 @@ class User extends Authenticatable
         return $this->account_type === 'patient';
     }
 
+    /** A referring-doctor portal login: sees only the orders that name its referrer (ReferrerScope behaviour inside PortalPatientScope). */
+    public function isReferrerUser(): bool
+    {
+        return $this->account_type === 'referrer';
+    }
+
     public function isPlatformAdmin(): bool
     {
         return $this->company_id === null;

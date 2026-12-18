@@ -91,10 +91,10 @@ class AccountService
     private function expectedType(string $role): ?string
     {
         return match (true) {
-            in_array($role, ['cash', 'bank', 'card_clearing', 'wallet', 'ar', 'ar_corporate', 'inventory', 'inventory_transit', 'prepaid', 'supplier_advances'], true) => 'ASSET',
+            in_array($role, ['cash', 'bank', 'card_clearing', 'wallet', 'ar', 'ar_corporate', 'ar_insurer', 'inventory', 'inventory_transit', 'prepaid', 'supplier_advances'], true) => 'ASSET',
             in_array($role, ['ap', 'commission_payable', 'customer_advances', 'tax_payable', 'withholding_payable', 'accrued_expenses'], true) => 'LIABILITY',
             in_array($role, ['capital', 'retained_earnings', 'drawings', 'opening_balance_equity'], true) => 'EQUITY',
-            in_array($role, ['revenue', 'revenue_package', 'revenue_other', 'discount_allowed', 'other_income'], true) => 'INCOME',
+            in_array($role, ['revenue', 'revenue_package', 'revenue_other', 'discount_allowed', 'contractual_adjustment', 'other_income'], true) => 'INCOME',
             in_array($role, ['reagent_expense', 'inventory_adjustment', 'commission_expense', 'cash_over_short', 'bad_debt'], true) => 'EXPENSE',
             default => null,
         };

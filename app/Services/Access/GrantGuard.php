@@ -23,6 +23,8 @@ class GrantGuard
             return; // platform admin acting inside a company
         }
 
+        // a permission of a module the company does not use (for example Insurance while it is switched off) does nothing yet, so it never blocks a grant
+        $permissions = array_values(array_filter($permissions, fn (string $p) => ! $this->effective->moduleOff($actor, $p)));
         $missing = array_values(array_diff($permissions, $this->effective->names($actor)));
 
         if ($missing !== []) {

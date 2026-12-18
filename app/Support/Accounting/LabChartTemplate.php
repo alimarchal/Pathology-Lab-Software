@@ -40,6 +40,7 @@ final class LabChartTemplate
         $add('1140', 'Trade Receivables', 'ASSET', 'current_asset', '1100', true, null, null, false, 'قابل وصول رقم');
         $add('1141', 'Receivables - Patients', 'ASSET', 'current_asset', '1140', false, 'ar');
         $add('1142', 'Receivables - Corporate & Panel Clients', 'ASSET', 'current_asset', '1140', false, 'ar_corporate');
+        $add('1143', 'Receivables - Insurers & TPAs', 'ASSET', 'current_asset', '1140', false, 'ar_insurer');
         $add('1150', 'Advances & Deposits', 'ASSET', 'current_asset', '1100', true);
         $add('1151', 'Advances to Suppliers', 'ASSET', 'current_asset', '1150', false, 'supplier_advances');
         $add('1152', 'Staff Advances', 'ASSET', 'current_asset', '1150', false, 'staff_advances');
@@ -78,6 +79,7 @@ final class LabChartTemplate
         $add('4195', 'Revenue - Home Collection & Other Charges', 'INCOME', 'revenue', '4100', false, 'revenue_other');
         $add('4200', 'Discounts & Waivers Allowed', 'INCOME', 'contra_revenue', '4000', true);
         $add('4201', 'Discount Allowed', 'INCOME', 'contra_revenue', '4200', false, 'discount_allowed', null, true);
+        $add('4202', 'Insurance Contractual Adjustments', 'INCOME', 'contra_revenue', '4200', false, 'contractual_adjustment', null, true);
         $add('4300', 'Other Income', 'INCOME', 'other_income', '4000', true);
         $add('4301', 'Miscellaneous Income', 'INCOME', 'other_income', '4300', false, 'other_income');
 

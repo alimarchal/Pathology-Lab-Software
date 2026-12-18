@@ -1,6 +1,6 @@
 # Database guide
 
-PostgreSQL 16 or newer (verified on 16.15 and 19.0). Everything here is plain PostgreSQL: no extension beyond `pg_trgm` and `btree_gist`, and nothing that exists only in 18 or 19.
+PostgreSQL 19 is the primary target; 16 and 18 are supported (verified on 16.15 and 19.0; 18 was not run by the maintainers). Everything here is plain PostgreSQL: no extension beyond `pg_trgm` and `btree_gist`, and nothing that exists only in 18 or 19.
 Target hardware: one small server, 2 vCPU / 2 GB RAM (see `docs/deploy.md`).
 
 1. [ERD summary](#1-erd-summary)
@@ -17,7 +17,7 @@ Target hardware: one small server, 2 vCPU / 2 GB RAM (see `docs/deploy.md`).
 
 ## 1. ERD summary
 
-145 tables (plus the yearly partitions), about 880 indexes, 500 foreign keys. Every table carries `company_id` (the tenant); operational tables also carry `branch_id`. Children reference parents with a
+145 tables (plus the yearly partitions) from 63 migrations, about 870 indexes and 500 foreign keys (counts include partitions; checked on an empty PostgreSQL 19.0 database on 2026-12-18). Every table carries `company_id` (the tenant); operational tables also carry `branch_id`. Children reference parents with a
 composite foreign key `(company_id, parent_id) -> parent (company_id, id)`, so a row can never point at another company's row, even through a bug.
 
 ```mermaid

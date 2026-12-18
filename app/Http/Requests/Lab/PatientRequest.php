@@ -23,6 +23,7 @@ class PatientRequest extends LabRequest
             'guardian_name' => ['nullable', 'string', 'max:150'], 'blood_group' => ['nullable', 'in:A+,A-,B+,B-,AB+,AB-,O+,O-'],
             'is_vip' => ['boolean'], 'is_infectious_risk' => ['boolean'], 'is_pregnant' => ['boolean'], 'is_difficult_draw' => ['boolean'],
             'alert_note' => ['nullable', 'string', 'max:255'],
+            'referrer_report_access' => ['sometimes', 'in:inherit,allow,deny'],
             'confirm_duplicate' => ['boolean'],
             'household_id' => ['nullable', 'uuid'], 'household_relation' => ['nullable', Rule::in(Household::RELATIONS)], 'is_guardian' => ['boolean'],
         ];

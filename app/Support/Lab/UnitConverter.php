@@ -38,6 +38,32 @@ final class UnitConverter
         return ['value' => $value === null ? null : $this->toSi($row, $value), 'unit' => $row->si_unit];
     }
 
+    /**
+     * Value of one analyte moved from one unit to another when unit_conversions defines the pair (conventional <-> SI, either direction).
+     * Same unit (case-insensitive) returns the value; an undefined pair returns null so a chart can leave the point out instead of guessing.
+     */
+    public function convertBetween(string $companyId, string $analyteCode, ?string $from, ?string $to, float $value): ?float
+    {
+        $from = $from === null ? '' : mb_strtolower(trim($from));
+        $to = $to === null ? '' : mb_strtolower(trim($to));
+
+        if ($from === $to) {
+            return $value;
+        }
+
+        $code = mb_strtolower($analyteCode);
+
+        if (($row = $this->map($companyId)[$code.'|'.$from] ?? null) !== null && mb_strtolower((string) $row->si_unit) === $to) {
+            return $this->toSi($row, $value);
+        }
+
+        if (($row = $this->map($companyId)[$code.'|'.$to] ?? null) !== null && mb_strtolower((string) $row->si_unit) === $from) {
+            return $this->toConventional($row, $value);
+        }
+
+        return null;
+    }
+
     /** Convert a SI value back to the conventional unit (e.g. an analyzer or user typing mmol/L). */
     public function toConventional(object $row, float $si): float
     {

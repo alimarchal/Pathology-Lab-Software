@@ -3,6 +3,7 @@ import { Badge } from '@/components/ui';
 import type { FieldSpec } from '@/components/admin/kit';
 import { activeBadge, type MasterSpec, type Row } from '@/components/admin/MasterList';
 import { ReferrerRules } from '@/components/admin/ReferrerRules';
+import { ReferrerPortalAccess } from '@/components/admin/ReferrerPortalAccess';
 import { QcTargets } from '@/components/admin/QcTargets';
 import { trimNumber } from '@/lib/admin/api';
 import { t, type MessageKey } from '@/lib/i18n';
@@ -56,7 +57,7 @@ export function masterSpec(slug: string, tr: Tr = t): MasterSpec | null {
                 fields: [F('code', tr('ad.f.code'), 'text', { required: true, upper: true }), F('name', tr('ad.f.name'), 'text', { required: true }), F('kind', tr('ad.f.kind'), 'select', { required: true, options: KINDS(tr) }), F('phone', tr('ad.f.phone'), 'text'),
                     F('specialization', tr('ad.f.specialization'), 'text', { advanced: true }), F('qualification', tr('ad.f.qualification'), 'text', { advanced: true }), F('pmdc_no', tr('ad.f.pmdc'), 'text', { advanced: true }), F('email', tr('ad.f.email'), 'email', { advanced: true }),
                     F('address', tr('ad.f.address'), 'textarea', { advanced: true }), F('default_price_list_id', tr('ad.f.priceList'), 'lookup', { lookup: 'price-lists', advanced: true }), F('is_active', tr('ad.active'), 'switch')],
-                extra: (row) => <ReferrerRules referrerId={row.id} />,
+                extra: (row) => <><ReferrerRules referrerId={row.id} /><ReferrerPortalAccess referrerId={row.id} /></>,
             };
         case 'collection-centres':
             return {

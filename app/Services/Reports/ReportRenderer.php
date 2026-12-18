@@ -136,6 +136,17 @@ class ReportRenderer
             }
         }
 
+        // optional extra pages (off unless the lab enabled them; neither contains AI text): trend charts, then the plain-language page
+        if (! empty($doc['trends'])) {
+            $mpdf->AddPage();
+            $mpdf->WriteHTML(view('reports.pdf.trend-page', ['doc' => $doc, 'b' => $b])->render(), HTMLParserMode::HTML_BODY);
+        }
+
+        if (! empty($doc['smart'])) {
+            $mpdf->AddPage();
+            $mpdf->WriteHTML(view('reports.pdf.smart-page', ['doc' => $doc, 'b' => $b])->render(), HTMLParserMode::HTML_BODY);
+        }
+
         $pages = $mpdf->page;
         $pdf = $mpdf->Output('', Destination::STRING_RETURN);
 

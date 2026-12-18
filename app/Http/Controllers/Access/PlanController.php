@@ -11,6 +11,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -32,7 +33,7 @@ class PlanController extends AccessController
     }
 
     /** Platform admin only: sell / change a company's plan (limits and enabled modules). NULL = unlimited / all modules. */
-    public function update(Request $request, string $company, AccessAudit $audit, EffectivePermissions $effective): JsonResponse
+    public function update(Request $request, string $company, AccessAudit $audit, EffectivePermissions $effective, PlanLimits $limits): JsonResponse
     {
         abort_unless($request->user()?->isPlatformAdmin() === true, 403);
 
@@ -43,6 +44,23 @@ class PlanController extends AccessController
         ]);
 
         $model = Company::query()->whereKey($company)->firstOrFail();
+
+        // a cap below what the company already uses would lock it out of its own data: refuse it with the current usage in the message
+        $used = $limits->usage($model->id);
+        $errors = [];
+
+        if ($data['max_users'] !== null && $data['max_users'] < $used['users']['used']) {
+            $errors['max_users'] = "This company already has {$used['users']['used']} active users. Deactivate some first or set a higher cap.";
+        }
+
+        if ($data['max_branches'] !== null && $data['max_branches'] < $used['branches']['used']) {
+            $errors['max_branches'] = "This company already has {$used['branches']['used']} active branches. Deactivate some first or set a higher cap.";
+        }
+
+        if ($errors !== []) {
+            throw ValidationException::withMessages($errors);
+        }
+
         $old = $model->only(['max_users', 'max_branches', 'enabled_modules']);
         $model->forceFill($data)->save();
         $effective->flush();

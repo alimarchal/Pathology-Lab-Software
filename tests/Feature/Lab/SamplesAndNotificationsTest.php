@@ -151,7 +151,7 @@ class SamplesAndNotificationsTest extends TestCase
         $this->asSystem(fn () => DB::table('notifications')->where('notifiable_id', $this->lab['tech']->id)->delete());
         $prefs = $this->as($this->lab['tech'])->getJson('/lab/notifications/preferences')->assertOk()->json('data');
         $this->assertTrue($prefs['stock_alert']['in_app']);
-        $this->assertArrayHasKey('critical_result', $prefs);
+        $this->assertArrayHasKey('sample_rejected', $prefs);
 
         $this->as($this->lab['tech'])->putJson('/lab/notifications/preferences', ['preferences' => ['stock_alert' => ['in_app' => false], 'bogus_event' => ['in_app' => true]]])->assertOk()->assertJsonPath('data.stock_alert.in_app', false);
         $this->notify();

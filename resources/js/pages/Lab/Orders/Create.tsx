@@ -22,6 +22,7 @@ import { usePermission } from '@/lib/permissions';
 import { cn } from '@/lib/cn';
 import type { SharedProps } from '@/types/shared';
 import type { FamilyPayload, PatientCard, RepeatTest } from '@/types/household';
+import { OrderInsurancePanel, NO_INSURANCE, type InsSel } from '@/components/insurance/OrderInsurancePanel';
 import { PAYMENT_METHODS, type CatalogItem, type PatientDetail, type PatientSummary, type Quote } from '@/types/counter';
 
 interface PayRow {
@@ -93,6 +94,7 @@ export default function OrderCreate() {
     const [couponError, setCouponError] = useState<string | null>(null);
     const [disc, setDisc] = useState({ mode: 'percent', value: '', reason: '' });
     const [quote, setQuote] = useState<Quote | null>(null);
+    const [ins, setIns] = useState<InsSel>(NO_INSURANCE); // optional Insurance module: bill the order to the patient's coverage
     const [pay, setPay] = useState<PayRow[]>([{ method: 'cash', amount: '', reference: '' }]);
     const [payTouched, setPayTouched] = useState(false);
     const [payLater, setPayLater] = useState(false);
@@ -116,7 +118,7 @@ export default function OrderCreate() {
     }, []);
 
     const localTotal = basket.reduce((s, i) => s + (i.price_needed ? Number(prices[`${i.type}:${i.id}`]?.price) || 0 : Number(i.price)), 0);
-    const total = quote ? Number(quote.total) : localTotal;
+    const total = quote ? Number(quote.insurance && quote.patient_total ? quote.patient_total : quote.total) : localTotal; // insured orders: the patient pays only their share
     const paid = payLater ? 0 : pay.reduce((s, p) => s + (Number(p.amount) || 0), 0);
     const due = Math.max(0, total - paid);
     const overpay = paid > total + 0.004;
@@ -126,6 +128,7 @@ export default function OrderCreate() {
     // ---- patient selection: details, balance, prefill of the last referrer / centre ----
     const choosePatient = useCallback(async (opt: AsyncOption | null) => {
         setPatient(opt);
+        setIns(NO_INSURANCE);
         setInfo(null);
         setSummary(null);
         setFamily(null);
@@ -146,14 +149,14 @@ export default function OrderCreate() {
             setFamily(fam?.data ?? null);
             const prev = last?.orders.data[0];
             if (prev) {
-                if (prev.referrer_id) void loadOption('/lab/referrers/search', prev.referrer_id).then((o) => o && setReferrer((cur) => cur ?? o));
-                if (prev.collection_centre_id) void loadOption('/lab/collection-centres/search', prev.collection_centre_id).then((o) => { if (o) { setCentre((cur) => cur ?? o); setMore(true); } });
-                if (prev.corporate_client_id) void loadOption('/lab/corporate-clients/search', prev.corporate_client_id).then((o) => { if (o) { setCorporate((cur) => cur ?? o); setMore(true); } });
+                if (prev.referrer_id && can('referrers.view')) void loadOption('/lab/referrers/search', prev.referrer_id).then((o) => o && setReferrer((cur) => cur ?? o));
+                if (prev.collection_centre_id && can('collection_centres.view')) void loadOption('/lab/collection-centres/search', prev.collection_centre_id).then((o) => { if (o) { setCentre((cur) => cur ?? o); setMore(true); } });
+                if (prev.corporate_client_id && can('corporate_clients.view')) void loadOption('/lab/corporate-clients/search', prev.corporate_client_id).then((o) => { if (o) { setCorporate((cur) => cur ?? o); setMore(true); } });
             }
         } catch {
             toast.error(t('common.loadError'));
         }
-    }, [t, toast]);
+    }, [t, toast, can]);
 
     useEffect(() => {
         const id = new URLSearchParams(window.location.search).get('patient');
@@ -172,12 +175,13 @@ export default function OrderCreate() {
             referrer_id: referrer?.value ?? null, corporate_client_id: corporate?.value ?? null, collection_centre_id: centre?.value ?? null,
         };
         if (notes.trim()) b.clinical_notes = notes.trim();
+        if (ins.on && ins.coverage) b.insurance = { patient_coverage_id: ins.coverage, preauth_id: ins.preauth || null };
         if (disc.value && Number(disc.value) > 0 && disc.reason.trim().length >= 3) b.discount = { mode: disc.mode, value: Number(disc.value), reason: disc.reason.trim() };
         if (home && hc.address.trim() && hc.date) {
             b.home_collection = { address: hc.address.trim(), scheduled_date: hc.date, slot_start: hc.slot_start || null, slot_end: hc.slot_end || null, contact_phone: hc.phone || null, visit_charge: hc.charge ? Number(hc.charge) : 0, notes: hc.notes || null };
         }
         return b;
-    }, [patient, basket, prices, priority, referrer, corporate, centre, notes, disc, home, hc]);
+    }, [patient, basket, prices, priority, referrer, corporate, centre, notes, disc, home, hc, ins]);
 
     useEffect(() => {
         if (!patient || basket.length === 0) {
@@ -275,6 +279,7 @@ export default function OrderCreate() {
     const reset = () => {
         setCreated(null);
         setPatient(null);
+        setIns(NO_INSURANCE);
         setInfo(null);
         setSummary(null);
         setFamily(null);
@@ -374,7 +379,7 @@ export default function OrderCreate() {
 
                     {patient ? <Card className="p-5">
                         <div className="grid gap-4 sm:grid-cols-2">
-                            <AsyncSelect label={t('cn.order.referrer')} value={referrer} onChange={setReferrer} loader={referrerLoader} placeholder={t('cn.order.referrerPh')} minChars={1} error={errFor('referrer_id')} />
+                            {can('referrers.view') ? <AsyncSelect label={t('cn.order.referrer')} value={referrer} onChange={setReferrer} loader={referrerLoader} placeholder={t('cn.order.referrerPh')} minChars={1} error={errFor('referrer_id')} /> : null}
                             <Select label={t('cn.order.priority')} value={priority} onChange={(e) => setPriority(e.target.value)} options={(['routine', 'urgent', 'stat'] as const).map((p) => ({ value: p, label: priorityLabel(p) }))} />
                         </div>
                         <button type="button" aria-expanded={more} onClick={() => setMore((m) => !m)} className="mt-4 inline-flex items-center gap-1.5 text-[14px] font-medium text-accent">
@@ -383,13 +388,13 @@ export default function OrderCreate() {
                         </button>
                         {more ? (
                             <div className="mt-4 flex flex-col gap-4">
-                                <div className="grid gap-4 sm:grid-cols-2">
-                                    <AsyncSelect label={t('cn.order.centre')} value={centre} onChange={setCentre} loader={centreLoader} minChars={1} error={errFor('collection_centre_id')} />
-                                    <AsyncSelect label={t('cn.order.corporate')} value={corporate} onChange={setCorporate} loader={corporateLoader} minChars={1} error={errFor('corporate_client_id')} />
-                                </div>
+                                {can('collection_centres.view') || can('corporate_clients.view') ? <div className="grid gap-4 sm:grid-cols-2">
+                                    {can('collection_centres.view') ? <AsyncSelect label={t('cn.order.centre')} value={centre} onChange={setCentre} loader={centreLoader} minChars={1} error={errFor('collection_centre_id')} /> : null}
+                                    {can('corporate_clients.view') ? <AsyncSelect label={t('cn.order.corporate')} value={corporate} onChange={setCorporate} loader={corporateLoader} minChars={1} error={errFor('corporate_client_id')} /> : null}
+                                </div> : null}
                                 <Textarea label={t('cn.order.notes')} rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} error={errFor('clinical_notes')} />
-                                <Checkbox label={t('cn.order.home')} checked={home} onChange={(e) => setHome(e.target.checked)} />
-                                {home ? (
+                                {can('home_collections.create') ? <Checkbox label={t('cn.order.home')} checked={home} onChange={(e) => setHome(e.target.checked)} /> : null}
+                                {home && can('home_collections.create') ? (
                                     <div className="grid gap-4 rounded-xl bg-surface-2 p-4 sm:grid-cols-2" data-testid="home-collection">
                                         <div className="sm:col-span-2"><Textarea label={t('cn.order.hcAddress')} rows={2} value={hc.address} onChange={(e) => setHc({ ...hc, address: e.target.value })} error={errFor('home_collection.address')} required /></div>
                                         <DateField label={t('cn.order.hcDate')} value={hc.date} onChange={(v) => setHc({ ...hc, date: v })} min={new Date().toISOString().slice(0, 10)} error={errFor('home_collection.scheduled_date')} required />
@@ -464,6 +469,7 @@ export default function OrderCreate() {
                             <div className="mt-3" data-testid="repeat-reason"><Input label={t('hh.rep.reason')} hint={t('hh.rep.reasonHint')} value={repeatNote} maxLength={255} onChange={(e) => setRepeatNote(e.target.value)} /></div>
                         ) : null}
 
+                        {patient && basket.length > 0 ? <OrderInsurancePanel key={patient.value} patientId={patient.value} value={ins} onChange={setIns} quote={quote?.insurance} /> : null}
                         {/* progressive disclosure: discount and payment only matter once there is something to pay for */}
                         {basket.length > 0 ? <>
                         <button type="button" aria-expanded={discOpen} onClick={() => setDiscOpen((o) => !o)} className="mt-4 inline-flex items-center gap-1.5 text-[14px] font-medium text-accent">
@@ -472,10 +478,10 @@ export default function OrderCreate() {
                         </button>
                         {discOpen ? (
                             <div className="mt-3 flex flex-col gap-3 rounded-xl bg-surface-2 p-4" data-testid="discount-panel">
-                                <div className="flex items-end gap-2">
+                                {can('coupons.redeem') ? <div className="flex items-end gap-2">
                                     <div className="min-w-0 flex-1"><Input label={t('cn.disc.coupon')} dir="ltr" value={coupon} onChange={(e) => setCoupon(e.target.value.toUpperCase())} aria-invalid={couponError ? true : undefined} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); setAppliedCoupon(coupon.trim()); } }} /></div>
                                     <Button onClick={() => setAppliedCoupon(coupon.trim())} disabled={!coupon.trim()}>{t('cn.disc.apply')}</Button>
-                                </div>
+                                </div> : null}
                                 {couponError ? <p role="alert" className="text-[13px] text-danger">{couponError}</p> : null}
                                 {appliedCoupon && !couponError && quote && Number(quote.coupon_discount) > 0 ? (
                                     <p className="flex items-center gap-1.5 text-[13px] text-success"><Check className="size-4" aria-hidden />{t('cn.disc.couponApplied', { code: appliedCoupon, amount: money(quote.coupon_discount) })}

@@ -16,6 +16,7 @@ use App\Models\User;
 use App\Services\Appointments\AppointmentAdvanceService;
 use App\Services\Catalog\MissingPrices;
 use App\Services\DiscountAuthority;
+use App\Services\Insurance\InsuranceOrderService;
 use App\Services\NumberSequenceService;
 use App\Support\Lab\LabSettings;
 use App\Support\Lab\Money;
@@ -36,6 +37,7 @@ class OrderService
         private CommissionService $commissions, private SampleService $samples, private OrderStatusSync $status, private NumberSequenceService $numbers,
         private DiscountAuthority $authority, private ApprovalRequestService $approvals, private ReceiptBuilder $receipts, private LabAudit $audit,
         private CurrentTenant $tenant, private RepeatTestLookup $repeats, private AppointmentAdvanceService $advances,
+        private InsuranceOrderService $insurance,
     ) {}
 
     /**
@@ -57,6 +59,14 @@ class OrderService
             $priceListId = $this->pricing->resolvePriceListId($d['price_list_id'] ?? null, $corporate, $centre, $referrer);
             $basket = $this->pricing->basket($d['items'], $priceListId, $patient->sex, [], $by, strict: true);
             $lines = $basket['lines'];
+
+            // insured order: the panel's contract prices replace the standard prices, and the insurer's share is split off the invoice below
+            $insurancePlan = null;
+            if (! empty($d['insurance'])) {
+                $this->assertInsurable($by, $corporate, $d);
+                $insurancePlan = $this->insurance->plan($d['insurance'], $patient->id, $lines, $this->insurance->today());
+                $lines = $this->insurance->applyPrices($insurancePlan, $lines);
+            }
             $baseCents = array_sum(array_column($lines, 'price_cents'));
             $visitCents = $home ? Money::cents($home['visit_charge'] ?? Setting::lookup('home_collection.charge', 0)) : 0;
 
@@ -94,7 +104,10 @@ class OrderService
             if ($visitCents > 0) {
                 $invoiceLines[] = ['order_item_id' => null, 'description' => 'Home collection charge', 'unit_cents' => $visitCents];
             }
-            $invoice = $this->invoices->issueForOrder($order, $invoiceLines, $by, $corporate);
+            $invoice = $this->invoices->issueForOrder($order, $invoiceLines, $by, $corporate, $insurancePlan === null ? null : [
+                'insurer_id' => $insurancePlan['ctx']->insurer_id, 'cents' => $insurancePlan['totals']['insurer'], 'credit_days' => (int) $insurancePlan['ctx']->credit_period_days,
+            ]);
+            $insurancePlan !== null && $this->insurance->record($order, $invoice, $insurancePlan, array_values(array_filter($itemRows, fn ($r) => $r['parent_item_id'] === null)), $by);
 
             // ---- discounts
             $pending = [];
@@ -153,8 +166,21 @@ class OrderService
                 'pending_approvals' => $pending,
                 'warnings' => $basket['warnings'],
                 'receipt' => $this->receipts->forInvoice($invoice),
+                'insurance' => $insurancePlan === null ? null : $this->insurance->present($insurancePlan),
             ];
         });
+    }
+
+    /** An insured order cannot also be a corporate-account order or carry a discount: the contract price is the price. */
+    private function assertInsurable(User $by, ?CorporateClient $corporate, array $d): void
+    {
+        $this->insurance->assertAllowed($by);
+        if ($corporate !== null) {
+            throw new LabRuleViolation('An order billed to insurance cannot also be billed to a corporate account.', 'insurance_corporate', 422);
+        }
+        if (! empty($d['coupon_code']) || ! empty($d['discount'])) {
+            throw new LabRuleViolation('Discounts and coupons cannot be combined with insurance; the contract price is the price.', 'insurance_discount', 422);
+        }
     }
 
     /**
@@ -219,6 +245,12 @@ class OrderService
             $centre = ! empty($d['collection_centre_id']) ? CollectionCentre::query()->findOrFail($d['collection_centre_id']) : null;
             $priceListId = $this->pricing->resolvePriceListId($d['price_list_id'] ?? null, $corporate, $centre, $referrer);
             $basket = $this->pricing->basket($d['items'], $priceListId, $patient->sex, [], $by);
+            $insurancePlan = null;
+            if (! empty($d['insurance'])) {
+                $this->assertInsurable($by, $corporate, $d);
+                $insurancePlan = $this->insurance->plan($d['insurance'], $patient->id, $basket['lines'], $this->insurance->today());
+                $basket['lines'] = $this->insurance->applyPrices($insurancePlan, $basket['lines']);
+            }
             $base = array_sum(array_column($basket['lines'], 'price_cents'));
             $visit = ! empty($d['home_collection']) ? Money::cents($d['home_collection']['visit_charge'] ?? Setting::lookup('home_collection.charge', 0)) : 0;
 
@@ -238,6 +270,8 @@ class OrderService
                 'subtotal' => Money::fmt($base + $visit), 'coupon_discount' => Money::fmt($couponEval['amount_cents'] ?? 0),
                 'manual_discount' => Money::fmt($manual['apply'] ? $manual['amount_cents'] : 0), 'discount_needs_approval' => $manual['amount_cents'] > 0 && ! $manual['apply'],
                 'total' => Money::fmt($base + $visit - $disc), 'warnings' => $basket['warnings'],
+                'insurance' => $insurancePlan === null ? null : $this->insurance->present($insurancePlan),
+                'patient_total' => Money::fmt($base + $visit - $disc - ($insurancePlan['totals']['insurer'] ?? 0)),
             ];
         });
     }
@@ -291,10 +325,17 @@ class OrderService
             $existing = DB::table('order_items')->where('order_id', $order->id)->where('status', '<>', 'cancelled')->whereNotNull('test_id')->pluck('test_id')->all();
 
             $basket = $this->pricing->basket($items, $order->price_list_id, $patient->sex, $existing, $by, strict: true);
+            $coverage = DB::table('order_coverages')->where('company_id', $order->company_id)->where('order_id', $order->id)->where('status', 'active')->first();
+            if ($coverage !== null) {
+                $this->insurance->assertAllowed($by);
+                $plan = $this->insurance->plan(['patient_coverage_id' => $coverage->patient_coverage_id, 'preauth_id' => $coverage->preauth_id], $order->patient_id, $basket['lines'], (string) $coverage->service_date);
+                $basket['lines'] = $this->insurance->applyPrices($plan, $basket['lines']);
+            }
             [$rows, $leaf, $invoiceLines] = $this->itemRows($order, $basket['lines'], now(), $order->priority, $order->ordered_at);
             DB::table('order_items')->insert($rows);
             $this->recordPriceOverrides($order, $basket['lines'], $by);
             $this->invoices->addLines($invoice, $invoiceLines);
+            $coverage !== null && $this->insurance->recalculate($order, $by);
 
             $tubes = $this->samples->createForLines($order->id, $order->branch_id, $leaf);
             $this->settleItemStatuses($order->id, $leaf, false);
@@ -325,6 +366,10 @@ class OrderService
                 throw new LabRuleViolation('A result was already entered for this test.', 'item_in_progress');
             }
 
+            // an insured order: the insurer's share shrinks first (the invoice may never owe the insurer more than its total)
+            DB::table('order_items')->whereIn('id', $family->pluck('id'))->update(['status' => 'cancelled', 'updated_at' => now()]);
+            $this->insurance->recalculate($order, $by);
+
             $invoice = $order->invoices()->where('status', '<>', 'void')->first();
             if ($invoice !== null) {
                 $this->invoices->removeLine($invoice, $item->id);
@@ -353,6 +398,7 @@ class OrderService
             }
 
             $invoice = $order->invoices()->where('status', '<>', 'void')->lockForUpdate()->first();
+            $this->insurance->cancelForOrder($order, $reason, $by); // the claim goes with the order (refused when the insurer already paid on it)
             if ($invoice !== null) {
                 if (Money::cents($invoice->amount_paid) > 0) {
                     throw new LabRuleViolation('Refund the payments first, then cancel the order.', 'refund_required', 422, ['paid' => $invoice->amount_paid]);

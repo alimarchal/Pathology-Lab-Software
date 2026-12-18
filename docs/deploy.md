@@ -1,6 +1,8 @@
 # Deploying the Pathology LIS
 
-Target: one small server (2 vCPU, 2 GB RAM, 20+ GB SSD), PostgreSQL 16 or newer on the same host or a managed instance.
+Target: one small server (2 vCPU, 2 GB RAM, 20+ GB SSD), PostgreSQL 19 (primary target; 16 and 18 also supported) on the same host or a managed instance. PHP 8.3 or newer (the Docker image uses 8.4), Node 22 only to build the assets.
+
+Status of these instructions: the application, its migrations and its test suite were developed against PostgreSQL 19.0 and 16.15. The `Dockerfile` and `docker-compose.yml` have **not** been built or run by the maintainers; treat Option A as a starting point and test it on a staging server first. Option B (nginx + PHP-FPM) follows the standard Laravel layout.
 The application is PostgreSQL only (partitioned audit table, composite tenant foreign keys, triggers, jsonb).
 
 ## 1. Sizing for 2 vCPU / 2 GB
@@ -26,7 +28,7 @@ docker compose up -d --build
 Services: `app` (nginx + php-fpm, runs migrations at start, port 8080 behind your TLS proxy), `queue`, `scheduler`, `postgres`.
 Optional profiles: `docker compose --profile analyzer up -d` (TCP instrument listener, publish the instrument ports in `docker-compose.yml`) and
 `--profile realtime` (Reverb, see section 7). In `.env` set `DB_HOST=postgres`, and the same `DB_PASSWORD` the postgres container uses.
-First company and admin: `docker compose exec app php artisan lab:seed-catalog --help` for the catalogue seeder, then create the company from the platform admin screen.
+First company and platform admin: there is no sign-up screen; create them once from the command line as described in [guides/going-live.md](guides/going-live.md) (`docker compose exec app php artisan tinker`), then load the catalog with `php artisan lab:seed-catalog <company-id>`.
 After a release: `docker compose up -d --build` (migrations run on the `app` container start; workers restart with the new image).
 
 ## 3. Option B: bare metal (Ubuntu/Debian)
@@ -106,9 +108,9 @@ Files: with `FILESYSTEM_DISK=local` back up `storage/app` (reports, images, atta
 Also keep a copy of `.env` (in a password manager, not in git), above all `APP_KEY` (encrypted patient fields and portal temporary passwords cannot be read without it)
 and `ACCOUNTING_LEDGER_HMAC_KEY` if used.
 
-## 5. PostgreSQL 16 to 19 notes
+## 5. PostgreSQL 16 to 19 notes (19 is the primary target)
 
-* Supported: 16 and newer, tested on 16 and 19. Create databases `UTF8` (`createdb -E UTF8 -T template0 pathlab`).
+* Primary target: 19. Supported: 16 and newer, run by the maintainers on 16 and 19 (18 not run). Create databases `UTF8` (`createdb -E UTF8 -T template0 pathlab`).
 * Upgrading a major version: `pg_dump` / `pg_restore` into the new cluster (or `pg_upgrade`), then `php artisan migrate --force` (no pending migrations expected) and `php artisan config:clear`.
 * The app role must not own the database objects in production; revoke `TRUNCATE` on `audit_logs` from it.
 * Do not restore a dump into a database whose encoding is not UTF8.
@@ -122,13 +124,14 @@ and `ACCOUNTING_LEDGER_HMAC_KEY` if used.
 | Session | `SESSION_DRIVER=database`, `SESSION_SECURE_COOKIE=true`, `SESSION_ENCRYPT=true`, `SESSION_DOMAIN` |
 | Queue and cache | `QUEUE_CONNECTION=database`, `CACHE_STORE=database` |
 | Mail | `MAIL_MAILER`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM_ADDRESS` |
-| S3 / files | `FILESYSTEM_DISK=s3`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_DEFAULT_REGION`, `AWS_BUCKET`, `AWS_ENDPOINT`, `AWS_USE_PATH_STYLE_ENDPOINT`, `AWS_ROOT_PREFIX`, `AWS_SSE`. Move existing files: `php artisan lab:storage:migrate local s3 --dry-run` |
-| WhatsApp | `WHATSAPP_ENABLED`, `WHATSAPP_PROVIDER`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_BUSINESS_ACCOUNT_ID`, `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN`; check with `php artisan whatsapp:check`; steps in `docs/whatsapp-setup.md` |
+| S3 / files | `FILESYSTEM_DISK=s3`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_DEFAULT_REGION`, `AWS_BUCKET`, `AWS_ENDPOINT`, `AWS_USE_PATH_STYLE_ENDPOINT`, `AWS_ROOT_PREFIX`, `AWS_SSE`. Existing files must be copied to the bucket before switching: see [guides/storage-s3.md](guides/storage-s3.md) |
+| WhatsApp | `WHATSAPP_ENABLED`, `WHATSAPP_PROVIDER`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_BUSINESS_ACCOUNT_ID`, `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN`; check with `php artisan whatsapp:check`; steps in `docs/whatsapp-setup.md` and [guides/whatsapp.md](guides/whatsapp.md) |
 | AI | `AI_ENABLED=false` by default; `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `DEEPSEEK_API_KEY`, `AI_CUSTOM_BASE_URL`; see `docs/ai-analysis.md` |
 | Reverb | `LAB_REALTIME`, `BROADCAST_CONNECTION`, `REVERB_APP_ID`, `REVERB_APP_KEY`, `REVERB_APP_SECRET`, `REVERB_HOST`, `REVERB_PORT`, `REVERB_SCHEME` |
 | Portal | `LAB_PORTAL_TEMP_PASSWORD_HOURS` (720), `LAB_PORTAL_IDLE_MINUTES` (15), `LAB_PORTAL_SECOND_CHECK_MAX`, `LAB_PORTAL_LOCK_MINUTES` |
 | Analyzers | `ANALYZER_LISTEN_HOST`, `ANALYZER_LISTEN_ALLOW_ANY_IP=false`, `ANALYZER_LISTEN_MAX_CONNECTIONS` |
-| Security | `LAB_CSP_MODE=enforce`, `LAB_HSTS=true`, `LAB_PASSWORD_MIN`, `LAB_API_RATE_LIMIT` |
+| Security | `LAB_CSP_MODE=enforce`, `LAB_CSP_CONNECT_SRC`, `LAB_CSP_IMG_SRC`, `LAB_HSTS=true`, `LAB_PASSWORD_MIN`, `LAB_API_RATE_LIMIT`, `ACCOUNTING_LEDGER_HMAC_KEY` (optional, keep outside the database), `APPOINTMENTS_PUBLIC_BOOKINGS_PER_PHONE_PER_HOUR`, `REPORTS_VERIFY_LIFETIME_ATTEMPTS` |
+| Guides | [WhatsApp](guides/whatsapp.md), [S3 storage](guides/storage-s3.md), [AI](guides/ai-interpretation.md), [analyzers](guides/analyzers.md) |
 
 Never commit `.env`. Every secret in `.env.example` is an empty placeholder.
 

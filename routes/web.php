@@ -9,6 +9,9 @@ use App\Http\Middleware\EnsurePlatformAdmin;
 use App\Http\Middleware\PlatformAdminHome;
 use Illuminate\Support\Facades\Route;
 
+// Web installer: /install (404 once installed, see routes/install.php).
+require __DIR__.'/install.php';
+
 Route::redirect('/', '/dashboard')->middleware(PlatformAdminHome::class);
 
 Route::middleware('guest')->group(function () {
@@ -34,6 +37,13 @@ Route::middleware('auth')->group(function () {
     Route::middleware(EnsurePlatformAdmin::class)->prefix('platform')->name('platform.')->group(function () {
         Route::get('/', [PlatformController::class, 'console'])->name('console');
         Route::get('/companies', [PlatformController::class, 'companies'])->name('companies');
+        // onboarding, suspension and usage (tools for the platform operator)
+        Route::get('/companies/create', [PlatformController::class, 'create'])->name('companies.create');
+        Route::post('/companies', [PlatformController::class, 'store'])->middleware('throttle:20,1')->name('companies.store');
+        Route::post('/companies/{company}/suspend', [PlatformController::class, 'suspend'])->whereUuid('company')->name('companies.suspend');
+        Route::post('/companies/{company}/reactivate', [PlatformController::class, 'reactivate'])->whereUuid('company')->name('companies.reactivate');
+        Route::get('/usage', [PlatformController::class, 'usagePage'])->name('usage');
+        Route::get('/usage/data', [PlatformController::class, 'usage'])->name('usage.data');
     });
 });
 
@@ -67,6 +77,9 @@ require __DIR__.'/ui_books.php';
 // Money in / Money out: simple recording of expenses, income, supplier and client payments, drawer and bank transfers (see routes/finance.php).
 require __DIR__.'/finance.php';
 
+// Insurance & Claims (optional, off by default; per-company switch in Settings > Insurance): insurers, coverage, pre-auth, claims, remittances (see routes/insurance.php).
+require __DIR__.'/insurance.php';
+
 // Appointments and booking: calendar, bookings, route sheet, settings, signed public links (see routes/appointments.php).
 require __DIR__.'/appointments.php';
 
@@ -75,6 +88,19 @@ require __DIR__.'/integrations.php';
 
 // Settings > Urdu font (Google Urdu fonts, company + personal choice; see routes/urdu_font.php).
 require __DIR__.'/urdu_font.php';
+// Settings > Features: owner switches for optional features (routes/features.php).
+require __DIR__.'/features.php';
+
+// Platform tools: audit-log viewer (routes/audit.php), MIS reports library (routes/mis.php), SMS gateway settings (routes/sms.php).
+require __DIR__.'/audit.php';
+require __DIR__.'/mis.php';
+require __DIR__.'/sms.php';
 
 // Local-only UI kit + error-page previews (see routes/ui.php).
 require __DIR__.'/ui.php';
+
+// Referring-doctor portal and its staff-side management (see routes/doctor_portal.php).
+require __DIR__.'/doctor_portal.php';
+
+// Patient feedback and Settings > Report extras (see routes/feedback.php).
+require __DIR__.'/feedback.php';

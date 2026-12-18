@@ -45,15 +45,15 @@ class AiUiGlueTest extends TestCase
     public function test_the_panel_says_why_it_is_inactive(): void
     {
         config(['ai.enabled' => false]);
-        $this->panel()->assertJsonPath('ai.state', 'platform_off')->assertJsonPath('ai.active', false);
+        $this->panel()->assertNotFound();
 
         config(['ai.enabled' => true]);
         $this->inLab($this->lab, fn () => app(AiSettings::class)->update(['enabled' => false], $this->lab['owner']));
-        $this->panel()->assertJsonPath('ai.state', 'off');
+        $this->panel()->assertNotFound();
 
         $this->inLab($this->lab, fn () => app(AiSettings::class)->update(['enabled' => true], $this->lab['owner']));
         config(['ai.terms_version' => '2099-01-01']);
-        $this->panel()->assertJsonPath('ai.state', 'consent_missing')->assertJsonPath('ai.ready', false);
+        $this->panel()->assertNotFound();
     }
 
     public function test_no_key_means_no_models_and_an_honest_unavailable_state(): void
@@ -92,7 +92,7 @@ class AiUiGlueTest extends TestCase
     {
         $item = fn ($user) => $this->inLab($this->lab, fn () => collect(app(NavBuilder::class)->forUser($user)['items'])->firstWhere('key', 'ai'));
 
-        $this->assertSame('insights', $item($this->lab['path'])['group']);
+        $this->assertSame('lab', $item($this->lab['path'])['group']);
         $this->assertNull($item($this->lab['reception']));
 
         $this->inLab($this->lab, fn () => app(AiSettings::class)->update(['enabled' => false], $this->lab['owner']));

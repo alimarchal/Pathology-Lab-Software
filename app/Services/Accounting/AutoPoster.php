@@ -4,8 +4,10 @@ namespace App\Services\Accounting;
 
 use App\Exceptions\AccountingException;
 use App\Models\Accounting\JournalEntry;
+use App\Services\Accounting\Posting\ClaimWriteOffPoster;
 use App\Services\Accounting\Posting\CommissionPayoutPoster;
 use App\Services\Accounting\Posting\GoodsReceiptPoster;
+use App\Services\Accounting\Posting\InsurerRemittancePoster;
 use App\Services\Accounting\Posting\InvoicePoster;
 use App\Services\Accounting\Posting\PartyPaymentPoster;
 use App\Services\Accounting\Posting\PaymentPoster;
@@ -34,8 +36,9 @@ class AutoPoster
         private readonly CurrentTenant $tenant,
         InvoicePoster $invoice, PaymentPoster $payment, RefundPoster $refund, CommissionPayoutPoster $payout, ShiftPoster $shift,
         GoodsReceiptPoster $grn, StockMovementPoster $movement, PartyPaymentPoster $partyPayment,
+        InsurerRemittancePoster $remittance, ClaimWriteOffPoster $writeOff,
     ) {
-        foreach ([$invoice, $payment, $refund, $payout, $shift, $grn, $movement, $partyPayment] as $poster) {
+        foreach ([$invoice, $payment, $refund, $payout, $shift, $grn, $movement, $partyPayment, $remittance, $writeOff] as $poster) {
             $this->posters[$poster->type()] = $poster;
         }
     }

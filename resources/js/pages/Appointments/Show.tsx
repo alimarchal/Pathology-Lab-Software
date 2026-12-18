@@ -5,6 +5,7 @@ import AppLayout from '@/layouts/AppLayout';
 import { AptStatusBadge } from '@/components/appointments/AptBits';
 import { SlotPicker } from '@/components/appointments/SlotPicker';
 import { KeyValue, SectionTitle } from '@/components/counter/CounterBits';
+import { useFeature } from '@/lib/permissions';
 import { DateField, useConfirm } from '@/components/form';
 import { Badge, Button, Card, CardHeader, Input, Sheet, useToast } from '@/components/ui';
 import { HttpError, api } from '@/lib/http';
@@ -18,6 +19,7 @@ const PATH: Record<AptAction, string> = { confirmed: 'confirm', arrived: 'arrive
 const ICON = { confirmed: Check, arrived: UserCheck, dispatched: Truck, collected: ClipboardList, completed: Check, no_show: Ban, cancelled: X, reminded: Send } as const;
 
 export default function AppointmentShow({ appointment: a }: { appointment: AptDetail }) {
+    const waOn = useFeature('whatsapp');
     const { t } = useI18n();
     const money = useMoney();
     const toast = useToast();
@@ -115,7 +117,7 @@ export default function AppointmentShow({ appointment: a }: { appointment: AptDe
                     })}
                     {a.can.reschedule ? <Button icon={<CalendarClock className="size-4" aria-hidden />} onClick={() => setMoving(true)} data-testid="apt-reschedule">{t('apt.reschedule')}</Button> : null}
                     {a.can.remind ? <Button icon={<Send className="size-4" aria-hidden />} onClick={() => void remind()} loading={busy === 'remind'} data-testid="apt-remind">{t('apt.remind')}</Button> : null}
-                    {a.can.remind ? <Button icon={<MessageCircle className="size-4" aria-hidden />} onClick={() => void openWhatsApp()} data-testid="apt-wa">{t('apt.quick.whatsapp')}</Button> : null}
+                    {a.can.remind && waOn ? <Button icon={<MessageCircle className="size-4" aria-hidden />} onClick={() => void openWhatsApp()} data-testid="apt-wa">{t('apt.quick.whatsapp')}</Button> : null}
                     <div className="flex-1" />
                     {actions.includes('no_show') ? <Button variant="ghost" icon={<Ban className="size-4" aria-hidden />} loading={busy === 'no_show'} onClick={() => void act('no_show')} data-testid="apt-act-no_show">{t('apt.act.no_show')}</Button> : null}
                     {actions.includes('cancelled') || a.can.cancel ? <Button variant="ghost" icon={<X className="size-4" aria-hidden />} onClick={() => void act('cancelled')} data-testid="apt-cancel" className="text-danger">{t('apt.act.cancelled')}</Button> : null}

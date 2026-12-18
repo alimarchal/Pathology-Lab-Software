@@ -43,6 +43,7 @@ export function setLocale(locale: Locale): void {
     }
     applyToDocument(locale);
     listeners.forEach((l) => l());
+    window.dispatchEvent(new CustomEvent('lab:locale', { detail: locale }));
 }
 
 /** Translate a key. Falls back to English, then to the key. `{name}` placeholders are replaced from `vars`. */

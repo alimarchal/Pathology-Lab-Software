@@ -1,6 +1,6 @@
 # Original schema vs the current schema
 
-The original app (Livewire, 20 migration files, bigint ids) had 17 lab tables. They are all kept in some form. The current schema has **134 tables** in raw-SQL PostgreSQL migrations, UUID v7 keys, and every tenant table carries `company_id` (and `branch_id` where it applies).
+The original app (Livewire, 20 migration files, bigint ids) had 17 lab tables. They are all kept in some form. The current schema has **145 tables** (plus the yearly partitions of `audit_logs` and `stock_movements`) created by 63 raw-SQL PostgreSQL migrations, UUID v7 keys, and every tenant table carries `company_id` (and `branch_id` where it applies).
 
 | Original table | Now | What changed |
 |---|---|---|
@@ -24,10 +24,12 @@ The original app (Livewire, 20 migration files, bigint ids) had 17 lab tables. T
 - **Billing:** `invoices`, `invoice_items`, `payments`, `refunds`, `cashier_shifts`, `discounts`, `coupons`, `waivers`, `price_lists`
 - **Referrers:** `referrers`, `referrer_commissions`, `commission_payouts`
 - **Reports:** `reports`, `report_items`, `report_signers`, `report_templates`, `report_access_tokens`, `report_deliveries`
-- **Accounting:** 13 `accounting_*` tables (double entry, periods, bank reconciliation, ledger hash chain)
-- **Appointments:** 10 `appointment*` tables
+- **Accounting:** 13 `accounting_*` tables (double entry, periods, bank reconciliation, ledger hash chain) plus `finance_entries` and `finance_entry_payments` for the simple Money in / Money out screen
+- **Appointments:** 9 `appointment*` tables (resources, schedules, blackouts, items, messages, status history, settings, day locks), with optional advance payments
 - **WhatsApp:** 5 `whatsapp_*` tables
-- **Analyzers:** `instruments`, `analyzer_*` (profiles, maps, messages, images, review queue)
-- **AI:** `ai_analyses` and related
+- **Analyzers:** `instruments`, `analyzer_*` (machine library of 447 models, profiles, maps, messages, images, review queue)
+- **AI:** `ai_analyses`, `ai_analysis_runs`, `ai_analysis_findings`
 - **Stock and quality:** `items`, `stock_batches`, `stock_movements`, `suppliers`, `purchase_orders`, `goods_receipts`, `qc_*`
 - **Operations:** `home_collection_visits`, `collection_centres`, `sample_transfers`, `notifications`, `audit_logs`, `daily_*_stats`
+
+Table counts verified on 2026-12-18 by running all migrations on an empty PostgreSQL 19.0 database (145 parent tables, 155 with the seeded partitions, 63 migrations).

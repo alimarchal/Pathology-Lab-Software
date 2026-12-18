@@ -43,3 +43,9 @@ export function Can({ perm, any, fallback = null, children }: CanProps) {
     const ok = (perm === undefined || can(perm)) && (any === undefined || canAny(any));
     return <>{ok ? children : fallback}</>;
 }
+
+/** Is this owner-switchable feature (or integration such as `whatsapp` / `ai`) really on for the company? Off means: render nothing for it. */
+export function useFeature(key: string): boolean {
+    const features = usePage<SharedProps>().props.features;
+    return features?.[key] === true;
+}

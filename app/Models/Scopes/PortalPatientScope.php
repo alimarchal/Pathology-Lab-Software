@@ -22,6 +22,12 @@ class PortalPatientScope implements Scope
     {
         $tenant = app(CurrentTenant::class);
 
+        if ($tenant->isReferrerUser()) {
+            $this->applyReferrer($builder, $model, $tenant->portalReferrerId());
+
+            return;
+        }
+
         if (! $tenant->isPortalUser()) {
             return;
         }
@@ -43,6 +49,31 @@ class PortalPatientScope implements Scope
             'order_item_id' => $builder->whereIn($column('order_item_id'), fn ($q) => $q->select('order_items.id')->from('order_items')
                 ->join('orders', 'orders.id', '=', 'order_items.order_id')->where('orders.patient_id', $patientId)),
             default => throw new \InvalidArgumentException("Unknown portal path [{$this->path}]."),
+        };
+    }
+
+    /**
+     * Doctor-portal logins: orders that name their referrer, the patients and reports of those orders, and nothing else. A model that reaches the
+     * patient another way (invoices, payments, appointments) is invisible to a doctor: money and bookings are not theirs to see.
+     */
+    private function applyReferrer(Builder $builder, Model $model, ?string $referrerId): void
+    {
+        if ($referrerId === null) {
+            $builder->whereRaw('1 = 0');
+
+            return;
+        }
+
+        $column = fn (string $name) => $model->qualifyColumn($name);
+        $mine = fn ($q) => $q->select('orders.id')->from('orders')->where('orders.referrer_id', $referrerId);
+
+        match (true) {
+            $model->getTable() === 'orders' => $builder->where($column('referrer_id'), $referrerId),
+            $this->path === 'self' => $builder->whereIn($column('id'), fn ($q) => $q->select('orders.patient_id')->from('orders')->where('orders.referrer_id', $referrerId)),
+            $this->path === 'order_id' => $builder->whereIn($column('order_id'), $mine),
+            $this->path === 'order_item_id' => $builder->whereIn($column('order_item_id'), fn ($q) => $q->select('order_items.id')->from('order_items')
+                ->join('orders', 'orders.id', '=', 'order_items.order_id')->where('orders.referrer_id', $referrerId)),
+            default => $builder->whereRaw('1 = 0'),
         };
     }
 }

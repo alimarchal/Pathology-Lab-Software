@@ -377,7 +377,7 @@ class PatientService
     {
         return array_intersect_key($data, array_flip([
             'name', 'sex', 'dob', 'dob_is_estimated', 'cnic', 'phone', 'email', 'address', 'city', 'guardian_name', 'blood_group',
-            'is_vip', 'is_infectious_risk', 'is_pregnant', 'is_difficult_draw', 'alert_note',
+            'is_vip', 'is_infectious_risk', 'is_pregnant', 'is_difficult_draw', 'alert_note', 'referrer_report_access',
         ]));
     }
 }

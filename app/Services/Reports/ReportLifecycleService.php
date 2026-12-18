@@ -3,6 +3,7 @@
 namespace App\Services\Reports;
 
 use App\Events\ReportFinalized;
+use App\Events\ReportReleased;
 use App\Exceptions\ReportHeldException;
 use App\Models\Order\Order;
 use App\Models\Party\Patient;
@@ -326,6 +327,7 @@ class ReportLifecycleService
 
         if (! $gate['held']) {
             $report->forceFill(['released_at' => now(), 'released_by' => $by?->getKey()])->save();
+            ReportReleased::dispatch($report);
 
             return $report;
         }
@@ -338,6 +340,7 @@ class ReportLifecycleService
 
         $report->forceFill(['released_at' => now(), 'released_by' => $by->getKey(), 'released_unpaid' => true, 'release_note' => $reason])->save();
         $this->audit->custom((string) $report->company_id, (string) $order->branch_id, 'report_released_unpaid', $report->getMorphClass(), (string) $report->getKey(), null, ['balance' => $gate['balance'], 'reason' => $reason]);
+        ReportReleased::dispatch($report);
 
         return $report;
     }

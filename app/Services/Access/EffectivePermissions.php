@@ -3,6 +3,8 @@
 namespace App\Services\Access;
 
 use App\Models\User;
+use App\Services\Insurance\InsuranceSettings;
+use App\Support\Access\Features;
 use App\Support\Access\ModuleCatalog;
 use App\Support\Rbac\PermissionCatalog;
 use Illuminate\Support\Facades\DB;
@@ -14,7 +16,7 @@ use Illuminate\Support\Facades\DB;
  */
 class EffectivePermissions
 {
-    /** @var array<string, array{denied: array<string, ?string>, modules: ?list<string>}> per-user memo, flushed on every change */
+    /** @var array<string, array{denied: array<string, ?string>, modules: ?list<string>, features_off: list<string>}> per-user memo, flushed on every change */
     private array $memo = [];
 
     public function flush(?User $user = null): void
@@ -37,7 +39,13 @@ class EffectivePermissions
 
         $state = $this->state($user);
 
-        return array_key_exists($permission, $state['denied']) || ! ModuleCatalog::permissionEnabled($permission, $state['modules']);
+        return array_key_exists($permission, $state['denied']) || $this->offByCompany($permission, $state);
+    }
+
+    /** True when the permission belongs to a module this user's company does not use (plan or switch), so it is inert whoever holds it. */
+    public function moduleOff(User $user, string $permission): bool
+    {
+        return $user->company_id !== null && $this->offByCompany($permission, $this->state($user));
     }
 
     /** @return list<string> sorted permission names the user really has */
@@ -50,7 +58,7 @@ class EffectivePermissions
         $granted = array_keys($this->grants($user));
         $state = $this->state($user);
 
-        $names = array_values(array_filter($granted, fn (string $p) => ! array_key_exists($p, $state['denied']) && ModuleCatalog::permissionEnabled($p, $state['modules'])));
+        $names = array_values(array_filter($granted, fn (string $p) => ! array_key_exists($p, $state['denied']) && ! $this->offByCompany($p, $state)));
         sort($names);
 
         return $names;
@@ -100,14 +108,15 @@ class EffectivePermissions
         $grants = ($allGrants ?? $this->grants($user))[$permission] ?? ['roles' => [], 'direct' => false];
         $state = $this->state($user);
         $denied = array_key_exists($permission, $state['denied']);
-        $moduleOn = ModuleCatalog::permissionEnabled($permission, $state['modules']);
+        $moduleOn = ! $this->offByCompany($permission, $state);
         $granted = $grants['roles'] !== [] || $grants['direct'];
         $allowed = $granted && ! $denied && $moduleOn;
 
         $summary = match (true) {
             ! in_array($permission, PermissionCatalog::all(), true) => 'Unknown permission.',
             $denied => 'Explicitly denied for this user'.($state['denied'][$permission] ? ': '.$state['denied'][$permission] : '').'.',
-            ! $moduleOn => 'The company plan does not include the "'.ModuleCatalog::moduleOf($permission).'" module.',
+            ! $moduleOn && ! ModuleCatalog::permissionEnabled($permission, $state['modules']) => 'The company plan does not include the "'.ModuleCatalog::moduleOf($permission).'" module.',
+            ! $moduleOn => 'The owner switched this feature off (Settings > Features).',
             ! $granted => 'No role and no direct grant gives this permission.',
             $grants['roles'] !== [] && $grants['direct'] => 'Granted by role '.implode(', ', $grants['roles']).' and by a direct grant.',
             $grants['roles'] !== [] => 'Granted by role '.implode(', ', $grants['roles']).'.',
@@ -146,22 +155,20 @@ class EffectivePermissions
         return $groups;
     }
 
-    /** @return array{denied: array<string, ?string>, modules: ?list<string>} */
+    /** The company switched this permission's module (plan, insurance switch) or feature (Settings > Features) off. @param array{modules: ?list<string>, features_off: list<string>} $state */
+    private function offByCompany(string $permission, array $state): bool
+    {
+        return ! ModuleCatalog::permissionEnabled($permission, $state['modules']) || Features::permissionOff($permission, $state['features_off']);
+    }
+
+    /** @return array{denied: array<string, ?string>, modules: ?list<string>, features_off: list<string>} */
     private function state(User $user): array
     {
-        return $this->memo[$user->getKey()] ??= [
+        // the plan's module list, the optional Insurance switch and the owner's switched-off features come from ONE query (InsuranceSettings::stateFor)
+        return $this->memo[$user->getKey()] ??= InsuranceSettings::stateFor($user->company_id) + [
             'denied' => DB::table('user_permission_denies as d')->join('permissions as p', 'p.id', '=', 'd.permission_id')
                 ->where('d.user_id', $user->getKey())->where('d.company_id', $user->company_id)
                 ->pluck('d.reason', 'p.name')->all(),
-            'modules' => $this->enabledModules($user->company_id),
         ];
-    }
-
-    /** @return ?list<string> */
-    private function enabledModules(?string $companyId): ?array
-    {
-        $json = DB::table('companies')->where('id', $companyId)->value('enabled_modules');
-
-        return $json === null ? null : array_values(json_decode($json, true) ?? []);
     }
 }

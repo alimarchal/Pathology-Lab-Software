@@ -15,7 +15,7 @@ use Spatie\Permission\PermissionRegistrar;
 class RoleService
 {
     /** The Owner role must always hold everything (no lock-out); Patient is the portal login role. Neither is editable here. */
-    public const LOCKED = ['Owner', 'Patient'];
+    public const LOCKED = ['Owner', 'Patient', 'Referring Doctor'];
 
     public function __construct(
         private readonly GrantGuard $guard,
@@ -58,8 +58,8 @@ class RoleService
             if (! empty($data['clone_from'])) {
                 $source = $this->find($data['clone_from']);
 
-                if ($source->name === 'Patient') {
-                    throw ValidationException::withMessages(['clone_from' => 'The Patient role cannot be cloned.']);
+                if (in_array($source->name, ['Patient', 'Referring Doctor'], true)) {
+                    throw ValidationException::withMessages(['clone_from' => 'The '.$source->name.' role cannot be cloned.']);
                 }
 
                 $permissions = $permissions !== [] ? $permissions : $this->permissionNames($source);

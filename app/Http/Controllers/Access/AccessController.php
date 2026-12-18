@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Access;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\Insurance\InsuranceSettings;
+use App\Support\Access\Features;
 use App\Support\Access\ModuleCatalog;
 use App\Support\Rbac\PermissionCatalog;
 use App\Support\Tenancy\CurrentTenant;
@@ -43,13 +45,21 @@ abstract class AccessController extends Controller
     protected function catalogue(): array
     {
         $out = [];
+        $state = InsuranceSettings::stateFor($this->companyId());
 
         foreach (PermissionCatalog::MODULES as $group => $actions) {
+            $moduleOn = ModuleCatalog::permissionEnabled("{$group}.x", $state['modules']);
             $out[] = [
                 'group' => $group,
                 'label' => ucwords(str_replace('_', ' ', $group)),
                 'module' => ModuleCatalog::moduleOf("{$group}.x"),
-                'permissions' => array_map(fn (string $a) => ['name' => "{$group}.{$a}", 'action' => $a], $actions),
+                // the company's plan (or the Insurance switch) leaves this module out: the group is shown, disabled, with a hint
+                'module_enabled' => $moduleOn,
+                'permissions' => array_map(fn (string $a) => [
+                    'name' => "{$group}.{$a}", 'action' => $a,
+                    // false while the module is off OR the owner switched the feature off (Settings > Features)
+                    'enabled' => $moduleOn && ! Features::permissionOff("{$group}.{$a}", $state['features_off']),
+                ], $actions),
             ];
         }
 

@@ -15,12 +15,12 @@ import type { TestDetail } from '@/types/admin';
 
 type Draft = {
     name: string; code: string; short_name: string; kind: string; department_id: string | null; category_id: string | null; sample_type_id: string | null; container_id: string | null; method_id: string | null;
-    narrative_template_id: string | null; applicable_sex: string; sample_volume_ml: string; tat_hours: string; fasting_required: boolean; preparation: string; repeat_warning_days: string; base_price: string; is_outsourced: boolean; is_active: boolean;
+    narrative_template_id: string | null; applicable_sex: string; sample_volume_ml: string; tat_hours: string; fasting_required: boolean; preparation: string; repeat_warning_days: string; base_price: string; is_outsourced: boolean; is_confidential: boolean; is_active: boolean;
 };
 const toDraft = (t: TestDetail): Draft => ({
     name: t.name, code: t.code, short_name: t.short_name ?? '', kind: t.kind, department_id: t.department_id, category_id: t.category_id, sample_type_id: t.sample_type_id, container_id: t.container_id, method_id: t.method_id,
     narrative_template_id: t.narrative_template_id, applicable_sex: t.applicable_sex, sample_volume_ml: t.sample_volume_ml ?? '', tat_hours: String(t.tat_hours), fasting_required: t.fasting_required, preparation: t.preparation ?? '', repeat_warning_days: t.repeat_warning_days === null || t.repeat_warning_days === undefined ? '' : String(t.repeat_warning_days),
-    base_price: String(Number(t.base_price)), is_outsourced: t.is_outsourced, is_active: t.is_active,
+    base_price: String(Number(t.base_price)), is_outsourced: t.is_outsourced, is_confidential: Boolean((t as { is_confidential?: boolean }).is_confidential), is_active: t.is_active,
 });
 interface Cons { item_id: string; name: string; quantity_per_test: string }
 
@@ -150,6 +150,7 @@ export default function TestEditor({ testId }: { testId: string }) {
                             <div className="md:col-span-2 xl:col-span-3 grid grid-cols-1 gap-x-8 md:grid-cols-2">
                                 <ToggleRow label={t('ad.f.fasting')} checked={draft.fasting_required} disabled={!canEdit} onChange={(v) => set('fasting_required', v)} />
                                 <ToggleRow label={t('ad.f.outsourced')} hint={t('ad.f.outsourcedHint')} checked={draft.is_outsourced} disabled={!canEdit} onChange={(v) => set('is_outsourced', v)} />
+                                <ToggleRow label={t('dp.test.confidential')} hint={t('dp.test.confidentialHint')} checked={draft.is_confidential} disabled={!canEdit} onChange={(v) => set('is_confidential', v)} />
                                 <ToggleRow label={t('ad.active')} hint={t('ad.test.activeHint')} checked={draft.is_active} disabled={!canEdit} onChange={(v) => set('is_active', v)} />
                             </div>
                         </div>

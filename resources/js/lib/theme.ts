@@ -16,6 +16,17 @@ export function useTheme(): { theme: Theme; toggle: () => void } {
         }
     }, [theme]);
 
-    const toggle = useCallback(() => setTheme((t) => (t === 'dark' ? 'light' : 'dark')), []);
+    // the server copy (applied right after sign-in) changes the page theme from outside this hook
+    useEffect(() => {
+        const sync = () => setTheme(read());
+        window.addEventListener('lab:theme', sync);
+        return () => window.removeEventListener('lab:theme', sync);
+    }, []);
+
+    const toggle = useCallback(() => setTheme((t) => {
+        const next = t === 'dark' ? 'light' : 'dark';
+        window.dispatchEvent(new CustomEvent('lab:pref', { detail: { theme: next } }));
+        return next;
+    }), []);
     return { theme, toggle };
 }

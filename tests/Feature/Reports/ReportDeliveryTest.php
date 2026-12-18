@@ -249,8 +249,7 @@ class ReportDeliveryTest extends TestCase
     public function test_unconfigured_cloud_api_fails_cleanly_without_calling_anything(): void
     {
         config(['reports.whatsapp.token' => null]);
-        $res = $this->send(['channel' => 'whatsapp', 'via' => 'api'])->assertCreated();
-        $this->assertSame('failed', $this->delivery($res->json('data.id'))->status);
+        $this->send(['channel' => 'whatsapp', 'via' => 'api'])->assertStatus(422)->assertJsonPath('code', 'feature_off');
         Http::assertNothingSent();
     }
 

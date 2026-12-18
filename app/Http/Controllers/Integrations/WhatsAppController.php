@@ -28,6 +28,7 @@ use App\Services\Messaging\WhatsApp\TemplateCatalog;
 use App\Services\Messaging\WhatsApp\WhatsAppAudit;
 use App\Services\Messaging\WhatsApp\WhatsAppConfig;
 use App\Services\Messaging\WhatsApp\WhatsAppService;
+use App\Support\Access\Features;
 use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -124,6 +125,7 @@ class WhatsAppController extends Controller
 
     public function retry(string $message): JsonResponse
     {
+        abort_unless(Features::whatsapp(), 404);
         $m = WhatsAppMessage::query()->findOrFail($message);
         Gate::authorize('retry', $m);
 
@@ -137,6 +139,7 @@ class WhatsAppController extends Controller
     /** Free-form reply or a released report PDF, inside the 24 h window after the patient's last message. */
     public function send(SendMessageRequest $request): JsonResponse
     {
+        abort_unless(Features::whatsapp(), 404);
         $d = $request->validated();
         $ctx = new SendContext(locale: WhatsAppSetting::current()->default_language);
 
@@ -192,6 +195,7 @@ class WhatsAppController extends Controller
     /** Reception pressed "Send on WhatsApp": the stored final PDF (or the secure link), now. */
     public function sendReport(Request $request, string $labReport, AutoReportSender $auto): JsonResponse
     {
+        abort_unless(Features::whatsapp(), 404);
         Gate::authorize('send', WhatsAppMessage::class);
         $d = $request->validate(['recipient' => ['nullable', 'string', 'max:30'], 'content' => ['required', 'in:pdf,link']]);
         $report = Report::query()->whereHas('order')->findOrFail($labReport);
@@ -210,6 +214,7 @@ class WhatsAppController extends Controller
     /** The per-patient "do not WhatsApp" switch. */
     public function patientPreference(Request $request, string $patient): JsonResponse
     {
+        abort_unless(Features::whatsapp(), 404);   // WhatsApp is off for this company: the preference does not exist
         abort_unless($request->user()->can('patients.update'), 403);
         $d = $request->validate(['do_not_whatsapp' => ['required', 'boolean']]);
         $p = Patient::query()->findOrFail($patient);

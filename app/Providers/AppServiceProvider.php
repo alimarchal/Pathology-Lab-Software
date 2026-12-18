@@ -6,6 +6,8 @@ use App\Listeners\AuditRbacChanges;
 use App\Models\Platform\PersonalAccessToken;
 use App\Models\User;
 use App\Services\Access\EffectivePermissions;
+use App\Services\Insurance\EligibilityGateway;
+use App\Services\Insurance\NullEligibilityGateway;
 use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
@@ -30,6 +32,7 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->app->scoped(CurrentTenant::class);
         $this->app->scoped(EffectivePermissions::class);
+        $this->app->bind(EligibilityGateway::class, NullEligibilityGateway::class);
     }
 
     /**
@@ -76,6 +79,10 @@ class AppServiceProvider extends ServiceProvider
             ? response()->json(['error' => ['code' => 'too_many_requests', 'message' => $message, 'status' => 429, 'request_id' => $request->attributes->get('request_id')]], 429, $headers)
             : response($message, 429, $headers);
 
+        // installer: generous for the wizard's own polling, strict for the key and for database probes (no scanning through this form)
+        RateLimiter::for('installer', fn (Request $r) => Limit::perMinute(240)->by('installer|'.$r->ip())->response($tooMany()));
+        RateLimiter::for('installer-key', fn (Request $r) => Limit::perMinute(8)->by('installer-key|'.$r->ip())->response($tooMany('Too many attempts. Wait a minute and try again.')));
+        RateLimiter::for('installer-db', fn (Request $r) => Limit::perMinute(20)->by('installer-db|'.$r->ip())->response($tooMany()));
         RateLimiter::for('login', fn (Request $r) => Limit::perMinute(30)->by('login|'.$r->ip())->response($tooMany()));
         RateLimiter::for('portal-login', fn (Request $r) => Limit::perMinute(20)->by('portal|'.$r->ip())->response($tooMany()));
         RateLimiter::for('two-factor', fn (Request $r) => Limit::perMinute(10)->by('2fa|'.$r->ip())->response($tooMany()));

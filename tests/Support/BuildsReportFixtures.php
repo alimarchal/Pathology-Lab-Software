@@ -15,6 +15,14 @@ use Illuminate\Support\Str;
 /** Synthetic lab data for the report tests: a patient, an order, approved results (raw inserts, so the workflow code is not under test here). */
 trait BuildsReportFixtures
 {
+    /** Unique per process, so two orders built in one company can never collide on a department or test code. */
+    private function nextFixtureCode(): int
+    {
+        static $n = 100;
+
+        return $n++;
+    }
+
     /**
      * An order with an approved CBC-like lab test (3 parameters + one heading) approved by $approver.
      *
@@ -28,8 +36,8 @@ trait BuildsReportFixtures
         return $this->asSystem(function () use ($lab, $approver, $cid, $patientAttrs, $orderAttrs) {
             $patient = Patient::factory()->forBranch($lab['branch'])->create($patientAttrs + ['name' => 'Ayesha Khan', 'sex' => 'female', 'dob' => '1990-05-17']);
             $order = Order::factory()->forBranch($lab['branch'])->create($orderAttrs + ['patient_id' => $patient->id, 'order_no' => 'ORD-26-'.str_pad((string) random_int(1, 999999), 6, '0', STR_PAD_LEFT)]);
-            $dept = Department::factory()->state(['company_id' => $cid])->create(['code' => 'HEM'.random_int(100, 999), 'name' => 'Hematology']);
-            $test = Test::factory()->state(['company_id' => $cid, 'department_id' => $dept->id])->create(['name' => 'Complete Blood Count', 'code' => 'CBC'.random_int(100, 999)]);
+            $dept = Department::factory()->state(['company_id' => $cid])->create(['code' => 'HEM'.$this->nextFixtureCode(), 'name' => 'Hematology']);
+            $test = Test::factory()->state(['company_id' => $cid, 'department_id' => $dept->id])->create(['name' => 'Complete Blood Count', 'code' => 'CBC'.$this->nextFixtureCode()]);
             $item = $this->ins('order_items', ['company_id' => $cid, 'order_id' => $order->id, 'item_type' => 'test', 'test_id' => $test->id, 'list_price' => 500, 'status' => 'approved']);
 
             $heading = $this->ins('test_parameters', ['company_id' => $cid, 'test_id' => $test->id, 'kind' => 'heading', 'code' => 'H1', 'name' => 'Hemoglobin', 'sort_order' => 1]);

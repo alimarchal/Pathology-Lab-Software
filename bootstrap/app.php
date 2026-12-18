@@ -3,14 +3,18 @@
 use App\Http\Middleware\AllowTransferredWork;
 use App\Http\Middleware\AssignRequestId;
 use App\Http\Middleware\EnforcePortalSession;
+use App\Http\Middleware\EnforceReferrerSession;
+use App\Http\Middleware\EnsureInstalled;
 use App\Http\Middleware\EnsurePasswordIsCurrent;
 use App\Http\Middleware\EnsurePortalAccount;
+use App\Http\Middleware\EnsureReferrerAccount;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\ResolveApiTenant;
 use App\Http\Middleware\ResolveTenant;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\TokenPermission;
 use App\Support\Api\ApiErrors;
+use App\Support\Install\EnvBootstrap;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -21,6 +25,9 @@ use Spatie\Permission\Middleware\PermissionMiddleware;
 use Spatie\Permission\Middleware\RoleMiddleware;
 use Spatie\Permission\Middleware\RoleOrPermissionMiddleware;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
+
+// Not installed yet: create .env from .env.example, generate APP_KEY and the runtime folders before the framework reads them (no-op once installed).
+EnvBootstrap::run(dirname(__DIR__));
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -39,6 +46,11 @@ return Application::configure(basePath: dirname(__DIR__))
             headers: Request::HEADER_X_FORWARDED_FOR | Request::HEADER_X_FORWARDED_HOST | Request::HEADER_X_FORWARDED_PORT | Request::HEADER_X_FORWARDED_PROTO,
         );
 
+        // Until the installer has finished every request is sent to /install; afterwards /install* is a 404 (one static read per request).
+        $middleware->prepend(EnsureInstalled::class);
+        // a signed-out doctor goes to the doctor sign-in, everyone else to the staff sign-in (as before)
+        $middleware->redirectGuestsTo(fn (Request $request) => $request->is('doctor', 'doctor/*') ? route('doctor.login') : route('login'));
+
         $middleware->prepend(AssignRequestId::class);
         $middleware->authenticateSessions();
 
@@ -47,6 +59,7 @@ return Application::configure(basePath: dirname(__DIR__))
             AllowTransferredWork::class,
             EnsurePasswordIsCurrent::class,
             EnforcePortalSession::class,
+            EnforceReferrerSession::class,
             SecurityHeaders::class,
             HandleInertiaRequests::class,
         ]);
@@ -65,6 +78,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'token.permission' => TokenPermission::class,
             'api.tenant' => ResolveApiTenant::class,
             'portal.account' => EnsurePortalAccount::class,
+            'referrer.account' => EnsureReferrerAccount::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

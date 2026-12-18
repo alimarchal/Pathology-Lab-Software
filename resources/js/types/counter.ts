@@ -26,9 +26,9 @@ export interface PatientDetail extends Omit<PatientRow, 'city' | 'created_at'> {
     is_difficult_draw: boolean;
     merged_into_id: string | null;
     /** Staff switch: never send this patient WhatsApp messages. */
-    do_not_whatsapp: boolean;
+    do_not_whatsapp?: boolean;
     /** The patient's number replied STOP on WhatsApp (read-only; lifted only by START). */
-    whatsapp_opted_out: boolean;
+    whatsapp_opted_out?: boolean;
 }
 
 export interface PatientSummary {
@@ -170,6 +170,9 @@ export interface Quote {
     discount_needs_approval: boolean;
     total: string;
     warnings: string[];
+    /** Insurance module only: the split of an insured order, and what the patient pays at the counter. */
+    insurance?: import('@/components/insurance/OrderInsurancePanel').InsQuote | null;
+    patient_total?: string;
 }
 
 export interface ShiftSummary {

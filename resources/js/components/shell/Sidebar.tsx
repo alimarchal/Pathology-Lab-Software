@@ -1,4 +1,6 @@
+import { useCallback, useEffect, useState } from 'react';
 import { Link, usePage } from '@inertiajs/react';
+import { ChevronDown } from 'lucide-react';
 import { BranchSwitcher } from '@/components/shell/BranchSwitcher';
 import { UserMenu } from '@/components/shell/UserMenu';
 import { GROUP_ORDER, groupLabelKey, isNavActive, navIcon, navLabelKey } from '@/lib/nav';
@@ -14,6 +16,56 @@ function groupItems(items: ReadonlyArray<NavItem>): Array<{ group: string; items
     return [...known, ...extra].map((group) => ({ group, items: map.get(group) ?? [] }));
 }
 
+type Manual = Record<string, boolean>;
+
+const storageKey = (userId: string | number | undefined) => `lab.nav.groups.${userId ?? 'anon'}`;
+
+function readManual(key: string): Manual {
+    try {
+        const raw = typeof window === 'undefined' ? null : window.localStorage.getItem(key);
+        const parsed: unknown = raw ? JSON.parse(raw) : null;
+        if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+        return Object.fromEntries(Object.entries(parsed).filter((e): e is [string, boolean] => typeof e[1] === 'boolean'));
+    } catch {
+        return {};
+    }
+}
+
+/**
+ * Which groups are open: the one holding the current page by default, otherwise what this person last chose (kept per user in localStorage).
+ * Landing on a page inside a group they had collapsed opens it again, so the current page is never hidden.
+ */
+function useGroupState(userId: string | number | undefined, currentGroup: string | null) {
+    const key = storageKey(userId);
+    const [manual, setManual] = useState<Manual>(() => readManual(key));
+
+    useEffect(() => {
+        setManual(readManual(key));
+    }, [key]);
+
+    useEffect(() => {
+        if (currentGroup === null) return;
+        setManual((m) => {
+            if (m[currentGroup] !== false) return m;
+            const { [currentGroup]: _dropped, ...rest } = m;
+            try { window.localStorage.setItem(key, JSON.stringify(rest)); } catch { /* storage unavailable: the choice just is not remembered */ }
+            return rest;
+        });
+    }, [currentGroup, key]);
+
+    const isOpen = useCallback((group: string) => manual[group] ?? group === currentGroup, [manual, currentGroup]);
+    const toggle = useCallback((group: string) => {
+        setManual((m) => {
+            const next = { ...m, [group]: !(m[group] ?? group === currentGroup) };
+            try { window.localStorage.setItem(key, JSON.stringify(next)); } catch { /* not remembered */ }
+            window.dispatchEvent(new CustomEvent('lab:pref', { detail: { sidebar: next } }));
+            return next;
+        });
+    }, [currentGroup, key]);
+
+    return { isOpen, toggle };
+}
+
 /** Sidebar content: built ONLY from the server-shared `nav.items` (already filtered by effective permissions). */
 export function SidebarContent({ rail, onNavigate }: { rail: boolean; onNavigate?: () => void }) {
     const { t } = useI18n();
@@ -21,6 +73,9 @@ export function SidebarContent({ rail, onNavigate }: { rail: boolean; onNavigate
     const items = props.nav?.items ?? [];
     const landing = props.nav?.landing.href ?? '/';
     const path = url.split('?')[0] ?? url;
+    const groups = groupItems(items);
+    const currentGroup = groups.find((g) => g.items.some((n) => isNavActive(n, items, path)))?.group ?? null;
+    const { isOpen, toggle } = useGroupState(props.auth?.user.id, currentGroup);
 
     return (
         <>
@@ -32,12 +87,30 @@ export function SidebarContent({ rail, onNavigate }: { rail: boolean; onNavigate
             <BranchSwitcher rail={rail} />
 
             <nav className="flex flex-1 flex-col gap-0.5 overflow-auto" aria-label={t('nav.main')} data-testid="sidebar">
-                {groupItems(items).map(({ group, items: groupItemsList }, gi) => {
-                    const gk = groupLabelKey(group);
+                {groups.map(({ group, items: groupItemsList }, gi) => {
+                    const single = groupItemsList.length === 1;   // one entry (Books, Settings...) is a plain link, no group header
+                    const gk = single ? null : groupLabelKey(group);
+                    const collapsible = gk !== null && !rail;
+                    const open = !collapsible || isOpen(group);
+                    const waiting = groupItemsList.reduce((sum, n) => sum + (n.badge ?? 0), 0);
                     return (
                         <div key={group} className={cn('flex flex-col gap-0.5', gi > 0 && 'mt-2')} data-nav-group={group}>
-                            {gk && !rail ? <p className="px-2.5 pt-1 pb-1 text-[11px] font-semibold tracking-wide text-ink-3 uppercase">{t(gk)}</p> : null}
+                            {gk && !rail ? (
+                                <button
+                                    type="button"
+                                    onClick={() => toggle(group)}
+                                    aria-expanded={open}
+                                    aria-controls={`nav-group-${group}`}
+                                    data-nav-toggle={group}
+                                    className="flex h-7 w-full items-center gap-1 rounded-md px-2.5 text-start text-[11px] font-semibold tracking-wide text-ink-3 uppercase transition hover:text-ink"
+                                >
+                                    <span className="min-w-0 flex-1 truncate">{t(gk)}</span>
+                                    {!open && waiting > 0 ? <span className="size-2 shrink-0 rounded-full bg-danger-solid" data-testid={`nav-group-dot-${group}`}><span className="sr-only">{t('nav.transfers.badge', { n: waiting })}</span></span> : null}
+                                    <ChevronDown className={cn('size-3.5 shrink-0 transition-transform', !open && '-rotate-90 rtl:rotate-90')} aria-hidden />
+                                </button>
+                            ) : null}
                             {gk && rail ? <div className="mx-3 mb-1 h-px bg-line" role="presentation" /> : null}
+                            <div id={`nav-group-${group}`} hidden={!open} className={open ? 'flex flex-col gap-0.5' : 'hidden'}>
                             {groupItemsList.map((n) => {
                                 const Icon = navIcon(n.key);
                                 const lk = navLabelKey(n.key);
@@ -73,6 +146,7 @@ export function SidebarContent({ rail, onNavigate }: { rail: boolean; onNavigate
                                     </Link>
                                 );
                             })}
+                            </div>
                         </div>
                     );
                 })}

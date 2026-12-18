@@ -97,13 +97,13 @@ class BooksPagesTest extends TestCase
         $m->get('/books/periods/integrity')->assertForbidden();
     }
 
-    public function test_the_menu_has_one_accounting_group_without_duplicates_and_only_for_those_who_may(): void
+    public function test_the_menu_has_one_books_entry_without_duplicates_and_only_for_those_who_may(): void
     {
         $this->pageAs($this->lab['accountant'])->get('/dashboard')->assertInertia(function (Assert $p) {
             $p->where('nav.items', function ($items) {
                 $items = collect($items);
-                $acc = $items->where('group', 'accounting');
-                $this->assertSame(['accounting', 'books.journal', 'books.ledger', 'books.reports', 'books.accounts', 'books.periods', 'books.banks'], $acc->pluck('key')->all());
+                $acc = $items->where('group', 'books');
+                $this->assertSame(['accounting'], $acc->pluck('key')->all());
                 $this->assertLessThanOrEqual(7, $acc->count());
                 $this->assertSame($items->pluck('key')->unique()->count(), $items->count(), 'no duplicate menu keys');
                 $this->assertSame($items->pluck('href')->unique()->count(), $items->count(), 'no duplicate menu targets');
@@ -113,9 +113,9 @@ class BooksPagesTest extends TestCase
             });
         });
 
-        $this->pageAs($this->lab['reception'])->get('/dashboard')->assertInertia(fn (Assert $p) => $p->where('nav.items', fn ($items) => collect($items)->where('group', 'accounting')->isEmpty()));
+        $this->pageAs($this->lab['reception'])->get('/dashboard')->assertInertia(fn (Assert $p) => $p->where('nav.items', fn ($items) => collect($items)->where('group', 'books')->isEmpty()));
 
-        $this->pageAs($this->lab['manager'])->get('/dashboard')->assertInertia(fn (Assert $p) => $p->where('nav.items', fn ($items) => collect($items)->where('group', 'accounting')->pluck('key')->all() === ['accounting', 'books.journal', 'books.ledger', 'books.reports', 'books.accounts', 'books.periods', 'books.banks']));
+        $this->pageAs($this->lab['manager'])->get('/dashboard')->assertInertia(fn (Assert $p) => $p->where('nav.items', fn ($items) => collect($items)->where('group', 'books')->pluck('key')->all() === ['accounting']));
     }
 
     public function test_the_payment_list_names_the_party(): void

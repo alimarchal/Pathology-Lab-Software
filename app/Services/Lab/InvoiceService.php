@@ -22,11 +22,12 @@ class InvoiceService
      * Issue the invoice of an order. Lines carry the snapshot prices; extra lines (home-collection charge) have no order_item_id.
      *
      * @param  list<array{order_item_id: ?string, description: string, unit_cents: int}>  $lines
+     * @param  array{insurer_id: string, cents: int, credit_days: int}|null  $insurer  the insurer's share of the invoice (the patient owes only the rest)
      */
-    public function issueForOrder(Order $order, array $lines, User $by, ?object $corporate = null): Invoice
+    public function issueForOrder(Order $order, array $lines, User $by, ?object $corporate = null, ?array $insurer = null): Invoice
     {
         $subtotal = array_sum(array_column($lines, 'unit_cents'));
-        $due = $corporate !== null ? now()->addDays((int) $corporate->payment_terms_days)->toDateString() : null;
+        $due = $corporate !== null ? now()->addDays((int) $corporate->payment_terms_days)->toDateString() : ($insurer !== null && $insurer['cents'] > 0 ? now()->addDays($insurer['credit_days'])->toDateString() : null);
 
         $invoice = new Invoice([
             'invoice_no' => $this->numbers->next('invoice', $order->branch_id),
@@ -38,7 +39,7 @@ class InvoiceService
             'discount_total' => '0.00',
         ]);
         $invoice->branch_id = $order->branch_id;
-        $invoice->forceFill(['status' => 'issued', 'issued_at' => now(), 'created_by' => $by->getKey()])->save();
+        $invoice->forceFill(['status' => 'issued', 'issued_at' => now(), 'created_by' => $by->getKey()] + ($insurer !== null && $insurer['cents'] > 0 ? ['insurer_id' => $insurer['insurer_id'], 'insurer_share' => Money::fmt($insurer['cents'])] : []))->save();
 
         $now = now();
         DB::table('invoice_items')->insert(array_map(fn ($l) => [

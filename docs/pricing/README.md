@@ -65,3 +65,7 @@ hdr = open('database/seeders/Catalog/prices.php').read().split('return [')[0]
 open('database/seeders/Catalog/prices.php', 'w').write(hdr + 'return [\n' + body + '];\n')
 PY
 ```
+
+## Where the raw files went
+
+The raw competitor price list (`competitor-prices.csv`), the code-to-competitor mapping (`price-mapping.csv`) and the scraped test-name list (`test-directory-names.csv`) were moved out of version control into `docs/_private/` (git-ignored) so the repository can be shared with clients without redistributing a competitor's list. The seeded reference prices in `database/seeders/Catalog/prices.php` stay: they are starting points that every lab must review and change. Earlier commits on the development branch still contain the raw files in history.

@@ -65,7 +65,7 @@ class TestController extends AdminController
 
         return response()->json(['data' => $this->summary($t) + [
             'short_name' => $t->short_name, 'applicable_sex' => $t->applicable_sex, 'sample_volume_ml' => $t->sample_volume_ml, 'fasting_required' => $t->fasting_required,
-            'repeat_warning_days' => $t->repeat_warning_days, 'preparation' => $t->preparation, 'method_id' => $t->method_id, 'narrative_template_id' => $t->narrative_template_id,
+            'is_confidential' => (bool) $t->is_confidential, 'repeat_warning_days' => $t->repeat_warning_days, 'preparation' => $t->preparation, 'method_id' => $t->method_id, 'narrative_template_id' => $t->narrative_template_id,
             'aliases' => TestAlias::query()->where('test_id', $t->id)->orderBy('alias')->pluck('alias')->values(),
             'prices' => PriceListItem::query()->where('test_id', $t->id)->get(['price_list_id', 'price'])->map(fn ($p) => ['price_list_id' => $p->price_list_id, 'price' => (string) $p->price])->values(),
             'consumables' => TestConsumable::query()->where('test_id', $t->id)->get(['item_id', 'quantity_per_test'])->map(fn ($c) => ['item_id' => $c->item_id, 'quantity_per_test' => (string) $c->quantity_per_test])->values(),
@@ -200,7 +200,7 @@ class TestController extends AdminController
             'method_id' => ['nullable', 'uuid', $ref('methods')], 'narrative_template_id' => ['nullable', 'uuid', $ref('narrative_templates')],
             'applicable_sex' => ['sometimes', 'in:any,male,female'], 'sample_volume_ml' => ['nullable', 'numeric', 'gt:0', 'max:1000'],
             'tat_hours' => ['sometimes', 'integer', 'between:1,2000'], 'fasting_required' => ['sometimes', 'boolean'], 'preparation' => ['nullable', 'string', 'max:2000'],
-            'repeat_warning_days' => ['nullable', 'integer', 'between:0,3650'], 'base_price' => ['sometimes', 'numeric', 'min:0', 'max:99999999'], 'is_outsourced' => ['sometimes', 'boolean'], 'is_active' => ['sometimes', 'boolean'], 'sort_order' => ['sometimes', 'integer', 'between:0,100000'],
+            'repeat_warning_days' => ['nullable', 'integer', 'between:0,3650'], 'base_price' => ['sometimes', 'numeric', 'min:0', 'max:99999999'], 'is_outsourced' => ['sometimes', 'boolean'], 'is_confidential' => ['sometimes', 'boolean'], 'is_active' => ['sometimes', 'boolean'], 'sort_order' => ['sometimes', 'integer', 'between:0,100000'],
         ];
     }
 

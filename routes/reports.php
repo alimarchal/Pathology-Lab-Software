@@ -34,6 +34,7 @@ Route::middleware('auth')->group(function () {
     // ---- patient portal downloads (patient logins only) ----------------------------------------------------------------------
     Route::middleware('portal.account')->prefix('portal/reports')->name('portal.reports.')->group(function () {
         Route::get('/', [PortalReportController::class, 'index'])->middleware('permission:portal.view_own')->name('index');
+        Route::get('/{labReport}', [PortalReportController::class, 'show'])->whereUuid('labReport')->middleware('permission:portal.view_own')->name('show');
         Route::get('/{labReport}/pdf', [PortalReportController::class, 'pdf'])->whereUuid('labReport')->middleware(['permission:portal.view_own', 'throttle:30,1'])->name('pdf');
     });
     Route::middleware('portal.account')->prefix('portal/trends')->name('portal.trends.')->group(function () {

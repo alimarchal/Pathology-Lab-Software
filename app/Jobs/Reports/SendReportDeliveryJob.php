@@ -13,6 +13,7 @@ use App\Services\Reports\Delivery\ReportDeliveryService;
 use App\Services\Reports\Delivery\RetryableDeliveryException;
 use App\Services\Reports\Delivery\SmsChannel;
 use App\Services\Reports\Delivery\WhatsAppCloudChannel;
+use App\Services\Sms\ProviderRef;
 use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -82,7 +83,7 @@ class SendReportDeliveryJob implements ShouldQueue
         }
 
         $delivery->forceFill(['status' => $result->status, 'provider_ref' => $result->providerRef, 'last_error' => null, 'next_retry_at' => null, 'delivered_at' => $result->status === 'delivered' ? now() : null])->save();
-        $log?->forceFill(['status' => 'sent', 'provider_ref' => $result->providerRef, 'sent_at' => now(), 'error' => null])->save();
+        $log?->forceFill(['status' => 'sent', 'provider_ref' => ProviderRef::unique($log, $result->providerRef), 'sent_at' => now(), 'error' => null, 'attempts' => $delivery->attempts, 'provider_status' => $delivery->channel === 'sms' ? 'accepted' : null, 'next_retry_at' => null])->save();
     }
 
     public function failed(Throwable $e): void
@@ -99,7 +100,7 @@ class SendReportDeliveryJob implements ShouldQueue
     private function fail(ReportDelivery $delivery, string $error): void
     {
         $delivery->forceFill(['status' => 'failed', 'last_error' => mb_substr($error, 0, 500), 'next_retry_at' => null])->save();
-        $delivery->notificationLog?->forceFill(['status' => 'failed', 'error' => mb_substr($error, 0, 500)])->save();
+        $delivery->notificationLog?->forceFill(['status' => 'failed', 'error' => mb_substr($error, 0, 500), 'attempts' => $delivery->attempts, 'provider_status' => $delivery->channel === 'sms' ? 'rejected' : null, 'next_retry_at' => null])->save();
     }
 
     private function channel(string $name): ReportDeliveryChannel

@@ -54,6 +54,10 @@ class PasswordController extends Controller
         DB::table('sessions')->where('user_id', $user->getKey())->where('id', '!=', $request->session()->getId())->delete();
         $request->session()->regenerate();
 
+        if (! $user->isPortalUser() && $request->input('from') === 'account-settings') {
+            return redirect()->route('account.settings')->with('success', 'Password changed.');
+        }
+
         return redirect()->to($user->isPortalUser() ? route('portal.home') : app(NavBuilder::class)->landing($user)['href'])->with('success', 'Password changed.');
     }
 }

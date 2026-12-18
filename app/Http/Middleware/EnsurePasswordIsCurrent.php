@@ -18,7 +18,7 @@ class EnsurePasswordIsCurrent
     public function __construct(private readonly PasswordState $state) {}
 
     /** Route names usable while a password change is pending. */
-    private const ALLOWED = ['password.change', 'password.update', 'portal.password', 'portal.password.update', 'logout', 'portal.logout'];
+    private const ALLOWED = ['password.change', 'password.update', 'portal.password', 'portal.password.update', 'logout', 'portal.logout', 'doctor.password', 'doctor.password.update', 'doctor.logout', 'lab.notifications.unread'];
 
     public function handle(Request $request, Closure $next): Response
     {
@@ -41,7 +41,7 @@ class EnsurePasswordIsCurrent
 
             return $request->expectsJson()
                 ? response()->json(['error' => ['code' => 'temporary_password_expired', 'message' => 'The temporary password has expired. Ask an administrator for a new one.']], 401)
-                : redirect()->route($user->isPortalUser() ? 'portal.login' : 'login')->with('error', 'The temporary password has expired. Ask an administrator for a new one.');
+                : redirect()->route($user->isReferrerUser() ? 'doctor.login' : ($user->isPortalUser() ? 'portal.login' : 'login'))->with('error', 'The temporary password has expired. Ask an administrator for a new one.');
         }
 
         if (in_array($request->route()?->getName(), self::ALLOWED, true)) {
@@ -50,6 +50,6 @@ class EnsurePasswordIsCurrent
 
         return $request->expectsJson()
             ? response()->json(['error' => ['code' => 'password_change_required', 'message' => 'You must change your temporary password first.']], 403)
-            : redirect()->route($user->isPortalUser() ? 'portal.password' : 'password.change');
+            : redirect()->route($user->isReferrerUser() ? 'doctor.password' : ($user->isPortalUser() ? 'portal.password' : 'password.change'));
     }
 }

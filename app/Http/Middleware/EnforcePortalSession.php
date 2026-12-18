@@ -38,7 +38,7 @@ class EnforcePortalSession
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        $message = $state === 'idle' ? 'You were signed out after a period of inactivity.' : 'This session ended because the account was signed in elsewhere or released by the lab.';
+        $message = $state === 'idle' ? 'portal.err.idle' : 'portal.err.ended';
 
         return $request->expectsJson()
             ? response()->json(['error' => ['code' => 'portal_session_ended', 'message' => $message]], 401)

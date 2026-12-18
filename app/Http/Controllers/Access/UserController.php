@@ -48,7 +48,7 @@ class UserController extends AccessController
         $props = [
             'users' => $users,
             'filters' => $request->query('filter', []),
-            'roles' => DB::table('roles')->where('company_id', $company)->where('name', '!=', 'Patient')->orderBy('name')->get(['id', 'name']),
+            'roles' => DB::table('roles')->where('company_id', $company)->whereNotIn('name', ['Patient', 'Referring Doctor'])->orderBy('name')->get(['id', 'name']),
             'branches' => $this->branchOptions(),
             'plan' => $this->limits->usage($company),
         ];

@@ -255,6 +255,10 @@ class UserAccessService
             throw ValidationException::withMessages(['role_ids' => 'The Patient role is only for portal logins.']);
         }
 
+        if ($roles->contains('name', 'Referring Doctor')) {
+            throw ValidationException::withMessages(['role_ids' => 'The Referring Doctor role is only for doctor-portal logins.']);
+        }
+
         if ($roles->contains('name', GrantGuard::OWNER_ROLE)) {
             $this->guard->assertMayTouchOwnerRole($actor);
         }

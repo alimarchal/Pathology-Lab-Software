@@ -1,3 +1,4 @@
+import { portalMessage } from '@/lib/portalError';
 import { useEffect, useRef } from 'react';
 import { usePage } from '@inertiajs/react';
 import { useToast } from '@/components/ui';
@@ -20,7 +21,7 @@ export function FlashBridge() {
             // the same payload can arrive twice (initial render + navigate): drop duplicates inside 1.5 s
             if (last.current.key === key && Date.now() - last.current.at < 1500) return;
             last.current = { key, at: Date.now() };
-            toast[tone](message);
+            toast[tone](portalMessage(message) ?? message);
         };
         fire('success', flash.success);
         fire('error', flash.error);

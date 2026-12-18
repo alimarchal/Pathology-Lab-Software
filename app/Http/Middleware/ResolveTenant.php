@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Actions\ActAsCompany;
 use App\Models\Company;
+use App\Services\Platform\CompanyLifecycle;
 use App\Support\Tenancy\CurrentTenant;
 use Closure;
 use Illuminate\Http\Request;
@@ -35,6 +36,17 @@ class ResolveTenant
             $request->session()->regenerateToken();
 
             return redirect()->route('login');
+        }
+
+        // A suspended company is signed out at once (sessions open before the suspension included); its data is untouched.
+        if ($user->company_id !== null && ! CompanyLifecycle::isActive($user->company_id)) {
+            Auth::logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+
+            return $request->expectsJson()
+                ? response()->json(['error' => ['code' => 'company_suspended', 'message' => CompanyLifecycle::message()]], 403)
+                : redirect()->route('login')->with('error', CompanyLifecycle::message());
         }
 
         // Platform admins have no company of their own: they only get one through the audited ActAsCompany action.

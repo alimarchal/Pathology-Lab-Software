@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Reports;
 
+use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\Branch;
 use App\Models\Order\Sample;
 use App\Models\User;
@@ -400,6 +401,19 @@ class ReportEndpointsTest extends TestCase
         $this->assertStringContainsString('attachment', $pdf->headers->get('Content-Disposition'));
         $this->get(route('portal.reports.pdf', ['labReport' => $other['report']->id]))->assertNotFound();
         $this->get(route('portal.reports.pdf', ['labReport' => $held['report']->id]))->assertNotFound();
+
+        // the on-screen view: this patient's released report only; values come with a flag, a unit and a range, and no glossary text while the smart page is off
+        $page = $this->withHeaders(['X-Inertia' => 'true', 'X-Inertia-Version' => (string) app(HandleInertiaRequests::class)->version(request())])
+            ->get(route('portal.reports.show', ['labReport' => $mine['report']->id]))->assertOk();
+        $this->assertSame('Portal/Report', $page->json('component'));
+        $this->assertSame($mine['report']->report_no, $page->json('props.report.report_no'));
+        $rows = collect($page->json('props.sections'))->flatMap(fn ($sec) => $sec['rows'])->where('type', 'param');
+        $this->assertGreaterThan(0, $rows->count());
+        $this->assertTrue($rows->every(fn ($r) => array_key_exists('flag', $r) && array_key_exists('unit', $r) && array_key_exists('ref', $r)));
+        $this->assertFalse($page->json('props.smart'));
+        $this->assertTrue($rows->every(fn ($r) => $r['meaning'] === null));
+        $this->get(route('portal.reports.show', ['labReport' => $other['report']->id]))->assertNotFound();
+        $this->get(route('portal.reports.show', ['labReport' => $held['report']->id]))->assertNotFound();
 
         // a patient login cannot reach any staff route
         $this->getJson(route('reports.index'))->assertForbidden();

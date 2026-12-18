@@ -16,6 +16,7 @@ use App\Services\PatientPortalService;
 use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -35,24 +36,35 @@ class PortalSessionController extends Controller
             'login' => ['required', 'string', 'max:255'], 'password' => ['required', 'string', 'max:1000'], 'otp' => ['nullable', 'string', 'max:20'],
             'second_check' => ['nullable', 'string', 'max:20'],
         ]);
-        $user = $verifier->verify($request, $portal->usernameFrom($data['login']), $data['password'], 'patient', 'portal');
+
+        try {
+            $user = $verifier->verify($request, $portal->usernameFrom($data['login']), $data['password'], 'patient', 'portal');
+        } catch (ValidationException $e) {
+            // the page translates codes ("portal.err.<name>|<number>"), so the patient reads Urdu or English whatever the server language is
+            $first = (string) ($e->errors()['login'][0] ?? '');
+            $throttled = $e->status === 429;
+
+            preg_match('/\d+/', $first, $m);
+
+            throw ValidationException::withMessages(['login' => $throttled ? 'portal.err.throttle|'.max(1, (int) ceil(((int) ($m[0] ?? 60)) / 60)) : 'portal.err.failed'])->status($e->status);
+        }
 
         $account = app(CurrentTenant::class)->withoutTenancy(fn () => PatientPortalAccount::query()->where('user_id', $user->getKey())->where('is_active', true)->first());
 
         if ($account === null) {
-            throw ValidationException::withMessages(['login' => __('auth.failed')]);
+            throw ValidationException::withMessages(['login' => 'portal.err.failed']);
         }
 
         if ($portal->isLocked($account)) {
             $access->log('portal_login_locked', $user->getMorphClass(), $user->id, null, ['portal' => true], $user->company_id);
 
-            throw ValidationException::withMessages(['login' => 'This account is locked after too many wrong checks. Try again in '.max(1, (int) ceil(now()->diffInMinutes($account->locked_until, false))).' minutes or ask the lab.'])->status(423);
+            throw ValidationException::withMessages(['login' => 'portal.err.locked|'.max(1, (int) ceil(now()->diffInMinutes($account->locked_until, false)))])->status(423);
         }
 
         if ($portal->temporaryPasswordExpired($account)) {
             $portal->destroyTemporaryPassword($account);
 
-            throw ValidationException::withMessages(['login' => 'Your temporary password has expired. Ask the lab for a new one.']);
+            throw ValidationException::withMessages(['login' => 'portal.err.expired']);
         }
 
         // first sign-in with the printed temporary password: prove you are the patient (date of birth or last 4 phone digits)
@@ -61,18 +73,18 @@ class PortalSessionController extends Controller
             $second = trim((string) ($data['second_check'] ?? ''));
 
             if ($second === '') {
-                throw ValidationException::withMessages(['second_check' => 'Enter your date of birth (DD/MM/YYYY) or the last 4 digits of your phone number.']);
+                throw ValidationException::withMessages(['second_check' => 'portal.err.second_needed']);
             }
             if ($patient === null || ! $portal->secondCheckPasses($patient, $second)) {
                 $locked = $portal->recordSecondCheckFailure($account);
                 $access->log($locked ? 'portal_login_locked' : 'portal_second_check_failed', $user->getMorphClass(), $user->id, null, ['portal' => true], $user->company_id);
 
-                throw ValidationException::withMessages(['second_check' => 'That does not match our records.']);
+                throw ValidationException::withMessages(['second_check' => 'portal.err.second_wrong']);
             }
         }
 
         if ($user->hasTwoFactorEnabled() && ! $twoFactor->check($user, (string) ($data['otp'] ?? ''))) {
-            throw ValidationException::withMessages(['otp' => 'A valid two-factor code is required.']);
+            throw ValidationException::withMessages(['otp' => 'portal.err.otp']);
         }
 
         // ONE session per account: the slot is taken atomically, so two simultaneous sign-ins cannot both win
@@ -80,7 +92,7 @@ class PortalSessionController extends Controller
         if ($token === null) {
             $access->log('portal_login_refused_active_session', $user->getMorphClass(), $user->id, null, ['portal' => true], $user->company_id);
 
-            throw ValidationException::withMessages(['login' => 'This account is already in use. Sign out on the other device, wait a few minutes, or ask the lab to release it.'])->status(409);
+            throw ValidationException::withMessages(['login' => 'portal.err.in_use|'.$this->minutesUntilFree($portal, $account)])->status(409);
         }
 
         Auth::guard('web')->login($user);
@@ -90,6 +102,15 @@ class PortalSessionController extends Controller
         $audit->custom($user->company_id, null, 'login', $user->getMorphClass(), $user->id, null, ['portal' => true]);
 
         return redirect()->intended(route('portal.home'));
+    }
+
+    /** When the single-session slot frees by itself: the other device's last activity plus the idle window. */
+    private function minutesUntilFree(PatientPortalService $portal, PatientPortalAccount $account): int
+    {
+        $seen = app(CurrentTenant::class)->withoutTenancy(fn () => PatientPortalAccount::query()->whereKey($account->getKey())->value('session_seen_at'));
+        $free = $seen === null ? now() : Carbon::parse($seen)->addMinutes((int) config('lab.portal_idle_minutes', 15));
+
+        return max(1, (int) ceil(now()->diffInMinutes($free, false)));
     }
 
     public function home(Request $request): Response

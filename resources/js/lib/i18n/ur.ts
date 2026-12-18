@@ -10,10 +10,16 @@ import type { MessageKey } from '@/lib/i18n/en';
 import { aptUr } from '@/lib/i18n/apt.ur';
 import { iaUr } from '@/lib/i18n/ia.ur';
 import { urdufontUr } from '@/lib/i18n/urdufont.ur';
+import { insUr } from '@/lib/i18n/ins.ur';
 import { xferUr } from '@/lib/i18n/xfer.ur';
+import { misUr } from '@/lib/i18n/mis.ur';
+import { ptUr } from '@/lib/i18n/pt.ur';
+import { dpUr } from '@/lib/i18n/dp.ur';
+import { rxUr } from '@/lib/i18n/rx.ur';
 import { qaUr } from '@/lib/i18n/qa.ur';
 import { rngUr } from '@/lib/i18n/rng.ur';
 import { uxUr } from '@/lib/i18n/ux.ur';
+import { setUr } from '@/lib/i18n/set.ur';
 import { householdUr } from '@/lib/i18n/household';
 import { labUr } from '@/lib/i18n/lab.ur';
 
@@ -187,6 +193,10 @@ export const ur: Record<MessageKey, string> = {
     ...householdUr,
     ...aptUr,
     ...xferUr,
+    ...misUr,
+    ...ptUr,
+    ...dpUr,
+    ...rxUr,
     ...qaUr,
     ...rngUr,
     ...uxUr,
@@ -195,4 +205,6 @@ export const ur: Record<MessageKey, string> = {
     ...finUr,
     ...iaUr,
     ...urdufontUr,
+    ...insUr,
+    ...setUr,
 };

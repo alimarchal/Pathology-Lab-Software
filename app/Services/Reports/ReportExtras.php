@@ -1,0 +1,86 @@
+<?php
+
+namespace App\Services\Reports;
+
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use InvalidArgumentException;
+
+/**
+ * The three optional printed-report extras, all OFF unless a lab turns them on: a range bar beside each ranged number, a trend chart page for
+ * parameters with numeric history, and the patient-friendly smart page. Resolution order (first one that says something wins):
+ * report template layout (show_range_bar / show_trend_chart) -> branch setting -> company setting -> false.
+ * The smart page has no template switch: it is a company/branch decision that needs the clinician-review acknowledgement (see ReportExtrasController).
+ */
+class ReportExtras
+{
+    public const KEYS = ['range_bar' => 'reports.range_bar', 'trend_chart' => 'reports.trend_chart', 'smart_page' => 'reports.smart_page'];
+
+    /** @var array<string, array<string, bool>> */
+    private array $memo = [];
+
+    /**
+     * @param  array<string, mixed>  $layout
+     * @return array{range_bar: bool, trend_chart: bool, smart_page: bool}
+     */
+    public function resolve(string $companyId, ?string $branchId, array $layout = []): array
+    {
+        $set = $this->settings($companyId, $branchId);
+
+        return [
+            'range_bar' => array_key_exists('show_range_bar', $layout) ? (bool) $layout['show_range_bar'] : ($set['range_bar'] ?? false),
+            'trend_chart' => array_key_exists('show_trend_chart', $layout) ? (bool) $layout['show_trend_chart'] : ($set['trend_chart'] ?? false),
+            'smart_page' => $set['smart_page'] ?? false,
+        ];
+    }
+
+    /** @return array{range_bar?: bool, trend_chart?: bool, smart_page?: bool} stored values at company level overlaid by the branch's */
+    public function settings(string $companyId, ?string $branchId): array
+    {
+        $memo = $companyId.'|'.($branchId ?? '');
+
+        if (isset($this->memo[$memo])) {
+            return $this->memo[$memo];
+        }
+
+        $rows = DB::table('settings')->where('company_id', $companyId)->whereIn('key', array_values(self::KEYS))
+            ->where(fn ($q) => $q->whereNull('branch_id')->when($branchId, fn ($w) => $w->orWhere('branch_id', $branchId)))
+            ->orderByRaw('branch_id IS NULL DESC')->get(['key', 'value']);
+        $flip = array_flip(self::KEYS);
+        $out = [];
+
+        foreach ($rows as $r) {
+            $v = json_decode((string) $r->value, true);
+
+            if (is_bool($v) && isset($flip[$r->key])) {
+                $out[$flip[$r->key]] = $v;
+            }
+        }
+
+        return $this->memo[$memo] = $out;
+    }
+
+    /** Write (or with null remove) one switch at company ($branchId null) or branch level. */
+    public function put(string $companyId, ?string $branchId, string $extra, ?bool $on): void
+    {
+        $key = self::KEYS[$extra] ?? throw new InvalidArgumentException('Unknown report extra.');
+        $scope = DB::table('settings')->where('company_id', $companyId)->where('key', $key)->when($branchId === null, fn ($q) => $q->whereNull('branch_id'), fn ($q) => $q->where('branch_id', $branchId));
+        $this->memo = [];
+
+        if ($on === null) {
+            $scope->delete();
+
+            return;
+        }
+
+        $value = json_encode($on);
+
+        if ((clone $scope)->exists()) {
+            $scope->update(['value' => $value, 'updated_at' => now()]);
+
+            return;
+        }
+
+        DB::table('settings')->insert(['id' => (string) Str::uuid7(), 'company_id' => $companyId, 'branch_id' => $branchId, 'group' => 'reports', 'key' => $key, 'value' => $value, 'created_at' => now(), 'updated_at' => now()]);
+    }
+}

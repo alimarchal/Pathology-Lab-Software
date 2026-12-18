@@ -10,6 +10,7 @@ use App\Services\Messaging\WhatsApp\AutoReportSender;
 use App\Services\ReportAccessService;
 use App\Services\Reports\Delivery\ReportDeliveryService;
 use App\Services\Reports\ReportAudit;
+use App\Support\Access\Features;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -29,7 +30,7 @@ class DeliveryController extends Controller
         return response()->json([
             'data' => $rows->map(fn (ReportDelivery $d) => $this->row($d, $tokens->get($d->id)))->values(),
             // WhatsApp banner: Cloud API connected? automatic sending on? messages waiting because WhatsApp is offline? (addendum 25)
-            'whatsapp' => app(AutoReportSender::class)->statusFor($report) + ['waiting' => $rows->where('channel', 'whatsapp')->where('status', 'queued')->count()],
+            'whatsapp' => Features::whatsapp() ? app(AutoReportSender::class)->statusFor($report) + ['waiting' => $rows->where('channel', 'whatsapp')->where('status', 'queued')->count()] : null,
         ]);
     }
 
@@ -45,6 +46,10 @@ class DeliveryController extends Controller
             'expires_days' => ['nullable', 'integer', 'min:1', 'max:365'],
             'bundle' => ['nullable', 'boolean'], // send every released report of the visit behind one link
         ]);
+        if ($data['channel'] === 'whatsapp' && ! Features::whatsapp()) {
+            return response()->json(['message' => 'WhatsApp is not switched on for this lab.', 'code' => 'feature_off'], 422);
+        }
+
         $report = ReportsController::find($labReport);
 
         try {

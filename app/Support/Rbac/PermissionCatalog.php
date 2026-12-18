@@ -12,7 +12,10 @@ final class PermissionCatalog
         'dashboard' => ['view'],
         'analytics' => ['view', 'financial'],
         'patients' => ['view', 'create', 'update', 'delete', 'merge', 'export'],
-        'referrers' => ['view', 'create', 'update', 'delete'],
+        'referrers' => ['view', 'create', 'update', 'delete', 'portal_manage'],
+        // the referring doctor's own portal login (account_type = referrer); feedback = patient ratings dashboard and settings
+        'referrer_portal' => ['view'],
+        'feedback' => ['view', 'manage'],
         'collection_centres' => ['view', 'create', 'update', 'delete'],
         'corporate_clients' => ['view', 'create', 'update', 'delete'],
         'orders' => ['view', 'create', 'update', 'cancel', 'print', 'price_override'],
@@ -57,6 +60,9 @@ final class PermissionCatalog
         'accounting' => ['view', 'reports', 'journal_create', 'journal_post', 'journal_reverse', 'chart_manage', 'periods_manage', 'banks_manage', 'payments_create', 'payments_void', 'ledger_verify'],
         // "Money in / Money out" (simple mode, no debits and credits): who may record what, who approves, who may undo
         'finance' => ['view', 'expense_create', 'income_create', 'supplier_pay', 'client_receive', 'cash_transfer', 'expense_approve', 'reverse'],
+        // optional Insurance & claims module (switched on per company in Settings > Insurance)
+        'insurance' => ['view', 'manage', 'verify', 'preauth', 'reports'],
+        'claims' => ['create', 'submit', 'post_remittance', 'write_off'],
     ];
 
     /**
@@ -80,11 +86,16 @@ final class PermissionCatalog
     /** Import the lab's own sourced reference ranges from CSV (Settings > Catalog > Import reference ranges). */
     public const INTRODUCED_RANGES = ['catalog.ranges_import'];
 
+    /** Referring-doctor portal (issue / reset / disable logins; the doctor's own view) and the patient feedback dashboard. */
+    public const INTRODUCED_DOCTOR_PORTAL = ['referrers.portal_manage', 'referrer_portal.view', 'feedback.view', 'feedback.manage'];
+
     public const INTRODUCED_AI = ['ai.view', 'ai.request', 'ai.review', 'ai.configure'];
 
     public const INTRODUCED_APPOINTMENTS = ['appointments.view', 'appointments.create', 'appointments.manage', 'appointments.override'];
 
     public const INTRODUCED_ACCOUNTING = ['accounting.view', 'accounting.reports', 'accounting.journal_create', 'accounting.journal_post', 'accounting.journal_reverse', 'accounting.chart_manage', 'accounting.periods_manage', 'accounting.banks_manage', 'accounting.payments_create', 'accounting.payments_void', 'accounting.ledger_verify'];
+
+    public const INTRODUCED_INSURANCE = ['insurance.view', 'insurance.manage', 'insurance.verify', 'insurance.preauth', 'insurance.reports', 'claims.create', 'claims.submit', 'claims.post_remittance', 'claims.write_off'];
 
     public const INTRODUCED_FINANCE = ['finance.view', 'finance.expense_create', 'finance.income_create', 'finance.supplier_pay', 'finance.client_receive', 'finance.cash_transfer', 'finance.expense_approve', 'finance.reverse'];
 
@@ -96,10 +107,10 @@ final class PermissionCatalog
      */
     public const INTRODUCED_IMAGING = ['imaging.enter', 'imaging.verify', 'imaging.approve', 'imaging.amend'];
 
-    public const INTRODUCED = [...self::INTRODUCED_RANGES, ...self::INTRODUCED_PRICING, ...self::INTRODUCED_IMAGING, ...self::INTRODUCED_SAMPLE_TRANSFER, ...self::INTRODUCED_AI, ...self::INTRODUCED_APPOINTMENTS, ...self::INTRODUCED_ACCOUNTING, ...self::INTRODUCED_FINANCE];
+    public const INTRODUCED = [...self::INTRODUCED_DOCTOR_PORTAL, ...self::INTRODUCED_RANGES, ...self::INTRODUCED_PRICING, ...self::INTRODUCED_IMAGING, ...self::INTRODUCED_SAMPLE_TRANSFER, ...self::INTRODUCED_AI, ...self::INTRODUCED_APPOINTMENTS, ...self::INTRODUCED_ACCOUNTING, ...self::INTRODUCED_FINANCE, ...self::INTRODUCED_INSURANCE];
 
     /** Stock roles that did not exist in the first release: DefaultRoles::upgradeExisting creates them for companies that lack them. @var list<string> */
-    public const ADDED_ROLES = ['Radiologist', 'Accountant', 'Patient'];
+    public const ADDED_ROLES = ['Radiologist', 'Accountant', 'Patient', 'Referring Doctor'];
 
     /** @return list<string> */
     public static function all(): array
@@ -141,7 +152,7 @@ final class PermissionCatalog
         return [
             'Owner' => $all,
             // managers read the books of their branch (accounting.view / .reports); keeping the books is the Accountant's job
-            'Branch Manager' => array_values(array_diff($all, ['roles.manage', 'branches.manage', 'branches.view_all', 'ai.review', 'ai.configure', ...self::accounting(except: ['view', 'reports'])])),
+            'Branch Manager' => array_values(array_diff($all, ['roles.manage', 'branches.manage', 'branches.view_all', 'ai.review', 'ai.configure', 'referrer_portal.view', ...self::accounting(except: ['view', 'reports'])])),
             'Receptionist' => [
                 'dashboard.view', 'patients.view', 'patients.create', 'patients.update',
                 ...$view('referrers', 'collection_centres', 'corporate_clients', 'tests', 'packages', 'price_lists', 'samples', 'payments'),
@@ -150,6 +161,8 @@ final class PermissionCatalog
                 'reports.view', 'reports.print', 'reports.deliver',
                 'invoices.view', 'invoices.create', 'invoices.print', 'payments.create',
                 'discounts.apply', 'coupons.view', 'coupons.redeem', 'waivers.request', 'portal.manage_accounts', 'shifts.open', 'shifts.close',
+                // insurance front desk: see coverage, verify it, ask for pre-authorisation, attach insurance to an order (claims are the Accountant's)
+                'insurance.view', 'insurance.verify', 'insurance.preauth',
             ],
             'Phlebotomist' => [
                 'dashboard.view', 'patients.view', 'orders.view', 'tests.view',
@@ -180,12 +193,16 @@ final class PermissionCatalog
             ],
             // Patient-portal login: sees only its own patient's records (PortalPatientScope enforces it in the data layer).
             'Patient' => ['portal.view_own'],
+            // Referring-doctor portal login: sees only the orders that name this doctor (ReferrerScope enforces it in the data layer).
+            'Referring Doctor' => ['referrer_portal.view'],
             'Accountant' => [
                 'dashboard.view', 'analytics.view', 'analytics.financial', 'patients.view', 'orders.view',
                 'invoices.view', 'invoices.print', 'payments.view', 'payments.refund',
                 'discounts.approve', 'coupons.view', 'coupons.manage', 'waivers.approve', 'shifts.view_all', 'commissions.view', 'commissions.manage', 'commissions.pay',
                 'suppliers.view', 'purchase_orders.view', 'referrers.view', 'corporate_clients.view',
                 ...self::accounting(), ...self::finance(),
+                // claims desk: build, submit, post what the insurer paid (writing money off stays with the Owner / Manager)
+                'insurance.view', 'insurance.reports', 'claims.create', 'claims.submit', 'claims.post_remittance',
             ],
             'Store Keeper' => [
                 'dashboard.view', 'items.view', 'items.create', 'items.update', 'items.delete',
