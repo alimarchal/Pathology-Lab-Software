@@ -1,0 +1,10 @@
+.git
+node_modules
+vendor
+.env
+.env.*
+!.env.example
+storage/logs/*
+storage/framework/*/*
+tests
+docs/screenshots

@@ -5,6 +5,7 @@ namespace App\Http\Requests\Integrations;
 use App\Models\Messaging\WhatsAppSetting;
 use App\Services\Messaging\WhatsApp\TemplateCatalog;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\DB;
 
 class UpdateWhatsAppSettingsRequest extends FormRequest
 {
@@ -20,7 +21,7 @@ class UpdateWhatsAppSettingsRequest extends FormRequest
             'enabled' => ['required', 'boolean'],
             'default_language' => ['required', 'in:en,ur'],
             'daily_cap' => ['nullable', 'integer', 'min:0', 'max:100000'],
-            'phone_number_id' => ['nullable', 'regex:/^\d{5,30}$/'],
+            'phone_number_id' => ['nullable', 'regex:/^\d{5,30}$/', $this->senderIdRule()],
             'templates' => ['nullable', 'array'],
         ];
 
@@ -33,6 +34,22 @@ class UpdateWhatsAppSettingsRequest extends FormRequest
         }
 
         return $rules;
+    }
+
+    /** A tenant can never claim the platform's shared sender nor a number another company already routes inbound messages for. */
+    private function senderIdRule(): \Closure
+    {
+        return function (string $attribute, mixed $value, \Closure $fail): void {
+            if ($value === null || $value === '') {
+                return;
+            }
+            $platform = array_filter([(string) config('whatsapp.phone_number_id'), (string) config('reports.whatsapp.phone_number_id')]);
+            $mine = (string) WhatsAppSetting::current()->company_id;
+            $taken = DB::table('whatsapp_settings')->where('phone_number_id', (string) $value)->where('company_id', '!=', $mine)->exists();
+            if (in_array((string) $value, $platform, true) || $taken) {
+                $fail('This phone number ID cannot be used for this company.');
+            }
+        };
     }
 
     public function messages(): array

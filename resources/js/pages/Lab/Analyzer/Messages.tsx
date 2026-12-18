@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { router } from '@inertiajs/react';
 import AppLayout from '@/layouts/AppLayout';
+import { AnalyzerTabs } from '@/components/lab/AnalyzerTabs';
 import { DataList, useInertiaList, type DataListColumn, type FilterDef } from '@/components/datalist';
 import { Badge, Button, Sheet, Tabs, useToast } from '@/components/ui';
 import { ImageStrip, type SheetImage } from '@/components/lab/AnalyzerImages';
@@ -47,6 +48,7 @@ export default function AnalyzerMessages({ messages }: { messages: Paginated<Msg
     const [tab, setTab] = useState<'messages' | 'pictures'>('messages');
     return (
         <AppLayout title={t('lab.analyzer.messages')} wide>
+            <AnalyzerTabs />
             <div className="no-print mb-4"><Tabs items={[{ key: 'messages' as const, label: t('an.msg.tabMessages') }, { key: 'pictures' as const, label: t('an.msg.tabPictures') }]} value={tab} onChange={setTab} /></div>
             {tab === 'messages' ? <MessageList messages={messages} /> : <Pictures canLink={can('analyzer.review')} />}
         </AppLayout>

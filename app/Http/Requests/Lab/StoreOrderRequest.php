@@ -13,6 +13,8 @@ class StoreOrderRequest extends LabRequest
             'patient_id' => ['required', 'uuid'],
             'items' => ['required', 'array', 'min:1', 'max:200'],
             'items.*.type' => ['required', 'in:test,package'], 'items.*.id' => ['required', 'uuid'],
+            // only for a test that has no price, and only honoured for holders of orders.price_override (PricingService)
+            'items.*.price' => ['nullable', 'numeric', 'gt:0', 'max:99999999'], 'items.*.save_as_price' => ['nullable', 'boolean'],
             'priority' => ['nullable', 'in:routine,urgent,stat'],
             'referrer_id' => ['nullable', 'uuid'], 'corporate_client_id' => ['nullable', 'uuid'], 'collection_centre_id' => ['nullable', 'uuid'], 'price_list_id' => ['nullable', 'uuid'],
             'clinical_notes' => ['nullable', 'string', 'max:2000'], 'collect_now' => ['boolean'], 'repeat_note' => ['nullable', 'string', 'max:255'],

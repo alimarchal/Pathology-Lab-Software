@@ -37,6 +37,7 @@
         @if ($locked || $error === 'locked')
             <p class="error">Too many wrong attempts. Please try again in 15 minutes or ask the laboratory.</p>
         @else
+            @if ($error === 'expired')<p class="error">This page was open for too long. Please enter the details again.</p>@endif
             @if ($error === 'mismatch')<p class="error">The details did not match. Please check and try again.</p>@endif
             <form method="post" action="{{ route('reports.v.unlock', $key) }}" autocomplete="off">
                 @csrf

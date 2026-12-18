@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
+import { ensureUrduFont } from '@/lib/urduFont';
 import { CheckCircle2, ShieldAlert, Sparkles, XCircle, Pencil } from 'lucide-react';
 import { Badge, type Tone } from '@/components/ui';
 import { LangText } from '@/lib/ai/text';
@@ -48,6 +49,7 @@ export function UrgencyBadge({ urgency }: { urgency: Urgency }) {
 /** "AI-generated, pending doctor review" until a doctor decided; then who/when. */
 export function ReviewStatus({ a }: { a: AiAnalysis }) {
     const { t } = useI18n();
+    useEffect(() => ensureUrduFont(), []);
     if (a.status === 'done' && a.review_decision === null) {
         const label = a.label ?? FIXED_WARNING.pending;
         return (

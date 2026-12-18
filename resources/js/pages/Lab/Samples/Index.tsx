@@ -97,7 +97,7 @@ export default function SamplesIndex({ samples, rejection_reasons }: Props) {
     ], [t, can, actions]);
 
     return (
-        <AppLayout title={t('lab.samples.title')} wide>
+        <AppLayout title={t('nav.i.samples')} wide>
             <SamplesTabs active="tubes" />
             <Can perm="samples.receive">
                 <Card className="mb-4 p-4">
@@ -107,7 +107,7 @@ export default function SamplesIndex({ samples, rejection_reasons }: Props) {
             </Can>
             <div className="mb-4"><Tabs items={VIEWS.map((v) => ({ key: v, label: t(`lab.samples.view.${v}` as 'lab.samples.view.all') }))} value={view} onChange={setView} /></div>
             <DataList<SampleRow>
-                id="samples" title={t('lab.samples.title')} list={list} rows={samples.data} meta={samples} rowKey={(s) => s.id} searchKey="patient_name" filters={filters} columns={columns}
+                id="samples" title={t('nav.i.samples')} list={list} rows={samples.data} meta={samples} rowKey={(s) => s.id} searchKey="patient_name" filters={filters} columns={columns}
                 emptyTitle={t('lab.samples.empty')}
             />
             {actions.dialog}

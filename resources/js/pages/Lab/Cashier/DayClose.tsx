@@ -24,7 +24,7 @@ export default function DayCloseSheet() {
     useEffect(load, [load]);
 
     return (
-        <AppLayout title={t('cn.tab.dayClose')} wide actions={<span className="no-print"><PrintButton title={`${t('cn.tab.dayClose')} ${date}`} /></span>}>
+        <AppLayout title={t('nav.i.day_close')} wide actions={<span className="no-print"><PrintButton title={`${t('cn.tab.dayClose')} ${date}`} /></span>}>
             <BillingTabs />
             <PrintHeader title={`${t('cn.tab.dayClose')}: ${formatDate(date)}`} />
             <div className="no-print mb-4 max-w-xs"><DateField label={t('cn.dayclose.date')} value={date} onChange={setDate} max={isoDate(new Date())} /></div>

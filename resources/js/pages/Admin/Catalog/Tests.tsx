@@ -35,6 +35,7 @@ export default function Tests() {
         { key: 'tat_max', type: 'text', label: t('ad.f.tatMax') },
         { key: 'needs_review', type: 'boolean', label: t('ad.f.needsReview') },
         { key: 'unpriced', type: 'boolean', label: t('ad.f.unpriced') },
+        { key: 'range_needed', type: 'boolean', label: t('rng.filterNeeded') },
         { key: 'is_outsourced', type: 'boolean', label: t('ad.f.outsourced') },
         { key: 'fasting_required', type: 'boolean', label: t('ad.f.fasting') },
         { key: 'is_active', type: 'select', label: t('ad.status'), options: [{ value: '1', label: t('ad.active') }, { value: '0', label: t('ad.inactive') }] },
@@ -50,12 +51,17 @@ export default function Tests() {
         { key: 'params', header: t('ad.f.params'), align: 'end', show: 'xl', cell: (r) => r.parameters_count ?? 0, value: (r) => r.parameters_count ?? 0 },
         {
             key: 'state', header: t('ad.status'), card: 'badge',
-            cell: (r) => (r.review_count ? <Badge tone="warning">{t('ad.review.n', { n: r.review_count })}</Badge> : <Badge tone={r.is_active ? 'success' : 'neutral'}>{r.is_active ? t('ad.active') : t('ad.inactive')}</Badge>),
+            cell: (r) => (
+                <span className="inline-flex flex-wrap items-center gap-1">
+                    {r.review_count ? <Badge tone="warning">{t('ad.review.n', { n: r.review_count })}</Badge> : <Badge tone={r.is_active ? 'success' : 'neutral'}>{r.is_active ? t('ad.active') : t('ad.inactive')}</Badge>}
+                    {r.range_needed_count ? <Badge tone="danger">{t('rng.neededN', { n: r.range_needed_count })}</Badge> : null}
+                </span>
+            ),
             value: (r) => (r.review_count ? t('ad.review.n', { n: r.review_count }) : r.is_active ? t('ad.active') : t('ad.inactive')),
         },
     ];
     return (
-        <AppLayout title={t('ad.cat.title')} wide>
+        <AppLayout title={t('ad.settings.i.tests')} wide>
             <CatalogNav />
             <DataList<TestRow>
                 id="catalog-tests" title={t('ad.cat.tests')} list={list} rows={list.rows} meta={list.meta} error={list.error?.message ?? null} rowKey={(r) => r.id} filters={filters} columns={columns}

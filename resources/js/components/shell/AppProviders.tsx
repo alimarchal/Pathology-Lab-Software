@@ -5,7 +5,8 @@ import { ConfirmProvider } from '@/components/form/ConfirmDialog';
 import { ErrorBoundary } from '@/components/shell/ErrorBoundary';
 import { ErrorView } from '@/components/shell/ErrorView';
 import { clearSessionExpired, markSessionExpired, useSessionExpired } from '@/lib/session';
-import { useI18n } from '@/lib/i18n';
+import { getLocale, useI18n } from '@/lib/i18n';
+import { isUrduFontId, setUrduFont } from '@/lib/urduFont';
 
 interface Overlay {
     status: number;
@@ -33,7 +34,12 @@ function AppEffects() {
                 event.preventDefault();
             }
         });
-        const offNav = router.on('navigate', () => setOverlay(null));
+        const offNav = router.on('navigate', (event) => {
+            setOverlay(null);
+            // Settings > Urdu font changes the shared `urdu_font` prop: switch the screen font at once, no reload
+            const id = (event.detail.page.props as { urdu_font?: unknown }).urdu_font;
+            if (isUrduFontId(id)) setUrduFont(id, getLocale() === 'ur');
+        });
         return () => {
             offHttp();
             offNav();

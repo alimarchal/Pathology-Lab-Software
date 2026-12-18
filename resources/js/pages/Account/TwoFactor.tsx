@@ -25,9 +25,9 @@ export default function TwoFactor({ enabled, pending }: Props) {
     const copyCodes = async () => { try { await navigator.clipboard.writeText((codes ?? []).join('\n')); setCopied(true); } catch { /* selectable anyway */ } };
 
     return (
-        <AppLayout title={t('ad.tf.title')}>
+        <AppLayout title={t('ad.settings.i.two_factor')}>
             <div className="mx-auto flex max-w-2xl flex-col gap-5">
-                <Section title={t('ad.tf.title')} hint={t('ad.tf.hint')} action={<Badge tone={enabled ? 'success' : 'neutral'}>{enabled ? <ShieldCheck className="me-1 size-3.5" aria-hidden /> : <ShieldOff className="me-1 size-3.5" aria-hidden />}{enabled ? t('ad.on') : t('ad.off')}</Badge>}>
+                <Section title={t('ad.settings.i.two_factor')} hint={t('ad.tf.hint')} action={<Badge tone={enabled ? 'success' : 'neutral'}>{enabled ? <ShieldCheck className="me-1 size-3.5" aria-hidden /> : <ShieldOff className="me-1 size-3.5" aria-hidden />}{enabled ? t('ad.on') : t('ad.off')}</Badge>}>
                     {codes ? (
                         <div role="status" data-testid="recovery-codes">
                             <p className="mb-2 text-sm font-medium text-ink">{t('ad.tf.codesTitle')}</p>

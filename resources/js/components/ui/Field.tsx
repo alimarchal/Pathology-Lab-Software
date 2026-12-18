@@ -132,13 +132,14 @@ export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(function Che
     );
 });
 
-export function Switch({ checked, onChange, label, disabled }: { checked: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean }) {
+export function Switch({ checked, onChange, label, disabled, 'data-testid': testId }: { checked: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean; 'data-testid'?: string }) {
     return (
         <button
             type="button"
             role="switch"
             aria-checked={checked}
             aria-label={label}
+            data-testid={testId}
             disabled={disabled}
             onClick={() => onChange(!checked)}
             className={cn('relative inline-flex h-6 w-10 shrink-0 items-center rounded-full transition disabled:opacity-50', checked ? 'bg-accent' : 'bg-[var(--border-strong)]')}

@@ -6,6 +6,8 @@ import { Badge, Button, Card, Popover, MenuItem, useToast } from '@/components/u
 import { PrintButton, PrintHeader } from '@/components/print';
 import { PriorityBadge, StatusBadge, TatBadge, useLabError } from '@/components/lab/badges';
 import { ResultRow } from '@/components/lab/ResultRow';
+import { PatientBanner } from '@/components/lab/PatientBanner';
+import { NotPerformedStrip } from '@/components/lab/NotPerformed';
 import { ImageStrip } from '@/components/lab/AnalyzerImages';
 import { AmendDialog, CriticalCallDialog, type AmendTarget, type CriticalTarget } from '@/components/lab/ResultDialogs';
 import { AiPanel } from '@/components/ai/AiPanel';
@@ -42,6 +44,8 @@ export default function ResultSheet({ sheet }: Props) {
     const anyEnter = sections.some(({ s }) => s.can.enter && !s.narrative && !['verified', 'approved'].includes(s.status));
     const anyVerify = sections.some(({ s }) => s.can.verify && s.status === 'resulted');
     const anyApprove = sections.some(({ s }) => s.can.approve && ['resulted', 'verified'].includes(s.status));
+    // ONE primary action per screen: the next step for this person (enter -> verify -> approve); the others stay secondary
+    const primary: 'submit' | 'verify' | 'approve' | null = anyEnter && can('results.enter') ? 'submit' : anyVerify ? 'verify' : anyApprove ? 'approve' : null;
     const openConflicts = sections.reduce((n, { s }) => n + s.rows.filter((r) => r.conflict).length, 0);
 
     // fresh server data (after verify/approve/prefill) merges into the store; unsaved typing survives
@@ -170,19 +174,16 @@ export default function ResultSheet({ sheet }: Props) {
             <div className="no-print sticky top-14 z-10 -mx-4 -mt-6 mb-4 border-b border-line bg-surface px-4 py-2.5 shadow-sm sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8" data-testid="sheet-bar">
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                     <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-[17px] font-semibold text-ink" data-testid="sheet-patient">{p.name}</span>
-                            <span className="ltr-iso text-[13px] text-ink-2">{p.mrn}</span>
-                            <span className="text-[13px] text-ink-2">{p.age} · {t(`lab.sex.${p.sex === 'male' || p.sex === 'female' ? p.sex : 'other'}` as 'lab.sex.male')}{p.is_pregnant ? ` · ${t('lab.sheet.pregnant')}` : ''}</span>
+                        <PatientBanner name={p.name} mrn={p.mrn} dob={p.dob} sex={p.sex} age={p.age} note={p.is_pregnant ? t('lab.sheet.pregnant') : null}>
                             <PriorityBadge priority={sheet.order.priority} />
-                        </div>
-                        <div className="text-[13px] text-ink-3"><span className="ltr-iso">{sheet.order.order_no}</span> · {formatDate(sheet.order.ordered_at, true)} · <span aria-live="polite" data-testid="save-state">{saveLabel}</span></div>
+                        </PatientBanner>
+                        <div className="mt-0.5 text-[13px] text-ink-3"><span className="ltr-iso">{sheet.order.order_no}</span> · {formatDate(sheet.order.ordered_at, true)} · <span aria-live="polite" data-testid="save-state">{saveLabel}</span></div>
                     </div>
                     <div className="ms-auto flex flex-wrap items-center gap-2">
                         {anyEnter ? <Button size="sm" icon={<Save className="size-4" aria-hidden />} loading={busy === 'draft'} onClick={() => void saveDraft()} data-testid="save-draft">{t('lab.sheet.saveDraft')}</Button> : null}
-                        {anyEnter && can('results.enter') ? <Button id="sheet-submit" size="sm" variant="primary" icon={<Send className="size-4" aria-hidden />} loading={busy === 'submit'} onClick={() => void submit()} data-testid="submit-results">{t('lab.sheet.submit')}</Button> : null}
-                        {anyVerify ? <Button size="sm" icon={<ShieldCheck className="size-4" aria-hidden />} loading={busy === 'verify'} onClick={() => void workflow('verify')} data-testid="verify-all">{t('lab.sheet.verify')}</Button> : null}
-                        {anyApprove ? <Button size="sm" variant="primary" icon={<Stamp className="size-4" aria-hidden />} loading={busy === 'approve'} onClick={() => void workflow('approve')} data-testid="approve-all">{t('lab.sheet.approve')}</Button> : null}
+                        {anyEnter && can('results.enter') ? <Button id="sheet-submit" size="sm" variant={primary === 'submit' ? 'primary' : 'secondary'} icon={<Send className="size-4" aria-hidden />} loading={busy === 'submit'} onClick={() => void submit()} data-testid="submit-results">{t('lab.sheet.submit')}</Button> : null}
+                        {anyVerify ? <Button size="sm" variant={primary === 'verify' ? 'primary' : 'secondary'} icon={<ShieldCheck className="size-4" aria-hidden />} loading={busy === 'verify'} onClick={() => void workflow('verify')} data-testid="verify-all">{t('lab.sheet.verify')}</Button> : null}
+                        {anyApprove ? <Button size="sm" variant={primary === 'approve' ? 'primary' : 'secondary'} icon={<Stamp className="size-4" aria-hidden />} loading={busy === 'approve'} onClick={() => void workflow('approve')} data-testid="approve-all">{t('lab.sheet.approve')}</Button> : null}
                         <Popover label={t('lab.sheet.more')} align="end" role="menu" trigger={(tp) => <Button size="sm" {...tp}>{t('lab.sheet.more')}<ChevronDown className="size-4" aria-hidden /></Button>}>
                             {({ close }) => (
                                 <div className="w-56 p-1">
@@ -208,7 +209,7 @@ export default function ResultSheet({ sheet }: Props) {
             <div ref={gridRef} onKeyDown={onKeyDown} className="flex flex-col gap-4" data-testid="sheet-grid">
                 {sections.map(({ dept, s }) => (
                     <SectionCard
-                        key={s.order_item_id} store={store} dept={dept} s={s} open={!closed[s.order_item_id]} busy={busy}
+                        key={s.order_item_id} store={store} orderId={sheet.order.id} dept={dept} s={s} open={!closed[s.order_item_id]} busy={busy}
                         onToggle={() => setClosed((c) => ({ ...c, [s.order_item_id]: !c[s.order_item_id] }))}
                         onCall={(resultId, name) => setCritical({ resultId, name })}
                         onAmend={(resultId, name, value, crit) => setAmend({ resultId, name, value, critical: crit })}
@@ -235,7 +236,7 @@ function JumpChip({ store, s, onJump }: { store: SheetStore; s: SheetSection; on
     return (
         <button onClick={() => onJump(s.order_item_id)} className="rounded-full bg-active px-3 py-1 text-[13px] font-medium text-ink-2 hover:bg-[var(--border-strong)] hover:text-ink">
             {s.test.code}
-            {pr ? <span className={cn('ms-1.5 tabular-nums', pr.filled === pr.total ? 'text-success' : 'text-ink-3')}>{pr.filled}/{pr.total}</span> : null}
+            {pr ? <span className={cn('ms-1.5 tabular-nums', pr.filled === pr.total ? 'text-success' : 'text-ink-2')}>{pr.filled}/{pr.total}</span> : null}
             {pr && pr.critical > 0 ? <span className="ms-1 font-bold text-danger">!</span> : null}
         </button>
     );
@@ -243,6 +244,7 @@ function JumpChip({ store, s, onJump }: { store: SheetStore; s: SheetSection; on
 
 interface CardProps {
     store: SheetStore;
+    orderId: string;
     dept: string;
     s: SheetSection;
     open: boolean;
@@ -257,7 +259,7 @@ interface CardProps {
     onApprove: () => void;
 }
 
-function SectionCard({ store, dept, s, open, busy, canAmend, onToggle, onCall, onAmend, onConfirm, onAllNormal, onVerify, onApprove }: CardProps) {
+function SectionCard({ store, orderId, dept, s, open, busy, canAmend, onToggle, onCall, onAmend, onConfirm, onAllNormal, onVerify, onApprove }: CardProps) {
     const { t } = useI18n();
     useSyncExternalStore(store.subscribeAgg, () => {
         const p = store.progress(s);
@@ -266,6 +268,17 @@ function SectionCard({ store, dept, s, open, busy, canAmend, onToggle, onCall, o
     const pr = store.progress(s);
     const hasDefaults = s.rows.some((r) => r.kind === 'parameter' && r.default_value !== null && r.default_value !== undefined) || pr.unconfirmed > 0;
     const hasPrevious = s.rows.some((r) => r.previous?.value);
+    // parameters switched off for this patient leave the grid (and their heading, when nothing under it is left); they are listed under it with Undo
+    const off = s.rows.filter((r) => r.kind === 'parameter' && r.not_performed);
+    const shown = s.rows.filter((r, i) => {
+        if (r.kind === 'parameter') return !r.not_performed;
+        for (let j = i + 1; j < s.rows.length; j++) {
+            const n = s.rows[j]!;
+            if (n.kind === 'heading') return false;
+            if (!n.not_performed) return true;
+        }
+        return false;
+    });
     const Chevron = open ? ChevronDown : ChevronRight;
 
     return (
@@ -290,10 +303,10 @@ function SectionCard({ store, dept, s, open, busy, canAmend, onToggle, onCall, o
                 ) : (
                     <div className="no-print flex flex-wrap items-center gap-1.5">
                         {s.can.enter && hasDefaults ? <Button size="sm" icon={<CheckCheck className="size-4" aria-hidden />} loading={busy === 'normal'} onClick={onAllNormal} data-testid={`all-normal-${s.test.code}`}>{t('lab.sheet.allNormalBtn')}</Button> : null}
-                        {s.can.enter && pr.unconfirmed > 0 ? <Button size="sm" variant="primary" icon={<Check className="size-4" aria-hidden />} loading={busy === 'confirm'} onClick={onConfirm} data-testid={`confirm-${s.test.code}`}>{t('lab.sheet.confirmSection', { n: pr.unconfirmed })}</Button> : null}
+                        {s.can.enter && pr.unconfirmed > 0 ? <Button size="sm" icon={<Check className="size-4" aria-hidden />} loading={busy === 'confirm'} onClick={onConfirm} data-testid={`confirm-${s.test.code}`}>{t('lab.sheet.confirmSection', { n: pr.unconfirmed })}</Button> : null}
                         {s.can.enter && hasPrevious ? <Button size="sm" icon={<Copy className="size-4" aria-hidden />} onClick={() => store.copyPrevious(s.order_item_id)} data-testid={`copy-prev-${s.test.code}`}>{t('lab.sheet.copyPrevious')}</Button> : null}
                         {s.can.verify && ['resulted'].includes(s.status) ? <Button size="sm" icon={<Eye className="size-4" aria-hidden />} loading={busy === 'verify'} onClick={onVerify}>{t('lab.sheet.verifyTest')}</Button> : null}
-                        {s.can.approve && ['resulted', 'verified'].includes(s.status) ? <Button size="sm" variant="primary" loading={busy === 'approve'} onClick={onApprove}>{t('lab.sheet.approveTest')}</Button> : null}
+                        {s.can.approve && ['resulted', 'verified'].includes(s.status) ? <Button size="sm" loading={busy === 'approve'} onClick={onApprove}>{t('lab.sheet.approveTest')}</Button> : null}
                     </div>
                 )}
             </div>
@@ -315,16 +328,17 @@ function SectionCard({ store, dept, s, open, busy, canAmend, onToggle, onCall, o
                         </tr>
                     </thead>
                     <tbody>
-                        {s.rows.map((row) =>
+                        {shown.map((row) =>
                             row.kind === 'heading' ? (
                                 <tr key={row.parameter_id} className="border-t border-line bg-surface-2"><th colSpan={6} scope="colgroup" className="px-3 py-1.5 text-start text-[13px] font-semibold text-ink-2">{row.name}</th></tr>
                             ) : (
-                                <ResultRow key={row.parameter_id} store={store} section={s} row={row} canAmend={canAmend} onCall={onCall} onAmend={onAmend} />
+                                <ResultRow key={row.parameter_id} store={store} section={s} row={row} canAmend={canAmend} orderId={orderId} onCall={onCall} onAmend={onAmend} />
                             ),
                         )}
                     </tbody>
                 </table>
             ) : null}
+            {open && !s.narrative ? <NotPerformedStrip orderId={orderId} itemId={s.order_item_id} rows={off} canEdit={s.can.enter && !['verified', 'approved'].includes(s.status)} /> : null}
             {open && s.images && s.images.length > 0 ? <ImageStrip images={s.images} canEdit={s.can.enter || s.can.verify} /> : null}
         </Card>
     );

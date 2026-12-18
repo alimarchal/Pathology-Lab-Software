@@ -16,7 +16,7 @@ use Inertia\Response;
 class BooksController extends Controller
 {
     /** @var list<string> */
-    private const FLAGS = ['view', 'reports', 'journal_create', 'journal_post', 'journal_reverse', 'chart_manage', 'periods_manage', 'banks_manage', 'payments_create', 'ledger_verify'];
+    private const FLAGS = ['view', 'reports', 'journal_create', 'journal_post', 'journal_reverse', 'chart_manage', 'periods_manage', 'banks_manage', 'payments_create', 'payments_void', 'ledger_verify'];
 
     private function page(Request $request, string $component, array $props = []): Response
     {

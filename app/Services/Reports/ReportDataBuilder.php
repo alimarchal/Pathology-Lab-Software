@@ -190,6 +190,11 @@ class ReportDataBuilder
                 }
 
                 [$section, $latest] = $this->labSection($it, $rows, $headings, $tests, $tz, $history, $si ? $cid : null);
+
+                if ($section === null) {
+                    continue; // nothing with a value on this line: a test without printed parameters never prints (no empty title)
+                }
+
                 // analyzer pictures a person marked "print on report" (CBC histograms, scattergram ...) for THIS line only, so a split report prints its own
                 $section['analyzer_images'] = $pictures[$it->item_id] ?? [];
                 $sections[] = $section;
@@ -200,7 +205,13 @@ class ReportDataBuilder
                 }
             } elseif (isset($narByItem[$it->item_id])) {
                 $n = $narByItem[$it->item_id];
-                $sections[] = $this->narrativeSection($it, $n, $images[$n->id] ?? [], $tests);
+                $section = $this->narrativeSection($it, $n, $images[$n->id] ?? [], $tests);
+
+                if ($section === null) {
+                    continue; // every section empty or still an unconfirmed default: nothing to print
+                }
+
+                $sections[] = $section;
                 $reportedAt = $this->later($reportedAt, $n->approved_at);
                 $approverIds[] = $n->approved_by ?? $n->verified_by;
             }
@@ -245,6 +256,7 @@ class ReportDataBuilder
             ],
             'sections' => $sections,
             'ai' => $opts['ai'] ?? null,
+            'portal' => $opts['portal'] ?? null,
             'range_source' => ReferenceRangeFootnote::forRanges($cid, array_map(fn ($r) => $r->reference_range_id, $results), $this->showRangeSource($cid, $head->branch_id)),
             'signers' => $opts['signers'] ?? [],
             'approver_ids' => array_values(array_unique(array_filter($approverIds))),
@@ -298,7 +310,7 @@ class ReportDataBuilder
         return $out;
     }
 
-    /** @return array{0: array<string, mixed>, 1: mixed} */
+    /** @return array{0: array<string, mixed>|null, 1: mixed} */
     private function labSection(object $it, array $rows, array $headings, array $notes, string $tz, array $history = [], ?string $siCompany = null): array
     {
         $out = [];
@@ -308,6 +320,11 @@ class ReportDataBuilder
 
         foreach ($rows as $r) {
             if (! $r->is_reportable) {
+                continue;
+            }
+
+            // a row prints only with a value (a number, text, or an explicit 'Not detected' / 'Negative'); blank never prints, and its heading never appears alone
+            if (trim((string) ($r->value_text ?? $this->num($r->value_numeric, $r->decimals))) === '') {
                 continue;
             }
 
@@ -350,6 +367,10 @@ class ReportDataBuilder
             if ($r->remarks) {
                 $remarks[] = $r->parameter_name.': '.$r->remarks;
             }
+        }
+
+        if ($out === []) {
+            return [null, $latest];
         }
 
         if ($remarks !== []) {
@@ -438,9 +459,9 @@ class ReportDataBuilder
 
     /**
      * @param  list<array{uri: string, caption: ?string}>  $images
-     * @return array<string, mixed>
+     * @return array<string, mixed>|null
      */
-    private function narrativeSection(object $it, object $n, array $images, array $notes): array
+    private function narrativeSection(object $it, object $n, array $images, array $notes): ?array
     {
         $sections = is_string($n->sections) ? (json_decode($n->sections, true) ?: []) : [];
         $byKey = [];
@@ -459,7 +480,7 @@ class ReportDataBuilder
         $blocks = [];
 
         foreach ($sections as $s) {
-            $value = $s['value'] ?? ($s['default_text'] ?? null);
+            $value = $s['value'] ?? null; // a template's default text is a proposal, never a result: only a typed or confirmed value prints
             $type = $s['field_type'] ?? 'text';
 
             if (! empty($s['is_default'])) {
@@ -489,15 +510,22 @@ class ReportDataBuilder
             }
         }
 
+        $impression = $n->impression ? $this->plain($n->impression) : null;
+        $recommendation = $n->recommendation ? $this->plain($n->recommendation) : null;
+
+        if ($blocks === [] && ($impression === null || $impression === '') && ($recommendation === null || $recommendation === '') && $images === []) {
+            return null;
+        }
+
         return [
             'layout' => $histo ? 'histopath' : 'imaging', 'title' => mb_strtoupper($it->test_name), 'department' => $it->department, 'page_break_before' => $histo,
-            'blocks' => $blocks, 'impression' => $n->impression ? $this->plain($n->impression) : null, 'impression_label' => $histo ? 'Diagnosis' : 'Impression',
-            'recommendation' => $n->recommendation ? $this->plain($n->recommendation) : null, 'images' => $images, 'notes' => $notes,
+            'blocks' => $blocks, 'impression' => $impression === '' ? null : $impression, 'impression_label' => $histo ? 'Diagnosis' : 'Impression',
+            'recommendation' => $recommendation === '' ? null : $recommendation, 'images' => $images, 'notes' => $notes,
         ];
     }
 
-    /** @return array<string, mixed> */
-    private function cultureSection(object $it, object $n, array $sections, array $notes): array
+    /** @return array<string, mixed>|null */
+    private function cultureSection(object $it, object $n, array $sections, array $notes): ?array
     {
         $facts = [];
         $organisms = [];
@@ -505,7 +533,11 @@ class ReportDataBuilder
 
         foreach ($sections as $s) {
             $key = $s['key'] ?? '';
-            $value = $s['value'] ?? ($s['default_text'] ?? null);
+            $value = $s['value'] ?? null;
+
+            if (! empty($s['is_default'])) {
+                continue; // unconfirmed default text never prints
+            }
 
             if ($value === null || $value === '' || $value === []) {
                 continue;
@@ -532,9 +564,15 @@ class ReportDataBuilder
             $organisms[] = $single;
         }
 
+        $comment = $n->impression ? $this->plain($n->impression) : null;
+
+        if ($facts === [] && $organisms === [] && ($comment === null || $comment === '')) {
+            return null;
+        }
+
         return [
             'layout' => 'culture', 'title' => mb_strtoupper($it->test_name), 'department' => $it->department, 'page_break_before' => false,
-            'facts' => $facts, 'organisms' => $organisms, 'impression_label' => 'Comments', 'impression' => $n->impression ? $this->plain($n->impression) : null, 'notes' => $notes,
+            'facts' => $facts, 'organisms' => $organisms, 'impression_label' => 'Comments', 'impression' => $comment === '' ? null : $comment, 'notes' => $notes,
         ];
     }
 

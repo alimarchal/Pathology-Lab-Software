@@ -292,6 +292,7 @@ class ReportDeliveryTest extends TestCase
     public function test_print_and_portal_are_recorded_without_a_recipient(): void
     {
         $this->send(['channel' => 'print'])->assertCreated()->assertJsonPath('data.status', 'delivered');
+        $this->asSystem(fn () => DB::table('patient_portal_accounts')->delete()); // finalising auto-issues a login; this case is the patient without one
         $this->send(['channel' => 'portal'])->assertStatus(422); // no portal login yet
         $this->assertSame(1, DB::table('report_deliveries')->where('report_id', $this->x['report']->id)->count());
     }

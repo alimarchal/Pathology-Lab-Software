@@ -29,7 +29,7 @@ interface OrderDetail {
     clinical_notes: string | null;
     cancel_reason: string | null;
     cancelled_at: string | null;
-    patient: { id: string; mrn: string; name: string; sex: string } | null;
+    patient: { id: string; mrn: string; name: string; sex: string; dob?: string | null } | null;
     referrer: { id: string; name: string } | null;
     corporate: { id: string; name: string } | null;
     centre: { id: string; name: string } | null;
@@ -149,6 +149,7 @@ export default function OrderShow({ order, items, samples, invoice }: { order: O
                         <dl className="mt-5 grid grid-cols-2 gap-4 sm:grid-cols-3">
                             <KeyValue label={t('cn.order.patient')}>{order.patient ? <Link href={`/patients/${order.patient.id}`} className="text-accent underline">{order.patient.name}</Link> : ''}</KeyValue>
                             <KeyValue label="MRN"><span className="ltr-iso">{order.patient?.mrn}</span></KeyValue>
+                            <KeyValue label={t('ux.banner.dob')}>{order.patient?.dob ? <span className="ltr-iso">{formatDate(order.patient.dob)}</span> : '-'}</KeyValue>
                             <KeyValue label={t('cn.order.source')}>{t(`cn.source.${order.source}` as 'cn.source.walk_in')}</KeyValue>
                             <KeyValue label={t('cn.order.referrer')}>{order.referrer?.name}</KeyValue>
                             <KeyValue label={t('cn.order.centre')}>{order.centre?.name}</KeyValue>

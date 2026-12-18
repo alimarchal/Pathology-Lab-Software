@@ -39,7 +39,7 @@ export default function Narrative() {
     ];
     if (editing) return <TemplateEditor id={editing === 'new' ? null : editing} onDone={(changed) => { setEditing(null); if (changed) list.reload(); }} />;
     return (
-        <AppLayout title={t('ad.cat.narrative')} wide>
+        <AppLayout title={t('ad.settings.i.narrative')} wide>
             <CatalogNav />
             <p className="mb-4 max-w-3xl text-[14px] text-ink-2">{t('ad.nar.intro')}</p>
             <DataList<TplRow> id="catalog-narrative" title={t('ad.cat.narrative')} list={list} rows={list.rows} meta={list.meta} error={list.error?.message ?? null} rowKey={(r) => r.id} filters={filters} columns={columns}
@@ -70,7 +70,7 @@ function TemplateEditor({ id, onDone }: { id: string | null; onDone: (changed: b
             setTpl({ ...d, description: d.description ?? '', impression_default: d.impression_default ?? '', sections: d.sections.map((s) => ({ ...s, default_text: s.default_text ?? '', unit: s.unit ?? '', options: (s.options ?? []).join('\n'), normal_low: s.normal_low ?? '', normal_high: s.normal_high ?? '' })) });
         });
     }, [id]);
-    if (!tpl) return <AppLayout title={t('ad.cat.narrative')} wide><Skeleton className="h-96 w-full" /></AppLayout>;
+    if (!tpl) return <AppLayout title={t('ad.settings.i.narrative')} wide><Skeleton className="h-96 w-full" /></AppLayout>;
 
     const setField = <K extends keyof Tpl>(k: K, v: Tpl[K]) => { setTpl({ ...tpl, [k]: v }); setDirty(true); setErrors((e) => { const { [k as string]: _x, ...r } = e; return r; }); };
     const setSec = (i: number, p: Partial<Sec>) => { setTpl({ ...tpl, sections: tpl.sections.map((s, k) => (k === i ? { ...s, ...p } : s)) }); setDirty(true); };

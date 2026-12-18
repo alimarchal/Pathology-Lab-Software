@@ -25,6 +25,10 @@ export interface PatientDetail extends Omit<PatientRow, 'city' | 'created_at'> {
     dob_is_estimated: boolean;
     is_difficult_draw: boolean;
     merged_into_id: string | null;
+    /** Staff switch: never send this patient WhatsApp messages. */
+    do_not_whatsapp: boolean;
+    /** The patient's number replied STOP on WhatsApp (read-only; lifted only by START). */
+    whatsapp_opted_out: boolean;
 }
 
 export interface PatientSummary {
@@ -145,6 +149,8 @@ export interface CatalogItem {
     sex: string;
     aliases: string[];
     includes: string[];
+    /** The test has no price (list or base): it needs an override price at the counter or a price set by a manager. */
+    price_needed?: boolean;
 }
 
 export interface DepartmentRef {
@@ -155,7 +161,9 @@ export interface DepartmentRef {
 
 export interface Quote {
     price_list_id: string | null;
-    lines: Array<{ type: string; id: string; code: string; name: string; price: string; includes: string[] }>;
+    lines: Array<{ type: string; id: string; code: string; name: string; price: string; includes: string[]; price_needed?: boolean; price_source?: 'list' | 'override' | 'missing' }>;
+    unpriced_count?: number;
+    can_override_price?: boolean;
     subtotal: string;
     coupon_discount: string;
     manual_discount: string;

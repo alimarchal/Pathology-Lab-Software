@@ -37,9 +37,9 @@ export default function UsersIndex({ users, roles, branches, plan }: Props) {
         { key: 'st', header: t('ad.status'), card: 'badge', cell: (u) => (u.is_active ? <Badge tone={u.must_change_password ? 'warning' : 'success'}>{u.must_change_password ? t('ad.acc.pending') : t('ad.active')}</Badge> : <Badge>{t('ad.inactive')}</Badge>), value: (u) => (u.is_active ? 'active' : 'inactive') },
     ];
     return (
-        <AppLayout title={t('ad.acc.users')} wide>
+        <AppLayout title={t('ad.settings.i.users')} wide>
             <p className="mb-3 text-[13px] text-ink-3" data-testid="plan-usage">{t('ad.acc.planUsers', { used: plan.users.used, max: plan.users.max ?? t('ad.acc.unlimited') })}</p>
-            <DataList<UserRow> id="users" title={t('ad.acc.users')} list={list} rows={users.data} meta={users} rowKey={(u) => u.id} filters={filters} columns={columns} searchKey="search"
+            <DataList<UserRow> id="users" title={t('ad.settings.i.users')} list={list} rows={users.data} meta={users} rowKey={(u) => u.id} filters={filters} columns={columns} searchKey="search"
                 rowHref={(u) => `/access/users/${u.id}`} emptyTitle={t('ad.acc.noUsers')}
                 toolbar={can('users.create') ? <Button variant="primary" icon={<Plus className="size-4" aria-hidden />} disabled={full} title={full ? t('ad.acc.planFull') : undefined} onClick={() => setCreating(true)} data-testid="user-new">{t('ad.new', { what: t('ad.acc.user') })}</Button> : null} />
             {creating ? <NewUser roles={roles} branches={branches} onClose={() => setCreating(false)} onCreated={(pw) => { setCreating(false); setSecret(pw); router.reload({ only: ['users', 'plan'] }); }} /> : null}

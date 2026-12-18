@@ -10,6 +10,7 @@ use App\Services\Reports\ImageTools;
 use App\Services\Reports\ReportRenderer;
 use App\Services\Reports\ReportStorage;
 use App\Services\Reports\SampleReports;
+use App\Support\Fonts\UrduFonts;
 use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -122,7 +123,8 @@ class BrandingController extends Controller
         $lab = ['name' => $request->user()->company?->name ?? 'Your Laboratory', 'address' => '12 Sample Street', 'city' => 'City', 'phone' => '000-0000000', 'email' => 'info@example.test', 'branch_name' => 'Main Branch'];
         // ?preset= previews a preset before it is saved; ?history=1 shows a repeat visit (previous values, dates and trend next to the new ones)
         $history = $request->boolean('history');
-        $layout = ['show_trend' => $history] + (in_array($request->query('preset'), BrandingProfile::PRESETS, true) ? ['kind' => (string) $request->query('preset')] : []);
+        $layout = ['show_trend' => $history] + (in_array($request->query('preset'), BrandingProfile::PRESETS, true) ? ['kind' => (string) $request->query('preset')] : [])
+            + (UrduFonts::valid($request->query('urdu_font')) ? ['urdu_font' => (string) $request->query('urdu_font')] : []);
         $style = $this->resolver->resolve($p, $lab, $layout);
 
         return ReportsController::pdfResponse($this->renderer->render(SampleReports::make($kind, ['watermark' => $request->query('watermark') === 'PRELIMINARY' ? 'PRELIMINARY' : null], $history, $request->boolean('images')), $style)['pdf'], 'preview.pdf', false);
@@ -202,6 +204,7 @@ class BrandingController extends Controller
             'margin_top_mm' => ['sometimes', 'integer', 'between:10,120'], 'margin_bottom_mm' => ['sometimes', 'integer', 'between:10,120'],
             'accent_color' => ['sometimes', 'regex:/^#[0-9A-Fa-f]{6}$/'],
             'font_family' => ['sometimes', 'in:sans,serif,mono,urdu_nastaliq,urdu_naskh'],
+            'urdu_font' => ['sometimes', 'nullable', Rule::in(UrduFonts::ids())],
             'base_font_size' => ['sometimes', 'integer', 'between:7,14'],
             'signature_layout' => ['sometimes', 'in:left,center,right,split'],
             'watermark_text' => ['nullable', 'string', 'max:60'], 'watermark_opacity' => ['sometimes', 'numeric', 'between:0,1'],
@@ -233,7 +236,7 @@ class BrandingController extends Controller
     /** @return array<string, mixed> */
     private function row(BrandingProfile $p): array
     {
-        return $p->only(['id', 'branch_id', 'name', 'header_mode', 'footer_mode', 'letterhead_mode', 'layout_preset', 'margin_top_mm', 'margin_bottom_mm', 'accent_color', 'font_family', 'base_font_size', 'signature_layout', 'watermark_text', 'watermark_opacity', 'footer_cta_text', 'disclaimer', 'show_qr', 'show_barcode', 'show_page_numbers', 'is_active'])
+        return $p->only(['id', 'branch_id', 'name', 'header_mode', 'footer_mode', 'letterhead_mode', 'layout_preset', 'margin_top_mm', 'margin_bottom_mm', 'accent_color', 'font_family', 'urdu_font', 'base_font_size', 'signature_layout', 'watermark_text', 'watermark_opacity', 'footer_cta_text', 'disclaimer', 'show_qr', 'show_barcode', 'show_page_numbers', 'is_active'])
             + ['has_logo' => $p->logo_path !== null, 'has_header_image' => $p->header_image_path !== null, 'has_footer_image' => $p->footer_image_path !== null, 'has_watermark_logo' => $p->watermark_logo_path !== null];
     }
 

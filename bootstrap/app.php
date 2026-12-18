@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\AllowTransferredWork;
 use App\Http\Middleware\AssignRequestId;
+use App\Http\Middleware\EnforcePortalSession;
 use App\Http\Middleware\EnsurePasswordIsCurrent;
 use App\Http\Middleware\EnsurePortalAccount;
 use App\Http\Middleware\HandleInertiaRequests;
@@ -19,6 +20,7 @@ use Laravel\Sanctum\Http\Middleware\CheckForAnyAbility;
 use Spatie\Permission\Middleware\PermissionMiddleware;
 use Spatie\Permission\Middleware\RoleMiddleware;
 use Spatie\Permission\Middleware\RoleOrPermissionMiddleware;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -44,6 +46,7 @@ return Application::configure(basePath: dirname(__DIR__))
             ResolveTenant::class,
             AllowTransferredWork::class,
             EnsurePasswordIsCurrent::class,
+            EnforcePortalSession::class,
             SecurityHeaders::class,
             HandleInertiaRequests::class,
         ]);
@@ -65,6 +68,15 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        // The public report page keeps a visitor's session for the CSRF token. If the page was open longer than the session lifetime the form
+        // posts a stale token (419): send the patient back to a fresh form with a plain message instead of an error page.
+        $exceptions->render(function (Throwable $e, Request $request) {
+            if ($e instanceof HttpExceptionInterface && $e->getStatusCode() === 419 && in_array($request->route()?->getName(), ['reports.v.unlock', 'reports.verify.unlock'], true)) {
+                return redirect()->route(str_replace('unlock', 'show', (string) $request->route()->getName()), $request->route('key'))->with('verify_error', 'expired');
+            }
+
+            return null;
+        });
         $exceptions->render(fn (Throwable $e, Request $request) => ApiErrors::render($e, $request));
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),

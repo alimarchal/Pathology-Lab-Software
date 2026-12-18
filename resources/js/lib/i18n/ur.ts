@@ -1,12 +1,19 @@
 import { accUr } from '@/lib/i18n/acc.ur';
+import { finUr } from '@/lib/i18n/fin.ur';
 import { integrationsUr } from '@/lib/i18n/integrations.ur';
 import { aiUr } from '@/lib/i18n/ai.ur';
+import { machinesUr } from '@/lib/i18n/machines.ur';
 import { analyzerUr } from '@/lib/i18n/analyzer.ur';
 import { adminUr } from '@/lib/i18n/admin.ur';
 import { counterUr } from '@/lib/i18n/counter';
 import type { MessageKey } from '@/lib/i18n/en';
 import { aptUr } from '@/lib/i18n/apt.ur';
+import { iaUr } from '@/lib/i18n/ia.ur';
+import { urdufontUr } from '@/lib/i18n/urdufont.ur';
 import { xferUr } from '@/lib/i18n/xfer.ur';
+import { qaUr } from '@/lib/i18n/qa.ur';
+import { rngUr } from '@/lib/i18n/rng.ur';
+import { uxUr } from '@/lib/i18n/ux.ur';
 import { householdUr } from '@/lib/i18n/household';
 import { labUr } from '@/lib/i18n/lab.ur';
 
@@ -59,8 +66,9 @@ export const ur: Record<MessageKey, string> = {
     'user.logout': 'سائن آؤٹ',
     'palette.title': 'کمانڈ پیلیٹ',
     'palette.open': 'کمانڈ پیلیٹ کھولیں',
-    'palette.placeholder': 'تلاش کریں یا جائیں…',
+    'palette.placeholder': 'مریض یا صفحہ تلاش کریں…',
     'palette.search': 'صفحات اور کام تلاش کریں',
+    'palette.searchAll': 'مریض کا فون، ایم آر این، نام یا شناختی کارڈ، یا کوئی صفحہ',
     'palette.goto': 'جائیں',
     'palette.actions': 'کام',
     'palette.newOrder': 'نیا آرڈر',
@@ -172,12 +180,19 @@ export const ur: Record<MessageKey, string> = {
     'patient.city': 'شہر',
     ...labUr,
     ...analyzerUr,
+    ...machinesUr,
     ...counterUr,
     ...adminUr,
     ...aiUr,
     ...householdUr,
     ...aptUr,
     ...xferUr,
+    ...qaUr,
+    ...rngUr,
+    ...uxUr,
     ...integrationsUr,
     ...accUr,
+    ...finUr,
+    ...iaUr,
+    ...urdufontUr,
 };

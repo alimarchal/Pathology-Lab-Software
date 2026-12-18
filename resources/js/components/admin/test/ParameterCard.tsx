@@ -91,6 +91,7 @@ export function ParameterCard({ testId, param, open, onToggle, onChanged, readOn
                     {!isNew ? <span className="block truncate text-[13px] text-ink-3"><span className="ltr-iso">{param.code}</span>{param.kind === 'heading' ? ` · ${t('ad.param.heading')}` : ` · ${t(`ad.rtype.${param.result_type ?? 'text'}` as MessageKey)}${param.unit ? ` · ${param.unit}` : ''}`}</span> : null}
                 </span>
                 {reviewN > 0 ? <Badge tone="warning">{t('ad.review.n', { n: reviewN })}</Badge> : null}
+                {param && param.kind === 'parameter' && param.is_active && (param.result_type === 'numeric' || param.result_type === 'formula') && !param.ranges.some((r) => r.low !== null || r.high !== null) ? <Badge tone="danger">{t('rng.param.needed')}</Badge> : null}
                 {param && param.kind === 'parameter' ? <span className="hidden text-[13px] text-ink-3 sm:inline">{t('ad.param.rangesN', { n: param.ranges.length })}</span> : null}
                 {param && !param.is_active ? <Badge>{t('ad.inactive')}</Badge> : null}
             </button>

@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Check, Plus, Search, Star } from 'lucide-react';
+import { AlertTriangle, Check, Plus, Search, Star } from 'lucide-react';
 import { api } from '@/lib/http';
 import { useI18n } from '@/lib/i18n';
 import { useMoney } from '@/lib/counter';
@@ -159,7 +159,7 @@ export function TestPicker({ selected, onAdd, priceListId, patientSex, userId }:
                     </button>
                 ) : null}
             </div>
-            <div id={listId} aria-label={t('cn.picker.results')} aria-busy={loading} className="max-h-[22rem] overflow-y-auto rounded-xl bg-surface-2 p-1" data-testid="picker-results">
+            <div id={listId} role="group" aria-label={t('cn.picker.results')} aria-busy={loading} className="max-h-[22rem] overflow-y-auto rounded-xl bg-surface-2 p-1" data-testid="picker-results">
                 {error ? <p className="p-4 text-[14px] text-danger">{t('common.loadError')}</p> : null}
                 {!error && !loading && visible.length === 0 ? <p className="p-4 text-[14px] text-ink-2">{chip === 'fav' ? t('cn.picker.noFav') : t('cn.picker.none')}</p> : null}
                 {visible.map((i, idx) => {
@@ -183,7 +183,9 @@ export function TestPicker({ selected, onAdd, priceListId, patientSex, userId }:
                                         {i.type === 'package' ? `${t('cn.picker.package')}: ${i.includes.slice(0, 4).join(', ')}${i.includes.length > 4 ? '…' : ''}` : [i.department?.name, i.sample_type, i.tat_hours ? t('cn.picker.tat', { h: i.tat_hours }) : null, i.fasting ? t('cn.picker.fasting') : null, bad ? t('cn.picker.notApplicable') : null].filter(Boolean).join(' · ')}
                                     </span>
                                 </span>
-                                <span className="shrink-0 text-[14px] font-medium tabular-nums text-ink">{money(i.price)}</span>
+                                {i.price_needed ? (
+                                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-warning-soft px-2.5 py-1 text-[13px] font-medium text-warning" data-testid="price-needed-badge"><AlertTriangle className="size-3.5" aria-hidden />{t('qa.price.needed')}</span>
+                                ) : <span className="shrink-0 text-[14px] font-medium tabular-nums text-ink">{money(i.price)}</span>}
                                 <span className={cn('grid size-8 shrink-0 place-items-center rounded-full', on ? 'bg-success-soft text-success' : 'bg-accent-soft text-accent')}>
                                     {on ? <Check className="size-4" aria-hidden /> : <Plus className="size-4" aria-hidden />}
                                     <span className="sr-only">{on ? t('cn.picker.added') : t('cn.picker.add', { name: i.name })}</span>

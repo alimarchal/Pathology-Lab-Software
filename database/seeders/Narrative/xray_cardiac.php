@@ -108,7 +108,7 @@ return [
         tsec('pericardium', 'Pericardium', 'No pericardial effusion.'),
         tsec('ivc', 'IVC', 'Normal calibre with normal respiratory variation.'),
         tsec('masses', 'Thrombus / Vegetation / Mass', 'None seen.'),
-    ], ['tests' => ['ECHO'], 'impression' => 'Structurally normal heart with normal biventricular systolic function.',
+    ], ['tests' => ['ECHO'], 'impression' => null,
         'recommendation' => 'Clinical correlation. Follow-up as advised by the cardiologist.',
         'desc' => 'Basic transthoracic study. Reference limits for chamber sizes depend on age, sex and body size and are not seeded.']),
 ];

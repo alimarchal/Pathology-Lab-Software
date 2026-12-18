@@ -7,7 +7,6 @@ use App\Models\Appointment\Appointment;
 use App\Models\Order\Order;
 use App\Models\User;
 use App\Services\Lab\OrderService;
-use App\Support\Lab\Money;
 use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Support\Facades\DB;
 
@@ -17,7 +16,7 @@ use Illuminate\Support\Facades\DB;
  */
 class AppointmentConversion
 {
-    public function __construct(private OrderService $orders, private AppointmentService $appointments, private CurrentTenant $tenant) {}
+    public function __construct(private OrderService $orders, private AppointmentService $appointments, private AppointmentAdvanceService $advances, private CurrentTenant $tenant) {}
 
     /**
      * @param  array<string, mixed>  $extra  collect_now, payments[], priority, coupon_code, clinical_notes
@@ -61,16 +60,10 @@ class AppointmentConversion
                 ];
             }
 
-            // the advance taken at booking becomes the first payment, once (a later re-conversion after a cancelled order does not repeat it)
-            $advanceApplied = false;
-            if ($a->converted_at === null && Money::cents($a->advance_amount) > 0) {
-                $quote = $this->orders->quote($payload, $by);
-                $cap = min(Money::cents($a->advance_amount), Money::cents($quote['total']));
-                if ($cap > 0) {
-                    array_unshift($payload['payments'], ['method' => $a->advance_method ?? 'cash', 'amount' => Money::fmt($cap), 'reference' => $a->advance_reference ?: 'Advance '.$a->appointment_no]);
-                    $advanceApplied = true;
-                }
-            }
+            // the advance taken at booking is already a posted payment: OrderService moves it onto the new invoice (first conversion only;
+            // after a cancelled order the money was refunded or is applied again by the same rule, never taken twice)
+            $payload['advance_appointment_id'] = $a->id;
+            $advanceApplied = $this->advances->state($a)['held'] !== '0.00';
 
             $result = $this->orders->create($payload, $by);
             /** @var Order $order */

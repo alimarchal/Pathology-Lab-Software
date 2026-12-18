@@ -1,0 +1,179 @@
+{
+  "astm/sysmex-xn-1000-cbc.astm": {
+    "family": "haematology_5part",
+    "protocol": "astm",
+    "barcode": "SAMPLE0001",
+    "codes": [
+      "WBC",
+      "RBC",
+      "HGB",
+      "HCT",
+      "MCV",
+      "MCH",
+      "MCHC",
+      "PLT",
+      "RDW-SD",
+      "RDW-CV",
+      "NEUT%",
+      "LYMPH%",
+      "MONO%",
+      "EO%",
+      "BASO%"
+    ]
+  },
+  "astm/roche-cobas-c311-chemistry.astm": {
+    "family": "biochemistry",
+    "protocol": "astm",
+    "barcode": "SAMPLE0002",
+    "codes": [
+      "ALT",
+      "AST",
+      "CREA",
+      "UREA",
+      "GLU"
+    ]
+  },
+  "astm/stago-sta-compact-coag.astm": {
+    "family": "coagulation",
+    "protocol": "astm",
+    "barcode": "SAMPLE0003",
+    "codes": [
+      "PT",
+      "INR",
+      "APTT",
+      "FIB"
+    ]
+  },
+  "astm/tosoh-g8-hba1c.astm": {
+    "family": "other",
+    "protocol": "astm",
+    "barcode": "SAMPLE0004",
+    "codes": [
+      "A1C",
+      "IFCC"
+    ]
+  },
+  "astm/medica-easylyte-ise.astm": {
+    "family": "electrolyte",
+    "protocol": "astm",
+    "barcode": "SAMPLE0005",
+    "codes": [
+      "NA",
+      "K",
+      "CL"
+    ]
+  },
+  "astm/dirui-h500-urine-strip.astm": {
+    "family": "urine_strip",
+    "protocol": "astm",
+    "barcode": "SAMPLE0006",
+    "codes": [
+      "LEU",
+      "NIT",
+      "PRO",
+      "PH",
+      "SG",
+      "GLU"
+    ]
+  },
+  "astm/cepheid-genexpert-mtb.astm": {
+    "family": "other",
+    "protocol": "astm",
+    "barcode": "SAMPLE0007",
+    "codes": [
+      "MTB"
+    ]
+  },
+  "astm/radiometer-abl800-gas.astm": {
+    "family": "blood_gas",
+    "protocol": "astm",
+    "barcode": "SAMPLE0008",
+    "codes": [
+      "PH",
+      "PCO2",
+      "PO2",
+      "LAC"
+    ]
+  },
+  "hl7/mindray-bc5000-cbc.hl7": {
+    "family": "haematology_5part",
+    "protocol": "hl7",
+    "barcode": "SAMPLE0009",
+    "codes": [
+      "6690-2",
+      "789-8",
+      "718-7",
+      "4544-3",
+      "787-2",
+      "777-3",
+      "770-8",
+      "736-9"
+    ]
+  },
+  "hl7/urit-3000plus-cbc.hl7": {
+    "family": "haematology_3part",
+    "protocol": "hl7",
+    "barcode": "SAMPLE0010",
+    "codes": [
+      "WBC",
+      "HGB",
+      "PLT",
+      "LYM%",
+      "MID%",
+      "GRAN%"
+    ]
+  },
+  "hl7/mindray-cl-immuno.hl7": {
+    "family": "immunoassay",
+    "protocol": "hl7",
+    "barcode": "SAMPLE0011",
+    "codes": [
+      "TSH",
+      "FT4",
+      "FT3",
+      "FERR"
+    ]
+  },
+  "hl7/mindray-bs-chemistry.hl7": {
+    "family": "biochemistry",
+    "protocol": "hl7",
+    "barcode": "SAMPLE0012",
+    "codes": [
+      "ALT",
+      "AST",
+      "TBIL",
+      "CHOL",
+      "TG"
+    ]
+  },
+  "csv/elisa-reader-export.csv": {
+    "family": "other",
+    "protocol": "file",
+    "barcode": "SAMPLE0013",
+    "codes": [
+      "HBSAG",
+      "HBSAG",
+      "HCV",
+      "HIV"
+    ]
+  },
+  "csv/poc-reader-export.csv": {
+    "family": "immunoassay",
+    "protocol": "file",
+    "barcode": "SAMPLE0017",
+    "codes": [
+      "TSH",
+      "FERR",
+      "VITD"
+    ]
+  },
+  "csv/genexpert-pcr-export.csv": {
+    "family": "other",
+    "protocol": "file",
+    "barcode": "SAMPLE0018",
+    "codes": [
+      "MTB",
+      "RIF"
+    ]
+  }
+}

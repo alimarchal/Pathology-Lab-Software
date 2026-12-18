@@ -210,6 +210,10 @@ class CatalogExpansionTest extends TestCase
         $d = self::data();
         $codes = array_map('mb_strtolower', array_column(array_merge($d['main'], $d['exp'], NarrativeTemplateSeeder::radiologyData()['tests']), 'code'));
         $pcodes = array_map('mb_strtolower', array_column(array_merge($d['old_packages'], $d['packages']), 0));
+        // the research CSV is history: codes the data audit retired, merged or renamed (Catalog/expansion/retired.php) are still legitimate names in it
+        $audit = require database_path('seeders/Catalog/expansion/retired.php');
+        $codes = array_merge($codes, array_map('mb_strtolower', [...array_keys($audit['tests']), ...array_values($audit['test_code_renames'])]));
+        $pcodes = array_merge($pcodes, array_map('mb_strtolower', [...array_keys($audit['packages']), ...array_values($audit['package_code_renames'])]));
         foreach ($res as $r) {
             foreach (array_filter(array_map('trim', explode(';', $r['our_codes']))) as $c) {
                 $this->assertTrue(in_array(mb_strtolower($c), $codes, true) || in_array(mb_strtolower($c), $pcodes, true), "resolution names unknown code $c ({$r['source_key']})");
@@ -319,9 +323,9 @@ class CatalogExpansionTest extends TestCase
                 $this->assertNull($r->high, $r->tcode);
             }
         }
-        // WHO limits are tagged who, and only for the semen / water tests
+        // WHO limits are tagged who, and only for the semen / water tests (WATARS: the data audit rated the 10 ug/L guideline value below 90 % for lack of a recorded edition, so its number is removed and the row is assay/manufacturer text)
         $who = $ranges->where('source_type', 'who')->pluck('tcode')->unique()->sort()->values()->all();
-        $this->assertSame(['SLPC', 'WATARS', 'WATCULT'], $who);
+        $this->assertSame(['SLPC', 'WATCULT'], $who);
         // therapeutic drug monitoring, toxicology confirmation and heavy metals carry no invented numbers
         foreach ($ranges->filter(fn ($r) => in_array($r->tcode, ['EVEROLIM', 'FLECAINI', 'LAMOTRIG', 'LEVETIR', 'SIROLIM', 'CYCLOC2', 'CADMIUM', 'MANGANESE', 'FLUORIDE', 'UQ-COC', 'BQ-MEOH'], true)) as $r) {
             $this->assertNull($r->low);

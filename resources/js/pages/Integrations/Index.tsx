@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link } from '@inertiajs/react';
-import { AlertTriangle, CheckCircle2, ChevronRight, Copy, ExternalLink, MessageCircle, RefreshCw, Send } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Copy, ExternalLink, MessageCircle, RefreshCw, Send } from 'lucide-react';
 import AppLayout from '@/layouts/AppLayout';
 import { Badge, Button, EmptyState, Input, Select, Skeleton, Tabs, useToast, type Tone } from '@/components/ui';
 import { FormAlert } from '@/components/form';
@@ -114,12 +113,7 @@ export default function IntegrationsIndex() {
     ], [t]);
 
     return (
-        <AppLayout title={t('ig.title')}>
-            <nav aria-label="Breadcrumb" className="mb-3 flex items-center gap-1.5 text-[13px] text-ink-3">
-                <Link href="/settings" className="hover:text-ink">{t('ig.crumb.settings')}</Link>
-                <ChevronRight className="size-3.5 rtl:rotate-180" aria-hidden />
-                <span className="text-ink-2">{t('ig.title')}</span>
-            </nav>
+        <AppLayout title={t('ad.settings.i.integrations')}>
             <p className="mb-5 max-w-3xl text-[15px] text-ink-2">{t('ig.intro')}</p>
             {error ? <FormAlert message={error} /> : null}
             {!status || !form || !auto ? (error ? null : <Skeleton className="h-64 w-full" />) : (

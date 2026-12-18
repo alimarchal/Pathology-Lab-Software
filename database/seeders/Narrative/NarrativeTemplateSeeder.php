@@ -160,6 +160,12 @@ class NarrativeTemplateSeeder
                     'is_outsourced' => (bool) ($t['out'] ?? false), 'base_price' => 0, 'sort_order' => $sort, 'kind' => $t['kind'],
                 ]);
                 $this->bump('narrative_radiology_tests');
+            } elseif ($this->refresh) {
+                // data audit: corrected names / sex restrictions of seeded imaging tests reach existing companies (a name already used by another test is left alone)
+                $clash = DB::table('tests')->where('company_id', $this->companyId)->where('id', '<>', $exists)->whereNull('deleted_at')->whereRaw('lower(name) = ?', [mb_strtolower($t['name'])])->exists();
+                $n = DB::table('tests')->where('id', $exists)->where(fn ($q) => $q->where('name', '<>', $t['name'])->orWhere('applicable_sex', '<>', $t['sex'] ?? 'any'))
+                    ->update(['name' => $clash ? DB::raw('name') : $t['name'], 'applicable_sex' => $t['sex'] ?? 'any', 'updated_at' => now()]);
+                $n === 0 || $this->bump('narrative_radiology_tests_updated');
             }
             $this->addAliases($exists, $t['alias'] ?? []);
         }

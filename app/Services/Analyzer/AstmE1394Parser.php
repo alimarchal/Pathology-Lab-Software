@@ -62,7 +62,7 @@ final class AstmE1394Parser implements AnalyzerParser
             } elseif ($type === 'R') {
                 $parts = explode($comp, $f[2] ?? '');
                 $code = null;
-                foreach ([3, 0, 1, 2] as $i) { // ^^^CODE is the standard slot; tolerate CODE^ and ^^CODE
+                foreach ([3, 4, 0, 1, 2] as $i) { // ^^^CODE is the standard slot; tolerate ^^^^CODE^1 (Sysmex style), CODE^ and ^^CODE
                     $code = $this->clean($parts[$i] ?? null, $esc, $field, $comp, $rep);
                     if ($code !== null) {
                         break;

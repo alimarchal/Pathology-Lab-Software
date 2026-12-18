@@ -10,6 +10,7 @@ import { api, HttpError } from '@/lib/http';
 import { useI18n, type MessageKey } from '@/lib/i18n';
 import { usePermission } from '@/lib/permissions';
 import { formatDate, isoDate } from '@/lib/format';
+import { MachineConnect } from '@/components/analyzer/MachineConnect';
 import { ConnectionSection, ModeSection, ProfileSection, type DeptMode, type Mode } from '@/pages/Admin/Instruments/Analyzer';
 
 interface Map { id: string; analyzer_code: string; multiplier: string; is_active: boolean; parameter_id: string; parameter: string; parameter_code: string; test: string }
@@ -42,7 +43,7 @@ export default function InstrumentShow({ instrumentId }: { instrumentId: string 
     }, [instrumentId]);
     useEffect(() => { void load(); }, [load]);
     useEffect(() => { api.get<Envelope<DeptMode[]>>(`${A}/instruments/department-modes`).then((r) => setDepts(r.data)).catch(() => undefined); }, []);
-    if (!d) return <AppLayout title={t('ad.ins.title')} wide><Skeleton className="h-96 w-full" /></AppLayout>;
+    if (!d) return <AppLayout title={t('ad.settings.i.instruments')} wide><Skeleton className="h-96 w-full" /></AppLayout>;
 
     const spec = (key: string, label: string, type: FieldSpec['type'], extra: Partial<FieldSpec> = {}) => <SpecField spec={{ key, label, type, ...extra }} value={draft[key]} onChange={(v) => { setDraft({ ...draft, [key]: v }); setDirty(true); }} error={errors[key]} disabled={!manage} />;
     const save = async () => {
@@ -93,6 +94,8 @@ export default function InstrumentShow({ instrumentId }: { instrumentId: string 
                         {manage ? <div className="flex flex-wrap gap-2"><Button icon={<KeyRound className="size-4" aria-hidden />} onClick={() => void rotate()} data-testid="rotate-key">{d.has_key ? t('ad.ins.rotate') : t('ad.ins.createKey')}</Button>{d.has_key ? <Button variant="ghost" className="text-danger" onClick={() => void revoke()}>{t('ad.ins.revoke')}</Button> : null}</div> : null}
                     </Section>
                 ) : null}
+
+                <MachineConnect instrumentId={instrumentId} instrumentName={d.name} instrumentCode={d.code} manage={manage} onMapped={() => void load()} />
 
                 <ProfileSection instrumentId={instrumentId} profileId={d.profile_id} manage={manage} onApplied={() => void load()} />
 

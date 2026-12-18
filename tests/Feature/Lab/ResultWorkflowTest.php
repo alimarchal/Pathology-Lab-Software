@@ -191,7 +191,7 @@ class ResultWorkflowTest extends TestCase
 
     public function test_self_verification_and_self_approval_rules(): void
     {
-        $solo = $this->staff($this->lab, 'Radiologist'); // holds enter + verify + approve
+        $solo = $this->staff($this->lab, 'Branch Manager'); // holds enter + verify + approve for every department
         $o = $this->orderFor(['sex' => 'male'], ['hb']);
         $this->enter($solo, $o['order'], ['hb' => '14'])->assertOk();
         $this->as($solo)->postJson("/lab/orders/{$o['order']}/results/verify")->assertForbidden()->assertJsonPath('reason', 'self_verification');
@@ -295,7 +295,7 @@ class ResultWorkflowTest extends TestCase
 
     // ------------------------------------------------------------------ budgets & isolation
 
-    public function test_result_sheet_loads_in_at_most_eight_queries(): void
+    public function test_result_sheet_loads_in_at_most_nine_queries(): void
     {
         $o = $this->orderFor(['sex' => 'male'], ['hb', 'glu', 'lip']);
         $this->enter($this->lab['tech'], $o['order'], ['hb' => '14', 'tc' => '200', 'hdl' => '50'])->assertOk();
@@ -305,7 +305,8 @@ class ResultWorkflowTest extends TestCase
             $tech->can('results.enter'); // permission lookups are cached per request; warm them like the middleware does
             $tech->can('results.verify');
             $tech->can('results.approve');
-            $this->assertQueryCountAtMost(8, function () use ($o, $tech) {
+            // 8 + the "not performed" switches of the order lines (one query, independent of the number of tests)
+            $this->assertQueryCountAtMost(9, function () use ($o, $tech) {
                 $ctx = app(SheetLoader::class)->load($o['order']);
                 app(ResultSheetService::class)->present($ctx, $tech);
             }, 'result sheet load');

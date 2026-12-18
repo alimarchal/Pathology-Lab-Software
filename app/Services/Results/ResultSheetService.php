@@ -8,13 +8,14 @@ use App\Models\User;
 use App\Services\Lab\LabAudit;
 use App\Support\Lab\FlagCalculator;
 use App\Support\Lab\ReferenceRangeSelector;
+use App\Support\Lab\UnitConverter;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /** The ONE result sheet of an order: every ordered test as a section, prefilled with unit, patient-specific range, defaults and live flags. */
 class ResultSheetService
 {
-    public function __construct(private SheetLoader $loader, private ResultComputer $computer, private LabAudit $audit) {}
+    public function __construct(private SheetLoader $loader, private ResultComputer $computer, private LabAudit $audit, private UnitConverter $units) {}
 
     /** @return array<string, mixed> */
     public function load(Order|string $order, User $user): array
@@ -47,7 +48,8 @@ class ResultSheetService
 
         return [
             'order' => ['id' => $ctx->order->id, 'order_no' => $ctx->order->order_no, 'status' => $ctx->order->status, 'priority' => $ctx->order->priority, 'ordered_at' => $ctx->order->ordered_at?->toIso8601String()],
-            'patient' => ['id' => $ctx->order->patient_id, 'mrn' => $ctx->order->mrn, 'name' => $ctx->order->patient_name, 'sex' => $ctx->order->sex, 'age_days' => $ctx->ageDays, 'age' => self::ageLabel($ctx->ageDays), 'is_pregnant' => (bool) $ctx->order->is_pregnant],
+            'patient' => ['id' => $ctx->order->patient_id, 'mrn' => $ctx->order->mrn, 'name' => $ctx->order->patient_name, 'dob' => $ctx->order->dob === null ? null : substr((string) $ctx->order->dob, 0, 10), 'sex' => $ctx->order->sex, 'age_days' => $ctx->ageDays, 'age' => self::ageLabel($ctx->ageDays), 'is_pregnant' => (bool) $ctx->order->is_pregnant],
+            'unit_system' => $this->system($ctx),
             'departments' => array_values($sections),
         ];
     }
@@ -64,7 +66,7 @@ class ResultSheetService
                     continue;
                 }
                 foreach ($ctx->paramsByTest[$item->test_id] ?? [] as $p) {
-                    if ($p->kind !== 'parameter' || ! $p->allow_default || isset($ctx->results[$ctx->key($item->id, $p->id)])) {
+                    if ($p->kind !== 'parameter' || ! $p->allow_default || isset($ctx->results[$ctx->key($item->id, $p->id)]) || isset($ctx->skips[$ctx->key($item->id, $p->id)])) {
                         continue;
                     }
                     $c = $this->computer->one($ctx, $p, (string) $p->default_value);
@@ -142,7 +144,9 @@ class ResultSheetService
             'parameter_id' => $p->id, 'kind' => 'parameter', 'parent_id' => $p->parent_id, 'code' => $p->code, 'name' => $p->name, 'unit' => $r?->unit_snapshot ?? $p->unit,
             'result_type' => $p->result_type, 'decimals' => $p->decimals, 'formula' => $p->formula, 'is_calculated' => $p->result_type === 'formula', 'is_reportable' => (bool) $p->is_reportable,
             'options' => $p->result_type === 'option' ? ($ctx->options[$p->id] ?? collect())->map(fn ($o) => ['label' => $o->label, 'abnormal' => (bool) $o->is_abnormal])->values()->all() : null,
-            'reference' => $bounds + ['text' => $r?->ref_text ?? ($range === null ? null : ReferenceRangeSelector::display($range)), 'range_id' => $r?->reference_range_id ?? $range?->id],
+            'reference' => $bounds + ['text' => $r?->ref_text ?? ($range === null ? null : ReferenceRangeSelector::display($range)), 'range_id' => $r?->reference_range_id ?? $range?->id,
+                // numeric or calculated parameter with no numeric limit for this patient: nothing can be flagged until the lab enters a sourced range
+                'needed' => in_array($p->result_type, ['numeric', 'formula'], true) && ($bounds['low'] ?? null) === null && ($bounds['high'] ?? null) === null],
             'result' => $r === null ? null : [
                 'id' => $r->id, 'status' => $r->status, 'value' => $r->value_text ?? ($r->value_numeric === null ? null : (string) (float) $r->value_numeric), 'flag' => $r->flag,
                 'borderline' => $r->value_numeric !== null && FlagCalculator::borderline((float) $r->value_numeric, $bounds), 'critical' => (bool) $r->is_critical,
@@ -150,12 +154,45 @@ class ResultSheetService
                 'delta_percent' => $r->delta_percent === null ? null : (float) $r->delta_percent, 'delta_flag' => (bool) $r->delta_flag, 'remarks' => $r->remarks,
                 'entered_by' => $r->entered_by, 'verified_by' => $r->verified_by, 'approved_by' => $r->approved_by,
             ],
-            'default_value' => $r === null && $p->allow_default ? $p->default_value : null,
+            'default_value' => $r === null && $p->allow_default && ! isset($ctx->skips[$ctx->key($item->id, $p->id)]) ? $p->default_value : null,
             'previous' => $prev === null ? null : ['value' => $prev->value_text ?? ($prev->value_numeric === null ? null : (string) (float) $prev->value_numeric), 'flag' => $prev->flag, 'released_at' => $prev->released_at],
             // last 5 approved values (newest first, any branch of the company) for the compact trend column / sparkline
             'history' => $this->computer->history($ctx, $p->id, $r?->value_numeric === null ? null : (float) $r->value_numeric),
             'editable' => $editable,
+            // switched off for this order line (only while no value exists: a machine / typed value always wins)
+            'not_performed' => $r === null && isset($ctx->skips[$ctx->key($item->id, $p->id)]) ? ['reason' => $ctx->skips[$ctx->key($item->id, $p->id)]->reason, 'at' => $ctx->skips[$ctx->key($item->id, $p->id)]->skipped_at] : null,
+            'units' => $this->unitView($ctx, $p->code, $r?->unit_snapshot ?? $p->unit, $r?->value_numeric, $bounds),
         ];
+    }
+
+    /** The unit system rides on the order query (no extra read per sheet). */
+    private function system(SheetContext $ctx): string
+    {
+        return (string) ($ctx->order->unit_system ?? 'conventional');
+    }
+
+    /**
+     * Both unit systems for one row (stored data is never changed; the stored value / unit / range are the "conventional" side). Rows without a
+     * stored conversion factor (no SI pair, qualitative, formula-less text) are `convertible: false`. `display` is what the company's unit system shows.
+     *
+     * @param  array<string, float|null>  $bounds
+     * @return array<string, mixed>
+     */
+    private function unitView(SheetContext $ctx, string $code, ?string $unit, mixed $value, array $bounds): array
+    {
+        $companyId = (string) $ctx->order->company_id;
+        $system = $this->system($ctx);
+        $stored = ['unit' => $unit, 'value' => $value === null ? null : (float) $value] + array_intersect_key($bounds, array_flip(['low', 'high', 'critical_low', 'critical_high']));
+        $si = $this->units->display($companyId, $code, $unit, $value, 'si');
+
+        if ($unit === null || $si['unit'] === $unit) {
+            return ['system' => $system, 'convertible' => false, 'display' => $stored, 'conventional' => $stored, 'si' => null];
+        }
+
+        $conv = fn (mixed $v) => $v === null ? null : $this->units->display($companyId, $code, $unit, $v, 'si')['value'];
+        $siSide = ['unit' => $si['unit'], 'value' => $si['value']] + array_map($conv, array_intersect_key($bounds, array_flip(['low', 'high', 'critical_low', 'critical_high'])));
+
+        return ['system' => $system, 'convertible' => true, 'display' => $system === 'si' ? $siSide : $stored, 'conventional' => $stored, 'si' => $siSide];
     }
 
     public static function ageLabel(int $days): string

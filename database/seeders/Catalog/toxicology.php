@@ -17,7 +17,7 @@ return [
     Q('UD-CAN', 'Cannabis (THC) - Urine', 'TOX-DRG', 'URN', 'URC', 4, $pn, 'Negative', ['alias' => ['Marijuana', 'Charas', 'Bhang']]),
     Q('UD-OPIATE', 'Opiates (Heroin / Morphine) - Urine', 'TOX-DRG', 'URN', 'URC', 4, $pn, 'Negative', ['alias' => ['Heroin', 'Afeem', 'Opium']]),
     Q('UD-BENZO', 'Benzodiazepines - Urine', 'TOX-DRG', 'URN', 'URC', 4, $pn, 'Negative'),
-    Q('UD-METH', 'Methamphetamine (Ice) - Urine', 'TOX-DRG', 'URN', 'URC', 4, $pn, 'Negative', ['alias' => ['Ice', 'Crystal meth']]),
+    Q('UD-METH', 'Methamphetamine - Urine Screen', 'TOX-DRG', 'URN', 'URC', 4, $pn, 'Negative', ['alias' => ['Ice', 'Crystal meth']]),
     Q('COTININ', 'Cotinine (Nicotine / Smoking) - Urine', 'TOX-DRG', 'URN', 'URC', 4, $pn, 'Negative', ['alias' => ['Nicotine test', 'Smoking test']]),
     S('ETOH', 'Blood Alcohol (Ethanol) - Quantitative', 'TOX-DRG', 'PLS', 'FLU', 6, 'mg/dL', 0, ['A 18y- 0 10 - 400'], ['alias' => ['Alcohol level', 'Ethanol', 'BAC'], 'prep' => 'Non-alcoholic skin disinfectant; fluoride tube; medico-legal chain-of-custody if required.']),
     S('PARACET', 'Paracetamol (Acetaminophen) Level', 'TOX-DRG', 'SER', 'SST', 6, 'ug/mL', 1, ['A 0d- 0 20 - 150'], ['alias' => ['Paracetamol level', 'Panadol overdose'], 'prep' => 'Sample at least 4 hours post-ingestion; plot on Rumack-Matthew nomogram.']),

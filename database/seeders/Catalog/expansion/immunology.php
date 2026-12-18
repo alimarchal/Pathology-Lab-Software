@@ -15,8 +15,6 @@ return [
     AB('BRUIGM', 'Brucella IgM (ELISA)', 'IMM-FEV', 24, ['alias' => ['Serum Brucella IgM', 'Brucella IgM'], 'method' => 'ELISA', 'out' => true, 'prep' => 'Lab immunoassay: not the same as the Rose Bengal / agglutination screen (BRUCELLA).']),
     AB('LEPTOG', 'Leptospira IgG', 'IMM-FEV', 48, ['alias' => ['Leptospira Abs (IgG)', 'Serum Anti Leptospiral IgG', 'Leptospira IgG'], 'method' => 'ELISA', 'out' => true, 'gap' => ['LEPG']]),
     AB('MYCOIGG', 'Mycoplasma pneumoniae IgG', 'IMM-FEV', 48, ['alias' => ['Mycoplasma IgG', 'Mycoplasma Pneumoniae IgG'], 'method' => 'ELISA / CLIA', 'out' => true, 'gap' => ['MYCPNEIG']]),
-    AB('MYCODOTG', 'Mycoplasma Antibody IgG (Mycodot)', 'IMM-FEV', 48, ['alias' => ['Serum Mycodot IgG', 'Mycodot IgG'], 'method' => 'Dot immunobinding assay', 'out' => true, 'gap' => ['MYCIGG']]),
-    AB('MYCODOTM', 'Mycoplasma Antibody IgM (Mycodot)', 'IMM-FEV', 48, ['alias' => ['Serum Mycodot IgM', 'Mycodot IgM'], 'method' => 'Dot immunobinding assay', 'out' => true, 'gap' => ['MYCIGM']]),
     AB('CHIKG', 'Chikungunya IgG', 'IMM-FEV', 72, ['alias' => ['Chikungunya Virus IgG'], 'method' => 'ELISA', 'out' => true, 'gap' => ['CHIVIRIG'], 'prep' => 'Research / referral use; IgG indicates past exposure.']),
     T('LYME', 'Lyme Disease Antibodies (IgG / IgM)', 'IMM-FEV', 'SER', 'SST', 168, [O('LYME-G', 'Borrelia IgG', ['Negative', '!Positive', '!Equivocal'], 'Negative'), O('LYME-M', 'Borrelia IgM', ['Negative', '!Positive', '!Equivocal'], 'Negative'), X('LYME-C', 'Comment / Confirmatory Immunoblot')],
         ['alias' => ['Lyme IgG/IgM', 'Borrelia serology'], 'out' => true, 'method' => 'ELISA with confirmatory immunoblot', 'gap' => ['LYMIGGIG']]),
@@ -70,6 +68,5 @@ return [
     // ---- inflammation / allergy / immunoglobulins
     ASY('TNFA', 'TNF-alpha', 'IMM-INF', 'SER', 'SST', 168, 'pg/mL', 1, ['alias' => ['TNF Alpha', 'Tumor necrosis factor alpha'], 'out' => true, 'gap' => ['TNFALP']]),
     ASY('IGG4', 'Serum IgG4', 'IMM-ALL', 'SER', 'SST', 72, 'mg/dL', 0, ['alias' => ['Serum Human IgG 4', 'IgG4 level', 'IgG4-related disease'], 'out' => true, 'gap' => ['HUMIGG4'], 'method' => 'Nephelometry']),
-    SOT('FOODIGG', 'Food-Specific IgG (Food Intolerance Panel)', 'IMM-ALL', 'SER', 'SST', 168, ['alias' => ['Food Detective', 'Food intolerance test', 'IgG food panel'], 'gap' => ['FOODET'], 'method' => 'ELISA / microarray', 'prep' => 'Clinical validity of IgG-based food-intolerance testing is disputed (AAAAI and EAACI do not recommend it); offer only under lab-director policy. The report MUST print this disclaimer: "Food-specific IgG reflects exposure, not allergy or intolerance; it is not recommended for diagnosis." Not an allergy test (see specific IgE panels).']),
     AB('LEISHAB', 'Leishmania Antibodies (ELISA / IFAT)', 'IMM-FEV', 168, ['alias' => ['Leishmania Antibodies', 'Leishmania Antibodies (From Outsource UK)', 'Kala-azar antibody ELISA'], 'method' => 'ELISA / IFAT', 'out' => true, 'prep' => 'Laboratory antibody test: separate from the rK39 rapid card (LEISHRK39).']),
 ];

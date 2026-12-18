@@ -1,6 +1,7 @@
 import { useCallback, useSyncExternalStore } from 'react';
 import { en, type MessageKey } from '@/lib/i18n/en';
 import { ur } from '@/lib/i18n/ur';
+import { currentUrduFont, setUrduFont } from '@/lib/urduFont';
 
 export type Locale = 'en' | 'ur';
 export type { MessageKey };
@@ -25,6 +26,7 @@ const listeners = new Set<() => void>();
 function applyToDocument(locale: Locale): void {
     document.documentElement.lang = locale;
     document.documentElement.dir = RTL_LOCALES.includes(locale) ? 'rtl' : 'ltr';
+    setUrduFont(currentUrduFont(), locale === 'ur'); // the Urdu font file is fetched only while Urdu is on
 }
 applyToDocument(current);
 

@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Actions\CreateCompanyWithDefaults;
 use App\Models\Company;
+use App\Services\Accounting\AccountingProvisioner;
 use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Database\Seeder;
 use RuntimeException;
@@ -36,5 +37,8 @@ class DemoSeeder extends Seeder
         }
 
         (new TestCatalogSeeder)->seedCompany($company->id);
+
+        // departments now exist: add their revenue accounts (and, for a pre-existing demo company, the chart itself). Idempotent.
+        app(AccountingProvisioner::class)->provision($company->id);
     }
 }

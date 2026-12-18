@@ -1,0 +1,74 @@
+# Pathology LIS on one small server (2 vCPU / 2 GB). Copy .env.example to .env first and fill the placeholders;
+# DB_HOST must be "postgres", DB_PASSWORD must match POSTGRES_PASSWORD below. No secret lives in this file.
+x-app: &app
+  build: .
+  image: pathlab-app
+  env_file: .env
+  restart: unless-stopped
+  depends_on:
+    postgres:
+      condition: service_healthy
+  volumes:
+    - storage:/var/www/html/storage
+
+services:
+  app:
+    <<: *app
+    environment:
+      RUN_MIGRATIONS: "true"
+    ports:
+      - "8080:80"
+    deploy:
+      resources:
+        limits: { memory: 700M }
+
+  queue:
+    <<: *app
+    command: php artisan queue:work --sleep=3 --tries=3 --max-time=3600 --memory=200
+    deploy:
+      resources:
+        limits: { memory: 300M }
+
+  scheduler:
+    <<: *app
+    command: php artisan schedule:work
+    deploy:
+      resources:
+        limits: { memory: 200M }
+
+  # Optional: TCP analyzer listener (docs/analyzers.md). Enable with: docker compose --profile analyzer up -d
+  analyzer:
+    <<: *app
+    profiles: ["analyzer"]
+    command: php artisan analyzer:listen
+    ports:
+      # publish the TCP port(s) you configured per instrument (Settings > Instruments), for example:
+      - "5100:5100"
+
+  # Optional: real-time bell. Needs `composer require laravel/reverb` in the image and LAB_REALTIME=true. Enable with: --profile realtime
+  reverb:
+    <<: *app
+    profiles: ["realtime"]
+    command: php artisan reverb:start --host=0.0.0.0 --port=8081
+    ports:
+      - "8081:8081"
+
+  postgres:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${DB_USERNAME:-lab}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+      POSTGRES_DB: ${DB_DATABASE:-pathlab}
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8"
+    command: ["postgres", "-c", "shared_buffers=256MB", "-c", "work_mem=8MB", "-c", "max_connections=60", "-c", "effective_cache_size=768MB"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:-lab} -d ${DB_DATABASE:-pathlab}"]
+      interval: 5s
+      retries: 20
+
+volumes:
+  pgdata:
+  storage:

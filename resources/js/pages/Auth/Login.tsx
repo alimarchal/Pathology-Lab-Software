@@ -32,7 +32,7 @@ export default function Login() {
                         <label className="flex items-center gap-2 text-ink-2">
                             <input type="checkbox" checked={data.remember} onChange={(e) => setData('remember', e.target.checked)} className="size-4 rounded accent-[var(--accent)]" /> Remember me
                         </label>
-                        <a href="#" className="font-medium text-accent hover:underline">Forgot password?</a>
+                        <a href="/forgot-password" className="font-medium text-accent hover:underline">Forgot password?</a>
                     </div>
                     <Button type="submit" variant="primary" size="lg" className="mt-1" disabled={processing}>
                         Continue

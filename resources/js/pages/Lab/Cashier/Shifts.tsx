@@ -60,7 +60,7 @@ export default function Shifts({ shifts, current }: { shifts: Paginated<ShiftRow
     ];
 
     return (
-        <AppLayout title={t('cn.tab.shifts')} wide>
+        <AppLayout title={t('nav.i.shifts')} wide>
             <BillingTabs />
             <PrintHeader title={t('cn.tab.shifts')} />
             <Card className="mb-5 p-5 sm:p-6" data-testid="current-shift">

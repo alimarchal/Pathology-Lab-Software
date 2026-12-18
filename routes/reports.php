@@ -6,6 +6,7 @@
 | foreign id is a plain 404. Public verification routes are throttled and answer unknown / tampered / revoked links identically.
 */
 
+use App\Http\Controllers\Reports\AutoFinalizeSettingsController;
 use App\Http\Controllers\Reports\BrandingController;
 use App\Http\Controllers\Reports\DeliveryController;
 use App\Http\Controllers\Reports\PortalAccountController;
@@ -61,6 +62,8 @@ Route::middleware('auth')->group(function () {
         Route::get('/orders/{order}/report-groups', [ReportsController::class, 'groups'])->whereUuid('order')->middleware('permission:reports.view')->name('reports.groups');
         Route::get('/reports-split', [SplitSettingsController::class, 'show'])->middleware('permission:branding.view')->name('reports.split.show');
         Route::put('/reports-split', [SplitSettingsController::class, 'update'])->middleware('permission:branding.manage')->name('reports.split.update');
+        Route::get('/reports-auto-finalize', [AutoFinalizeSettingsController::class, 'show'])->middleware('permission:branding.view')->name('reports.auto-finalize.show');
+        Route::put('/reports-auto-finalize', [AutoFinalizeSettingsController::class, 'update'])->middleware('permission:branding.manage')->name('reports.auto-finalize.update');
 
         // ---- result history (patient page drawer) ------------------------------------------------------------------------------------
         Route::get('/patients/{patient}/result-history', [ResultHistoryController::class, 'parameters'])->whereUuid('patient')->middleware('permission:results.view')->name('results.history.index');
@@ -101,6 +104,8 @@ Route::middleware('auth')->group(function () {
             Route::post('/', [PortalAccountController::class, 'issue'])->middleware(['permission:portal.manage_accounts', 'throttle:10,1'])->name('issue');
             Route::post('/reset', [PortalAccountController::class, 'reset'])->middleware(['permission:portal.manage_accounts', 'throttle:10,1'])->name('reset');
             Route::patch('/', [PortalAccountController::class, 'toggle'])->middleware('permission:portal.manage_accounts')->name('toggle');
+            Route::post('/release-session', [PortalAccountController::class, 'releaseSession'])->middleware(['permission:portal.manage_accounts', 'throttle:10,1'])->name('release-session');
+            Route::post('/unlock', [PortalAccountController::class, 'unlock'])->middleware(['permission:portal.manage_accounts', 'throttle:10,1'])->name('unlock');
         });
     });
 });

@@ -35,6 +35,37 @@ class ShiftService
         return CashierShift::query()->where('user_id', $user->getKey())->where('status', 'open')->first();
     }
 
+    /**
+     * The shift whose drawer a cash movement outside invoices (expense, top-up, supplier or referrer payment) goes through: the user's own open shift at
+     * that branch, else any open shift there (the drawer someone else is running), else null (back office, no drawer open: nothing to reconcile).
+     */
+    public function drawerShiftId(User $user, string $branchId): ?string
+    {
+        $id = CashierShift::allBranches()->where('branch_id', $branchId)->where('status', 'open')->orderByRaw('user_id = ? DESC', [$user->getKey()])->orderByDesc('opened_at')->value('id');
+
+        return $id === null ? null : (string) $id;
+    }
+
+    /**
+     * Cash that entered or left the drawer of a shift outside invoices and refunds (cents): money in and out recorded on Money in / out,
+     * supplier and referrer payments paid in cash, commission payouts in cash. Without it the expected cash would not match the books.
+     *
+     * @return array{in: int, out: int}
+     */
+    public function otherCash(string $shiftId): array
+    {
+        $fin = DB::table('finance_entries')->where('shift_id', $shiftId)->where('status', 'posted')->groupBy('kind')->selectRaw('kind, SUM(amount) AS total')->pluck('total', 'kind');
+        $party = DB::table('accounting_party_payments')->where('shift_id', $shiftId)->where('status', 'posted')->groupBy('direction')->selectRaw('direction, SUM(amount) AS total')->pluck('total', 'direction');
+        $payouts = DB::table('commission_payouts')->where('shift_id', $shiftId)->where('status', 'paid')->sum('total_amount');
+
+        $sum = fn (array $kinds) => array_sum(array_map(fn ($k) => Money::cents($fin[$k] ?? 0), $kinds));
+
+        return [
+            'in' => $sum(['income', 'drawer_topup', 'bank_to_cash']) + Money::cents($party['receive'] ?? 0),
+            'out' => $sum(['expense', 'drawer_withdrawal', 'cash_to_bank']) + Money::cents($party['pay'] ?? 0) + Money::cents($payouts),
+        ];
+    }
+
     public function requireOpen(User $user): CashierShift
     {
         return $this->current($user) ?? throw new LabRuleViolation('Open a cashier shift before taking or paying cash.', 'shift_required', 409);
@@ -53,7 +84,8 @@ class ShiftService
             }
 
             $totals = $this->totals($shift->id);
-            $expected = Money::cents($shift->opening_cash) + ($totals['payments']['cash'] ?? 0) - ($totals['refunds']['cash'] ?? 0);
+            $other = $this->otherCash($shift->id);
+            $expected = Money::cents($shift->opening_cash) + ($totals['payments']['cash'] ?? 0) - ($totals['refunds']['cash'] ?? 0) + $other['in'] - $other['out'];
 
             $shift->forceFill([
                 'status' => 'closed', 'closed_at' => now(), 'expected_cash' => Money::fmt($expected), 'counted_cash' => Money::fmt(Money::cents($countedCash)),
@@ -84,7 +116,8 @@ class ShiftService
     public function summary(CashierShift $shift): array
     {
         $t = $this->totals($shift->id);
-        $cash = ($t['payments']['cash'] ?? 0) - ($t['refunds']['cash'] ?? 0);
+        $other = $this->otherCash($shift->id);
+        $cash = ($t['payments']['cash'] ?? 0) - ($t['refunds']['cash'] ?? 0) + $other['in'] - $other['out'];
 
         return [
             'shift_id' => $shift->id, 'user_id' => $shift->user_id, 'status' => $shift->status,
@@ -92,6 +125,7 @@ class ShiftService
             'opening_cash' => Money::fmt(Money::cents($shift->opening_cash)),
             'payments_by_method' => array_map([Money::class, 'fmt'], $t['payments']),
             'refunds_by_method' => array_map([Money::class, 'fmt'], $t['refunds']),
+            'other_cash_in' => Money::fmt($other['in']), 'other_cash_out' => Money::fmt($other['out']),
             'expected_cash' => Money::fmt(Money::cents($shift->opening_cash) + $cash),
             'counted_cash' => $shift->counted_cash === null ? null : Money::fmt(Money::cents($shift->counted_cash)),
             'variance' => $shift->variance === null ? null : Money::fmt(Money::cents($shift->variance)),

@@ -120,6 +120,8 @@ export interface AiAnalysis {
     review?: AiReview | null;
     usage?: { tokens_in: number; tokens_out: number; cost_estimate: number; latency_ms: number };
     runs?: AiRun[];
+    /** Plain-language note for the patient; `approved` = visible to the patient. */
+    patient_summary?: { text: string; language: Lang; approved: boolean; approved_at: string | null } | null;
 }
 
 export type AiState = 'platform_off' | 'off' | 'consent_missing' | 'no_models' | 'ready';

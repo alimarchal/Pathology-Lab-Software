@@ -10,6 +10,7 @@ use App\Models\Order\Order;
 use App\Models\Order\OrderItem;
 use App\Services\Lab\OrderService;
 use App\Services\Lab\ReceiptBuilder;
+use App\Support\Perf\Pagination;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -28,11 +29,14 @@ class OrderController extends LabController
     {
         $this->allow('viewAny', Order::class);
 
-        $list = QueryBuilder::for(Order::query()->join('patients', 'patients.id', '=', 'orders.patient_id')
-            ->select(['orders.id', 'orders.order_no', 'orders.patient_id', 'orders.referrer_id', 'orders.corporate_client_id', 'orders.collection_centre_id', 'orders.source', 'orders.status', 'orders.priority', 'orders.ordered_at', 'orders.branch_id', 'patients.name as patient_name', 'patients.mrn as patient_mrn'])
-            ->selectRaw("(select i.total from invoices i where i.order_id = orders.id and i.status <> 'void' limit 1) as invoice_total")
-            ->selectRaw("(select i.balance from invoices i where i.order_id = orders.id and i.status <> 'void' limit 1) as invoice_balance")
-            ->selectRaw("(select i.id from invoices i where i.order_id = orders.id and i.status <> 'void' limit 1) as invoice_id"))
+        // Performance (docs/database.md): the invoice columns come from ONE lateral lookup per row of the page. The three correlated subselects this
+        // replaces had no company_id, so they could not use invoices_order_idx (company_id, order_id) and scanned the whole invoices table per row.
+        $invoice = DB::table('invoices as i')->select(['i.id', 'i.total', 'i.balance'])
+            ->whereColumn('i.company_id', 'orders.company_id')->whereColumn('i.order_id', 'orders.id')->where('i.status', '<>', 'void')->limit(1);
+
+        $list = QueryBuilder::for(Order::query()->join('patients', 'patients.id', '=', 'orders.patient_id')->leftJoinLateral($invoice, 'inv')
+            ->select(['orders.id', 'orders.order_no', 'orders.patient_id', 'orders.referrer_id', 'orders.corporate_client_id', 'orders.collection_centre_id', 'orders.source', 'orders.status', 'orders.priority', 'orders.ordered_at', 'orders.branch_id', 'patients.name as patient_name', 'patients.mrn as patient_mrn',
+                'inv.total as invoice_total', 'inv.balance as invoice_balance', 'inv.id as invoice_id']))
             ->allowedFilters(
                 AllowedFilter::exact('status', 'orders.status'), AllowedFilter::exact('priority', 'orders.priority'), AllowedFilter::exact('source', 'orders.source'),
                 AllowedFilter::exact('patient_id', 'orders.patient_id'), AllowedFilter::exact('referrer_id', 'orders.referrer_id'), AllowedFilter::exact('corporate_client_id', 'orders.corporate_client_id'),
@@ -40,16 +44,24 @@ class OrderController extends LabController
                 AllowedFilter::partial('order_no', 'orders.order_no'), AllowedFilter::partial('patient_name', 'patients.name'), AllowedFilter::partial('mrn', 'patients.mrn'),
                 AllowedFilter::callback('from', fn ($q, $v) => $q->where('orders.ordered_at', '>=', $v)),
                 AllowedFilter::callback('to', fn ($q, $v) => $q->where('orders.ordered_at', '<', Carbon::parse($v)->addDay()->startOfDay())),
-                AllowedFilter::callback('department_id', fn ($q, $v) => $q->whereExists(fn ($e) => $e->select(DB::raw(1))->from('order_items as oi')->join('tests as t', 't.id', '=', 'oi.test_id')->whereColumn('oi.order_id', 'orders.id')->where('t.department_id', $v))),
-                AllowedFilter::callback('test_id', fn ($q, $v) => $q->whereExists(fn ($e) => $e->select(DB::raw(1))->from('order_items as oi')->whereColumn('oi.order_id', 'orders.id')->where('oi.test_id', $v))),
-                AllowedFilter::callback('unpaid', fn ($q, $v) => filter_var($v, FILTER_VALIDATE_BOOLEAN) ? $q->whereExists(fn ($e) => $e->select(DB::raw(1))->from('invoices as i')->whereColumn('i.order_id', 'orders.id')->where('i.status', '<>', 'void')->whereRaw('i.balance > 0')) : $q),
+                AllowedFilter::callback('department_id', fn ($q, $v) => $q->whereExists(fn ($e) => $e->select(DB::raw(1))->from('order_items as oi')->join('tests as t', 't.id', '=', 'oi.test_id')->whereColumn('oi.company_id', 'orders.company_id')->whereColumn('oi.order_id', 'orders.id')->where('t.department_id', $v))),
+                AllowedFilter::callback('test_id', fn ($q, $v) => $q->whereExists(fn ($e) => $e->select(DB::raw(1))->from('order_items as oi')->whereColumn('oi.company_id', 'orders.company_id')->whereColumn('oi.order_id', 'orders.id')->where('oi.test_id', $v))),
+                AllowedFilter::callback('unpaid', fn ($q, $v) => filter_var($v, FILTER_VALIDATE_BOOLEAN) ? $q->whereExists(fn ($e) => $e->select(DB::raw(1))->from('invoices as i')->whereColumn('i.company_id', 'orders.company_id')->whereColumn('i.order_id', 'orders.id')->where('i.status', '<>', 'void')->whereRaw('i.balance > 0')) : $q),
                 AllowedFilter::callback('open', fn ($q, $v) => filter_var($v, FILTER_VALIDATE_BOOLEAN) ? $q->whereIn('orders.status', ['registered', 'sample_collected', 'in_progress']) : $q),
             )
             ->allowedSorts(AllowedSort::field('ordered_at', 'orders.ordered_at'), AllowedSort::field('order_no', 'orders.order_no'), AllowedSort::field('status', 'orders.status'), AllowedSort::field('priority', 'orders.priority'), AllowedSort::field('patient_name', 'patients.name'))
-            ->defaultSort('-orders.ordered_at')
-            ->paginate($this->perPage($request))->withQueryString();
+            ->defaultSort('-orders.ordered_at');
 
-        return $this->page($request, 'Lab/Orders/Index', ['orders' => $list, 'filters' => $request->query('filter', [])]);
+        // `?cursor=` (empty for the first page) = keyset pagination for API clients that walk the whole list: constant cost at any depth, no total.
+        // Otherwise classic pages with a capped total (exact up to 10,000, then "10,000+"): counting 1M rows on every page view is what made this list slow.
+        if (Pagination::wantsKeyset($request) && in_array($request->query('sort', '-ordered_at'), ['-ordered_at', '-orders.ordered_at'], true)) {
+            return $this->page($request, 'Lab/Orders/Index', ['orders' => Pagination::keyset($list, $request, 'orders.ordered_at', 'orders.id', $this->perPage($request)), 'filters' => $request->query('filter', [])]);
+        }
+
+        $cap = [];
+        $page = $list->paginate($this->perPage($request), ['*'], 'page', null, Pagination::cappedTotal($list, $cap))->withQueryString();
+
+        return $this->page($request, 'Lab/Orders/Index', ['orders' => $page, 'orders_total_capped' => $cap['capped'] ?? false, 'filters' => $request->query('filter', [])]);
     }
 
     /** Price the basket without writing anything: totals, coupon effect, whether a discount would need approval. */
@@ -83,9 +95,9 @@ class OrderController extends LabController
         $invoice = Invoice::query()->where('order_id', $model->id)->with(['payments', 'discounts'])->first();
 
         return $this->page($request, 'Lab/Orders/Show', [
-            'order' => $this->orderRow($model) + ['patient' => $model->patient?->only(['id', 'mrn', 'name', 'sex']), 'referrer' => $model->referrer?->only(['id', 'name']), 'corporate' => $model->corporateClient?->only(['id', 'name']), 'centre' => $model->collectionCentre?->only(['id', 'name']), 'home_visit' => $model->homeCollectionVisits->first()],
+            'order' => $this->orderRow($model) + ['patient' => $model->patient?->only(['id', 'mrn', 'name', 'sex', 'dob']), 'referrer' => $model->referrer?->only(['id', 'name']), 'corporate' => $model->corporateClient?->only(['id', 'name']), 'centre' => $model->collectionCentre?->only(['id', 'name']), 'home_visit' => $model->homeCollectionVisits->first()],
             'items' => $items,
-            'samples' => DB::table('samples')->where('order_id', $model->id)->orderBy('created_at')->get(['id', 'barcode', 'status', 'sample_type_id', 'container_id', 'collected_at', 'received_at']),
+            'samples' => DB::table('samples')->where('company_id', $model->company_id)->where('order_id', $model->id)->orderBy('created_at')->get(['id', 'barcode', 'status', 'sample_type_id', 'container_id', 'collected_at', 'received_at']),
             'invoice' => $invoice === null ? null : $this->invoiceRow($invoice) + ['payments' => $invoice->payments->map->only(['id', 'receipt_no', 'method', 'amount', 'status', 'received_at'])->values(), 'discounts' => $invoice->discounts->map->only(['id', 'amount', 'mode', 'reason', 'source'])->values()],
         ]);
     }

@@ -1,15 +1,26 @@
-# Bundled report fonts
+# Bundled fonts
 
-| File | Licence | Use |
+Everything here is open source (SIL OFL 1.1) and used offline: nothing is fetched from a CDN at runtime.
+
+## Latin (printed reports)
+NotoSans-{Regular,Bold,Italic,BoldItalic}.ttf, licence OFL-Noto.txt (github.com/notofonts).
+
+## Urdu (Google Fonts) - Settings > Urdu font
+| Choice | Screens (public/fonts/urdu/<id>/, woff2, Arabic block, 400+700) | PDF (resources/fonts/urdu/, TTF) |
 | --- | --- | --- |
-| NotoSans-{Regular,Bold,Italic,BoldItalic}.ttf | SIL OFL 1.1 (OFL-Noto.txt), from github.com/notofonts | Latin body font for printed reports (`font_family = sans`) |
-| `lateef` (ships inside mPDF: `vendor/mpdf/mpdf/ttfonts/LateefRegOT.ttf`) | SIL OFL 1.1 | Urdu / Arabic-script text (names, narrative). Applied automatically to any Arabic-script run and when a branding profile uses `urdu_naskh` / `urdu_nastaliq` |
+| Noto Nastaliq Urdu (default) | yes | prints as Lateef (see below) |
+| Noto Naskh Arabic | yes | prints as Scheherazade New |
+| Noto Sans Arabic | yes | prints as Vazirmatn |
+| Amiri | yes | yes |
+| Lateef | yes | yes |
+| Scheherazade New | yes | yes |
+| Harmattan | yes | prints as Vazirmatn |
+| Vazirmatn | yes | yes |
 
-mPDF embeds only the glyphs a report uses (subsetting), so a PDF stays small (about 40 KB).
+Sources: npm `@fontsource/<font>` (woff2) and `@expo-google-fonts/<font>` (TTF). Licence text of each family: `public/fonts/urdu/<id>/LICENSE.txt` and `resources/fonts/urdu/<pdf>-OFL.txt`.
 
-Why Lateef and not Noto Naskh / Noto Nastaliq: the current Noto Naskh Arabic build makes mPDF's OpenType layout parser throw
-("Undefined array key 0" in TTFontFile) as soon as it is registered with `useOTL`, and without OTL the letters are not joined.
-Lateef (a SIL Naskh face designed for Urdu/Sindhi) shapes correctly in mPDF and renders the Urdu-specific letters (ہ ے ٹ ڈ ڑ) well.
-Real Nastaliq is not supported by mPDF's shaping engine; `urdu_nastaliq` therefore maps to Lateef too.
+Why some choices print with another face: mPDF's OpenType engine does not support part of the GSUB/GPOS tables in Noto Nastaliq (it exhausts memory), Noto Naskh and Noto Sans Arabic (medial Yeh becomes "?") and Harmattan (GPOS crash). The Settings screen says so next to each such choice. Real Nastaliq in PDF would need a different PDF engine (e.g. headless Chromium).
 
-To add another font: drop the .ttf here and register it in `App\Services\Reports\Pdf\PdfFactory::fontData()`.
+The PDF TTFs of Amiri, Lateef and Scheherazade are made mPDF-safe with `resources/fonts/urdu/prepare_mpdf_font.py` (fontTools): contextual substitution format 3 is rewritten as chaining format 3, contextual positioning and GDEF mark-glyph-sets are dropped. mPDF caches its parsed copy in `storage/framework/mpdf`; `PdfFactory` builds that cache once per font with mPDF's harmless parser warnings muted.
+
+Screens load only the chosen font (about 160 KB for Nastaliq) and only while Urdu is on (or an Urdu text block such as the AI summary is shown).

@@ -58,12 +58,12 @@ export default function Worklist({ items, departments }: Props) {
     };
 
     return (
-        <AppLayout title={t('lab.worklist.title')} wide>
+        <AppLayout title={t('nav.i.results')} wide>
             <div className="mb-4 flex flex-wrap items-center gap-3">
                 <Tabs items={STAGES.map((s) => ({ key: s, label: t(`lab.stage.${s}`) }))} value={stage} onChange={setStage} />
             </div>
             <DataList<WorklistItem>
-                id="worklist" title={t('lab.worklist.title')} list={list} rows={items.data} meta={items} rowKey={(i) => i.id} rowHref={itemHref}
+                id="worklist" title={t('nav.i.results')} list={list} rows={items.data} meta={items} rowKey={(i) => i.id} rowHref={itemHref}
                 searchKey="patient_name" searchPlaceholder={t('lab.f.patientPh')} filters={filters} columns={columns}
                 emptyTitle={t('lab.worklist.empty')} emptyDescription={t('lab.worklist.emptyHint')} emptyAction={<ClipboardList className="size-5 text-ink-3" aria-hidden />}
             />

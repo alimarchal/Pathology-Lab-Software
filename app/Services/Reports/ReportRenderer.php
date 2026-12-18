@@ -27,6 +27,9 @@ class ReportRenderer
 
     private const END_BLOCK_MM = 8;
 
+    /** boxed "Online access" block (login code + temporary password + QR) */
+    private const PORTAL_BLOCK_MM = 28;
+
     private const QR_CAPTION_MM = 3.0;
 
     public function __construct(private readonly PdfFactory $factory, private readonly QrRenderer $qr) {}
@@ -68,7 +71,7 @@ class ReportRenderer
         $geo = $this->geometry($b, $qr, $doc);
         $mpdf = $this->factory->make([
             'margin_top' => $geo['top_first'], 'margin_bottom' => $geo['bottom'], 'margin_header' => $geo['header'], 'margin_footer' => $geo['footer'],
-            'default_font' => $b['font'], 'default_font_size' => $b['font_size'],
+            'default_font' => $b['font'], 'default_font_size' => $b['font_size'], 'urdu_font' => $b['urdu_font'] ?? null,
         ]);
 
         // The footer (QR + text + band) decides how much room it needs: body text can never run underneath it.
@@ -98,7 +101,8 @@ class ReportRenderer
         // be mistaken for part of the signed results).
         $trigger = $mpdf->PageBreakTrigger;
         $ai = $doc['ai'] ?? null;
-        $need = self::END_BLOCK_MM + self::SIGNATURE_BLOCK_MM + 3;
+        $portal = $doc['portal'] ?? null;
+        $need = self::END_BLOCK_MM + self::SIGNATURE_BLOCK_MM + 3 + ($portal === null ? 0.0 : self::PORTAL_BLOCK_MM);
 
         $orphan = $mpdf->y + $need > $trigger;
 
@@ -108,15 +112,28 @@ class ReportRenderer
 
         $mpdf->WriteHTML(view('reports.pdf.end', ['doc' => $doc, 'b' => $b])->render(), HTMLParserMode::HTML_BODY);
 
+        if ($portal !== null) {
+            // flows after "End of Report" (before the pinned signatures); with an AI block it sits between the signatures and the AI block
+            $portalHtml = fn () => view('reports.pdf.portal-block', ['portal' => $portal, 'portalQr' => $this->portalQr($portal), 'doc' => $doc, 'b' => $b])->render();
+        }
+
         if ($ai !== null) {
             if (($doc['signers'] ?? []) !== []) {
                 $mpdf->WriteHTML(view('reports.pdf.signatures', ['doc' => $doc, 'b' => $b])->render(), HTMLParserMode::HTML_BODY);
             }
+            if ($portal !== null) {
+                $mpdf->WriteHTML($portalHtml(), HTMLParserMode::HTML_BODY);
+            }
 
             $mpdf->WriteHTML(view('reports.pdf.ai-block', ['doc' => $doc, 'ai' => $ai, 'b' => $b])->render(), HTMLParserMode::HTML_BODY);
-        } elseif (($doc['signers'] ?? []) !== []) {
-            $sig = view('reports.pdf.signatures', ['doc' => $doc, 'b' => $b])->render();
-            $mpdf->WriteFixedPosHTML($sig, 10, $trigger - self::SIGNATURE_BLOCK_MM, 190, self::SIGNATURE_BLOCK_MM, 'visible');
+        } else {
+            if ($portal !== null) {
+                $mpdf->WriteHTML($portalHtml(), HTMLParserMode::HTML_BODY);
+            }
+            if (($doc['signers'] ?? []) !== []) {
+                $sig = view('reports.pdf.signatures', ['doc' => $doc, 'b' => $b])->render();
+                $mpdf->WriteFixedPosHTML($sig, 10, $trigger - self::SIGNATURE_BLOCK_MM, 190, self::SIGNATURE_BLOCK_MM, 'visible');
+            }
         }
 
         $pages = $mpdf->page;
@@ -127,6 +144,16 @@ class ReportRenderer
         }
 
         return ['pdf' => $pdf, 'pages' => $pages, 'orphan' => $orphan && ($doc['sections'] ?? []) !== []];
+    }
+
+    /** @param  array<string, mixed>  $portal */
+    private function portalQr(array $portal): ?QrImage
+    {
+        try {
+            return $this->qr->make((string) $portal['url']);
+        } catch (\InvalidArgumentException) {
+            return null; // an unusual APP_URL never blocks the report: the block prints without its QR
+        }
     }
 
     private function qr(array $doc, array $b): ?QrImage

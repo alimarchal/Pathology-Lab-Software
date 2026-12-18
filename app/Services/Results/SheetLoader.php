@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Loads a result sheet in a fixed number of queries (1 order+patient, 2 lines+tests+departments, 3 parameters+units, 4 reference ranges,
- * 5 option lists, 6 existing results, 7 previous released values, 8 workflow settings) no matter how many tests the order has.
+ * 5 option lists, 6 existing results, 7 previous released values, 8 workflow settings, 9 not-performed switches) no matter how many tests the order has.
  */
 class SheetLoader
 {
@@ -20,9 +20,9 @@ class SheetLoader
     {
         $company = (string) $this->tenant->companyId();
 
-        $order = Order::query()->join('patients as p', 'p.id', '=', 'orders.patient_id')->where('orders.id', $orderId)
+        $order = Order::query()->join('patients as p', 'p.id', '=', 'orders.patient_id')->join('companies as co', 'co.id', '=', 'orders.company_id')->where('orders.id', $orderId)
             ->select('orders.id', 'orders.company_id', 'orders.order_no', 'orders.status', 'orders.priority', 'orders.ordered_at', 'orders.branch_id', 'orders.patient_id',
-                'p.name as patient_name', 'p.mrn', 'p.sex', 'p.dob', 'p.is_pregnant')->first();
+                'p.name as patient_name', 'p.mrn', 'p.sex', 'p.dob', 'p.is_pregnant', 'co.unit_system')->first();
         if ($order === null) {
             return null;
         }
@@ -49,8 +49,11 @@ class SheetLoader
         $rangesByParam = $leafIds->isEmpty() ? collect() : DB::table('reference_ranges')->where('company_id', $company)->whereIn('parameter_id', $leafIds)->whereNull('deleted_at')
             ->get(['id', 'parameter_id', 'sex', 'age_min_days', 'age_max_days', 'low', 'high', 'critical_low', 'critical_high', 'text_range', 'effective_from', 'effective_to', 'deleted_at'])->groupBy('parameter_id');
         $ranges = [];
+        $numeric = $params->where('result_type', 'numeric')->pluck('id')->flip();
         foreach ($leafIds as $pid) {
-            $ranges[$pid] = ReferenceRangeSelector::select($rangesByParam[$pid] ?? [], $order->sex, $ageDays, $order->ordered_at);
+            $ranges[$pid] = ReferenceRangeSelector::select($rangesByParam[$pid] ?? [], $order->sex, $ageDays, $order->ordered_at)
+                // a child outside every stored band gets an explicit "no paediatric range" text, never the adult range and never a silent blank
+                ?? (isset($numeric[$pid]) ? ReferenceRangeSelector::paediatricGap($rangesByParam[$pid] ?? [], $ageDays) : null);
         }
 
         $optionIds = $params->where('result_type', 'option')->pluck('id')->values();
@@ -65,6 +68,9 @@ class SheetLoader
 
         $workflow = $this->workflow->forDepartments($company, $order->branch_id, $items->pluck('department_id')->unique()->values()->all());
 
-        return new SheetContext($order, $ageDays, $items, $paramsByTest, $ranges, $options, $results, collect($previous), $workflow, $history);
+        $skips = DB::table('result_skips')->where('company_id', $company)->whereIn('order_item_id', $items->keys())->get(['order_item_id', 'parameter_id', 'reason', 'skipped_at'])
+            ->keyBy(fn ($r) => $r->order_item_id.'|'.$r->parameter_id)->all();
+
+        return new SheetContext($order, $ageDays, $items, $paramsByTest, $ranges, $options, $results, collect($previous), $workflow, $history, $skips);
     }
 }

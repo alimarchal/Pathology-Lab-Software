@@ -21,7 +21,28 @@ class LedgerChainService
     {
         DB::statement('INSERT INTO accounting_ledger_heads (company_id, last_seq, last_hash) VALUES (?, 0, ?) ON CONFLICT (company_id) DO NOTHING', [$companyId, self::GENESIS]);
 
-        return DB::selectOne('SELECT last_seq, last_hash FROM accounting_ledger_heads WHERE company_id = ? FOR UPDATE', [$companyId]);
+        $head = DB::selectOne('SELECT last_seq, last_hash, hmac_from_seq FROM accounting_ledger_heads WHERE company_id = ? FOR UPDATE', [$companyId]);
+
+        // the first posting after an HMAC key is configured starts the HMAC-sealed part of this company's chain; earlier entries keep their SHA-256 seal
+        if ($head->hmac_from_seq === null && $this->key() !== null) {
+            $head->hmac_from_seq = (int) $head->last_seq + 1;
+            DB::table('accounting_ledger_heads')->where('company_id', $companyId)->update(['hmac_from_seq' => $head->hmac_from_seq]);
+        }
+
+        return $head;
+    }
+
+    private function key(): ?string
+    {
+        $key = (string) config('accounting.ledger_hmac_key');
+
+        return $key === '' ? null : $key;
+    }
+
+    /** Whether the entry at $seq is sealed with the HMAC (true) or plain SHA-256 (false). */
+    public function sealedWithHmac(object $head, int $seq): bool
+    {
+        return $head->hmac_from_seq !== null && $seq >= (int) $head->hmac_from_seq;
     }
 
     public function advance(string $companyId, int $seq, string $hash): void
@@ -33,7 +54,7 @@ class LedgerChainService
      * @param  object|array<string, mixed>  $entry  header row (stdClass or array)
      * @param  iterable<object|array<string, mixed>>  $lines  ordered by line_no
      */
-    public function hash(object|array $entry, iterable $lines, string $previous): string
+    public function hash(object|array $entry, iterable $lines, string $previous, bool $hmac = false): string
     {
         $e = (array) $entry;
         $t = fn (mixed $v): string => $v === null ? '' : (string) $v;
@@ -51,7 +72,15 @@ class LedgerChainService
             }, is_array($lines) ? $lines : iterator_to_array($lines, false)),
         ];
 
-        return hash('sha256', $previous.'|'.json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
+        $data = $previous.'|'.json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+
+        if ($hmac) {
+            $key = $this->key();
+
+            return $key === null ? '' : hash_hmac('sha256', $data, $key); // '' never equals a stored hash: reported as a problem, not accepted
+        }
+
+        return hash('sha256', $data);
     }
 
     /**
@@ -66,6 +95,8 @@ class LedgerChainService
         $previousHash = self::GENESIS;
         $expectedSeq = 1;
         $after = 0;
+        $head = DB::table('accounting_ledger_heads')->where('company_id', $companyId)->first();
+        $hmacMissing = false;
 
         while (true) {
             $entries = DB::table('accounting_journal_entries')->where('company_id', $companyId)->where('chain_seq', '>', $after)->orderBy('chain_seq')->limit($chunk)->get();
@@ -87,7 +118,10 @@ class LedgerChainService
                 if ($row->previous_hash !== $previousHash) {
                     $problems[] = "{$label} is not linked to the entry before it.";
                 }
-                if (! hash_equals((string) $row->entry_hash, $this->hash($row, $own->all(), (string) $row->previous_hash))) {
+                $hmac = $head !== null && $this->sealedWithHmac($head, (int) $row->chain_seq);
+                if ($hmac && $this->key() === null) {
+                    $hmacMissing = true;
+                } elseif (! hash_equals((string) $row->entry_hash, $this->hash($row, $own->all(), (string) $row->previous_hash, $hmac))) {
                     $problems[] = "{$label} has been changed since it was posted.";
                 }
                 if ($own->count() < 2 || $own->sum(fn ($l) => Money::cents($l->debit)) !== $own->sum(fn ($l) => Money::cents($l->credit))) {
@@ -101,7 +135,9 @@ class LedgerChainService
             }
         }
 
-        $head = DB::table('accounting_ledger_heads')->where('company_id', $companyId)->first();
+        if ($hmacMissing) {
+            $problems[] = 'Entries sealed with the ledger HMAC key cannot be verified: ACCOUNTING_LEDGER_HMAC_KEY is not set.';
+        }
         if ($head !== null && ((int) $head->last_seq !== $after || ($checked > 0 && $head->last_hash !== $previousHash))) {
             $problems[] = "The chain head (seq {$head->last_seq}) does not match the newest entry (seq {$after}): entries were removed or the head was changed.";
         }

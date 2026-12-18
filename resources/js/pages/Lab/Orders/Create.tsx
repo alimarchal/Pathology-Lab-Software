@@ -7,6 +7,8 @@ import {
     AsyncSelect, DateField, endpointLoader, FormAlert, MoneyInput, PatientQuickCreateSheet, PhoneInput, TimeField, toOption, type AsyncOption,
 } from '@/components/form';
 import { TestPicker } from '@/components/counter/TestPicker';
+import { rememberPatient } from '@/lib/recentPatients';
+import { StepBar, type OrderStep } from '@/components/counter/StepBar';
 import { FamilyMemberSheet } from '@/components/counter/FamilyMemberSheet';
 import { PatientFinder } from '@/components/counter/PatientFinder';
 import { PreviousResultSheet, RepeatBadge, useRepeatCheck } from '@/components/counter/RepeatBadge';
@@ -34,6 +36,12 @@ interface Created {
     samples: Array<{ id: string; barcode: string; status: string }>;
     pending_approvals: Array<{ id: string; kind: string }>;
     warnings: string[];
+}
+
+/** One basket line as the API wants it; a typed price (and the "save as test price" tick) only travels for tests that have none. */
+function itemBody(i: CatalogItem, prices: Record<string, { price: string; save: boolean }>): Record<string, unknown> {
+    const typed = i.price_needed ? prices[`${i.type}:${i.id}`] : undefined;
+    return typed && Number(typed.price) > 0 ? { type: i.type, id: i.id, price: Number(typed.price), save_as_price: typed.save } : { type: i.type, id: i.id };
 }
 
 const referrerLoader = endpointLoader<{ id: string; name: string; type?: string; code?: string }>('/lab/referrers/search', (r) => ({ value: r.id, label: r.name, description: [r.code, r.type].filter(Boolean).join(' · ') }));
@@ -69,6 +77,8 @@ export default function OrderCreate() {
     const [viewTest, setViewTest] = useState<RepeatTest | null>(null);
     const [repeatNote, setRepeatNote] = useState('');
     const [basket, setBasket] = useState<CatalogItem[]>([]);
+    // typed prices of tests that have none (orders.price_override), keyed `test:id`
+    const [prices, setPrices] = useState<Record<string, { price: string; save: boolean }>>({});
     const [referrer, setReferrer] = useState<AsyncOption | null>(null);
     const [centre, setCentre] = useState<AsyncOption | null>(null);
     const [corporate, setCorporate] = useState<AsyncOption | null>(null);
@@ -95,7 +105,17 @@ export default function OrderCreate() {
     const pendingSubmit = useRef(false);
     const patientBox = useRef<HTMLDivElement>(null);
 
-    const localTotal = basket.reduce((s, i) => s + Number(i.price), 0);
+    // deep link from the global patient search (Ctrl+Enter on a hit): /orders/create?patient=<id>
+    useEffect(() => {
+        const id = new URLSearchParams(window.location.search).get('patient');
+        if (!id || !/^[0-9a-f-]{36}$/i.test(id)) return;
+        api.get<{ patient?: PatientDetail }>(`/lab/patients/${id}`)
+            .then((d) => d.patient && void choosePatient({ value: d.patient.id, label: d.patient.name, description: d.patient.mrn }))
+            .catch(() => undefined);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+
+    const localTotal = basket.reduce((s, i) => s + (i.price_needed ? Number(prices[`${i.type}:${i.id}`]?.price) || 0 : Number(i.price)), 0);
     const total = quote ? Number(quote.total) : localTotal;
     const paid = payLater ? 0 : pay.reduce((s, p) => s + (Number(p.amount) || 0), 0);
     const due = Math.max(0, total - paid);
@@ -111,6 +131,7 @@ export default function OrderCreate() {
         setFamily(null);
         setRepeatNote('');
         if (!opt) return;
+        rememberPatient({ id: opt.value, name: opt.label, mrn: opt.description?.split(' · ')[0] });
         // keyboard flow: the next thing a receptionist does is search a test
         window.setTimeout(() => document.querySelector<HTMLInputElement>('[data-testid=test-search]')?.focus(), 30);
         try {
@@ -147,7 +168,7 @@ export default function OrderCreate() {
     // ---- server quote (prices, coupon effect, approval need) ----
     const body = useMemo(() => {
         const b: Record<string, unknown> = {
-            patient_id: patient?.value, items: basket.map((i) => ({ type: i.type, id: i.id })), priority,
+            patient_id: patient?.value, items: basket.map((i) => itemBody(i, prices)), priority,
             referrer_id: referrer?.value ?? null, corporate_client_id: corporate?.value ?? null, collection_centre_id: centre?.value ?? null,
         };
         if (notes.trim()) b.clinical_notes = notes.trim();
@@ -156,7 +177,7 @@ export default function OrderCreate() {
             b.home_collection = { address: hc.address.trim(), scheduled_date: hc.date, slot_start: hc.slot_start || null, slot_end: hc.slot_end || null, contact_phone: hc.phone || null, visit_charge: hc.charge ? Number(hc.charge) : 0, notes: hc.notes || null };
         }
         return b;
-    }, [patient, basket, priority, referrer, corporate, centre, notes, disc, home, hc]);
+    }, [patient, basket, prices, priority, referrer, corporate, centre, notes, disc, home, hc]);
 
     useEffect(() => {
         if (!patient || basket.length === 0) {
@@ -197,9 +218,13 @@ export default function OrderCreate() {
     const warned = Object.values(repeat).some((r) => r.status === 'open_today' || r.status === 'within_window');
     const addItem = (i: CatalogItem) => setBasket((b) => (b.some((x) => x.type === i.type && x.id === i.id) ? b : [...b, i]));
     const selectedKeys = useMemo(() => new Set(basket.map((i) => `${i.type}:${i.id}`)), [basket]);
+    // tests with no price: a holder of orders.price_override types one, everybody else cannot order them
+    const canPrice = can('orders.price_override');
+    const canSavePrice = can('price_lists.manage');
+    const unresolved = basket.filter((i) => i.price_needed && !(canPrice && Number(prices[`${i.type}:${i.id}`]?.price) > 0));
 
     const submit = useCallback(async () => {
-        if (busy || !patient || basket.length === 0) return;
+        if (busy || !patient || basket.length === 0 || unresolved.length > 0) return;
         if (needsCashShift && can('shifts.open')) {
             pendingSubmit.current = true;
             setShiftSheet(true);
@@ -226,7 +251,7 @@ export default function OrderCreate() {
         } finally {
             setBusy(false);
         }
-    }, [busy, patient, basket.length, needsCashShift, can, payLater, pay, body, collectNow, appliedCoupon, couponError, warned, repeatNote, toast, t]);
+    }, [busy, patient, basket.length, unresolved.length, needsCashShift, can, payLater, pay, body, collectNow, appliedCoupon, couponError, warned, repeatNote, toast, t]);
 
     // the shift sheet resumes the submit after React re-rendered with the new shift: always call the latest closure
     const submitRef = useRef(submit);
@@ -255,6 +280,7 @@ export default function OrderCreate() {
         setFamily(null);
         setRepeatNote('');
         setBasket([]);
+        setPrices({});
         setReferrer(null);
         setCentre(null);
         setCorporate(null);
@@ -273,13 +299,16 @@ export default function OrderCreate() {
         setViewTest(null);
     };
 
+    const step: OrderStep = !patient ? 1 : basket.length === 0 ? 2 : 3;
+
     if (created) return <Done created={created} reset={reset} patientName={patient?.label ?? ''} />;
 
     const errFor = (k: string) => fieldErrors[k];
     const lines = quote?.lines ?? basket.map((i) => ({ type: i.type, id: i.id, code: i.code, name: i.name, price: i.price, includes: i.includes }));
 
     return (
-        <AppLayout title={t('cn.order.new')} wide>
+        <AppLayout title={t('nav.i.new_order')} wide>
+            <div className="mb-5"><StepBar step={step} /></div>
             <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_21rem] xl:grid-cols-[minmax(0,1fr)_28rem]">
                 {/* ============ left: patient, tests, details ============ */}
                 <div className="flex min-w-0 flex-col gap-5">
@@ -292,7 +321,7 @@ export default function OrderCreate() {
                                         <div className="min-w-0">
                                             <p className="truncate text-[17px] font-semibold text-ink">{patient.label}</p>
                                             <p className="text-[14px] text-ink-3">
-                                                <span className="ltr-iso">{info?.mrn}</span>{info ? ` · ${info.sex ? t(`patient.${info.sex}`) : ''} · ${ageLabel(info.dob)}` : ''}
+                                                <span className="ltr-iso">{info?.mrn}</span>{info ? ` · ${info.sex ? t(`patient.${info.sex}`) : ''} · ${ageLabel(info.dob)}` : ''}{info?.dob ? <span> · {t('ux.banner.dob')} <span className="ltr-iso">{formatDate(info.dob)}</span></span> : null}
                                             </p>
                                             <div className="mt-1.5 flex flex-wrap gap-1.5">
                                                 <FlagBadges vip={info?.is_vip} infectious={info?.is_infectious_risk} pregnant={info?.is_pregnant} />
@@ -328,17 +357,22 @@ export default function OrderCreate() {
                                     onSelect={(c) => void choosePatient({ value: c.id, label: c.name, description: [c.mrn, c.sex].filter(Boolean).join(' · ') })}
                                     onAddFamily={(c) => setFamilyAnchor({ id: c.id, name: c.name, phone_hint: c.phone_hint })}
                                     onNewPatient={can('patients.create') ? () => setQuickOpen(true) : undefined}
+                                    onPickRecent={(r) => void choosePatient({ value: r.id, label: r.name, description: r.mrn })}
                                 />
                             ) : null}
                         </div>
                     </Card>
 
-                    <Card className="p-5">
+                    {!patient ? (
+                        <p className="rounded-2xl bg-surface-2 px-5 py-4 text-[14px] text-ink-2" data-testid="tests-locked">{t('ux.tests.locked')}</p>
+                    ) : null}
+
+                    {patient ? <Card className="p-5">
                         <h2 className="mb-3 text-[15px] font-semibold text-ink">{t('cn.order.tests')}</h2>
                         <TestPicker selected={selectedKeys} onAdd={addItem} priceListId={quote?.price_list_id ?? null} patientSex={sex} userId={userId} />
-                    </Card>
+                    </Card> : null}
 
-                    <Card className="p-5">
+                    {patient ? <Card className="p-5">
                         <div className="grid gap-4 sm:grid-cols-2">
                             <AsyncSelect label={t('cn.order.referrer')} value={referrer} onChange={setReferrer} loader={referrerLoader} placeholder={t('cn.order.referrerPh')} minChars={1} error={errFor('referrer_id')} />
                             <Select label={t('cn.order.priority')} value={priority} onChange={(e) => setPriority(e.target.value)} options={(['routine', 'urgent', 'stat'] as const).map((p) => ({ value: p, label: priorityLabel(p) }))} />
@@ -367,7 +401,7 @@ export default function OrderCreate() {
                                 ) : null}
                             </div>
                         ) : null}
-                    </Card>
+                    </Card> : null}
                 </div>
 
                 {/* ============ right: basket, discount, payment, confirm ============ */}
@@ -396,11 +430,29 @@ export default function OrderCreate() {
                                                     <span className="block truncate text-[14px] text-ink">{i.name}</span>
                                                     <span className="ltr-iso block text-xs text-ink-3">{i.code}{i.type === 'package' ? ` · ${t('cn.picker.package')}` : ''}</span>
                                                 </span>
-                                                <span className="text-[14px] tabular-nums text-ink">{money(line?.price ?? i.price)}</span>
-                                                <button type="button" aria-label={t('cn.order.remove', { name: i.name })} onClick={() => setBasket((b) => b.filter((x) => !(x.type === i.type && x.id === i.id)))} className="grid size-8 shrink-0 place-items-center rounded-full text-ink-3 hover:bg-hover hover:text-danger">
+                                                {i.price_needed && !(Number(prices[`${i.type}:${i.id}`]?.price) > 0) ? (
+                                                    <Badge tone="warning" data-testid="line-price-needed">{t('qa.price.needed')}</Badge>
+                                                ) : <span className="text-[14px] tabular-nums text-ink">{money(line?.price ?? (i.price_needed ? prices[`${i.type}:${i.id}`]?.price : i.price) ?? '0')}</span>}
+                                                <button type="button" aria-label={t('cn.order.remove', { name: i.name })} onClick={() => { setBasket((b) => b.filter((x) => !(x.type === i.type && x.id === i.id))); setPrices(({ [`${i.type}:${i.id}`]: _drop, ...rest }) => rest); }} className="grid size-8 shrink-0 place-items-center rounded-full text-ink-3 hover:bg-hover hover:text-danger">
                                                     <Trash2 className="size-4" aria-hidden />
                                                 </button>
                                             </div>
+                                            {i.price_needed ? (
+                                                canPrice ? (
+                                                    <div className="mt-2 flex flex-col gap-2 rounded-xl bg-warning-soft p-3" data-testid="price-override">
+                                                        <MoneyInput
+                                                            label={t('qa.price.enter')} autoFocus data-testid="price-override-input" currency={props.auth?.company?.currency ?? 'PKR'}
+                                                            value={prices[`${i.type}:${i.id}`]?.price ?? ''}
+                                                            onChange={(v) => setPrices((p) => ({ ...p, [`${i.type}:${i.id}`]: { price: v, save: p[`${i.type}:${i.id}`]?.save ?? false } }))}
+                                                        />
+                                                        <p className="text-[13px] text-ink-2">{t('qa.price.enterHint')}</p>
+                                                        {canSavePrice ? (
+                                                            <Checkbox label={t('qa.price.save')} checked={prices[`${i.type}:${i.id}`]?.save ?? false} data-testid="price-override-save"
+                                                                onChange={(e) => setPrices((p) => ({ ...p, [`${i.type}:${i.id}`]: { price: p[`${i.type}:${i.id}`]?.price ?? '', save: e.target.checked } }))} />
+                                                        ) : null}
+                                                    </div>
+                                                ) : <p role="alert" className="mt-1 text-[13px] text-warning" data-testid="price-needed-note">{t('qa.price.neededNoRight')}</p>
+                                            ) : null}
                                             <RepeatBadge item={repeat[`${i.type}:${i.id}`]} onView={setViewTest} />
                                         </li>
                                     );
@@ -412,6 +464,8 @@ export default function OrderCreate() {
                             <div className="mt-3" data-testid="repeat-reason"><Input label={t('hh.rep.reason')} hint={t('hh.rep.reasonHint')} value={repeatNote} maxLength={255} onChange={(e) => setRepeatNote(e.target.value)} /></div>
                         ) : null}
 
+                        {/* progressive disclosure: discount and payment only matter once there is something to pay for */}
+                        {basket.length > 0 ? <>
                         <button type="button" aria-expanded={discOpen} onClick={() => setDiscOpen((o) => !o)} className="mt-4 inline-flex items-center gap-1.5 text-[14px] font-medium text-accent">
                             <Tag className="size-4" aria-hidden />
                             {t('cn.disc.toggle')}
@@ -480,9 +534,11 @@ export default function OrderCreate() {
                             {needsCashShift ? <p className="mt-2 flex items-center gap-1.5 text-[13px] text-warning"><Lock className="size-4" aria-hidden />{t('cn.pay.shiftNeeded')}</p> : null}
                         </fieldset>
                         {can('samples.collect') ? <div className="mt-3"><Checkbox label={t('cn.order.collectNow')} checked={collectNow} onChange={(e) => setCollectNow(e.target.checked)} /></div> : null}
+                        </> : null}
                         <div className="mt-3"><FormAlert message={formError} /></div>
                     </div>
                     <div className="sticky bottom-0 rounded-b-2xl border-t border-line bg-surface p-5">
+                        {unresolved.length > 0 ? <p role="status" className="mb-3 rounded-lg bg-warning-soft px-3 py-2 text-[13px] text-warning" data-testid="price-blocked">{t(canPrice ? 'qa.price.blocked' : 'qa.price.blockedNoRight', { n: unresolved.length })}</p> : null}
                         <div className="mb-3 flex items-baseline justify-between">
                             <span className="text-[14px] font-medium text-ink-2">{t('cn.order.total')}</span>
                             <span className="text-2xl font-semibold tabular-nums text-ink" data-testid="grand-total">{money(total.toFixed(2))}</span>
@@ -491,7 +547,7 @@ export default function OrderCreate() {
                             <span className="text-ink-3">{t('cn.order.paidNow')}: <span className="tabular-nums text-ink-2">{money(paid.toFixed(2))}</span></span>
                             <span className={due > 0 ? 'text-warning' : 'text-success'} data-testid="due-left">{due > 0 ? t('cn.order.dueLeft', { amount: money(due.toFixed(2)) }) : t('cn.order.fullyPaid')}</span>
                         </div>
-                        <Button variant="primary" size="lg" className="w-full" loading={busy} disabled={!patient || basket.length === 0 || overpay} onClick={() => void submit()} data-testid="confirm-order">
+                        <Button variant="primary" size="lg" className="w-full" loading={busy} disabled={!patient || basket.length === 0 || overpay || unresolved.length > 0} onClick={() => void submit()} data-testid="confirm-order">
                             {t('cn.order.confirm')}
                         </Button>
                         <p className="mt-2 text-center text-xs text-ink-3">{t('cn.order.confirmKey')}</p>
@@ -554,7 +610,7 @@ function Done({ created, reset, patientName }: { created: Created; reset: () => 
 
     const inv = created.invoice;
     return (
-        <AppLayout title={t('cn.order.new')}>
+        <AppLayout title={t('nav.i.new_order')}>
             <div className="mx-auto flex max-w-3xl flex-col gap-5" data-testid="order-done">
                 <Card className="p-6">
                     <div className="flex items-center gap-3">

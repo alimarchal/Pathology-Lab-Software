@@ -136,11 +136,26 @@ class PublicBookingService
             }
         }
 
-        return $this->service->book([
+        $appointment = $this->service->book([
             'new_patient' => ['name' => $d['name'], 'sex' => $d['sex'], 'age_years' => $d['age_years'], 'phone' => $d['phone']], 'confirm_household' => true,
             'type' => $d['type'], 'source' => 'web_link', 'date' => $d['date'], 'slot_start' => $d['slot_start'], 'resource_id' => $resourceId,
             'address' => $d['address'] ?? null, 'items' => $d['items'] ?? [],
         ], null, false);
+
+        // flag for the front desk: the identity is unverified and not matched to an existing patient record
+        DB::table('appointments')->where('id', $appointment->id)->update(['notes' => mb_substr('ONLINE BOOKING - not matched to an existing patient. Confirm identity by phone, then match or merge the patient record. '.($appointment->notes ?? ''), 0, 1000)]);
+
+        return $appointment->refresh()->load('items');
+    }
+
+    /** A public reschedule obeys the same booking horizon and minimum notice as a new public booking. */
+    public function assertRescheduleAllowed(Appointment $a, string $date, string $start): void
+    {
+        $s = $this->slots->settings($a->branch_id);
+        $this->assertWindow($s, $date);
+        if (CarbonImmutable::parse($date.' '.$start, $this->slots->timezone()) < $this->slots->now()->addMinutes((int) $s->min_notice_minutes)) {
+            throw new LabRuleViolation('Please choose a later time.', 'too_soon', 422);
+        }
     }
 
     private function assertWindow(AppointmentSetting $s, string $date): void

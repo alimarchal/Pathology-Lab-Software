@@ -4,6 +4,7 @@ namespace App\Services\Reports\Print;
 
 use App\Services\Reports\Pdf\PdfFactory;
 use App\Services\Reports\Pdf\Text;
+use App\Support\Fonts\UrduFonts;
 use InvalidArgumentException;
 use Mpdf\Output\Destination;
 
@@ -45,7 +46,7 @@ class PrintableTable
 
         $total = array_sum(array_map(fn ($c) => (float) ($c['width'] ?? 1), $columns)) ?: 1;
         $html = '<style>body{font-size:8.5pt;} table.t{border-collapse:collapse;width:100%;} table.t th{background:'.Text::tint($accent, 0.12).';border-bottom:0.4mm solid '.$accent.';text-align:left;padding:1.2mm;font-size:8pt;}'
-            .' table.t td{border-bottom:0.15mm solid #ccc;padding:1mm 1.2mm;vertical-align:top;} tr{page-break-inside:avoid;} .ur{font-family:lateef;font-size:12pt;}</style>';
+            .' table.t td{border-bottom:0.15mm solid #ccc;padding:1mm 1.2mm;vertical-align:top;} tr{page-break-inside:avoid;} '.UrduFonts::pdfCss().'</style>';
 
         $summary = [];
         foreach ($filters as $label => $value) {

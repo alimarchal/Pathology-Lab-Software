@@ -25,4 +25,28 @@ return [
         'USG-PELVIS-F' => ['USG pelvis'],                       // S51: a male patient could not find the right order
         'EOSCOU' => ['Sputum eosinophils', 'Eosinophil Count (Sputum)'], // S35: sputum has its own test and container (EOSSPT)
     ],
+    // ---- data audit resolution (docs/research/data-audit.csv; applied by `lab:seed-catalog --refresh`; nothing is ever deleted: orders, results and prices keep their rows)
+    // test code => surviving test code (names + aliases move there) or null (no safe merge target). The row is deactivated and leaves every package.
+    'tests' => [
+        'HAMS' => null,                // historical; superseded by flow cytometry (FLOWPNH), which is a different test
+        'LECELL' => null,              // obsolete (replaced by ANA / anti-dsDNA)
+        'TBAB' => null,                // TB serology: WHO strong recommendation against commercial serodiagnostic tests
+        'SOD' => null, 'PROC3' => null, // research / no validated interval
+        'FOODIGG' => null,             // not a validated test (AAAAI / EAACI / CSACI)
+        'LIFEGEN' => null,             // no clinical validity
+        'UD-MQL' => null, 'UD-PPX' => null, // withdrawn / negligible-use drugs
+        'ADA' => null,                 // ambiguous fluid: ADA-PL and ADA-CSF carry the cut-offs, so no alias is guessed
+        'MYCODOTG' => 'MYCOIGG', 'MYCODOTM' => 'MYCOIGM',
+        'DOP-SINGSH' => null, 'USG-ANTEFE' => 'USG-OB2', 'MRI-SPECPR' => null,
+        'TUBP' => 'FL-HSG', 'CT-ALLJOIN' => 'CT-BONEJOI',
+    ],
+    // new code => old code (renamed in place, the old code stays as an alias)
+    'test_code_renames' => ['CARD-ETT' => 'RC-ETTTEST'],
+    // "TEST.NEWCODE" => old parameter code (code collisions: plateletcrit vs procalcitonin, PT result vs PTT)
+    'parameter_renames' => ['CBC.PLTCRIT' => 'PCT', 'PT.PT-PAT' => 'PTT'],
+    'packages' => ['PKG-CHEM7' => 'PKG-BMP'],
+    // analyte codes whose SI conversion rested on an assumed molecular weight (galectin-3 has no fixed one): soft-deleted on refresh
+    'unit_conversions' => ['GAL3'],
+    'package_code_renames' => ['PKG-HEPSCR' => 'PKG-HEPB'],
+    'options' => ['MANTOUX.MANTOUX' => ['Negative (< 10 mm)', 'Positive (>= 10 mm)']],
 ];

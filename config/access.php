@@ -72,6 +72,8 @@ return [
             'mimes' => ['image/png', 'image/jpeg', 'image/webp'], 'thumbnail' => false],
         'qc_file' => ['disk' => 'private', 'encrypt' => false, 'max_kb' => 10240, 'view' => 'qc.view', 'upload' => 'qc.run',
             'mimes' => ['application/pdf', 'image/jpeg', 'image/png', 'text/csv', 'text/plain'], 'thumbnail' => false],
+        'finance_receipt' => ['disk' => 'phi', 'encrypt' => true, 'max_kb' => 10240, 'view' => 'finance.view', 'upload' => 'finance.expense_create',
+            'mimes' => ['application/pdf', 'image/jpeg', 'image/png'], 'thumbnail' => false],
         'order_file' => ['disk' => 'phi', 'encrypt' => true, 'max_kb' => 10240, 'view' => 'orders.view', 'upload' => 'orders.update',
             'mimes' => ['application/pdf', 'image/jpeg', 'image/png'], 'thumbnail' => true],
     ],

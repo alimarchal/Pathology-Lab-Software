@@ -18,8 +18,6 @@ return [
     Q('UD-AMP', 'Amphetamine - Urine (Screening)', 'TOX-DRG', 'URN', 'URC', 4, $pn, 'Negative', ['alias' => ['Amphetamine screen', 'Amphetamine urine'], 'method' => $M, 'prep' => 'Presumptive; confirm positives by GC-MS / LC-MS.']),
     Q('UD-MDMA', 'MDMA (Ecstasy) - Urine (Screening)', 'TOX-DRG', 'URN', 'URC', 4, $pn, 'Negative', ['alias' => ['MDMA Screening Test in Urine', 'Ecstasy test', 'MDMA urine'], 'method' => $M, 'gap' => ['MDMSCR'], 'prep' => 'Presumptive; confirm positives by GC-MS / LC-MS.']),
     Q('UD-TRAM', 'Tramadol - Urine (Screening)', 'TOX-DRG', 'URN', 'URC', 4, $pn, 'Negative', ['alias' => ['Tramadol Screening Test in Urine', 'Tramadol urine'], 'method' => $M, 'gap' => ['TRASCR'], 'prep' => 'Presumptive; tramadol is not detected by standard opiate screens.']),
-    Q('UD-MQL', 'Methaqualone - Urine (Screening)', 'TOX-DRG', 'URN', 'URC', 4, $pn, 'Negative', ['alias' => ['Screening Test for Methaqualone in Urine', 'Methaqualone urine'], 'method' => $M, 'gap' => ['SCRMET2']]),
-    Q('UD-PPX', 'Propoxyphene - Urine (Screening)', 'TOX-DRG', 'URN', 'URC', 4, $pn, 'Negative', ['alias' => ['Screening Test for Propoxyphene in Urine', 'Propoxyphene urine'], 'method' => $M, 'gap' => ['SCRPRO']]),
     // ---- urine confirmation (GC-MS / LC-MS/MS)
     $urine('UC-THC', 'Cannabinoids (THC-COOH) - Urine Confirmation', ['THC urine confirmation', 'Cannabis confirmation urine'], ['COCQUACO']),
     $urine('UC-OPI', 'Opiates (Morphine / Codeine / 6-MAM) - Urine Confirmation', ['Opiates urine confirmation', 'Heroin confirmation urine'], ['COCQUACO']),

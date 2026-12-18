@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Support\Lab\RangeProvenance;
+use App\Support\Lab\ReferenceRangeSelector;
 use App\Support\Lab\RepeatWindows;
 use Database\Seeders\Narrative\NarrativeTemplateSeeder;
 use Illuminate\Database\Seeder;
@@ -21,6 +22,10 @@ use Illuminate\Support\Str;
  * Prices (Catalog/prices.php, REFERENCE prices derived from public competitor list prices, to be reviewed by the lab): a company price list
  * "Standard (Chughtai-reference)" gets one price_list_items row per priced test, and tests.base_price is set - but ONLY for tests that are still
  * unpriced (base_price = 0) and only for list rows that do not exist yet. A price the lab typed is never overwritten, with or without --refresh.
+ * Data-audit resolution (docs/research/data-audit.csv): Catalog/audit_resolution.php removes every number the independent audit rated below 90 % (the row keeps its
+ * sex/age window and stores an honest text with source_type = manufacturer_insert_required); Catalog/expansion/retired.php retires / merges / renames tests, packages
+ * and parameters. With --refresh a retired test is only DEACTIVATED (never deleted: orders, results and prices keep pointing at it), its names move to the merge target
+ * as aliases, renamed codes are renamed in place (same id) and the old code stays as an alias.
  * Uses the query builder (no Eloquent models). Packages are not priced (their contents differ between labs).
  * Every reference range is stored with condition='needs_review' - a pathologist must sign off (docs/catalog-review-checklist.md).
  * Every range also carries provenance (source_type / citation / source_year, verified_from_primary_source = false) from App\Support\Lab\RangeProvenance::classify;
@@ -43,6 +48,9 @@ class TestCatalogSeeder extends Seeder
     private bool $dryRun = false;
 
     private array $retired = [];
+
+    /** audit resolution (Catalog/audit_resolution.php), keyed for O(1) lookup: range_drop / range_assay / critical_drop */
+    private array $audit = [];
 
     /** @return array<int,array> */
     public function run(?string $companyId = null, bool $refresh = false, bool $dryRun = false): array
@@ -72,6 +80,8 @@ class TestCatalogSeeder extends Seeder
         require_once __DIR__.'/Catalog/helpers.php';
         $x = __DIR__.'/Catalog/expansion';
         $this->retired = array_merge_recursive(require __DIR__.'/Catalog/retired.php', require "$x/retired.php");
+        $audit = require __DIR__.'/Catalog/audit_resolution.php';
+        $this->audit = ['range_text' => $audit['range_text']] + array_map('array_flip', array_diff_key($audit, ['range_text' => 1]));
         $masters = array_merge_recursive(require __DIR__.'/Catalog/masters.php', require "$x/masters.php");
         $files = ['hematology', 'chemistry', 'immunology', 'endocrinology', 'tumor_markers', 'microbiology', 'urine_stool', 'histopathology', 'molecular', 'toxicology'];
 
@@ -100,7 +110,23 @@ class TestCatalogSeeder extends Seeder
                 RepeatWindows::applyDefaults($companyId);
             }
             // narrative templates (ultrasound, X-ray, ECG, echo, histopathology, cytology, PBF, culture ...) + the Radiology & Imaging tests; same create-if-missing / --refresh rules
+            if ($refresh) {
+                foreach (array_keys($this->retired['test_code_renames'] ?? []) as $newCode) {
+                    if (! DB::table('tests')->where('company_id', $companyId)->whereRaw('lower(code) = ?', [mb_strtolower($newCode)])->whereNull('deleted_at')->exists()) {
+                        $this->renameTestCode($newCode);
+                    }
+                }
+            }
             $this->stats += (new NarrativeTemplateSeeder)->seedCompany($companyId, $refresh, $dryRun);
+            // data-audit resolution: tests / packages the audit removed or merged (never deletes a code that existing data still references)
+            if ($refresh) {
+                $this->retireTests();
+                $this->retirePackages();
+                foreach ($this->retired['unit_conversions'] ?? [] as $analyte) {
+                    $n = DB::table('unit_conversions')->where('company_id', $this->companyId)->whereRaw('lower(analyte_code) = ?', [mb_strtolower($analyte)])->whereNull('deleted_at')->update(['deleted_at' => now(), 'updated_at' => now()]);
+                    $n === 0 || $this->stats['unit_conversions_retired'] = ($this->stats['unit_conversions_retired'] ?? 0) + $n;
+                }
+            }
             $this->dryRun ? DB::rollBack() : DB::commit();
         } catch (\Throwable $e) {
             DB::rollBack();
@@ -215,6 +241,9 @@ class TestCatalogSeeder extends Seeder
         ];
         $testId = DB::table('tests')->where('company_id', $this->companyId)->whereRaw('lower(code) = ?', [mb_strtolower($t['code'])])
             ->whereNull('deleted_at')->value('id');
+        if (! $testId && $this->refresh) {
+            $testId = $this->renameTestCode($t['code']);
+        }
         $isNew = ! $testId;
         if ($isNew) {
             $testId = $this->insertRow('tests', [
@@ -289,6 +318,14 @@ class TestCatalogSeeder extends Seeder
             'sort_order' => $order, 'is_reportable' => $p['reportable'] ?? true,
         ];
         $id = DB::table('test_parameters')->where('test_id', $testId)->whereRaw('lower(code) = ?', [mb_strtolower($p['code'])])->whereNull('deleted_at')->value('id');
+        if (! $id && $this->refresh && ($old = $this->retired['parameter_renames'][$testCode.'.'.$p['code']] ?? null)) {
+            // audit rename (code collision): the old row keeps its id, so results, analyzer maps and ranges follow it
+            $id = DB::table('test_parameters')->where('test_id', $testId)->whereRaw('lower(code) = ?', [mb_strtolower($old)])->whereNull('deleted_at')->value('id');
+            if ($id) {
+                DB::table('test_parameters')->where('id', $id)->update(['code' => $p['code'], 'updated_at' => now()]);
+                $this->bump('parameters_renamed');
+            }
+        }
         $isNew = ! $id;
         $default = $p['kind'] === 'parameter' ? $this->qualitativeDefault($p) : null;
         if ($isNew) {
@@ -314,6 +351,7 @@ class TestCatalogSeeder extends Seeder
             return;
         }
         $this->seedOptions($id, $p, $isNew, $testCode);
+        $this->cache['current_param'] = $p['code'];
         $this->seedRanges($id, $p['ranges'], $isNew);
     }
 
@@ -465,14 +503,48 @@ class TestCatalogSeeder extends Seeder
         [$amin, $amax] = array_pad(explode('-', $age, 2), 2, '');
         $num = fn ($v) => $v === '-' ? null : $v;
 
-        return [
+        $row = [
             'company_id' => $this->companyId, 'parameter_id' => $paramId,
             'sex' => ['A' => 'any', 'M' => 'male', 'F' => 'female'][$sex] ?? throw new \RuntimeException("bad sex in '$r'"),
             'age_min_days' => $this->age($amin) ?? 0, 'age_max_days' => $this->age($amax),
             'low' => $num($lo), 'high' => $num($hi), 'critical_low' => $num($cl), 'critical_high' => $num($ch),
             'text_range' => $text, 'condition' => 'needs_review',
         ] + RangeProvenance::classify($this->cache['current_test'] ?? '', $this->cache['current_category'] ?? '') + ['verified_from_primary_source' => false];
+
+        return $this->applyAudit($row);
     }
+
+    /**
+     * Data-audit resolution (docs/research/data-audit.csv): a number below the owner's 90 % bar is removed, never replaced by another number.
+     * The row keeps its sex / age window so the patient still gets an honest text instead of a silent gap or a wrong adult range.
+     */
+    private function applyAudit(array $row): array
+    {
+        $key = ($this->cache['current_test'] ?? '').'.'.($this->cache['current_param'] ?? '').'.'.['any' => 'a', 'male' => 'm', 'female' => 'f'][$row['sex']].$row['age_min_days'].'-'.($row['age_max_days'] ?? '');
+
+        if (isset($this->audit['range_drop'][$key]) || isset($this->audit['range_assay'][$key])) {
+            $paediatric = $row['age_max_days'] !== null && (int) $row['age_max_days'] <= self::ADULT_FROM_DAYS;
+            $row['low'] = $row['high'] = null;
+            $row['text_range'] = $this->audit['range_text'][$key] ?? ($paediatric ? self::TEXT_PAEDIATRIC : (isset($this->audit['range_drop'][$key]) ? self::TEXT_PROTOCOL : self::TEXT_ASSAY));
+            $row['source_type'] = 'manufacturer_insert_required';
+            $row['citation'] = RangeProvenance::ASSAY_NOTE;
+            $row['source_year'] = null;
+        }
+        if (isset($this->audit['critical_drop'][$key])) {
+            $row['critical_low'] = $row['critical_high'] = null;
+        }
+
+        return $row;
+    }
+
+    /** an adult band starts here: 18 years in the seeder's age unit (365 days per year, see age()) */
+    public const ADULT_FROM_DAYS = ReferenceRangeSelector::ADULT_FROM_DAYS;
+
+    public const TEXT_ASSAY = 'Assay/method specific: use the manufacturer insert';
+
+    public const TEXT_PROTOCOL = 'Interpret per manufacturer/protocol';
+
+    public const TEXT_PAEDIATRIC = ReferenceRangeSelector::NO_PAEDIATRIC_TEXT;
 
     public const PRICE_LIST_NAME = 'Standard (Chughtai-reference)';
 
@@ -510,10 +582,88 @@ class TestCatalogSeeder extends Seeder
         }
     }
 
+    // ------------------------------------------------------------------ data-audit retirements (refresh mode only)
+
+    /** a test whose CODE the audit renamed (retired.php 'test_code_renames' new => old): rename the row in place (id, orders and results follow) and keep the old code as an alias */
+    private function renameTestCode(string $newCode): ?string
+    {
+        $old = $this->retired['test_code_renames'][$newCode] ?? null;
+        $id = $old ? DB::table('tests')->where('company_id', $this->companyId)->whereRaw('lower(code) = ?', [mb_strtolower($old)])->whereNull('deleted_at')->value('id') : null;
+        if (! $id) {
+            return null;
+        }
+        DB::table('tests')->where('id', $id)->update(['code' => $newCode, 'updated_at' => now()]);
+        $this->bump('tests_code_renamed');
+        if (! DB::table('test_aliases')->where('test_id', $id)->whereRaw('lower(alias) = ?', [mb_strtolower($old)])->exists()) {
+            $this->insertRow('test_aliases', ['company_id' => $this->companyId, 'test_id' => $id, 'alias' => $old]);
+        }
+
+        return $id;
+    }
+
+    /**
+     * Tests the audit removed (locally invented, obsolete or unsafe) or merged into another test (retired.php 'tests': code => target code or null).
+     * The row is NEVER deleted: it is deactivated so orders, results and prices that reference it stay intact; its names become aliases of the
+     * merge target so a search for the old name finds the surviving test; it leaves every package.
+     */
+    private function retireTests(): void
+    {
+        foreach ($this->retired['tests'] ?? [] as $code => $into) {
+            $row = DB::table('tests')->where('company_id', $this->companyId)->whereRaw('lower(code) = ?', [mb_strtolower($code)])->whereNull('deleted_at')->first(['id', 'name', 'is_active']);
+            if (! $row) {
+                continue;
+            }
+            $target = $into ? DB::table('tests')->where('company_id', $this->companyId)->whereRaw('lower(code) = ?', [mb_strtolower($into)])->whereNull('deleted_at')->value('id') : null;
+            if ($into && ! $target) {
+                throw new \RuntimeException("Retired test $code merges into unknown test $into");
+            }
+            if ($target) {
+                $names = [$row->name, $code, ...DB::table('test_aliases')->where('test_id', $row->id)->pluck('alias')->all()];
+                foreach (array_unique($names) as $alias) {
+                    $taken = DB::table('test_aliases')->where('company_id', $this->companyId)->whereRaw('lower(alias) = ?', [mb_strtolower($alias)])->where('test_id', '<>', $row->id)->exists()
+                        || DB::table('tests')->where('company_id', $this->companyId)->whereNull('deleted_at')->where('id', '<>', $row->id)->where(fn ($q) => $q->whereRaw('lower(code) = ?', [mb_strtolower($alias)])->orWhereRaw('lower(name) = ?', [mb_strtolower($alias)]))->exists();
+                    if (! $taken && ! DB::table('test_aliases')->where('test_id', $target)->whereRaw('lower(alias) = ?', [mb_strtolower($alias)])->exists()) {
+                        $this->insertRow('test_aliases', ['company_id' => $this->companyId, 'test_id' => $target, 'alias' => $alias]);
+                        $this->bump('retired_aliases_moved');
+                    }
+                }
+            }
+            $inPackages = DB::table('package_items')->where('test_id', $row->id)->get(['package_id']);
+            foreach ($inPackages as $pi) {
+                if ($target && ! DB::table('package_items')->where('package_id', $pi->package_id)->where('test_id', $target)->exists()) {
+                    DB::table('package_items')->where('package_id', $pi->package_id)->where('test_id', $row->id)->update(['test_id' => $target]);
+                } else {
+                    DB::table('package_items')->where('package_id', $pi->package_id)->where('test_id', $row->id)->delete();
+                }
+            }
+            if ($row->is_active) {
+                DB::table('tests')->where('id', $row->id)->update(['is_active' => false, 'updated_at' => now()]);
+                $this->bump($target ? 'tests_merged' : 'tests_retired');
+            }
+        }
+    }
+
+    /** packages the audit merged (retired.php 'packages': code => surviving package); code renames happen in seedPackage */
+    private function retirePackages(): void
+    {
+        foreach ($this->retired['packages'] ?? [] as $code => $into) {
+            $n = DB::table('packages')->where('company_id', $this->companyId)->whereRaw('lower(code) = ?', [mb_strtolower($code)])->whereNull('deleted_at')->where('is_active', true)->update(['is_active' => false, 'updated_at' => now()]);
+            $n === 0 || $this->bump('packages_merged');
+        }
+    }
+
     private function seedPackage(array $pkg): void
     {
         [$code, $name, $desc, $codes] = $pkg;
         $id = DB::table('packages')->where('company_id', $this->companyId)->whereRaw('lower(code) = ?', [mb_strtolower($code)])->whereNull('deleted_at')->value('id');
+        if (! $id && $this->refresh && ($old = $this->retired['package_code_renames'][$code] ?? null)) {
+            // audit rename (mislabelled package code): renamed in place, so price lists and orders follow
+            $id = DB::table('packages')->where('company_id', $this->companyId)->whereRaw('lower(code) = ?', [mb_strtolower($old)])->whereNull('deleted_at')->value('id');
+            if ($id) {
+                DB::table('packages')->where('id', $id)->update(['code' => $code, 'updated_at' => now()]);
+                $this->bump('packages_code_renamed');
+            }
+        }
         if (! $id) {
             $id = $this->insertRow('packages', ['company_id' => $this->companyId, 'code' => $code, 'name' => $name, 'description' => $desc, 'price' => 0]);
             $this->bump('packages');

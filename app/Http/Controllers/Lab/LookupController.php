@@ -80,6 +80,7 @@ class LookupController extends LabController
             foreach ($tests as $t) {
                 $items->push([
                     'type' => 'test', 'id' => $t->id, 'code' => $t->code, 'name' => $t->name, 'price' => Money::fmt(Money::cents($t->list_price ?? $t->base_price)),
+                    'price_needed' => Money::cents($t->list_price ?? $t->base_price) <= 0,
                     'department' => $t->department_id === null ? null : ['id' => $t->department_id, 'name' => $t->department_name, 'code' => $t->department_code],
                     'sample_type' => $t->sample_type, 'tat_hours' => (int) $t->tat_hours, 'fasting' => (bool) $t->fasting_required, 'sex' => $t->applicable_sex,
                     'aliases' => ($aliases[$t->id] ?? collect())->pluck('alias')->take(4)->values()->all(), 'includes' => [],
@@ -107,7 +108,7 @@ class LookupController extends LabController
 
         $departments = $q === '' && $ids === [] ? DB::table('departments')->where('company_id', $company)->whereNull('deleted_at')->where('is_active', true)->orderBy('sort_order')->orderBy('name')->get(['id', 'name', 'code']) : collect();
 
-        return response()->json(['data' => $items->take($limit)->values(), 'departments' => $departments, 'price_list_id' => $priceListId]);
+        return response()->json(['data' => $items->take($limit)->values(), 'departments' => $departments, 'price_list_id' => $priceListId, 'can_override_price' => $request->user()->can('orders.price_override'), 'can_save_price' => $request->user()->can('price_lists.manage')]);
     }
 
     /** Most ordered tests of the last 90 days: the counter's one-tap shortcuts. */

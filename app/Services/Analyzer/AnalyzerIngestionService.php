@@ -24,6 +24,7 @@ use App\Support\Lab\SystemUsers;
 use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Throwable;
 
@@ -127,7 +128,10 @@ class AnalyzerIngestionService
             ])->save();
         } catch (Throwable $e) {
             report($e);
-            $message->forceFill(['status' => 'failed', 'error' => mb_substr($e->getMessage(), 0, 500), 'images_stored' => min(32000, $pics['stored']), 'images_rejected' => min(32000, $pics['rejected']), 'processed_at' => now()])->save();
+            // only a stable code is stored (it is shown in the UI); the detail (SQL, paths, class names) stays in the server log
+            $code = $e instanceof LabRuleViolation ? $e->reason : 'processing_failed';
+            Log::error('analyzer.message_failed', ['analyzer_message_id' => $message->id, 'instrument_id' => $instrument->id, 'code' => $code, 'exception' => $e::class, 'detail' => mb_substr($e->getMessage(), 0, 1000)]);
+            $message->forceFill(['status' => 'failed', 'error' => mb_substr($code, 0, 60), 'images_stored' => min(32000, $pics['stored']), 'images_rejected' => min(32000, $pics['rejected']), 'processed_at' => now()])->save();
 
             return ['message_id' => $message->id, 'status' => 'failed', 'created' => 0, 'queued' => 0, 'duplicate' => false, 'images' => $pics['stored'], 'images_rejected' => $pics['rejected'], 'mode' => $mode->value];
         }

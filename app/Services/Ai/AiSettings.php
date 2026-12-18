@@ -162,6 +162,13 @@ class AiSettings
         if ($name === 'custom' && ! empty($s['advanced']['custom']['base_url'])) {
             $cfg['base_url'] = $s['advanced']['custom']['base_url'];
             UrlGuard::assertAllowed((string) $cfg['base_url']);
+            $cfg['curl_options'] = UrlGuard::pinOptions((string) $cfg['base_url']);
+
+            // the platform's .env key belongs to the platform's endpoint: never send it to a company-chosen URL
+            if ($cfg['key_source'] === 'env') {
+                $cfg['key'] = '';
+                $cfg['key_source'] = 'none';
+            }
         }
 
         return $cfg;

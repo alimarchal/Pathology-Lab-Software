@@ -47,7 +47,10 @@ class PortalAndAccountSecurityTest extends AccessTestCase
         $this->signIn($lab['owner']);
         $issued = app(PatientPortalService::class)->issue($patient, $lab['owner']);
 
-        $this->guest()->post('/portal/login', ['login' => $issued['user']->email, 'password' => $issued['temp_password']])->assertRedirect();
+        // first sign-in with the temporary password also needs the second check (addendum 19)
+        $this->guest()->post('/portal/login', ['login' => $issued['user']->email, 'password' => $issued['temp_password']])->assertSessionHasErrors('second_check');
+        $this->assertGuest('web');
+        $this->guest()->post('/portal/login', ['login' => $issued['user']->email, 'password' => $issued['temp_password'], 'second_check' => $patient->dob->format('d/m/Y')])->assertRedirect();
         $this->assertAuthenticated('web');
         $this->get('/portal')->assertRedirect(route('portal.password'));
     }

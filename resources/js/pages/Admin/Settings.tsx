@@ -13,7 +13,7 @@ interface Group {
 export default function Settings({ groups }: { groups: Group[] }) {
     const { t } = useI18n();
     return (
-        <AppLayout title={t('ad.settings.title')}>
+        <AppLayout title={t('nav.i.settings')}>
             <p className="mb-6 max-w-2xl text-[15px] text-ink-2">{t('ad.settings.intro')}</p>
             <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
                 {groups.map((g) => (

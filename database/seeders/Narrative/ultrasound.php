@@ -132,7 +132,8 @@ return [
         tsec('limbs', 'Limbs', 'The visualised long bones appear normal.'),
         tsec('placenta', 'Placenta (Site / Grade / Relation to Os)', null, true),
         tsel('liquor', 'Amniotic Fluid', $liquorOpts, null, true),
-        tmeas('afi', 'Amniotic Fluid Index (AFI) / Deepest Vertical Pocket', 'cm'),
+        tmeas('afi', 'Amniotic Fluid Index (AFI)', 'cm'),
+        tmeas('dvp', 'Deepest Vertical Pocket (DVP)', 'cm'),
         tsec('cervix', 'Cervix (if assessed)', null),
         tsec('limits', 'Limitations', 'Anomaly assessment is limited by fetal position, maternal habitus and gestational age. This scan does not exclude all structural or chromosomal abnormalities.'),
     ], ['tests' => ['USG-OB2'], 'impression' => null,
@@ -206,7 +207,7 @@ return [
         tsec('calf_veins', 'Calf Veins (Visualised)', 'No evidence of thrombus in the visualised calf veins.'),
         tsec('saphenous', 'Great Saphenous Vein / Saphenofemoral Junction', 'Patent. No reflux assessed unless stated.'),
         tsec('soft_tissue', 'Soft Tissue', 'No collection or mass.'),
-    ], ['tests' => ['DOP-VEN-LL'], 'impression' => 'No sonographic evidence of deep venous thrombosis in the examined segments.',
+    ], ['tests' => ['DOP-VEN-LL'], 'impression' => null, // data audit: no canned normal impression for vascular / cardiac studies (the reporter writes it)
         'recommendation' => 'If clinical suspicion of thrombosis persists, repeat examination or further imaging as advised by the referring physician.']),
 
     ttpl('DOP-ART-LL', 'Doppler - Lower Limb Arterial', 'doppler', [
@@ -215,7 +216,7 @@ return [
         tsec('popliteal', 'Popliteal Artery', 'Normal triphasic waveform. No significant stenosis.'),
         tsec('distal', 'Tibial / Pedal Arteries (Visualised)', 'Patent with normal flow in the visualised segments.'),
         tsec('wall', 'Arterial Wall', 'No significant plaque or calcification seen.'),
-    ], ['tests' => ['DOP-ART-LL'], 'impression' => 'No haemodynamically significant arterial stenosis in the examined segments.', 'recommendation' => $noteLimit]),
+    ], ['tests' => ['DOP-ART-LL'], 'impression' => null, 'recommendation' => $noteLimit]),
 
     ttpl('DOP-CAR', 'Doppler - Carotid Arteries', 'doppler', [
         tsec('indication', 'Clinical Indication'),
@@ -223,8 +224,10 @@ return [
         tsec('left_cca', 'Left Common / Internal / External Carotid', 'Normal calibre and flow. No plaque or haemodynamically significant stenosis.'),
         tmeas('right_imt', 'Right Intima-Media Thickness', 'mm'),
         tmeas('left_imt', 'Left Intima-Media Thickness', 'mm'),
+        tsel('right_stenosis', 'Right Internal Carotid Stenosis (Grade)', ['No stenosis', 'Less than 50 %', '50 - 69 %', '70 % or more (short of near-occlusion)', 'Near-occlusion', 'Occluded'], null),
+        tsel('left_stenosis', 'Left Internal Carotid Stenosis (Grade)', ['No stenosis', 'Less than 50 %', '50 - 69 %', '70 % or more (short of near-occlusion)', 'Near-occlusion', 'Occluded'], null),
         tsec('vertebral', 'Vertebral Arteries', 'Antegrade flow bilaterally.'),
-    ], ['tests' => ['DOP-CAR'], 'impression' => 'No haemodynamically significant carotid stenosis on this examination.', 'recommendation' => $noteLimit]),
+    ], ['tests' => ['DOP-CAR'], 'impression' => null, 'recommendation' => $noteLimit]),
 
     ttpl('DOP-OB', 'Doppler - Obstetric (Umbilical / Fetal Vessels)', 'doppler', [
         tsec('indication', 'Clinical Indication / Gestational Age'),

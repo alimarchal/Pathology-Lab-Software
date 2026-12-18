@@ -25,7 +25,7 @@ export default function PriceLists() {
         return s;
     }, [t]);
     return (
-        <AppLayout title={t('ad.cat.priceLists')} wide>
+        <AppLayout title={t('ad.settings.i.price_lists')} wide>
             <CatalogNav />
             <p className="mb-4 max-w-3xl text-[14px] text-ink-2">{t('ad.pl.intro')}</p>
             <MasterList spec={spec} />

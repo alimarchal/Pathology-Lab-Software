@@ -5,6 +5,7 @@ namespace App\Services\Accounting;
 use App\Exceptions\AccountingException;
 use App\Models\Accounting\PartyPayment;
 use App\Models\User;
+use App\Services\Lab\ShiftService;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -34,7 +35,7 @@ class PartyPaymentService
 
             $payment = new PartyPayment(array_intersect_key($d, array_flip(['branch_id', 'direction', 'method', 'bank_account_id', 'amount', 'paid_on', 'reference', 'notes'])));
             $payment->party_id = $this->parties->forEntity($companyId, $d['party_type'], $d['entity_id']);
-            $payment->forceFill(['created_by' => $by->getKey(), 'status' => 'posted'])->save();
+            $payment->forceFill(['created_by' => $by->getKey(), 'status' => 'posted', 'shift_id' => $d['method'] === 'cash' ? app(ShiftService::class)->drawerShiftId($by, (string) $d['branch_id']) : null])->save();
 
             return $payment->refresh();
         });

@@ -15,11 +15,13 @@ final class PermissionCatalog
         'referrers' => ['view', 'create', 'update', 'delete'],
         'collection_centres' => ['view', 'create', 'update', 'delete'],
         'corporate_clients' => ['view', 'create', 'update', 'delete'],
-        'orders' => ['view', 'create', 'update', 'cancel', 'print'],
+        'orders' => ['view', 'create', 'update', 'cancel', 'print', 'price_override'],
         'home_collections' => ['view', 'create', 'assign', 'complete'],
         'appointments' => ['view', 'create', 'manage', 'override'],
         'samples' => ['view', 'collect', 'receive', 'reject', 'print_label', 'transfer', 'receive_transfer'],
         'results' => ['view', 'enter', 'verify', 'approve', 'amend', 'notify_critical'],
+        // imaging departments (radiology, ultrasound, X-ray, ECG ...: departments flagged is_imaging or coded RAD*) use these instead of results.enter/verify/approve/amend
+        'imaging' => ['enter', 'verify', 'approve', 'amend'],
         'reports' => ['view', 'print', 'deliver', 'sign', 'release_unpaid'],
         'invoices' => ['view', 'create', 'update', 'void', 'print'],
         'payments' => ['view', 'create', 'refund'],
@@ -38,6 +40,8 @@ final class PermissionCatalog
         'packages' => ['view', 'create', 'update', 'delete'],
         'masters' => ['view', 'manage'],
         'price_lists' => ['view', 'manage'],
+        // bulk import / export of the lab's own sourced reference ranges (Owner and Branch Manager by default)
+        'catalog' => ['ranges_import'],
         'items' => ['view', 'create', 'update', 'delete'],
         'suppliers' => ['view', 'create', 'update', 'delete'],
         'purchase_orders' => ['view', 'create', 'approve', 'receive'],
@@ -50,7 +54,9 @@ final class PermissionCatalog
         'settings' => ['view', 'update'],
         'audit' => ['view'],
         'ai' => ['view', 'request', 'review', 'configure'],
-        'accounting' => ['view', 'reports', 'journal_create', 'journal_post', 'journal_reverse', 'chart_manage', 'periods_manage', 'banks_manage', 'payments_create', 'ledger_verify'],
+        'accounting' => ['view', 'reports', 'journal_create', 'journal_post', 'journal_reverse', 'chart_manage', 'periods_manage', 'banks_manage', 'payments_create', 'payments_void', 'ledger_verify'],
+        // "Money in / Money out" (simple mode, no debits and credits): who may record what, who approves, who may undo
+        'finance' => ['view', 'expense_create', 'income_create', 'supplier_pay', 'client_receive', 'cash_transfer', 'expense_approve', 'reverse'],
     ];
 
     /**
@@ -59,10 +65,41 @@ final class PermissionCatalog
      *
      * @var array<string, list<string>>
      */
-    public const RETIRED = ['Branch Manager' => ['branches.view_all']];
+    public const RETIRED = [
+        'Branch Manager' => ['branches.view_all'],
+        // a radiologist signs imaging only: the global result permissions (which also opened haematology and chemistry) were replaced by imaging.*
+        'Radiologist' => ['results.enter', 'results.verify', 'results.approve', 'results.amend'],
+    ];
 
-    /** Permissions added in the same release as RETIRED (branch-to-branch sample referral); ignored when judging "untouched". @var list<string> */
-    public const INTRODUCED = ['samples.transfer', 'samples.receive_transfer'];
+    /** Permission groups added after the first release, per feature. Existing companies get them through DefaultRoles::upgradeExisting (never by overwriting a customised role). */
+    public const INTRODUCED_SAMPLE_TRANSFER = ['samples.transfer', 'samples.receive_transfer'];
+
+    /** Enter a price at order time for a test that has none (Owner / Branch Manager by default; the Receptionist can be granted it per lab). */
+    public const INTRODUCED_PRICING = ['orders.price_override'];
+
+    /** Import the lab's own sourced reference ranges from CSV (Settings > Catalog > Import reference ranges). */
+    public const INTRODUCED_RANGES = ['catalog.ranges_import'];
+
+    public const INTRODUCED_AI = ['ai.view', 'ai.request', 'ai.review', 'ai.configure'];
+
+    public const INTRODUCED_APPOINTMENTS = ['appointments.view', 'appointments.create', 'appointments.manage', 'appointments.override'];
+
+    public const INTRODUCED_ACCOUNTING = ['accounting.view', 'accounting.reports', 'accounting.journal_create', 'accounting.journal_post', 'accounting.journal_reverse', 'accounting.chart_manage', 'accounting.periods_manage', 'accounting.banks_manage', 'accounting.payments_create', 'accounting.payments_void', 'accounting.ledger_verify'];
+
+    public const INTRODUCED_FINANCE = ['finance.view', 'finance.expense_create', 'finance.income_create', 'finance.supplier_pay', 'finance.client_receive', 'finance.cash_transfer', 'finance.expense_approve', 'finance.reverse'];
+
+    /**
+     * Everything introduced after the first release; ignored when judging whether a role is still "untouched" (a company that has not been
+     * upgraded yet lacks these, so their absence is not a customisation).
+     *
+     * @var list<string>
+     */
+    public const INTRODUCED_IMAGING = ['imaging.enter', 'imaging.verify', 'imaging.approve', 'imaging.amend'];
+
+    public const INTRODUCED = [...self::INTRODUCED_RANGES, ...self::INTRODUCED_PRICING, ...self::INTRODUCED_IMAGING, ...self::INTRODUCED_SAMPLE_TRANSFER, ...self::INTRODUCED_AI, ...self::INTRODUCED_APPOINTMENTS, ...self::INTRODUCED_ACCOUNTING, ...self::INTRODUCED_FINANCE];
+
+    /** Stock roles that did not exist in the first release: DefaultRoles::upgradeExisting creates them for companies that lack them. @var list<string> */
+    public const ADDED_ROLES = ['Radiologist', 'Accountant', 'Patient'];
 
     /** @return list<string> */
     public static function all(): array
@@ -87,6 +124,12 @@ final class PermissionCatalog
     public static function accounting(array $except = []): array
     {
         return array_map(fn (string $a) => "accounting.{$a}", array_values(array_diff(self::MODULES['accounting'], $except)));
+    }
+
+    /** @return list<string> permissions of the simple Money in / Money out module */
+    public static function finance(): array
+    {
+        return array_map(fn (string $a) => "finance.{$a}", self::MODULES['finance']);
     }
 
     /** @return array<string, list<string>> role name => permission names */
@@ -118,7 +161,7 @@ final class PermissionCatalog
                 'dashboard.view', 'orders.view', 'tests.view', 'samples.view', 'samples.receive', 'samples.reject',
                 'results.view', 'results.enter', 'analyzer.view', 'analyzer.review', 'instruments.view', 'instruments.maintain',
                 'qc.view', 'qc.run', 'items.view', 'stock.view', 'stock.issue',
-                'samples.transfer', 'samples.receive_transfer',
+                'samples.transfer', 'samples.receive_transfer', 'imaging.enter',
             ],
             'Pathologist' => [
                 'dashboard.view', 'patients.view', 'orders.view', 'tests.view', 'samples.view',
@@ -130,7 +173,7 @@ final class PermissionCatalog
             // Imaging reporter: signs ultrasound / X-ray / ECG / echo narrative reports (department "Radiology & Imaging").
             'Radiologist' => [
                 'dashboard.view', 'patients.view', 'orders.view', 'tests.view', 'samples.view',
-                'results.view', 'results.enter', 'results.verify', 'results.approve', 'results.amend', 'results.notify_critical',
+                'results.view', 'imaging.enter', 'imaging.verify', 'imaging.approve', 'imaging.amend', 'results.notify_critical',
                 'reports.view', 'reports.print', 'reports.deliver', 'reports.sign', 'signatures.manage',
                 'narrative_templates.view', 'narrative_templates.manage',
                 'ai.view', 'ai.request', 'ai.review',
@@ -142,7 +185,7 @@ final class PermissionCatalog
                 'invoices.view', 'invoices.print', 'payments.view', 'payments.refund',
                 'discounts.approve', 'coupons.view', 'coupons.manage', 'waivers.approve', 'shifts.view_all', 'commissions.view', 'commissions.manage', 'commissions.pay',
                 'suppliers.view', 'purchase_orders.view', 'referrers.view', 'corporate_clients.view',
-                ...self::accounting(),
+                ...self::accounting(), ...self::finance(),
             ],
             'Store Keeper' => [
                 'dashboard.view', 'items.view', 'items.create', 'items.update', 'items.delete',

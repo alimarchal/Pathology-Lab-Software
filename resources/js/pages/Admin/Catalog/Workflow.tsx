@@ -30,7 +30,7 @@ export default function Workflow() {
     }, [t]);
     useEffect(() => { void load(); }, [load]);
     return (
-        <AppLayout title={t('ad.cat.workflow')} wide>
+        <AppLayout title={t('ad.settings.i.workflow')} wide>
             <CatalogNav />
             <p className="mb-4 max-w-3xl text-[14px] text-ink-2">{t('ad.wf.intro')}</p>
             <FormAlert message={error} />

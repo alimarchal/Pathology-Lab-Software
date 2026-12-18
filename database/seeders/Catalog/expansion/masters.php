@@ -17,7 +17,7 @@ return [
     ],
     'sample_types' => [
         'HAIR' => 'Hair', 'GLV' => 'Gastric Lavage', 'STONE' => 'Calculus / Stone', 'WATER' => 'Water', 'BAL' => 'Bronchoalveolar Lavage (BAL) Fluid',
-        'ISO' => 'Bacterial / Fungal Isolate (culture plate or slant)', 'NBM' => 'Non-biological Material (food, drink, tablet, residue)', 'AMN' => 'Amniotic Fluid / Chorionic Villi',
+        'ISO' => 'Bacterial / Fungal Isolate (culture plate or slant)', 'NBM' => 'Non-biological Material (food, drink, tablet, residue)', 'AMN' => 'Amniotic Fluid / Chorionic Villi', 'INV' => 'Not applicable (in-vivo test, no specimen)',
     ],
     // code => [name, cap colour, additive, volume ml]
     'containers' => [

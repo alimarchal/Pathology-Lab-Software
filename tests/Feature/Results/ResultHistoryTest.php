@@ -64,9 +64,10 @@ class ResultHistoryTest extends TestCase
     /** A patient login that has already chosen its own password (the temporary one forces a change first). */
     private function portalLogin(Patient $patient): void
     {
-        $issued = $this->inLab($this->lab, fn () => app(PatientPortalService::class)->issue($patient, $this->lab['owner']));
-        $this->inLab($this->lab, fn () => app(PatientPortalService::class)->completePasswordChange($issued['account']->fresh(), 'a-new-strong-pass-9'));
-        $this->actAs($this->asSystem(fn () => User::query()->findOrFail($issued['user']->id)));
+        // issuing a report already creates the patient's login (addendum 19), so reuse it
+        $account = $this->inLab($this->lab, fn () => app(PatientPortalService::class)->ensureAccount($patient, $this->lab['owner']));
+        $this->inLab($this->lab, fn () => app(PatientPortalService::class)->completePasswordChange($account->fresh(), 'a-new-strong-pass-9'));
+        $this->actAs($this->asSystem(fn () => User::query()->findOrFail($account->user_id)));
     }
 
     private function hbId(): string

@@ -85,7 +85,7 @@ export default function AiSettings({ settings: s, terms, ai_warning }: Props) {
     const statusBadge = s.active ? <Badge tone="success" dot>{t('ai.settings.active')}</Badge> : <Badge tone="neutral">{t(s.platform_enabled ? 'ai.settings.inactive' : 'ai.settings.platformOff')}</Badge>;
 
     return (
-        <AppLayout title={t('ai.settings.title')}>
+        <AppLayout title={t('ad.settings.i.ai')}>
             <div className="mx-auto flex max-w-3xl flex-col gap-5">
                 <Card className="ai-panel p-0">
                     <div className="flex flex-wrap items-center gap-4 px-6 pt-6 pb-2">

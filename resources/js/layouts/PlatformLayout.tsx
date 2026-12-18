@@ -1,0 +1,34 @@
+import type { ReactNode } from 'react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
+import { Building2, LogOut } from 'lucide-react';
+import { FlashBridge } from '@/components/shell/FlashBridge';
+import { Button } from '@/components/ui';
+import { useI18n } from '@/lib/i18n';
+import type { SharedProps } from '@/types/shared';
+
+/** Small shell for the platform console: one nav entry, the signed-in admin and sign out. No tenant sidebar, no branch switcher. */
+export default function PlatformLayout({ title, children }: { title: string; children: ReactNode }) {
+    const { props, url } = usePage<SharedProps>();
+    const { t } = useI18n();
+    return (
+        <div className="min-h-screen">
+            <Head title={title} />
+            <FlashBridge />
+            <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:start-3 focus:top-3 focus:z-[80] focus:rounded-lg focus:bg-surface focus:px-3 focus:py-2 focus:text-sm focus:shadow-md">{t('shell.skip')}</a>
+            <header className="glass sticky top-0 z-20 flex h-14 items-center gap-4 border-b border-line px-4 sm:px-6 lg:px-8">
+                <span className="text-[15px] font-semibold tracking-tight text-ink">{props.app.name}</span>
+                <nav aria-label={t('qa.pf.title')} className="flex items-center gap-1">
+                    <Link href="/platform" aria-current={url.startsWith('/platform') ? 'page' : undefined} className="inline-flex h-9 items-center gap-2 rounded-full bg-active px-3.5 text-[14px] font-medium text-ink focus-visible:outline-2 focus-visible:outline-accent">
+                        <Building2 className="size-4" aria-hidden />{t('qa.pf.nav')}
+                    </Link>
+                </nav>
+                <div className="flex-1" />
+                <span className="hidden text-[13px] text-ink-2 sm:inline">{props.auth?.user.email}</span>
+                <Button size="sm" icon={<LogOut className="size-4" aria-hidden />} onClick={() => router.post('/logout')} data-testid="platform-logout">{t('qa.pf.signOut')}</Button>
+            </header>
+            <main id="main" tabIndex={-1} className="mx-auto max-w-[1280px] px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+                {children}
+            </main>
+        </div>
+    );
+}

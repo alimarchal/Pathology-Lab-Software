@@ -5,6 +5,7 @@ namespace App\Services\Results;
 use App\Events\Lab\ResultAmended;
 use App\Exceptions\LabRuleViolation;
 use App\Models\Catalog\NarrativeTemplate;
+use App\Models\Order\Order;
 use App\Models\Order\OrderItem;
 use App\Models\Platform\Attachment;
 use App\Models\Result\CriticalNotification;
@@ -15,6 +16,7 @@ use App\Notifications\ResultReadyToVerify;
 use App\Services\AuditLogger;
 use App\Services\Lab\LabNotifier;
 use App\Services\Lab\OrderStatusSync;
+use App\Services\Reports\AutoFinalizeService;
 use App\Support\Storage\EncryptedStorage;
 use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Http\UploadedFile;
@@ -60,7 +62,7 @@ class NarrativeResultService
             'order' => ['id' => $o->id, 'order_no' => $o->order_no, 'priority' => $o->priority],
             'patient' => ['name' => $o->name, 'mrn' => $o->mrn, 'sex' => $o->sex, 'dob' => $o->dob],
             'requires_verification' => (bool) $wf['requires_verification'],
-            'can' => $user === null ? null : ['enter' => $user->can($wf['enter_permission']), 'verify' => $user->can($wf['verify_permission']), 'approve' => $user->can($wf['approve_permission']), 'amend' => $user->can('results.amend'), 'notify_critical' => $user->can('results.notify_critical')],
+            'can' => $user === null ? null : ['enter' => $user->can($wf['enter_permission']), 'verify' => $user->can($wf['verify_permission']), 'approve' => $user->can($wf['approve_permission']), 'amend' => $user->can($wf['imaging'] ? 'imaging.amend' : 'results.amend'), 'notify_critical' => $user->can('results.notify_critical')],
         ];
     }
 
@@ -102,7 +104,7 @@ class NarrativeResultService
             $this->touchItem($item->id, 'resulted');
             $orderRow = DB::table('orders')->where('id', $line->order_id)->first(['id', 'order_no', 'branch_id']);
             $needsVerify = $wf['requires_verification'];
-            $this->notifier->toPermission($needsVerify ? 'results.verify' : 'results.approve', $needsVerify ? new ResultReadyToVerify($orderRow->id, $orderRow->order_no, 1) : new ResultReadyToApprove($orderRow->id, $orderRow->order_no, 1), $orderRow->branch_id, [$by->getKey()]);
+            $this->notifier->toPermission($needsVerify ? $wf['verify_permission'] : $wf['approve_permission'], $needsVerify ? new ResultReadyToVerify($orderRow->id, $orderRow->order_no, 1) : new ResultReadyToApprove($orderRow->id, $orderRow->order_no, 1), $orderRow->branch_id, [$by->getKey()]);
 
             return $result->refresh();
         });
@@ -124,7 +126,7 @@ class NarrativeResultService
             }
             $this->wrap(fn () => $result->markVerified($by));
             $this->touchItem($item->id, 'verified');
-            $this->notifier->toPermission('results.approve', new ResultReadyToApprove($line->order_id, (string) DB::table('orders')->where('id', $line->order_id)->value('order_no'), 1), null, [$by->getKey()]);
+            $this->notifier->toPermission($wf['approve_permission'], new ResultReadyToApprove($line->order_id, (string) DB::table('orders')->where('id', $line->order_id)->value('order_no'), 1), null, [$by->getKey()]);
 
             return $result->refresh();
         });
@@ -156,6 +158,7 @@ class NarrativeResultService
             }
             $this->wrap(fn () => $result->markApproved($by));
             $this->touchItem($item->id, 'approved');
+            app(AutoFinalizeService::class)->afterApproval(Order::query()->findOrFail($line->order_id), $by);
 
             return $result->refresh();
         });
@@ -188,7 +191,7 @@ class NarrativeResultService
 
     public function amend(OrderItem $item, array $values, ?string $impression, ?string $recommendation, string $reason, User $by): NarrativeResult
     {
-        if (! $by->can('results.amend')) {
+        if (! $by->can(WorkflowResolver::scopeOfItem($item->id).'.amend')) {
             throw new LabRuleViolation('You are not allowed to amend reports.', 'forbidden', 403);
         }
 

@@ -11,6 +11,7 @@ use App\Models\Billing\Invoice;
 use App\Services\Lab\ApprovalRequestService;
 use App\Services\Lab\PaymentService;
 use App\Support\Lab\Money;
+use App\Support\Perf\Pagination;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -43,10 +44,13 @@ class BillingController extends LabController
                 AllowedFilter::callback('overdue', fn ($q, $v) => filter_var($v, FILTER_VALIDATE_BOOLEAN) ? $q->where('invoices.status', '<>', 'void')->whereRaw('invoices.balance > 0')->where('invoices.due_date', '<', now()->toDateString()) : $q),
             )
             ->allowedSorts(AllowedSort::field('created_at', 'invoices.created_at'), AllowedSort::field('invoice_no', 'invoices.invoice_no'), AllowedSort::field('total', 'invoices.total'), AllowedSort::field('balance', 'invoices.balance'), AllowedSort::field('due_date', 'invoices.due_date'), AllowedSort::field('status', 'invoices.status'))
-            ->defaultSort('-invoices.created_at')
-            ->paginate($this->perPage($request))->withQueryString();
+            ->defaultSort('-invoices.created_at');
 
-        return $this->page($request, 'Lab/Billing/Invoices', ['invoices' => $list, 'filters' => $request->query('filter', [])]);
+        // capped total (exact up to 10,000 then "10,000+"): counting a million invoices on every page view is what made this list slow
+        $cap = [];
+        $list = $list->paginate($this->perPage($request), ['*'], 'page', null, Pagination::cappedTotal($list, $cap))->withQueryString();
+
+        return $this->page($request, 'Lab/Billing/Invoices', ['invoices' => $list, 'invoices_total_capped' => $cap['capped'] ?? false, 'filters' => $request->query('filter', [])]);
     }
 
     public function showInvoice(Request $request, string $invoice): Response|JsonResponse

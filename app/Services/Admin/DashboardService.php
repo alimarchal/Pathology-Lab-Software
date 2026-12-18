@@ -88,11 +88,11 @@ class DashboardService
         // 3) live counters in one statement
         $counters = [];
         if ($can('results.approve') || $can('results.verify') || $can('results.view')) {
-            $counters['to_verify'] = "(select count(*) from order_items oi join orders o on o.id = oi.order_id where o.company_id = :c1 and o.branch_id = any(:b1::uuid[]) and oi.status = 'resulted')";
-            $counters['to_approve'] = "(select count(*) from order_items oi join orders o on o.id = oi.order_id where o.company_id = :c2 and o.branch_id = any(:b2::uuid[]) and oi.status = 'verified')";
+            $counters['to_verify'] = "(select count(*) from order_items oi join orders o on o.id = oi.order_id and o.company_id = oi.company_id where o.company_id = :c1 and o.branch_id = any(:b1::uuid[]) and oi.status = 'resulted')";
+            $counters['to_approve'] = "(select count(*) from order_items oi join orders o on o.id = oi.order_id and o.company_id = oi.company_id where o.company_id = :c2 and o.branch_id = any(:b2::uuid[]) and oi.status = 'verified')";
         }
         if ($can('results.notify_critical') || $can('results.approve')) {
-            $counters['critical_calls'] = "(select count(*) from results r join order_items oi on oi.id = r.order_item_id join orders o on o.id = oi.order_id where o.company_id = :c3 and o.branch_id = any(:b3::uuid[]) and r.is_critical and r.critical_notified_at is null and r.status in ('entered','verified'))";
+            $counters['critical_calls'] = "(select count(*) from results r join order_items oi on oi.id = r.order_item_id and oi.company_id = r.company_id join orders o on o.id = oi.order_id and o.company_id = oi.company_id where o.company_id = :c3 and o.branch_id = any(:b3::uuid[]) and r.is_critical and r.critical_notified_at is null and r.status in ('entered','verified'))";
         }
         if ($can('invoices.view')) {
             $counters['dues_total'] = "(select coalesce(sum(i.balance),0) from invoices i where i.company_id = :c4 and i.branch_id = any(:b4::uuid[]) and i.status in ('issued','partially_paid'))";
@@ -106,25 +106,47 @@ class DashboardService
             $counters['qc_attention'] = "(select count(*) from qc_runs q where q.company_id = :c8 and q.branch_id = any(:b8::uuid[]) and q.status in ('warning','fail') and q.reviewed_at is null)";
         }
 
+        // front desk and transfers: today in the COMPANY's calendar, never the server's
+        $companyNow = CarbonImmutable::now($tz !== '' ? $tz : null);
+        $extra = [];
+        if ($can('appointments.view')) {
+            $counters['appointments_today'] = "(select count(*) from appointments a where a.company_id = :c9 and a.branch_id = any(:b9::uuid[]) and a.appointment_date = :today1 and a.status <> 'cancelled')";
+            $counters['no_shows_today'] = "(select count(*) from appointments a where a.company_id = :c10 and a.branch_id = any(:b10::uuid[]) and a.appointment_date = :today2 and a.status = 'no_show')";
+            $counters['home_pending'] = "(select count(*) from appointments a where a.company_id = :c11 and a.branch_id = any(:b11::uuid[]) and a.appointment_date = :today3 and a.type = 'home_collection' and a.status in ('requested','confirmed','reminded','rescheduled','dispatched'))";
+            $extra = ['today1' => $companyNow->toDateString(), 'today2' => $companyNow->toDateString(), 'today3' => $companyNow->toDateString()];
+        }
+        if ($can('samples.receive_transfer') || $can('samples.transfer')) {
+            // tubes on the road to a branch of mine (to receive) and tubes I still have to hand over (requested, not yet dispatched)
+            $counters['transfers_incoming'] = "(select count(*) from sample_transfers st where st.company_id = :c12 and st.to_branch_id = any(:b12::uuid[]) and st.status = 'in_transit')";
+            $counters['transfers_outgoing'] = "(select count(*) from sample_transfers st where st.company_id = :c13 and st.from_branch_id = any(:b13::uuid[]) and st.status = 'requested')";
+        }
+        if ($seesOps) {
+            // repeat-test info: today's lines that repeat a test the same patient already had inside that test's repeat window (information only)
+            $counters['repeat_tests_today'] = '(select count(*) from order_items oi join orders o on o.id = oi.order_id and o.company_id = oi.company_id join tests t on t.id = oi.test_id where o.company_id = :c14 and o.branch_id = any(:b14::uuid[]) and o.ordered_at >= :since1::timestamptz'
+                ." and o.status <> 'cancelled' and oi.status <> 'cancelled' and t.repeat_warning_days > 0 and exists (select 1 from order_items oi2 join orders o2 on o2.id = oi2.order_id where o2.company_id = o.company_id and o2.patient_id = o.patient_id and oi2.test_id = oi.test_id and o2.id <> o.id and o2.status <> 'cancelled' and oi2.status <> 'cancelled' and o2.ordered_at < o.ordered_at and o2.ordered_at >= o.ordered_at - make_interval(days => t.repeat_warning_days)))";
+            $extra['since1'] = $companyNow->startOfDay()->toIso8601String();
+        }
+
         if ($counters !== []) {
             $pg = '{'.implode(',', $branchIds).'}';
             $select = collect($counters)->map(fn ($sql, $k) => "{$sql} as {$k}")->implode(', ');
             $bind = [];
-            foreach (range(1, 8) as $n) {
-                if (str_contains($select, ":c{$n}")) {
+            foreach (range(1, 14) as $n) {
+                if (preg_match("/:c{$n}\b/", $select) === 1) {
                     $bind["c{$n}"] = $company;
                 }
-                if (str_contains($select, ":b{$n}")) {
+                if (preg_match("/:b{$n}\b/", $select) === 1) {
                     $bind["b{$n}"] = $pg;
                 }
             }
-            $row = (array) (DB::selectOne("select {$select}", $bind) ?? []);
+            $row = (array) (DB::selectOne("select {$select}", $bind + $extra) ?? []);
             $out['sections']['live'] = collect($row)->map(fn ($v, $k) => $k === 'dues_total' ? (float) $v : (int) $v)->all();
         }
 
         // 4) top referrers by net revenue in the range (live, indexed by order date; limited to five)
         if ($seesMoney && $can('referrers.view')) {
-            $out['sections']['referrers'] = DB::table('orders as o')->join('order_items as oi', 'oi.order_id', '=', 'o.id')->join('referrers as r', 'r.id', '=', 'o.referrer_id')
+            // company_id on every join: (company_id, order_id) is the order_items index, without it the planner scans all order_items
+            $out['sections']['referrers'] = DB::table('orders as o')->join('order_items as oi', fn ($j) => $j->on('oi.order_id', '=', 'o.id')->on('oi.company_id', '=', 'o.company_id'))->join('referrers as r', fn ($j) => $j->on('r.id', '=', 'o.referrer_id')->on('r.company_id', '=', 'o.company_id'))
                 ->where('o.company_id', $company)->whereIn('o.branch_id', $branchIds)->where('o.status', '<>', 'cancelled')->where('oi.status', '<>', 'cancelled')
                 ->where('o.ordered_at', '>=', $from)->where('o.ordered_at', '<', $to->addDay())->groupBy('r.id', 'r.name')->orderByRaw('sum(oi.net_price) desc')->limit(5)
                 ->selectRaw('r.id, r.name, count(distinct o.id) as orders, sum(oi.net_price) as revenue')->get()

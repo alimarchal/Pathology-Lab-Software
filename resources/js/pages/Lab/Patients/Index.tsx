@@ -45,7 +45,7 @@ export default function PatientsIndex({ patients }: { patients: Paginated<Patien
     ];
     return (
         <AppLayout
-            title={t('nav.patients')}
+            title={t('nav.i.patients')}
             wide
             actions={
                 <Can perm="patients.create">
@@ -58,7 +58,7 @@ export default function PatientsIndex({ patients }: { patients: Paginated<Patien
         >
             <DataList<PatientRow>
                 id="patients"
-                title={t('nav.patients')}
+                title={t('nav.i.patients')}
                 list={list}
                 rows={patients.data}
                 meta={patients}

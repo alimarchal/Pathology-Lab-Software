@@ -37,7 +37,7 @@ export default function QcIndex() {
     const [tick, setTick] = useState(0);
     const bump = () => setTick((n) => n + 1);
     return (
-        <AppLayout title={t('ad.qc.title')} wide actions={can('qc.run') ? <Button variant="primary" icon={<Plus className="size-4" aria-hidden />} onClick={() => setRecord(true)} data-testid="qc-record">{t('ad.qc.record')}</Button> : undefined}>
+        <AppLayout title={t('nav.i.qc')} wide actions={can('qc.run') ? <Button variant="primary" icon={<Plus className="size-4" aria-hidden />} onClick={() => setRecord(true)} data-testid="qc-record">{t('ad.qc.record')}</Button> : undefined}>
             <div className="no-print mb-4"><Tabs items={[{ key: 'overview', label: t('ad.qc.overview') }, { key: 'runs', label: t('ad.qc.runs') }, { key: 'materials', label: t('ad.qc.materials') }]} value={tab} onChange={setTab} /></div>
             {tab === 'overview' ? <Overview key={tick} /> : tab === 'runs' ? <Runs key={tick} onChange={bump} /> : <MaterialsTab />}
             {record ? <RecordRun onClose={() => setRecord(false)} onSaved={() => { setRecord(false); bump(); }} /> : null}

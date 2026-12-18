@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Link, router } from '@inertiajs/react';
+import { router } from '@inertiajs/react';
 import { Copy, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import AppLayout from '@/layouts/AppLayout';
 import { DateField, TimeField, MoneyInput, useConfirm } from '@/components/form';
@@ -26,10 +26,7 @@ export default function AppointmentSettings(p: Props) {
     const { t } = useI18n();
     const [tab, setTab] = useState<Section>('hours');
     return (
-        <AppLayout title={t('apt.settings.title')}>
-            <nav aria-label="breadcrumb" className="mb-4 flex items-center gap-2 text-[13px]">
-                <Link href="/settings" className="font-medium text-accent hover:underline">{t('ad.settings.title')}</Link><span aria-hidden className="text-ink-3">/</span><span className="text-ink-2">{t('nav.appointments')}</span>
-            </nav>
+        <AppLayout title={t('ad.settings.i.appointments')}>
             <div className="mb-5"><Tabs<Section> items={[{ key: 'hours', label: t('apt.set.hours') }, { key: 'resources', label: t('apt.set.resources') }, { key: 'closed', label: t('apt.set.closed') }, { key: 'online', label: t('apt.set.online') }]} value={tab} onChange={setTab} /></div>
             {tab === 'hours' ? <Hours {...p} /> : null}
             {tab === 'resources' ? <Resources {...p} /> : null}

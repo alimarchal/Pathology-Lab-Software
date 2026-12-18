@@ -47,8 +47,11 @@ class RangeProvenanceTest extends AdminTestCase
             $this->assertSame(['manufacturer_insert_required'], $t, $code);
         }
 
-        $this->assertSame(['unverified'], DB::table('reference_ranges as r')->join('test_parameters as p', 'p.id', '=', 'r.parameter_id')->join('tests as t', 't.id', '=', 'p.test_id')
-            ->where('r.company_id', $c)->where('t.code', 'CREAT')->whereNull('r.deleted_at')->pluck('r.source_type')->unique()->all());
+        // creatinine: the adult numbers stay `unverified` (compiled references); the paediatric bands the data audit rated below 90 % are text-only manufacturer-insert rows
+        $creat = DB::table('reference_ranges as r')->join('test_parameters as p', 'p.id', '=', 'r.parameter_id')->join('tests as t', 't.id', '=', 'p.test_id')
+            ->where('r.company_id', $c)->where('t.code', 'CREAT')->whereNull('r.deleted_at');
+        $this->assertSame(['unverified'], (clone $creat)->where(fn ($q) => $q->whereNotNull('r.low')->orWhereNotNull('r.high'))->pluck('r.source_type')->unique()->all());
+        $this->assertSame(['manufacturer_insert_required'], (clone $creat)->whereNull('r.low')->whereNull('r.high')->pluck('r.source_type')->unique()->all());
     }
 
     public function test_citations_name_no_specific_paper_page_or_doi(): void
@@ -202,7 +205,9 @@ class RangeProvenanceTest extends AdminTestCase
         $this->as($this->owner())->patchJson($this->api("catalog/ranges/{$id}"), ['citation' => 'checked again'])->assertOk();
         $this->assertTrue((bool) DB::table('reference_ranges')->where('id', $id)->value('verified_from_primary_source'));
 
-        $this->as($this->owner())->patchJson($this->api("catalog/ranges/{$id}"), ['low' => (float) $low + 1, 'verified_from_primary_source' => true, 'sign_off' => true])
+        // new numbers need a named source (the editor rule); even with one, the old verification stamp cannot cover them
+        $this->as($this->owner())->patchJson($this->api("catalog/ranges/{$id}"), ['low' => (float) $low + 1, 'verified_from_primary_source' => true, 'sign_off' => true])->assertStatus(422)->assertJsonValidationErrors('citation');
+        $this->as($this->owner())->patchJson($this->api("catalog/ranges/{$id}"), ['low' => (float) $low + 1, 'citation' => 'In-house re-check', 'verified_from_primary_source' => true, 'sign_off' => true])
             ->assertOk()->assertJsonPath('data.verified_from_primary_source', false)->assertJsonPath('data.needs_review', true);
         $row = DB::table('reference_ranges')->where('id', $id)->first();
         $this->assertFalse((bool) $row->verified_from_primary_source);

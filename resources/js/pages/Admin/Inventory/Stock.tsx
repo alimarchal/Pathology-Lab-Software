@@ -18,10 +18,11 @@ interface Alerts { low_count: number; expiring_count: number; expired_count: num
 
 const TONE = { out: 'danger', low: 'warning', expiring: 'warning', ok: 'success' } as const;
 
-export default function Stock() {
+export default function Stock({ tab: initialTab }: { tab?: 'suppliers' }) {
     const { t } = useI18n();
     const { can } = usePermission();
-    const [tab, setTab] = useState<'stock' | 'items' | 'suppliers'>('stock');
+    const [tab, setTab] = useState<'stock' | 'items'>('stock');
+    const suppliersView = initialTab === 'suppliers' && can('suppliers.view');
     const [alerts, setAlerts] = useState<Alerts | null>(null);
     const [opening, setOpening] = useState(false);
     useEffect(() => { if (can('stock.view')) void api.get<{ data: Alerts }>(`${A}/inventory/alerts`).then((r) => setAlerts(r.data)).catch(() => undefined); }, [can]);
@@ -30,11 +31,10 @@ export default function Stock() {
     const tabs = [
         ...(can('stock.view') ? [{ key: 'stock' as const, label: t('ad.inv.stock') }] : []),
         ...(can('items.view') ? [{ key: 'items' as const, label: t('ad.m.items') }] : []),
-        ...(can('suppliers.view') ? [{ key: 'suppliers' as const, label: t('ad.m.suppliers') }] : []),
     ];
     const current = tabs.some((x) => x.key === tab) ? tab : (tabs[0]?.key ?? 'stock');
     return (
-        <AppLayout title={t('ad.inv.title')} wide actions={can('stock.adjust') ? <Button variant="primary" icon={<PackagePlus className="size-4" aria-hidden />} onClick={() => setOpening(true)} data-testid="opening-new">{t('ad.inv.opening')}</Button> : undefined}>
+        <AppLayout title={suppliersView ? t('nav.i.suppliers') : t('nav.i.inventory')} wide actions={can('stock.adjust') ? <Button variant="primary" icon={<PackagePlus className="size-4" aria-hidden />} onClick={() => setOpening(true)} data-testid="opening-new">{t('ad.inv.opening')}</Button> : undefined}>
             <InventoryNav />
             {alerts && (alerts.low_count > 0 || alerts.expiring_count > 0 || alerts.expired_count > 0) ? (
                 <div className="mb-5 grid grid-cols-1 gap-4 lg:grid-cols-2" data-testid="stock-alerts">
@@ -52,8 +52,8 @@ export default function Stock() {
                     ) : null}
                 </div>
             ) : null}
-            {tabs.length > 1 ? <div className="no-print mb-4"><Tabs items={tabs} value={current} onChange={setTab} /></div> : null}
-            {current === 'stock' ? <StockList /> : current === 'items' ? <MasterList spec={items} /> : <MasterList spec={suppliers} />}
+            {!suppliersView && tabs.length > 1 ? <div className="no-print mb-4"><Tabs items={tabs} value={current} onChange={setTab} /></div> : null}
+            {suppliersView ? <MasterList spec={suppliers} /> : current === 'stock' ? <StockList /> : <MasterList spec={items} />}
             {opening ? <OpeningSheet onClose={() => setOpening(false)} /> : null}
         </AppLayout>
     );

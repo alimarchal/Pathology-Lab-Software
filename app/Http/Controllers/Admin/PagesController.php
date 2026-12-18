@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Catalog\Test;
 use App\Models\Inventory\Instrument;
+use App\Support\Access\SettingsHub;
 use App\Support\Admin\Masters;
 use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Http\Request;
@@ -27,50 +28,13 @@ class PagesController extends Controller
         return Inertia::render($component, $props + ['can' => $this->flags($request, $perms)]);
     }
 
+    /** The Settings hub: cards grouped by purpose, built from the same list as the sidebar entry (App\Support\Access\SettingsHub). */
     public function settings(Request $request): Response
     {
-        $groups = [
-            ['key' => 'people', 'items' => [
-                ['key' => 'users', 'href' => route('access.users.index', [], false), 'perm' => 'users.view'],
-                ['key' => 'roles', 'href' => route('access.roles.index', [], false), 'perm' => 'roles.view'],
-                ['key' => 'branches', 'href' => route('access.branches.index', [], false), 'perm' => 'branches.view'],
-            ]],
-            ['key' => 'reports', 'items' => [
-                ['key' => 'branding', 'href' => route('branding', [], false), 'perm' => 'branding.view'],
-            ]],
-            ['key' => 'catalog', 'items' => [
-                ['key' => 'tests', 'href' => route('catalog', [], false), 'perm' => 'tests.view'],
-                ['key' => 'review', 'href' => route('catalog.review', [], false), 'perm' => 'tests.view'],
-                ['key' => 'packages', 'href' => route('catalog.packages', [], false), 'perm' => 'packages.view'],
-                ['key' => 'price_lists', 'href' => route('catalog.price-lists', [], false), 'perm' => 'price_lists.view'],
-                ['key' => 'narrative', 'href' => route('catalog.narrative', [], false), 'perm' => 'narrative_templates.view'],
-                ['key' => 'workflow', 'href' => route('catalog.workflow', [], false), 'perm' => 'workflow.manage'],
-            ]],
-            ['key' => 'masters', 'items' => [
-                ['key' => 'masters', 'href' => route('masters', [], false), 'perm' => 'masters.view'],
-                ['key' => 'instruments', 'href' => route('instruments', [], false), 'perm' => 'instruments.view'],
-                ['key' => 'appointments', 'href' => '/settings/appointments', 'perm' => 'appointments.manage'],
-            ]],
-            ['key' => 'store', 'items' => [
-                ['key' => 'inventory', 'href' => route('inventory', [], false), 'perm' => 'items.view'],
-                ['key' => 'qc', 'href' => route('qc', [], false), 'perm' => 'qc.view'],
-            ]],
-            ['key' => 'ai', 'items' => [
-                ['key' => 'ai', 'href' => route('ai.settings.show', [], false), 'perm' => 'ai.configure'],
-            ]],
-            ['key' => 'integrations', 'items' => [
-                ['key' => 'integrations', 'href' => route('integrations.index', [], false), 'perm' => 'settings.view'],
-            ]],
-            ['key' => 'account', 'items' => [
-                ['key' => 'password', 'href' => '/account/password', 'perm' => 'dashboard.view'],
-                ['key' => 'two_factor', 'href' => '/account/two-factor', 'perm' => 'dashboard.view'],
-            ]],
-        ];
-        $u = $request->user();
-        $groups = collect($groups)->map(fn ($g) => ['key' => $g['key'], 'items' => collect($g['items'])->filter(fn ($i) => $u->can($i['perm']))->map(fn ($i) => ['key' => $i['key'], 'href' => $i['href']])->values()->all()])
-            ->filter(fn ($g) => $g['items'] !== [])->values()->all();
+        $groups = SettingsHub::for($request->user()->getAllPermissions()->pluck('name')->all());
+        abort_if($groups === [], 403);
 
-        return $this->page($request, 'Admin/Settings', ['groups' => $groups]);
+        return $this->page($request, 'Admin/Settings', ['groups' => array_map(fn (array $g) => ['key' => $g['key'], 'items' => array_map(fn (array $i) => ['key' => $i['key'], 'href' => $i['href']], $g['items'])], $groups)]);
     }
 
     public function tests(Request $request): Response
@@ -143,6 +107,12 @@ class PagesController extends Controller
     public function inventory(Request $request): Response
     {
         return $this->page($request, 'Admin/Inventory/Stock', [], ['items.create', 'items.update', 'suppliers.view', 'suppliers.create', 'suppliers.update', 'stock.adjust', 'stock.issue', 'purchase_orders.view']);
+    }
+
+    /** Suppliers: the third tab of the inventory screen, with its own address so the sidebar can point straight at it. */
+    public function suppliers(Request $request): Response
+    {
+        return $this->page($request, 'Admin/Inventory/Stock', ['tab' => 'suppliers'], ['items.create', 'items.update', 'suppliers.view', 'suppliers.create', 'suppliers.update', 'stock.adjust', 'stock.issue', 'purchase_orders.view']);
     }
 
     public function purchaseOrders(Request $request): Response

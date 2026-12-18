@@ -31,9 +31,14 @@ class FileDropWatcher
         $out = [];
         foreach ($list as $i) {
             if ($init && ($i->interface_type === 'file' || $i->image_kind !== null)) {
+                if (! DropFolder::owned($i)) {
+                    report(new \RuntimeException('Drop folder ownership mismatch for instrument '.$i->id));
+
+                    continue;
+                }
                 DropFolder::ensure($i);
             }
-            if (is_dir(DropFolder::inbox($i))) {
+            if (DropFolder::usable($i)) {
                 $out[] = $i;
             }
         }
@@ -47,6 +52,9 @@ class FileDropWatcher
         $stats = ['processed' => 0, 'failed' => 0, 'skipped' => 0];
         if (AnalyzerMode::effective($instrument) === AnalyzerMode::Off) {
             return $stats; // `off`: the folder is left alone
+        }
+        if (! DropFolder::usable($instrument)) {
+            return $stats; // not ours (marker mismatch) or missing: fail closed
         }
         $dir = DropFolder::inbox($instrument);
         $files = glob($dir.'/*') ?: [];

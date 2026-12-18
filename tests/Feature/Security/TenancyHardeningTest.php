@@ -89,7 +89,7 @@ class TenancyHardeningTest extends TestCase
         $this->assertSame($admin->id, $log->platform_user_id);
         $this->assertNull($log->user_id);
 
-        $this->delete('/platform/acting-company')->assertRedirect('/dashboard');
+        $this->delete('/platform/acting-company')->assertRedirect('/platform');
         $this->assertSame(0, Patient::count());
         $this->assertSame(2, DB::table('audit_logs')->where('event', 'acting_company')->count());
     }

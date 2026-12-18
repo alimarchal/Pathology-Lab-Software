@@ -118,6 +118,7 @@ export interface BooksCan {
     periods_manage: boolean;
     banks_manage: boolean;
     payments_create: boolean;
+    payments_void: boolean;
     ledger_verify: boolean;
 }
 
@@ -127,7 +128,7 @@ export function useBooksCan(): BooksCan {
     const c = props.can ?? {};
     return {
         view: Boolean(c.view), reports: Boolean(c.reports), journal_create: Boolean(c.journal_create), journal_post: Boolean(c.journal_post), journal_reverse: Boolean(c.journal_reverse),
-        chart_manage: Boolean(c.chart_manage), periods_manage: Boolean(c.periods_manage), banks_manage: Boolean(c.banks_manage), payments_create: Boolean(c.payments_create), ledger_verify: Boolean(c.ledger_verify),
+        chart_manage: Boolean(c.chart_manage), periods_manage: Boolean(c.periods_manage), banks_manage: Boolean(c.banks_manage), payments_create: Boolean(c.payments_create), payments_void: Boolean(c.payments_void), ledger_verify: Boolean(c.ledger_verify),
     };
 }
 

@@ -41,7 +41,7 @@ class AppointmentService
 
     public function __construct(
         private SlotService $slots, private PatientService $patients, private PricingService $pricing, private NumberSequenceService $numbers,
-        private LabAudit $audit, private CurrentTenant $tenant,
+        private LabAudit $audit, private CurrentTenant $tenant, private AppointmentAdvanceService $advances,
     ) {}
 
     /**
@@ -61,8 +61,8 @@ class AppointmentService
                 'appointment_no' => $this->numbers->next('appointment', $branchId), 'patient_id' => $patient->id, 'status' => 'requested',
                 'source' => $d['source'] ?? 'phone', 'created_by' => $by?->getKey(),
                 'capacity_override_reason' => $override ? $d['override_reason'] : null, 'capacity_overridden_by' => $override ? $by?->getKey() : null,
-                ...$this->advance($d, $by),
             ]);
+            $this->takeAdvance($appointment, $d, $by);
             $this->syncItems($appointment, $f['items']);
             $this->history($appointment, 'created', null, 'requested', null, $by, ['source' => $appointment->source, 'type' => $appointment->type]);
 
@@ -99,9 +99,10 @@ class AppointmentService
                 $itemsTotal = Money::cents(DB::table('appointment_items')->where('appointment_id', $a->id)->sum('est_price'));
                 $patch['estimated_total'] = Money::fmt($itemsTotal + Money::cents($patch['visit_charge']));
             }
-            if ($patch !== [] || isset($d['advance_amount'])) {
-                $a->forceFill($patch + (isset($d['advance_amount']) ? $this->advance($d, $by) : []))->save();
+            if ($patch !== []) {
+                $a->forceFill($patch)->save();
             }
+            $this->takeAdvance($a, $d, $by);
             $this->history($a, 'updated', $a->status, $a->status, null, $by, ['fields' => array_keys($patch + (isset($d['items']) ? ['items' => 1] : []))]);
 
             return $a->refresh()->load('items');
@@ -141,9 +142,13 @@ class AppointmentService
         });
     }
 
-    public function cancel(Appointment $a, string $reason, ?User $by, string $via = 'staff'): Appointment
+    /**
+     * An advance already taken is never dropped silently: it stays "held" on account and the history says so. With $refundAdvance a staff
+     * member opens the maker-checker refund in the same transaction (a public link cannot, it has no user).
+     */
+    public function cancel(Appointment $a, string $reason, ?User $by, string $via = 'staff', bool $refundAdvance = false): Appointment
     {
-        return DB::transaction(function () use ($a, $reason, $by, $via) {
+        return DB::transaction(function () use ($a, $reason, $by, $via, $refundAdvance) {
             $a = Appointment::query()->whereKey($a->id)->lockForUpdate()->firstOrFail();
             if (! in_array($a->status, Appointment::OPEN, true)) {
                 throw new LabRuleViolation('Only an open booking can be cancelled.', 'not_cancellable', 409);
@@ -151,6 +156,7 @@ class AppointmentService
             $from = $a->status;
             $a->forceFill(['status' => 'cancelled', 'cancelled_at' => now(), 'cancelled_by' => $by?->getKey(), 'cancel_reason' => $reason])->save();
             $this->history($a, 'status', $from, 'cancelled', $reason, $by, ['via' => $via]);
+            $this->settleAdvanceOnLoss($a, $reason, $by, $refundAdvance);
 
             return $a;
         });
@@ -167,6 +173,9 @@ class AppointmentService
             $this->history($a, 'status', $from, $to, $reason, $by);
             if ($to === 'dispatched') {
                 $this->syncHomeVisit($a, 'en_route');
+            }
+            if ($to === 'no_show') {
+                $this->settleAdvanceOnLoss($a, $reason ?? 'No show', $by, false);
             }
 
             return $a;
@@ -233,11 +242,9 @@ class AppointmentService
             return $this->patients->register($n, $by, (bool) ($d['confirm_duplicate'] ?? false));
         }
 
-        // public booking (no staff user): reuse the same name on the same phone, else create a minimal record
-        $same = ! empty($n['phone']) ? $this->patients->findDuplicates($n['phone'], null)->first(fn ($c) => mb_strtolower($c['name']) === mb_strtolower(trim($n['name']))) : null;
-        if ($same !== null) {
-            return Patient::query()->findOrFail($same['id']);
-        }
+        // public booking (no staff user): NEVER attach an anonymous request to an existing patient record (that would leak whose phone/name is on file
+        // and let a stranger book into someone's record). It always gets its own minimal record; the front desk matches or merges it (the booking
+        // is flagged by PublicBookingService).
         $dob = now()->subYears((int) ($n['age_years'] ?? 30))->toDateString();
 
         return Patient::query()->create(['name' => trim($n['name']), 'sex' => $n['sex'] ?? 'other', 'dob' => $dob, 'dob_is_estimated' => true, 'phone' => $n['phone'] ?? null, 'mrn' => $this->numbers->next('patient_mrn'), 'registered_branch_id' => $branchId])->refresh();
@@ -359,15 +366,35 @@ class AppointmentService
         }
     }
 
-    /** @return array<string, mixed> */
-    private function advance(array $d, ?User $by): array
+    /** A deposit given with the booking becomes a real receipt (shift, receipt number, accounting) in the same transaction. */
+    private function takeAdvance(Appointment $a, array $d, ?User $by): void
     {
         $cents = Money::cents($d['advance_amount'] ?? 0);
         if ($cents <= 0) {
-            return [];
+            return;
         }
+        $now = $this->advances->state($a);
+        if (in_array($now['status'], ['held', 'applied'], true) && Money::cents($now['amount']) === $cents) {
+            return; // the form was saved again with the same advance: nothing new to receive
+        }
+        if ($by === null) {
+            throw new LabRuleViolation('An advance can only be taken by a staff member.', 'advance_staff_only', 403);
+        }
+        $payment = $this->advances->receive($a, $cents, $d['advance_method'] ?? 'cash', $d['advance_reference'] ?? null, $by);
+        $this->history($a, 'advance_received', $a->status, $a->status, null, $by, ['payment_id' => $payment->id, 'receipt_no' => $payment->receipt_no, 'amount' => $payment->amount, 'method' => $payment->method]);
+    }
 
-        return ['advance_amount' => Money::fmt($cents), 'advance_method' => $d['advance_method'] ?? 'cash', 'advance_reference' => $d['advance_reference'] ?? null, 'advance_received_at' => now(), 'advance_received_by' => $by?->getKey()];
+    /** Cancelled / no-show with money held: record it (so the counter sees it) and optionally open the refund. */
+    private function settleAdvanceOnLoss(Appointment $a, string $reason, ?User $by, bool $refund): void
+    {
+        $state = $this->advances->state($a);
+        if ($state['held'] === '0.00') {
+            return;
+        }
+        $this->history($a, 'advance_held', $a->status, $a->status, null, $by, ['held' => $state['held'], 'receipt_no' => $state['receipt_no']]);
+        if ($refund && $by !== null) {
+            $this->advances->requestRefund($a, $reason, $by);
+        }
     }
 
     /** Keep the home-collection visit of a converted appointment in step with the booking. */

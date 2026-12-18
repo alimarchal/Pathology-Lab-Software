@@ -12,6 +12,9 @@ use Illuminate\Support\Facades\DB;
  */
 class AccountRoles
 {
+    /** Roles added to the chart template after companies were first seeded; mapped on first use. A role an admin removed on purpose is never re-created (posting fails loud instead). @var list<string> */
+    public const ADDED_AFTER_FIRST_RELEASE = ['courier_expense'];
+
     /** @var array<string, array<int, object>> company id => role rows */
     private array $cache = [];
 
@@ -77,6 +80,8 @@ class AccountRoles
         $made = match (true) {
             $role === 'cash' && $branchId !== null => $this->seeder->ensureBranch($companyId, $branchId),
             in_array($role, ['revenue'], true) && $departmentId !== null => $this->seeder->ensureDepartment($companyId, $departmentId),
+            // a role added to the chart template after this company was seeded (e.g. courier expense): seeding is additive, so run it again
+            $branchId === null && $departmentId === null && in_array($role, self::ADDED_AFTER_FIRST_RELEASE, true) => array_sum($this->seeder->seed($companyId)) > 0,
             default => false,
         };
 

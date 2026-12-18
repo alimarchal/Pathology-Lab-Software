@@ -47,11 +47,15 @@ export interface NavItem {
     href: string;
     route: string;
     group: string;
+    /** Small count shown on the entry (e.g. tubes waiting on Transfers). */
+    badge?: number;
 }
 
 export interface NavProps {
     landing: { key: string; label: string; route: string; href: string };
     items: NavItem[];
+    /** Settings hub cards the user may open (key = hub item key, label via `ad.settings.i.<key>`). */
+    hub?: Array<{ key: string; items: Array<{ key: string; href: string }> }>;
     modules: string[];
     cards: string[];
 }

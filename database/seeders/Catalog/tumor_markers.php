@@ -6,7 +6,7 @@ $M = 'CLIA / ECLIA';
 
 return [
     S('PSA', 'PSA Total (Prostate Specific Antigen)', 'TM-ONC', 'SER', 'SST', 8, 'ng/mL', 2, ['M 18y-50y 0 2.5', 'M 50y-60y 0 3.5', 'M 60y-70y 0 4.5', 'M 70y- 0 6.5'], ['sex' => 'male', 'alias' => ['PSA', 'Prostate marker', 'Prostate specific antigen'], 'method' => $M, 'prep' => 'Avoid ejaculation, cycling, catheterisation or DRE 48 hours before sampling.']),
-    S('FPSA', 'PSA Free & Free/Total Ratio', 'TM-ONC', 'SER', 'SST', 24, 'ng/mL', 2, ['M 18y- 0 0.9'], ['sex' => 'male', 'alias' => ['Free PSA', 'fPSA']]),
+    S('FPSA', 'PSA Free (fPSA)', 'TM-ONC', 'SER', 'SST', 24, 'ng/mL', 2, ['M 18y- 0 0.9'], ['sex' => 'male', 'alias' => ['Free PSA', 'fPSA']]),
     T('PSAPROF', 'PSA Total / Free Profile', 'TM-ONC', 'SER', 'SST', 24, [
         N('TPSA', 'PSA Total', 'ng/mL', 2, ['M 18y-50y 0 2.5', 'M 50y-60y 0 3.5', 'M 60y-70y 0 4.5', 'M 70y- 0 6.5']), N('FPSAX', 'PSA Free', 'ng/mL', 2, ['M 18y- 0 0.9']),
         F('PSAR', 'Free / Total PSA Ratio', '%', 1, '[FPSAX]/[TPSA]*100', ['M 18y- 25 100']),

@@ -10,6 +10,14 @@ return [
 
     'currency' => 'PKR',
 
+    /*
+    | Optional secret for the ledger hash chain. When set, every entry posted from then on is sealed with HMAC-SHA256 instead of plain SHA-256,
+    | so someone who can write to the database but does not hold this key cannot recompute the chain after editing a row. Entries already in
+    | the chain keep verifying as before (each company records the first HMAC-sealed sequence number). Keep the key out of the database, and
+    | do not rotate or lose it: `accounting:verify-ledger` reports HMAC-sealed entries as unverifiable without it.
+    */
+    'ledger_hmac_key' => env('ACCOUNTING_LEDGER_HMAC_KEY'),
+
     /* Voucher type code => number prefix ({branch} = branch code, {yy} = year of the entry date). */
     'voucher_prefixes' => [
         'JV' => 'JV-{branch}-{yy}-', 'SV' => 'SV-{branch}-{yy}-', 'RV' => 'RV-{branch}-{yy}-', 'PV' => 'PV-{branch}-{yy}-',

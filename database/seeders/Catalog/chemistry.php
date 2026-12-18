@@ -120,7 +120,7 @@ return [
     S('CHOL', 'Cholesterol (Total)', 'CHEM-LIP', 'SER', 'SST', 4, 'mg/dL', 0, $TC, ['alias' => ['Total cholesterol', 'S. cholesterol'], 'fast' => true, 'prep' => '10-12 hours fasting preferred.']),
     S('TG', 'Triglycerides', 'CHEM-LIP', 'SER', 'SST', 4, 'mg/dL', 0, $TG, ['alias' => ['TG', 'Triglyceride'], 'fast' => true, 'prep' => '10-12 hours fasting required.']),
     S('HDL', 'HDL Cholesterol', 'CHEM-LIP', 'SER', 'SST', 4, 'mg/dL', 0, $HDL, ['alias' => ['HDL', 'Good cholesterol']]),
-    S('LDL', 'LDL Cholesterol (Direct)', 'CHEM-LIP', 'SER', 'SST', 4, 'mg/dL', 0, $LDL, ['alias' => ['LDL', 'Bad cholesterol'], 'fast' => true]),
+    S('LDL', 'LDL Cholesterol (Direct)', 'CHEM-LIP', 'SER', 'SST', 4, 'mg/dL', 0, $LDL, ['alias' => ['LDL', 'Bad cholesterol'], 'fast' => true, 'prep' => 'Overnight fast of 9-12 hours (water allowed) is preferred; a non-fasting sample is acceptable for screening if the doctor agrees. Continue usual medicines unless told otherwise.']),
     S('LPA', 'Lipoprotein (a)', 'CHEM-LIP', 'SER', 'SST', 48, 'mg/dL', 0, ['A 18y- 0 30'], ['alias' => ['Lp(a)'], 'out' => true]),
     T('APOAB', 'Apolipoprotein A1 & B', 'CHEM-LIP', 'SER', 'SST', 48, [
         N('APOA1', 'Apolipoprotein A1', 'mg/dL', 0, ['M 18y- 104 202', 'F 18y- 108 225']), N('APOB', 'Apolipoprotein B', 'mg/dL', 0, ['M 18y- 66 133', 'F 18y- 60 117']),
@@ -133,21 +133,24 @@ return [
     S('PPBS', 'Glucose 2-hour Post Prandial (PPBS)', 'CHEM-GLU', 'PLS', 'FLU', 4, 'mg/dL', 0, $PPBS, ['alias' => ['PPBS', '2hr PP', 'Post prandial sugar', 'Post meal sugar', 'BSPP'], 'prep' => 'Sample exactly 2 hours after start of a regular meal.']),
     T('BSFR', 'Blood Sugar Fasting & 2-hr Post Prandial (FBS + PPBS)', 'CHEM-GLU', 'PLS', 'FLU', 4, [
         N('FBS', 'Glucose Fasting', 'mg/dL', 0, $FBS), N('PPBS', 'Glucose 2-hr Post Prandial', 'mg/dL', 0, $PPBS),
-    ], ['alias' => ['BSF BSPP', 'Sugar fasting and post prandial'], 'fast' => true]),
+    ], ['alias' => ['BSF BSPP', 'Sugar fasting and post prandial'], 'fast' => true, 'prep' => 'First sample after an 8-12 hour overnight fast (water only); second sample 2 hours after the start of a normal meal. No exercise, smoking or extra snacks between the two samples; take medicines as advised by the doctor.']),
     T('HBA1C', 'HbA1c (Glycated Haemoglobin)', 'CHEM-GLU', 'WB', 'EDTA', 6, [
         N('HBA1C', 'HbA1c (NGSP)', '%', 1, $HBA1C), F('HBA1CI', 'HbA1c (IFCC)', 'mmol/mol', 0, '([HBA1C]-2.15)*10.929', ['A 0d- 20 38']), F('EAG', 'Estimated Average Glucose (eAG)', 'mg/dL', 0, '28.7*[HBA1C]-46.7'),
     ], ['alias' => ['HbA1c', 'A1c', 'Glycosylated haemoglobin', 'Glycated hemoglobin', 'Sugar average'], 'method' => 'HPLC / Immunoturbidimetry (NGSP aligned)', 'prep' => 'Unreliable in haemoglobinopathies (HbS/E/C/thalassaemia), iron-deficiency anaemia, haemolysis and within 3 months of transfusion - use fructosamine or glucose monitoring instead.']),
     T('OGTT', 'Oral Glucose Tolerance Test (OGTT, 75 g)', 'CHEM-GLU', 'PLS', 'FLU', 4, [
         N('OG0', 'Glucose Fasting', 'mg/dL', 0, ['A 0d- 70 100 40 500']), N('OG1', 'Glucose 1 hour', 'mg/dL', 0, ['A 0d- 0 180']), N('OG2', 'Glucose 2 hour', 'mg/dL', 0, ['A 0d- 0 140 - 500']),
-    ], ['fast' => true, 'alias' => ['GTT', 'Glucose tolerance test', 'OGTT 75g', 'Sugar tolerance'], 'prep' => '8-12 h fasting after 3 days of unrestricted carbohydrate diet; 75 g anhydrous glucose in 250-300 mL water; remain seated, no smoking.']),
+    ], ['fast' => true, 'alias' => ['GTT', 'Glucose tolerance test', 'OGTT 75g', 'Sugar tolerance'], 'prep' => '8-12 h fasting after 3 days of unrestricted carbohydrate diet; 75 g anhydrous glucose in 250-300 mL water; remain seated, no smoking. Non-pregnant adults: only the fasting and 2-hour values are interpreted; the 1-hour value has no diagnostic limit outside pregnancy (use OGTT-GDM in pregnancy).']),
     T('OGTT-GDM', 'OGTT in Pregnancy (GDM, 75 g, 0/1/2 hr)', 'CHEM-GLU', 'PLS', 'FLU', 4, [
         N('GD0', 'Glucose Fasting', 'mg/dL', 0, ['F 12y- 0 92']), N('GD1', 'Glucose 1 hour', 'mg/dL', 0, ['F 12y- 0 180']), N('GD2', 'Glucose 2 hour', 'mg/dL', 0, ['F 12y- 0 153']),
     ], ['sex' => 'female', 'fast' => true, 'alias' => ['GDM test', 'GTT pregnancy', 'Gestational diabetes OGTT'], 'prep' => '8-12 h fasting; 75 g glucose load (IADPSG/WHO). Any single abnormal value is diagnostic.']),
     T('GCT', 'Glucose Challenge Test (50 g, 1 hr)', 'CHEM-GLU', 'PLS', 'FLU', 4, [N('GCT1', 'Glucose 1 hour post 50 g', 'mg/dL', 0, ['F 12y- 0 140'])], ['sex' => 'female', 'alias' => ['GCT', 'GDM screening 50g']]),
     S('FRUCT', 'Fructosamine', 'CHEM-GLU', 'SER', 'SST', 24, 'umol/L', 0, ['A 18y- 205 285'], ['out' => true]),
     S('KETB', 'Beta-Hydroxybutyrate (Ketones)', 'CHEM-GLU', 'SER', 'SST', 6, 'mmol/L', 2, ['A 0d- 0.02 0.27 - 3.0'], ['alias' => ['BHB', 'Ketone bodies']]),
-    S('CPEP', 'C-Peptide (Fasting)', 'ENDO-PAN', 'SER', 'SST', 48, 'ng/mL', 2, ['A 18y- 0.81 3.85'], ['fast' => true, 'alias' => ['C peptide'], 'method' => 'CLIA', 'out' => false]),
-    S('MALB', 'Microalbumin / ACR (Spot Urine)', 'URS-URN', 'URN', 'URC', 6, 'mg/g creat', 0, ['A 18y- 0 30'], ['alias' => ['Urine microalbumin', 'ACR', 'Albumin creatinine ratio', 'Microalbuminuria']]),
+    S('CPEP', 'C-Peptide (Fasting)', 'ENDO-PAN', 'SER', 'SST', 48, 'ng/mL', 2, ['A 18y- 0.81 3.85'], ['fast' => true, 'alias' => ['C peptide'], 'method' => 'CLIA', 'out' => false, 'prep' => 'Fast for 8-10 hours (water allowed); the doctor may ask for a paired fasting glucose on the same sample.']),
+    T('MALB', 'Urine Albumin / Creatinine Ratio (ACR, Spot Urine)', 'URS-URN', 'URN', 'URC', 6, [
+        N('MALB-ALB', 'Urine Albumin', 'mg/L', 1, []), N('MALB-CRE', 'Urine Creatinine', 'mg/dL', 1, []),
+        F('MALB', 'Albumin / Creatinine Ratio (ACR)', 'mg/g creat', 0, '[MALB-ALB]/[MALB-CRE]*100', ['A 18y- 0 30']),
+    ], ['alias' => ['Urine microalbumin', 'ACR', 'Albumin creatinine ratio', 'Microalbuminuria', 'Microalbumin / ACR (Spot Urine)'], 'prep' => 'First-morning spot urine is preferred; the ratio corrects for urine concentration. Enter urine albumin (mg/L) and urine creatinine (mg/dL); the ratio is calculated in mg/g. A raised ratio needs confirmation on two of three samples within 3-6 months.']),
 
     // ---- Cardiac ----
     T('CARDIAC', 'Cardiac Enzymes Profile (CK, CK-MB, LDH, AST)', 'CHEM-CARD', 'SER', 'SST', 3, [
@@ -175,7 +178,7 @@ return [
         N('FE', 'Serum Iron', 'ug/dL', 0, $FE), N('TIBC', 'TIBC', 'ug/dL', 0, $TIBC), F('UIBC', 'UIBC', 'ug/dL', 0, '[TIBC]-[FE]', ['A 18y- 110 370']),
         F('TSAT', 'Transferrin Saturation', '%', 0, '[FE]/[TIBC]*100', ['A 18y- 20 50']),
     ], ['alias' => ['Iron profile', 'Iron TIBC', 'Fe TIBC', 'Iron studies'], 'fast' => true, 'prep' => 'Morning fasting sample preferred (diurnal variation); stop iron supplements 24-48 h.']),
-    S('FE', 'Serum Iron', 'CHEM-IRON', 'SER', 'SST', 6, 'ug/dL', 0, $FE, ['alias' => ['S. Iron', 'Serum iron level'], 'fast' => true]),
+    S('FE', 'Serum Iron', 'CHEM-IRON', 'SER', 'SST', 6, 'ug/dL', 0, $FE, ['alias' => ['S. Iron', 'Serum iron level'], 'fast' => true, 'prep' => 'Fast for 8-12 hours (water allowed) and give a morning sample (serum iron varies through the day). Stop iron tablets for 24-48 hours before the test unless the doctor advises otherwise.']),
     S('TIBC', 'TIBC (Total Iron Binding Capacity)', 'CHEM-IRON', 'SER', 'SST', 6, 'ug/dL', 0, $TIBC, ['alias' => ['Total iron binding capacity']]),
     S('FERR', 'Ferritin', 'CHEM-IRON', 'SER', 'SST', 8, 'ng/mL', 1, $FERR, ['alias' => ['Serum ferritin', 'Iron stores'], 'method' => 'CLIA / ELFA']),
     S('TRF', 'Transferrin', 'CHEM-IRON', 'SER', 'SST', 24, 'mg/dL', 0, ['A 18y- 200 360']),
@@ -194,7 +197,6 @@ return [
     S('PCT', 'Procalcitonin', 'CHEM-MISC', 'SER', 'SST', 6, 'ng/mL', 2, ['A 0d- 0 0.5 - 10'], ['alias' => ['PCT', 'Sepsis marker']]),
     S('LACT', 'Lactate (Blood)', 'CHEM-MISC', 'PLS', 'FLU', 2, 'mmol/L', 1, ['A 0d- 0.5 2.2 - 4.0'], ['alias' => ['Lactic acid'], 'prep' => 'Transport on ice, no tourniquet, analyse within 15 minutes.']),
     S('OSMS', 'Serum Osmolality', 'CHEM-MISC', 'SER', 'SST', 6, 'mOsm/kg', 0, ['A 0d- 275 295 250 320']),
-    S('ADA', 'ADA (Adenosine Deaminase) - Fluid, see cut-off', 'CHEM-MISC', 'FLD', 'SCN', 24, 'U/L', 1, ['A 0d- - - - -|See fluid-specific cut-off: pleural / ascitic > 40 U/L, CSF > 10 U/L suggests TB'], ['alias' => ['ADA fluid'], 'prep' => 'Use ADA-PL for pleural / ascitic / pericardial fluid and ADA-CSF for CSF so the correct cut-off is applied automatically.']),
     S('ADA-PL', 'ADA - Pleural / Ascitic / Pericardial Fluid', 'CHEM-MISC', 'FLD', 'SCN', 24, 'U/L', 1, ['A 0d- 0 40'], ['alias' => ['Pleural ADA', 'Ascitic ADA'], 'prep' => 'Values > 40 U/L support tuberculous effusion.']),
     S('ADA-CSF', 'ADA - Cerebrospinal Fluid', 'CHEM-MISC', 'CSF', 'SCN', 24, 'U/L', 1, ['A 0d- 0 10'], ['alias' => ['CSF ADA'], 'prep' => 'Values > 10 U/L support tuberculous meningitis.']),
     T('SPEP', 'Serum Protein Electrophoresis', 'CHEM-MISC', 'SER', 'SST', 72, [

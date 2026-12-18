@@ -116,6 +116,7 @@ Route::middleware('auth')->prefix('lab')->name('lab.')->group(function () {
     Route::post('orders/{order}/results', [ResultController::class, 'save'])->whereUuid('order')->name('results.save');
     Route::post('orders/{order}/results/items/{item}/confirm', [ResultController::class, 'confirmSection'])->whereUuid(['order', 'item'])->name('results.confirm');
     Route::post('orders/{order}/results/items/{item}/all-normal', [ResultController::class, 'allNormal'])->whereUuid(['order', 'item'])->name('results.all-normal');
+    Route::put('orders/{order}/results/items/{item}/parameters/{parameter}/not-performed', [ResultController::class, 'notPerformed'])->whereUuid(['order', 'item', 'parameter'])->name('results.not-performed');
     Route::post('orders/{order}/results/verify', [ResultController::class, 'verify'])->whereUuid('order')->name('results.verify');
     Route::post('orders/{order}/results/approve', [ResultController::class, 'approve'])->whereUuid('order')->name('results.approve');
     Route::post('results/{result}/critical-call', [ResultController::class, 'criticalCall'])->whereUuid('result')->name('results.critical-call');

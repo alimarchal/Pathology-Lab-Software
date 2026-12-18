@@ -145,6 +145,8 @@ class CommissionService
             $payout = CommissionPayout::create([
                 'payout_no' => $this->numbers->next('commission_payout', $branch), 'branch_id' => $branch, 'referrer_id' => $referrerId, 'period_from' => $from, 'period_to' => $to,
                 'total_amount' => Money::fmt($total), 'method' => $method, 'status' => 'paid', 'paid_at' => now(), 'paid_by' => $by->getKey(), 'reference' => $reference, 'notes' => $notes,
+                // cash leaves the drawer that is open now: the shift's expected cash must know (see ShiftService::otherCash)
+                'shift_id' => $method === 'cash' ? app(ShiftService::class)->drawerShiftId($by, $branch) : null,
             ]);
             DB::table('referrer_commissions')->whereIn('id', $rows->pluck('id'))->update(['status' => 'paid', 'payout_id' => $payout->id, 'updated_at' => now()]);
 

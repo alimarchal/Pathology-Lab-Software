@@ -339,6 +339,12 @@ class ReportEndpointsTest extends TestCase
     public function test_portal_account_issue_reset_disable_by_staff(): void
     {
         $r = $this->finalReport($this->a);
+        // finalising auto-issues a login (addendum 19); this scenario is the staff issuing one for a patient who has none yet
+        $this->asSystem(function () use ($r) {
+            $userId = DB::table('patient_portal_accounts')->where('patient_id', $r['patient']->id)->value('user_id');
+            DB::table('patient_portal_accounts')->where('patient_id', $r['patient']->id)->delete();
+            DB::table('users')->where('id', $userId)->delete();
+        });
         $this->as($this->a, 'Receptionist');
         $url = fn (string $n) => route("portal.account.{$n}", ['patient' => $r['patient']->id]);
 
@@ -367,7 +373,11 @@ class ReportEndpointsTest extends TestCase
         $mine = $this->finalReport($this->a, patientAttrs: ['name' => 'Ayesha Khan']);
         $other = $this->finalReport($this->a, patientAttrs: ['name' => 'Bilal Ahmed']);
         $held = $this->finalReport($this->a, unpaid: true, patientAttrs: ['name' => 'Ayesha Khan']); // second patient row, same name, different person
-        $issued = $this->inLab($this->a, fn () => app(PatientPortalService::class)->issue($mine['patient'], $this->a['owner']));
+        $issued = $this->inLab($this->a, function () use ($mine) {
+            $acc = app(PatientPortalService::class)->ensureAccount($mine['patient'], $this->a['owner']);
+
+            return ['account' => $acc, 'user' => $acc->user];
+        });
 
         $this->flushSession();
         $this->app['auth']->forgetGuards();
@@ -402,7 +412,11 @@ class ReportEndpointsTest extends TestCase
     {
         $mine = $this->finalReport($this->a);
         $theirPatient = $this->finalReport($this->b);
-        $issued = $this->inLab($this->b, fn () => app(PatientPortalService::class)->issue($theirPatient['patient'], $this->b['owner']));
+        $issued = $this->inLab($this->b, function () use ($theirPatient) {
+            $acc = app(PatientPortalService::class)->ensureAccount($theirPatient['patient'], $this->b['owner']);
+
+            return ['account' => $acc, 'user' => $acc->user];
+        });
         $this->inLab($this->b, fn () => app(PatientPortalService::class)->completePasswordChange($issued['account']->fresh(), 'a-new-strong-pass-9'));
         $user = $this->asSystem(fn () => User::query()->findOrFail($issued['user']->id));
 

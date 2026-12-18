@@ -3,6 +3,7 @@
 namespace App\Services\Accounting\Reports;
 
 use App\Services\Accounting\ReportScope;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Balance sheet as of a date. One query over all posted lines up to the date. Profit and loss accounts are not closed at year end in this
@@ -17,10 +18,14 @@ class BalanceSheetReport extends LedgerReport
         $asOf = $this->date($asOf);
         $fy = $this->fiscalYearStart($s->companyId, $asOf);
 
-        $rows = $this->lines($s)->where('l.entry_date', '<=', $asOf)
-            ->groupBy('a.id', 'a.code', 'a.name', 'a.section', 'a.normal_balance', 't.code', 't.report_group')->orderBy('a.code')
-            ->selectRaw('a.id, a.code, a.name, a.section, a.normal_balance, t.code AS type, t.report_group,
-                COALESCE(SUM(l.debit - l.credit), 0) AS total, COALESCE(SUM(l.debit - l.credit) FILTER (WHERE l.entry_date >= ?), 0) AS this_year', [$fy])->get();
+        $sums = $this->linesByAccount($s)->where('l.entry_date', '<=', $asOf)->groupBy('l.account_id')
+            ->selectRaw('l.account_id, COALESCE(SUM(l.debit - l.credit), 0) AS total, COALESCE(SUM(l.debit - l.credit) FILTER (WHERE l.entry_date >= ?), 0) AS this_year', [$fy]);
+
+        $rows = DB::query()->fromSub($sums, 'x')
+            ->join('accounting_chart_of_accounts as a', fn ($j) => $j->on('a.id', '=', 'x.account_id')->where('a.company_id', $s->companyId))
+            ->join('accounting_account_types as t', 't.id', '=', 'a.account_type_id')
+            ->orderBy('a.code')
+            ->selectRaw('a.id, a.code, a.name, a.section, a.normal_balance, t.code AS type, t.report_group, x.total, x.this_year')->get();
 
         $sec = array_fill_keys(['current_asset', 'noncurrent_asset', 'current_liability', 'noncurrent_liability', 'equity'], ['accounts' => [], 'total' => 0]);
         $profitTotal = 0;

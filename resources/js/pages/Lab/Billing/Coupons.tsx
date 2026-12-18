@@ -60,12 +60,12 @@ export default function Coupons({ coupons, can }: { coupons: Paginated<CouponRow
     ];
     return (
         <AppLayout
-            title={t('cn.tab.coupons')}
+            title={t('nav.i.coupons')}
             wide
             actions={can.manage ? <Button variant="primary" icon={<Plus className="size-4" aria-hidden />} onClick={() => setEditing('new')} data-testid="new-coupon">{t('cn.coupon.new')}</Button> : undefined}
         >
             <BillingTabs />
-            <DataList<CouponRow> id="coupons" title={t('cn.tab.coupons')} list={list} rows={coupons.data} meta={coupons} rowKey={(c) => c.id} onRowClick={(c) => setUsage(c)} searchKey="code" searchPlaceholder={t('cn.coupon.searchPh')} filters={filters} columns={columns} emptyTitle={t('cn.coupon.empty')} />
+            <DataList<CouponRow> id="coupons" title={t('nav.i.coupons')} list={list} rows={coupons.data} meta={coupons} rowKey={(c) => c.id} onRowClick={(c) => setUsage(c)} searchKey="code" searchPlaceholder={t('cn.coupon.searchPh')} filters={filters} columns={columns} emptyTitle={t('cn.coupon.empty')} />
             {editing ? <CouponSheet coupon={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onSaved={() => router.reload()} /> : null}
             {usage ? <UsageSheet coupon={usage} onClose={() => setUsage(null)} /> : null}
         </AppLayout>

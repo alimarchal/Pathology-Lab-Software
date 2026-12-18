@@ -9,6 +9,8 @@ export interface Bounds {
     critical_high?: number | null;
     text?: string | null;
     range_id?: string | null;
+    /** numeric parameter with no numeric reference range for this patient */
+    needed?: boolean;
 }
 
 export interface SheetResult {
@@ -74,6 +76,8 @@ export interface SheetRow {
     previous?: { value: string | null; flag: Flag; released_at: string | null } | null;
     editable?: boolean;
     conflict?: SheetConflict | null;
+    /** Switched off for this order line (reason shown, row hidden from the grid, never required, never printed). */
+    not_performed?: { reason: string; at: string | null } | null;
 }
 
 export interface SheetSection {
@@ -95,7 +99,7 @@ export interface SheetDepartment {
 
 export interface Sheet {
     order: { id: string; order_no: string; status: string; priority: string; ordered_at: string | null };
-    patient: { id: string; mrn: string; name: string; sex: string; age_days: number; age: string; is_pregnant: boolean };
+    patient: { id: string; mrn: string; name: string; sex: string; dob?: string | null; age_days: number; age: string; is_pregnant: boolean };
     departments: SheetDepartment[];
     order_images?: SheetImageRef[];
 }

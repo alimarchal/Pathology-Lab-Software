@@ -65,7 +65,7 @@ export class SheetStore {
         for (const d of sheet.departments)
             for (const s of d.sections)
                 for (const row of s.rows) {
-                    if (row.kind !== 'parameter') continue;
+                    if (row.kind !== 'parameter' || row.not_performed) continue; // switched off: not counted, not saved, not required
                     const key = rowKey(s.order_item_id, row.parameter_id);
                     this.meta.set(key, { itemId: s.order_item_id, row, section: s });
                     const r = row.result;
@@ -162,7 +162,7 @@ export class SheetStore {
     }
 
     keysOf(section: SheetSection): string[] {
-        return section.rows.filter((r) => r.kind === 'parameter').map((r) => rowKey(section.order_item_id, r.parameter_id));
+        return section.rows.filter((r) => r.kind === 'parameter' && !r.not_performed).map((r) => rowKey(section.order_item_id, r.parameter_id));
     }
 
     progress(section: SheetSection): { filled: number; total: number; abnormal: number; critical: number; unconfirmed: number } {

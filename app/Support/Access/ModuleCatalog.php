@@ -14,7 +14,7 @@ final class ModuleCatalog
         'patients' => ['patients'],
         'orders' => ['orders', 'home_collections', 'referrers', 'collection_centres', 'corporate_clients'],
         'samples' => ['samples'],
-        'results' => ['results', 'analyzer', 'narrative_templates', 'workflow', 'signatures'],
+        'results' => ['results', 'imaging', 'analyzer', 'narrative_templates', 'workflow', 'signatures'],
         'reports' => ['reports'],
         'billing' => ['invoices', 'payments', 'discounts', 'coupons', 'waivers', 'shifts', 'commissions'],
         'inventory' => ['items', 'suppliers', 'purchase_orders', 'stock', 'instruments'],
@@ -23,7 +23,7 @@ final class ModuleCatalog
         'analytics' => ['analytics'],
         'branding' => ['branding'],
         'ai' => ['ai'],
-        'accounting' => ['accounting'],
+        'accounting' => ['accounting', 'finance'],
         'appointments' => ['appointments'],
     ];
 

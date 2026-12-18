@@ -9,11 +9,16 @@ use App\Models\Party\Patient;
 use App\Services\Lab\HouseholdService;
 use App\Services\Lab\LabAudit;
 use App\Services\Lab\PatientService;
+use App\Services\Messaging\WhatsApp\InvalidPhoneNumber;
+use App\Services\Messaging\WhatsApp\OptOuts;
+use App\Services\Messaging\WhatsApp\PhoneNumber;
+use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\Rule;
 use Inertia\Response;
 use Spatie\QueryBuilder\AllowedFilter;
@@ -58,7 +63,17 @@ class PatientController extends LabController
         $this->allow('viewAny', Patient::class);
         $q = $request->validate(['q' => ['required', 'string', 'min:2', 'max:100'], 'limit' => ['nullable', 'integer', 'between:1,30'], 'household' => ['nullable', 'boolean']]);
 
+        // harvesting guard: a login may search a bounded number of times a minute, and every search leaves an audit entry (the term itself is PHI and is not stored)
+        $key = 'patient-search|'.$request->user()->getKey();
+        if (RateLimiter::tooManyAttempts($key, (int) config('lab.patient_search_per_minute', 120))) {
+            return response()->json(['message' => 'Too many searches. Please wait a moment.', 'reason' => 'too_many_requests'], 429);
+        }
+        RateLimiter::hit($key, 60);
+
         $direct = $this->patients->search($q['q'], (int) ($q['limit'] ?? 15));
+        $this->audit->custom((string) $request->user()->company_id, app(CurrentTenant::class)->branchId(), 'patient_search', 'patients', (string) $request->user()->getKey(), null, [
+            'term_length' => mb_strlen($q['q']), 'results' => $direct->count(),
+        ]);
         $isPhone = strlen(preg_replace('/\D+/', '', $q['q']) ?? '') >= 10 && preg_match('/^[\d\s\-+()]+$/', $q['q']) === 1;
         $out = $request->boolean('household', true) ? $this->households->expand($direct, $isPhone ? $q['q'] : null) : ['data' => $this->households->cards($direct, $direct->pluck('id')->all())->all(), 'households' => []];
 
@@ -161,6 +176,21 @@ class PatientController extends LabController
             'phone' => $p->phone, 'cnic' => $p->cnic, 'email' => $p->email, 'address' => $p->address, 'city' => $p->city, 'guardian_name' => $p->guardian_name, 'blood_group' => $p->blood_group,
             'household_id' => $p->household_id, 'household_relation' => $p->household_id === null ? null : $p->household_relation, 'is_guardian' => (bool) $p->is_guardian,
             'dob_is_estimated' => (bool) $p->dob_is_estimated, 'is_difficult_draw' => (bool) $p->is_difficult_draw, 'merged_into_id' => $p->merged_into_id, 'registered_branch_id' => $p->registered_branch_id,
+            'do_not_whatsapp' => (bool) $p->do_not_whatsapp, 'whatsapp_opted_out' => $this->optedOut($p),
         ];
+    }
+
+    /** Did this patient's number reply STOP on WhatsApp? (company-wide registry keyed by a hash of the number; nothing readable is stored) */
+    private function optedOut(Patient $p): bool
+    {
+        if (blank($p->phone)) {
+            return false;
+        }
+
+        try {
+            return app(OptOuts::class)->isOptedOut((string) $p->company_id, PhoneNumber::digits((string) $p->phone));
+        } catch (InvalidPhoneNumber) {
+            return false;   // a number that is not a mobile cannot have opted out
+        }
     }
 }

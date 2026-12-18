@@ -26,7 +26,7 @@ export default function InstrumentsIndex() {
     const [tab, setTab] = useState<'list' | 'defaults' | 'log'>('list');
     const tabs = [{ key: 'list' as const, label: t('ad.ins.title') }, { key: 'defaults' as const, label: t('an.mode.deptTitle') }, ...(can('analyzer.view') ? [{ key: 'log' as const, label: t('ad.ins.log') }] : [])];
     return (
-        <AppLayout title={t('ad.ins.title')} wide>
+        <AppLayout title={t('ad.settings.i.instruments')} wide>
             {tabs.length > 1 ? <div className="no-print mb-4"><Tabs items={tabs} value={tab} onChange={setTab} /></div> : null}
             {tab === 'list' ? <InstrumentList /> : tab === 'defaults' ? <Defaults manage={can('instruments.manage')} /> : <MessageLog />}
         </AppLayout>
@@ -57,9 +57,9 @@ function InstrumentList() {
     ];
     return (
         <>
-            <DataList<Inst> id="instruments" title={t('ad.ins.title')} list={list} rows={list.rows} meta={list.meta} error={list.error?.message ?? null} rowKey={(r) => r.id} filters={filters} columns={columns} searchKey="name"
+            <DataList<Inst> id="instruments" title={t('ad.settings.i.instruments')} list={list} rows={list.rows} meta={list.meta} error={list.error?.message ?? null} rowKey={(r) => r.id} filters={filters} columns={columns} searchKey="name"
                 rowHref={(r) => `/instruments/${r.id}`} emptyTitle={t('ad.ins.empty')} emptyDescription={t('ad.ins.emptyHint')}
-                toolbar={can('instruments.manage') ? <Button variant="primary" icon={<Plus className="size-4" aria-hidden />} onClick={() => setCreating(true)} data-testid="ins-new">{t('ad.new', { what: t('ad.n.instrument') })}</Button> : null} />
+                toolbar={can('instruments.manage') ? <div className="flex flex-wrap gap-2"><Button variant="primary" icon={<Plus className="size-4" aria-hidden />} onClick={() => router.visit('/instruments/add-machine')} data-testid="ins-add-machine">{t('mc.add')}</Button><Button icon={<Plus className="size-4" aria-hidden />} onClick={() => setCreating(true)} data-testid="ins-new">{t('ad.new', { what: t('ad.n.instrument') })}</Button></div> : null} />
             {creating ? <NewInstrument onClose={() => setCreating(false)} /> : null}
         </>
     );

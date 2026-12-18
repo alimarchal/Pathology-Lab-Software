@@ -34,7 +34,7 @@ export default function ReportsIndex() {
         { key: 'generated', header: t('lab.reports.generated'), sortKey: 'generated_at', show: 'xl', cell: (r) => formatDate(r.generated_at, true), value: (r) => formatDate(r.generated_at, true) },
     ], [t]);
     return (
-        <AppLayout title={t('lab.reports.title')} wide>
+        <AppLayout title={t('nav.i.reports')} wide>
             <DataList<ReportRow> id="reports" title={t('lab.reports.title')} list={list} rows={list.rows} meta={list.meta} rowKey={(r) => r.id} rowHref={(r) => `/reports/view/${r.id}`} searchKey="patient" filters={filters} columns={columns} error={list.error?.message} emptyTitle={t('lab.reports.empty')} />
         </AppLayout>
     );

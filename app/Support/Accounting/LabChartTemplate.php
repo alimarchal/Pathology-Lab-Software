@@ -92,6 +92,7 @@ final class LabChartTemplate
         $add('5400', 'Rent', 'EXPENSE', 'operating_expense', '5000', false, 'rent_expense');
         $add('5500', 'Utilities (Electricity, Gas, Water, Internet)', 'EXPENSE', 'operating_expense', '5000', false, 'utilities_expense');
         $add('5600', 'Repairs & Instrument Maintenance', 'EXPENSE', 'operating_expense', '5000', false, 'maintenance_expense');
+        $add('5610', 'Courier, Transport & Sample Carriage', 'EXPENSE', 'operating_expense', '5000', false, 'courier_expense');
         $add('5700', 'Depreciation (placeholder)', 'EXPENSE', 'operating_expense', '5000', false, 'depreciation_expense');
         $add('5800', 'Bank & Card Charges', 'EXPENSE', 'other_expense', '5000', false, 'bank_charges');
         $add('5810', 'Bad Debts Written Off', 'EXPENSE', 'operating_expense', '5000', false, 'bad_debt');

@@ -38,7 +38,7 @@ export default function AiIndex({ analyses }: { analyses: Paginated<AiAnalysis>;
     ];
     return (
         <AppLayout
-            title={t('ai.index.title')}
+            title={t('nav.i.ai')}
             wide
             actions={
                 <div className="flex items-center gap-2">
@@ -51,7 +51,7 @@ export default function AiIndex({ analyses }: { analyses: Paginated<AiAnalysis>;
         >
             <DataList<AiAnalysis>
                 id="ai-analyses"
-                title={t('ai.index.title')}
+                title={t('nav.i.ai')}
                 list={list}
                 rows={analyses.data}
                 meta={analyses}

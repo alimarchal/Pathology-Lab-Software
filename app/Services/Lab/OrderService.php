@@ -13,6 +13,8 @@ use App\Models\Party\Patient;
 use App\Models\Party\Referrer;
 use App\Models\Platform\Setting;
 use App\Models\User;
+use App\Services\Appointments\AppointmentAdvanceService;
+use App\Services\Catalog\MissingPrices;
 use App\Services\DiscountAuthority;
 use App\Services\NumberSequenceService;
 use App\Support\Lab\LabSettings;
@@ -33,7 +35,7 @@ class OrderService
         private PricingService $pricing, private InvoiceService $invoices, private PaymentService $payments, private CouponService $coupons,
         private CommissionService $commissions, private SampleService $samples, private OrderStatusSync $status, private NumberSequenceService $numbers,
         private DiscountAuthority $authority, private ApprovalRequestService $approvals, private ReceiptBuilder $receipts, private LabAudit $audit,
-        private CurrentTenant $tenant, private RepeatTestLookup $repeats,
+        private CurrentTenant $tenant, private RepeatTestLookup $repeats, private AppointmentAdvanceService $advances,
     ) {}
 
     /**
@@ -53,7 +55,7 @@ class OrderService
             $home = $d['home_collection'] ?? null;
 
             $priceListId = $this->pricing->resolvePriceListId($d['price_list_id'] ?? null, $corporate, $centre, $referrer);
-            $basket = $this->pricing->basket($d['items'], $priceListId, $patient->sex);
+            $basket = $this->pricing->basket($d['items'], $priceListId, $patient->sex, [], $by, strict: true);
             $lines = $basket['lines'];
             $baseCents = array_sum(array_column($lines, 'price_cents'));
             $visitCents = $home ? Money::cents($home['visit_charge'] ?? Setting::lookup('home_collection.charge', 0)) : 0;
@@ -86,6 +88,7 @@ class OrderService
 
             [$itemRows, $leafLines, $invoiceLines] = $this->itemRows($order, $lines, $orderedAt, $priority);
             DB::table('order_items')->insert($itemRows);
+            $this->recordPriceOverrides($order, $lines, $by);
             $this->auditRepeatOverride($order, $repeat, $d['repeat_note'] ?? null);
 
             if ($visitCents > 0) {
@@ -114,6 +117,11 @@ class OrderService
 
             // ---- payments
             $paid = [];
+            // the advance a booking already took (a real, posted payment) is used BEFORE new money is asked for
+            if (! empty($d['advance_appointment_id'])) {
+                array_push($paid, ...$this->advances->applyToInvoice($d['advance_appointment_id'], $invoice, $by));
+                $invoice->refresh();
+            }
             foreach ($d['payments'] ?? [] as $p) {
                 $paid[] = $this->payments->record($invoice, $p['method'], Money::cents($p['amount']), $by, $p['reference'] ?? null);
             }
@@ -147,6 +155,32 @@ class OrderService
                 'receipt' => $this->receipts->forInvoice($invoice),
             ];
         });
+    }
+
+    /**
+     * A test with no price was priced at order time by someone holding orders.price_override: one audit row per line (who, which test, which price,
+     * list price was 0). A manager may also keep the price as the test's price (`save_as_price`, needs price_lists.manage); that is audited as well.
+     *
+     * @param  list<array<string, mixed>>  $lines
+     */
+    private function recordPriceOverrides(Order $order, array $lines, User $by): void
+    {
+        foreach ($lines as $line) {
+            if (($line['price_source'] ?? 'list') !== 'override') {
+                continue;
+            }
+
+            $saved = false;
+            if (! empty($line['save_as_price'])) {
+                $by->can('price_lists.manage') || throw new LabRuleViolation('You are not allowed to change test prices; untick "Save as test price" or ask a manager.', 'price_save_forbidden', 403);
+                app(MissingPrices::class)->setPrice($line['test'], Money::fmt($line['price_cents']), $by, 'order_override');
+                $saved = true;
+            }
+
+            $this->audit->custom($order->company_id, $order->branch_id, 'price_override', $order->getMorphClass(), $order->id, ['price' => '0.00'], [
+                'test_id' => $line['id'], 'test_code' => $line['code'], 'price' => Money::fmt($line['price_cents']), 'saved_as_test_price' => $saved, 'by' => $by->getKey(), 'order_no' => $order->order_no,
+            ]);
+        }
     }
 
     /**
@@ -184,7 +218,7 @@ class OrderService
             $corporate = ! empty($d['corporate_client_id']) ? CorporateClient::query()->findOrFail($d['corporate_client_id']) : null;
             $centre = ! empty($d['collection_centre_id']) ? CollectionCentre::query()->findOrFail($d['collection_centre_id']) : null;
             $priceListId = $this->pricing->resolvePriceListId($d['price_list_id'] ?? null, $corporate, $centre, $referrer);
-            $basket = $this->pricing->basket($d['items'], $priceListId, $patient->sex);
+            $basket = $this->pricing->basket($d['items'], $priceListId, $patient->sex, [], $by);
             $base = array_sum(array_column($basket['lines'], 'price_cents'));
             $visit = ! empty($d['home_collection']) ? Money::cents($d['home_collection']['visit_charge'] ?? Setting::lookup('home_collection.charge', 0)) : 0;
 
@@ -198,7 +232,9 @@ class OrderService
 
             return [
                 'price_list_id' => $priceListId,
-                'lines' => array_map(fn ($l) => ['type' => $l['type'], 'id' => $l['id'], 'code' => $l['code'], 'name' => $l['name'], 'price' => Money::fmt($l['price_cents']), 'includes' => array_map(fn ($t) => $t->name, $l['children'])], $basket['lines']),
+                'lines' => array_map(fn ($l) => ['type' => $l['type'], 'id' => $l['id'], 'code' => $l['code'], 'name' => $l['name'], 'price' => Money::fmt($l['price_cents']), 'includes' => array_map(fn ($t) => $t->name, $l['children']),
+                    'price_needed' => $l['price_needed'] ?? false, 'price_source' => $l['price_source'] ?? 'list'], $basket['lines']),
+                'unpriced_count' => count(array_filter($basket['lines'], fn ($l) => $l['price_needed'] ?? false)), 'can_override_price' => $by->can('orders.price_override'),
                 'subtotal' => Money::fmt($base + $visit), 'coupon_discount' => Money::fmt($couponEval['amount_cents'] ?? 0),
                 'manual_discount' => Money::fmt($manual['apply'] ? $manual['amount_cents'] : 0), 'discount_needs_approval' => $manual['amount_cents'] > 0 && ! $manual['apply'],
                 'total' => Money::fmt($base + $visit - $disc), 'warnings' => $basket['warnings'],
@@ -254,9 +290,10 @@ class OrderService
             $patient = Patient::query()->findOrFail($order->patient_id);
             $existing = DB::table('order_items')->where('order_id', $order->id)->where('status', '<>', 'cancelled')->whereNotNull('test_id')->pluck('test_id')->all();
 
-            $basket = $this->pricing->basket($items, $order->price_list_id, $patient->sex, $existing);
+            $basket = $this->pricing->basket($items, $order->price_list_id, $patient->sex, $existing, $by, strict: true);
             [$rows, $leaf, $invoiceLines] = $this->itemRows($order, $basket['lines'], now(), $order->priority, $order->ordered_at);
             DB::table('order_items')->insert($rows);
+            $this->recordPriceOverrides($order, $basket['lines'], $by);
             $this->invoices->addLines($invoice, $invoiceLines);
 
             $tubes = $this->samples->createForLines($order->id, $order->branch_id, $leaf);

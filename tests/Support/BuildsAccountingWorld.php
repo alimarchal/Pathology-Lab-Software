@@ -153,8 +153,9 @@ trait BuildsAccountingWorld
         $this->grant($o, 'accounting.payments_create');
         $this->as($o)->postJson('/accounting/party-payments', ['branch_id' => $lab['branch']->id, 'party_type' => 'supplier', 'entity_id' => $sup, 'direction' => 'pay', 'method' => 'bank_transfer', 'amount' => 600, 'paid_on' => now()->toDateString()])->assertCreated();
 
-        // close the shift: expected cash = 200 + 100 (advance) - 100 (refund) = 200 - payout 48 is not a shift movement; count 190 -> 10 short
-        $expected = (float) DB::table('payments')->where('shift_id', $shift->id)->where('method', 'cash')->where('status', 'posted')->sum('amount') - (float) DB::table('refunds')->where('shift_id', $shift->id)->where('method', 'cash')->sum('amount');
+        // close the shift: expected cash = 200 + 100 (advance) - 100 (refund) - 48 (cash commission payout) = 152; count 142 -> 10 short
+        $expected = (float) DB::table('payments')->where('shift_id', $shift->id)->where('method', 'cash')->where('status', 'posted')->sum('amount') - (float) DB::table('refunds')->where('shift_id', $shift->id)->where('method', 'cash')->sum('amount')
+            - (float) DB::table('commission_payouts')->where('shift_id', $shift->id)->where('status', 'paid')->sum('total_amount');   // cash payouts leave the same drawer
         $this->as($lab['reception'])->postJson("/lab/shifts/{$shift->id}/close", ['counted_cash' => $expected - 10])->assertOk();
         $w['shift'] = $shift->id;
 

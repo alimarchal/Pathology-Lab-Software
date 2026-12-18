@@ -235,14 +235,35 @@ class PatientService
             })->limit($limit)->get();
         }
 
-        $like = '%'.addcslashes($term, '%_\\').'%';
+        // Name search in tiers (docs/database.md, "patient search"): one `name ILIKE '%t%' OR name % 't'` over 200k+ patients fetched thousands of fuzzy
+        // candidates just to rank fifteen of them.
+        //   1-2 characters: prefix match on lower(name) (patients_name_idx, text_pattern_ops) - a trigram index needs 3 characters.
+        //   3+ characters : substring match (GIN trigram), best similarity first.
+        //   4+ and fewer than $limit hits: top up with fuzzy matches (typos), at a stricter similarity than pg_trgm's default 0.3.
+        $tri = $this->hasTrigram();
+        if (mb_strlen($term) < 3) {
+            return $query->whereRaw('lower(name) like ?', [mb_strtolower(addcslashes($term, '%_\\')).'%'])->orderByRaw('lower(name)')->limit($limit)->get();
+        }
 
-        return $query->where(function (Builder $q) use ($like, $term) {
-            $q->where('name', 'ilike', $like);
-            if ($this->hasTrigram()) {
-                $q->orWhereRaw('name % ?', [$term]);
+        $like = '%'.addcslashes($term, '%_\\').'%';
+        $hits = (clone $query)->where('name', 'ilike', $like)
+            ->orderByRaw($tri ? 'similarity(name, ?) DESC, name' : 'name', $tri ? [$term] : [])->limit($limit)->get();
+
+        if (! $tri || $hits->count() >= $limit || mb_strlen($term) < 4) {
+            return $hits;
+        }
+
+        $fuzzy = DB::transaction(function () use ($query, $hits, $term, $limit) {
+            DB::statement('SET LOCAL pg_trgm.similarity_threshold = 0.45'); // transaction-local: never leaks into a pooled session
+            $q = (clone $query)->whereRaw('name % ?', [$term]);
+            if ($hits->isNotEmpty()) {
+                $q->whereNotIn('id', $hits->pluck('id')->all());
             }
-        })->orderByRaw($this->hasTrigram() ? 'similarity(name, ?) DESC, name' : 'name', $this->hasTrigram() ? [$term] : [])->limit($limit)->get();
+
+            return $q->orderByRaw('similarity(name, ?) DESC, name', [$term])->limit($limit - $hits->count())->get();
+        });
+
+        return $hits->concat($fuzzy)->values();
     }
 
     /** Merge $duplicate into $survivor (same company): history moves to the survivor, the duplicate is soft-deleted and keeps a pointer. */

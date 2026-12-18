@@ -10,6 +10,7 @@ use App\Models\Catalog\TestCategory;
 use App\Models\Catalog\TestConsumable;
 use App\Models\Catalog\TestParameter;
 use App\Models\Lab\PriceListItem;
+use App\Services\Catalog\RangeCoverage;
 use App\Support\Lab\RangeProvenance;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
@@ -27,7 +28,7 @@ class TestController extends AdminController
 
     public function index(Request $request): JsonResponse
     {
-        $query = Test::query()->select('tests.*')->selectRaw(self::REVIEW_SQL.' as review_count')
+        $query = Test::query()->select('tests.*')->selectRaw(self::REVIEW_SQL.' as review_count')->selectRaw(RangeCoverage::TEST_NEEDED_SQL.' as range_needed_count')
             ->with(['department:id,name', 'category:id,name', 'sampleType:id,name', 'container:id,name'])->withCount('parameters');
 
         $page = QueryBuilder::for($query)
@@ -38,6 +39,7 @@ class TestController extends AdminController
                 AllowedFilter::callback('search', fn ($q, $v) => $q->where(fn ($w) => $w->where('tests.name', 'ilike', "%{$v}%")->orWhere('tests.code', 'ilike', "%{$v}%")->orWhere('tests.short_name', 'ilike', "%{$v}%")
                     ->orWhereExists(fn ($e) => $e->selectRaw('1')->from('test_aliases as ta')->whereColumn('ta.test_id', 'tests.id')->where('ta.alias', 'ilike', "%{$v}%")))),
                 AllowedFilter::callback('needs_review', fn ($q, $v) => filter_var($v, FILTER_VALIDATE_BOOLEAN) ? $q->whereRaw(self::REVIEW_SQL.' > 0') : $q),
+                AllowedFilter::callback('range_needed', fn ($q, $v) => filter_var($v, FILTER_VALIDATE_BOOLEAN) ? $q->whereRaw(RangeCoverage::TEST_NEEDED_SQL.' > 0') : $q),
                 AllowedFilter::callback('price_min', fn ($q, $v) => $q->where('tests.base_price', '>=', (float) $v)),
                 AllowedFilter::callback('price_max', fn ($q, $v) => $q->where('tests.base_price', '<=', (float) $v)),
                 AllowedFilter::callback('tat_max', fn ($q, $v) => $q->where('tests.tat_hours', '<=', (int) $v)),
@@ -236,6 +238,7 @@ class TestController extends AdminController
             'container_id' => $t->container_id, 'container' => $t->container?->name, 'tat_hours' => $t->tat_hours, 'base_price' => (string) $t->base_price,
             'is_outsourced' => $t->is_outsourced, 'is_active' => $t->is_active,
             'parameters_count' => $t->parameters_count ?? null, 'review_count' => isset($t->review_count) ? (int) $t->review_count : null,
+            'range_needed_count' => isset($t->range_needed_count) ? (int) $t->range_needed_count : null,
         ];
     }
 

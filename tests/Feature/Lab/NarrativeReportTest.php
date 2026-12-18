@@ -30,6 +30,8 @@ class NarrativeReportTest extends TestCase
         Storage::fake('phi');
         $this->lab = $this->bootLab();
         $this->openShift($this->lab);
+        // the RAD department is imaging: it is verified / signed with imaging.* (a Radiologist), not with the laboratory pathologist's results.* (see DepartmentScopedResultPermissionsTest)
+        $this->lab['path'] = $this->staff($this->lab, 'Radiologist');
 
         $cid = $this->lab['company']->id;
         $tpl = $this->asSystem(function () use ($cid) {

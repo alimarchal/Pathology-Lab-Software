@@ -53,11 +53,11 @@ export default function ReviewQueue() {
         { key: 'sign', header: '', card: 'badge', cell: (r) => (canSign ? <Button size="sm" icon={<BadgeCheck className="size-4" aria-hidden />} onClick={() => void sign([r.id])}>{t('ad.range.sign')}</Button> : <Badge tone="warning">{t('ad.range.needsReview')}</Badge>), value: () => '' },
     ];
     return (
-        <AppLayout title={t('ad.cat.review')} wide>
+        <AppLayout title={t('ad.settings.i.review')} wide>
             <CatalogNav />
             <p className="mb-4 max-w-3xl text-[14px] text-ink-2">{t('ad.review.intro')}</p>
             <DataList<Row>
-                id="catalog-review" title={t('ad.cat.review')} list={list} rows={list.rows} meta={list.meta} error={list.error?.message ?? null} rowKey={(r) => r.id} filters={filters} columns={columns}
+                id="catalog-review" title={t('ad.settings.i.review')} list={list} rows={list.rows} meta={list.meta} error={list.error?.message ?? null} rowKey={(r) => r.id} filters={filters} columns={columns}
                 searchKey="search" emptyTitle={t('ad.review.empty')} emptyDescription={t('ad.review.emptyHint')}
                 toolbar={canSign && list.rows.length > 0 ? <Button variant="primary" icon={<BadgeCheck className="size-4" aria-hidden />} onClick={() => void signPage()} data-testid="sign-page">{t('ad.review.signPage')}</Button> : null}
             />

@@ -51,7 +51,7 @@ return [
             N('PLT', 'Platelet Count', '10^9/L', 0, $PLT),
             N('MPV', 'MPV', 'fL', 1, ['A 0d- 7.5 11.5']),
             N('PDW', 'PDW', 'fL', 1, ['A 0d- 9 17']),
-            N('PCT', 'Plateletcrit (PCT)', '%', 2, ['A 0d- 0.15 0.40']),
+            N('PLTCRIT', 'Plateletcrit (PCT)', '%', 2, ['A 0d- 0.15 0.40']),
         ]),
         X('CBC-COM', 'Comments / Morphology Remarks'),
     ], ['alias' => ['CBC', 'Complete Blood Picture', 'CP', 'Blood CP', 'Haemogram', 'Full blood count', 'FBC', 'Blood complete picture', 'DLC TLC'], 'method' => 'Automated haematology analyser (impedance / flow cytometry)', 'short' => 'CBC']),
@@ -82,7 +82,7 @@ return [
 
     // Coagulation
     T('PT', 'Prothrombin Time (PT) with INR', 'HEM-COAG', 'PLS', 'CIT', 4, [
-        N('PTT', 'PT (Patient)', 'sec', 1, ['A 0d-28d 12.0 21.0 - 30', 'A 28d- 11.0 14.0 - 30']),
+        N('PT-PAT', 'PT (Patient)', 'sec', 1, ['A 0d-28d 12.0 21.0 - 30', 'A 28d- 11.0 14.0 - 30']),
         N('PTC', 'PT (Control)', 'sec', 1, []),
         N('INR', 'INR', null, 2, ['A 0d-28d 0.8 1.7 - 5.0', 'A 28d- 0.8 1.2 - 5.0']),
     ], ['alias' => ['PT INR', 'Prothrombin time', 'INR', 'Protime'], 'method' => 'Clot detection (optical / mechanical)', 'prep' => 'Citrate tube must be filled to the mark (9:1 blood:citrate). Inform lab of warfarin therapy.']),
@@ -90,9 +90,9 @@ return [
         N('APTTT', 'APTT (Patient)', 'sec', 1, ['A 0d-28d 30 55 - 80', 'A 28d- 25 38 - 70']),
         N('APTTC', 'APTT (Control)', 'sec', 1, []),
     ], ['alias' => ['aPTT', 'PTTK', 'Partial thromboplastin time'], 'method' => 'Clot detection (optical / mechanical)']),
-    T('BTCT', 'Bleeding Time & Clotting Time (BT/CT)', 'HEM-COAG', 'WB', null, 1, [
+    T('BTCT', 'Bleeding Time & Clotting Time (BT/CT)', 'HEM-COAG', 'WB', 'PLN', 1, [
         N('BT', 'Bleeding Time', 'min', 1, ['A 0d- 2 7']), N('CT', 'Clotting Time', 'min', 1, ['A 0d- 4 10']),
-    ], ['alias' => ['BT CT', 'Bleeding time', 'Clotting time'], 'method' => 'Duke / Lee-White']),
+    ], ['alias' => ['BT CT', 'Bleeding time', 'Clotting time'], 'method' => 'Duke / Lee-White', 'prep' => 'Bleeding time is a skin-puncture test read at the bedside (no tube); clotting time uses a fresh venous sample in a plain glass tube / syringe at 37 C. Both are obsolete screening tests: they do not predict bleeding risk, so interpret only with the clinician.']),
     S('DDIMER', 'D-Dimer (Quantitative)', 'HEM-COAG', 'PLS', 'CIT', 4, 'ng/mL FEU', 0, ['A 0d- 0 500'], ['alias' => ['D dimer', 'DDimer'], 'method' => 'Immunoturbidimetry / ELFA', 'prep' => 'Age-adjusted cut-off for VTE exclusion in patients over 50 years: age (years) x 10 ng/mL FEU. Citrate tube filled to the mark.']),
     S('FIBRINO', 'Fibrinogen', 'HEM-COAG', 'PLS', 'CIT', 4, 'mg/dL', 0, ['A 0d- 200 400 100 -'], ['alias' => ['Fibrinogen level'], 'method' => 'Clauss']),
     S('TT', 'Thrombin Time (TT)', 'HEM-COAG', 'PLS', 'CIT', 6, 'sec', 1, ['A 0d- 14 21']),
@@ -121,7 +121,6 @@ return [
     S('G6PD', 'G6PD Quantitative', 'HEM-HB', 'WB', 'EDTA', 24, 'U/g Hb', 1, ['A 0d- 4.6 13.5'], ['alias' => ['G6PD', 'Glucose-6-phosphate dehydrogenase'], 'method' => 'Spectrophotometry / Fluorescent spot', 'prep' => 'Result unreliable during acute haemolysis or after recent transfusion.']),
     Q('G6PDQL', 'G6PD Screening (Qualitative)', 'HEM-HB', 'WB', 'EDTA', 24, ['Normal activity', '!Deficient', '!Intermediate'], 'Normal activity', ['alias' => ['G6PD screen', 'Fluorescent spot test']]),
     Q('OFT', 'Osmotic Fragility Test', 'HEM-HB', 'WB', 'HEP', 24, ['Normal', '!Increased fragility', '!Decreased fragility'], 'Normal', ['alias' => ['OFT', 'Red cell fragility']]),
-    Q('HAMS', 'Ham Test / Sucrose Lysis (PNH screen)', 'HEM-HB', 'WB', 'EDTA', 48, ['Negative', '!Positive'], 'Negative', ['out' => true]),
     Q('HEINZ', 'Heinz Body Preparation', 'HEM-HB', 'WB', 'EDTA', 24, ['Not seen', '!Seen'], 'Not seen'),
 
     // Parasites

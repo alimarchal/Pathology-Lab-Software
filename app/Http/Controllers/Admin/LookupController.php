@@ -20,6 +20,9 @@ class LookupController extends AdminController
         'corporate-clients' => 'corporate-clients', 'rejection-reasons' => 'rejection-reasons', 'qc-materials' => 'qc-materials',
     ];
 
+    /** Plain id/name lists the catalog screens (range review, narrative templates, test editor) fill their dropdowns from; read by whoever works in those screens. */
+    private const CATALOG_SUPPORT = ['departments', 'categories', 'sample-types', 'containers', 'units', 'methods'];
+
     public function __invoke(Request $request, string $name): JsonResponse
     {
         $q = trim((string) $request->query('q', ''));
@@ -28,7 +31,7 @@ class LookupController extends AdminController
 
         if (isset(self::MASTER[$name])) {
             $def = Masters::get(self::MASTER[$name]);
-            abort_unless($user->can($def->perms['view']), 403);
+            abort_unless($user->can($def->perms['view']) || (in_array($name, self::CATALOG_SUPPORT, true) && $user->canAny(['tests.update', 'narrative_templates.view', 'results.approve'])), 403);
             $query = $def->branchScoped ? $def->model::allBranches()->whereIn('branch_id', app(CurrentTenant::class)->accessibleBranchIds()) : $def->model::query();
             $col = in_array('name', $def->columns, true) ? 'name' : $def->columns[0];
             $query->when($q !== '', fn ($w) => $w->where($col, 'ilike', "%{$q}%"))->orderBy($col)->limit($limit);

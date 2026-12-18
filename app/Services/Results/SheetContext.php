@@ -15,6 +15,7 @@ final class SheetContext
      * @param  Collection<string, object>  $results  "item|parameter" => results row
      * @param  Collection<string, object>  $previous  parameter_id => last released result of the patient
      * @param  array<string, array<string, mixed>>  $workflow  department_id => workflow settings
+     * @param  array<string, object>  $skips  "item|parameter" => result_skips row (parameters switched off as "not performed" for this order line)
      * @param  array<string, list<object>>  $history  parameter_id => last 5 approved values of the patient (newest first); history[0] is $previous
      */
     public function __construct(
@@ -28,6 +29,7 @@ final class SheetContext
         public Collection $previous,
         public array $workflow,
         public array $history = [],
+        public array $skips = [],
     ) {}
 
     public function key(string $itemId, string $parameterId): string

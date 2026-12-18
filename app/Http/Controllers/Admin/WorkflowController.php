@@ -24,13 +24,13 @@ class WorkflowController extends AdminController
         return response()->json(['data' => $depts->map(function ($d) use ($rows) {
             $r = $rows->get($d->id);
 
-            return ['department_id' => $d->id, 'code' => $d->code, 'name' => $d->name, 'customised' => $r !== null] + ($r === null ? WorkflowResolver::DEFAULTS + ['release_requires_payment' => false] : [
+            return ['department_id' => $d->id, 'code' => $d->code, 'name' => $d->name, 'customised' => $r !== null] + ($r === null ? WorkflowResolver::DEFAULTS + ['release_requires_payment' => true] : [
                 'enter_permission' => $r->enter_permission, 'verify_permission' => $r->verify_permission, 'approve_permission' => $r->approve_permission,
                 'requires_verification' => (bool) $r->requires_verification, 'allow_self_verification' => (bool) $r->allow_self_verification, 'critical_call_required' => (bool) $r->critical_call_required,
                 'release_requires_payment' => (bool) $r->release_requires_payment, 'auto_verify_enabled' => (bool) $r->auto_verify_enabled, 'auto_verify_rules' => $r->auto_verify_rules ?: (object) [],
             ]);
         })->values(), 'permissions' => [
-            'enter' => ['results.enter'], 'verify' => ['results.verify'], 'approve' => ['results.approve'],
+            'enter' => ['results.enter', 'imaging.enter'], 'verify' => ['results.verify', 'imaging.verify'], 'approve' => ['results.approve', 'imaging.approve'],
         ], 'catalogue' => collect(PermissionCatalog::MODULES['results'])->map(fn ($a) => "results.{$a}")->values()]);
     }
 

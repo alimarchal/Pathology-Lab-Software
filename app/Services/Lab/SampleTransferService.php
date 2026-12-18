@@ -9,6 +9,8 @@ use App\Models\Order\SampleTransfer;
 use App\Models\Scopes\BranchScope;
 use App\Models\Scopes\TransferScope;
 use App\Models\User;
+use App\Notifications\SampleTransferRefused;
+use App\Notifications\SampleTransferSent;
 use App\Services\NumberSequenceService;
 use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Support\Collection;
@@ -22,7 +24,7 @@ use Illuminate\Support\Facades\DB;
  */
 class SampleTransferService
 {
-    public function __construct(private SampleService $samples, private NumberSequenceService $numbers, private LabAudit $audit, private CurrentTenant $tenant) {}
+    public function __construct(private SampleService $samples, private NumberSequenceService $numbers, private LabAudit $audit, private CurrentTenant $tenant, private LabNotifier $notifier) {}
 
     /**
      * Put tubes on a manifest to another branch. All or nothing: one bad tube refuses the whole manifest (422 with the list).
@@ -83,6 +85,10 @@ class SampleTransferService
                 $this->sampleAudit($found[$code], $sendNow ? 'sample_transfer_dispatched' : 'sample_transfer_requested', $t, ['manifest_no' => $manifest]);
             }
 
+            if ($sendNow) {
+                $this->notifyBranch($transfers, 'samples.receive_transfer', 'to_branch_id', fn (string $branchName, int $n) => new SampleTransferSent($manifest, $n, $branchName), 'from_branch_id', $by);
+            }
+
             return ['manifest_no' => $manifest, 'transfers' => $transfers];
         });
     }
@@ -103,6 +109,8 @@ class SampleTransferService
                 $t->forceFill(array_filter(['status' => 'in_transit', 'dispatched_by' => $by->getKey(), 'dispatched_at' => now(), 'courier' => $this->clean($meta['courier'] ?? null), 'temperature_note' => $this->clean($meta['temperature_note'] ?? null)], fn ($v) => $v !== null))->save();
                 $this->sampleAudit(null, 'sample_transfer_dispatched', $t, ['manifest_no' => $manifestNo]);
             }
+
+            $this->notifyBranch($open, 'samples.receive_transfer', 'to_branch_id', fn (string $branchName, int $n) => new SampleTransferSent($manifestNo, $n, $branchName), 'from_branch_id', $by);
 
             return $open->values();
         });
@@ -201,11 +209,25 @@ class SampleTransferService
             $t->forceFill(['status' => 'rejected', 'rejected_by' => $by->getKey(), 'rejected_at' => now(), 'rejection_note' => $this->clean($note) ?? 'rejected'])->save();
             $this->sampleAudit(null, 'sample_transfer_rejected', $t, ['manifest_no' => $t->manifest_no, 'note' => $t->rejection_note], $t->to_branch_id);
 
+            $this->notifyBranch(collect([$t]), 'samples.transfer', 'from_branch_id', fn (string $branchName, int $n) => new SampleTransferRefused((string) $t->manifest_no, $n, $branchName), 'to_branch_id', $by);
+
             return $t;
         });
     }
 
     // ------------------------------------------------------------------ helpers
+
+    /** Tell the holders of $permission at the $target branch; the label names the other branch. Never lets a notification problem fail the transfer step. */
+    private function notifyBranch(Collection $rows, string $permission, string $target, \Closure $make, string $other, User $by): void
+    {
+        try {
+            $first = $rows->first();
+            $name = (string) DB::table('branches')->where('id', $first->{$other})->value('name');
+            $this->notifier->toPermission($permission, $make($name, $rows->count()), $first->{$target}, [$by->getKey()]);
+        } catch (\Throwable $e) {
+            report($e);
+        }
+    }
 
     private function activeBranch(string $id): Branch
     {

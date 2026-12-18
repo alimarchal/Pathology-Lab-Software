@@ -165,7 +165,7 @@ export default function SampleTransfers({ transfers, branches, current_branch_id
     const manifestIncoming = manifest?.items.filter((i) => i.status === 'in_transit') ?? [];
 
     return (
-        <AppLayout title={t('xfer.title')} wide>
+        <AppLayout title={t('nav.i.transfers')} wide>
             <SamplesTabs active="transfers" />
             {can.receive ? (
                 <Card className="mb-4 p-4">

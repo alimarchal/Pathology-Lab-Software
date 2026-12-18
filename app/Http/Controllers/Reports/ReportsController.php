@@ -9,6 +9,7 @@ use App\Models\Result\Report;
 use App\Services\Reports\ReportAudit;
 use App\Services\Reports\ReportLifecycleService;
 use App\Services\Reports\VerificationLinks;
+use App\Support\Perf\Pagination;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -43,11 +44,12 @@ class ReportsController extends Controller
             ->allowedSorts('generated_at', 'report_no', 'status', 'version', 'released_at')
             ->defaultSort('-generated_at');
 
-        $page = $query->paginate(min(100, max(1, (int) $request->integer('per_page', 25))))->withQueryString();
+        $cap = [];
+        $page = $query->paginate(min(100, max(1, (int) $request->integer('per_page', 25))), ['*'], 'page', null, Pagination::cappedTotal($query, $cap))->withQueryString();
 
         return response()->json([
             'data' => $page->getCollection()->map(fn (Report $r) => $this->row($r))->values(),
-            'meta' => ['current_page' => $page->currentPage(), 'last_page' => $page->lastPage(), 'per_page' => $page->perPage(), 'total' => $page->total()],
+            'meta' => ['current_page' => $page->currentPage(), 'last_page' => $page->lastPage(), 'per_page' => $page->perPage(), 'total' => $page->total(), 'total_capped' => $cap['capped'] ?? false],
         ]);
     }
 

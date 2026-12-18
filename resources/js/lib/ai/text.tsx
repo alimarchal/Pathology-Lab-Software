@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
+import { ensureUrduFont } from '@/lib/urduFont';
 
 /** A run of Latin letters/digits with the joiners lab text uses (8.5 g/dL, Hb, 10-20, 5.0%). */
 const LATIN = /[A-Za-z0-9µ][A-Za-z0-9µ.,%/+\-_^×]*(?:[ \u00a0]+[A-Za-z0-9µ][A-Za-z0-9µ.,%/+\-_^×]*)*/g;
@@ -28,6 +29,9 @@ export function isolateLatin(text: string): ReactNode[] {
 
 /** Text of one language in its own direction and font. Urdu: RTL, Nastaliq stack, Latin runs isolated. Newlines are kept (doctor note lines). */
 export function LangText({ lang, text, className }: { lang: 'en' | 'ur'; text: string; className?: string }) {
+    useEffect(() => {
+        if (lang === 'ur') ensureUrduFont(); // fetch the Urdu font even while the UI is English
+    }, [lang]);
     if (lang === 'ur') {
         return (
             <p dir="rtl" lang="ur" className={`ai-ur whitespace-pre-line ${className ?? ''}`}>

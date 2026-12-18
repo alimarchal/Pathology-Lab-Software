@@ -5,12 +5,15 @@ namespace App\Services\Reports;
 use App\Events\ReportFinalized;
 use App\Exceptions\ReportHeldException;
 use App\Models\Order\Order;
+use App\Models\Party\Patient;
 use App\Models\Result\Report;
 use App\Models\User;
 use App\Services\Ai\AiAnalysisPresenter;
+use App\Services\PatientPortalService;
 use App\Services\ReportAccessService;
 use App\Services\Reports\Split\ReportGroup;
 use App\Services\Reports\Split\ReportGrouper;
+use App\Support\Lab\LabSettings;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -130,7 +133,7 @@ class ReportLifecycleService
             $out = $this->engine->render($order, [
                 'report_id' => $report->getKey(), 'report_no' => $report->report_no, 'version' => $version, 'is_partial' => $partial,
                 'status' => 'final', 'amendment_reason' => $report->amendment_reason, 'verify_url' => $verifyUrl,
-                'item_ids' => $group->itemIds, 'group_label' => $group->label, 'ai' => $ai,
+                'item_ids' => $group->itemIds, 'group_label' => $group->label, 'ai' => $ai, 'portal' => $this->portalBlock($order, issue: true),
             ]);
 
             if ($out['doc']['sections'] === []) {
@@ -173,6 +176,31 @@ class ReportLifecycleService
         $item = DB::table('ai_analyses')->where('company_id', $order->company_id)->where('id', $payload['analysis_id'])->value('order_item_id');
 
         return ($item === null ? $primary : in_array($item, $group->itemIds, true)) ? $payload : null;
+    }
+
+    /**
+     * The "Online access" block (addendum 19): portal address, login ID, and the temporary password while it is unused. Issuing a report creates the
+     * patient's portal login when the company allows it (setting `portal.auto_issue_on_report`); a reprint never creates one, it shows what exists now.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function portalBlock(Order $order, bool $issue): ?array
+    {
+        if (! LabSettings::get('reports.print_portal_credentials', true)) {
+            return null;
+        }
+
+        $portal = app(PatientPortalService::class);
+        $patient = Patient::query()->find($order->patient_id);
+
+        if ($patient === null) {
+            return null;
+        }
+        if ($issue && LabSettings::get('portal.auto_issue_on_report', true)) {
+            $portal->ensureAccount($patient);
+        }
+
+        return $portal->printBlock($patient);
     }
 
     private function settingOn(string $companyId, ?string $branchId, string $key): bool
@@ -265,7 +293,7 @@ class ReportLifecycleService
         $out = $this->engine->render($order, [
             'report_id' => $report->getKey(), 'report_no' => $report->report_no, 'version' => $report->version, 'is_partial' => $report->is_partial,
             'status' => 'final', 'amendment_reason' => $report->amendment_reason, 'verify_url' => $this->links->verificationUrl($report),
-            'generated_at' => $report->generated_at, 'group_label' => $report->group_label, 'ai' => $report->ai_print,
+            'generated_at' => $report->generated_at, 'group_label' => $report->group_label, 'ai' => $report->ai_print, 'portal' => $this->portalBlock($order, issue: false),
         ] + ($items === null ? [] : ['item_ids' => $items]));
 
         if ($rewrite) {
@@ -386,6 +414,18 @@ class ReportLifecycleService
         $ids = DB::table('report_items')->where('company_id', $report->company_id)->where('report_id', $report->getKey())->pluck('order_item_id')->all();
 
         return $ids === [] ? null : $ids;
+    }
+
+    /**
+     * True when this group could be issued right now without human choices: nothing approved is missing, nothing is still pending in it and no
+     * final report exists yet (re-issues of an existing report are amendments and need a person's reason, so they are never automatic).
+     */
+    public function readyForFirstIssue(Order $order, ReportGroup $group): bool
+    {
+        return $group->itemIds !== []
+            && ! Report::query()->where('order_id', $order->getKey())->where('group_key', $group->key)->where('status', 'final')->exists()
+            && ! $this->hasPendingItems($order, $group->itemIds)
+            && $this->hasApprovedContent($order, $group->itemIds);
     }
 
     /** @param  list<string>  $itemIds */

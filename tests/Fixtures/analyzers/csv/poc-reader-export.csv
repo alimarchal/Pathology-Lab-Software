@@ -1,0 +1,4 @@
+barcode,code,value,unit,flag,run_id
+SAMPLE0017,TSH,2.4,uIU/mL,,RUN-77
+SAMPLE0017,FERR,64,ng/mL,,RUN-77
+SAMPLE0017,VITD,31.2,ng/mL,,RUN-77

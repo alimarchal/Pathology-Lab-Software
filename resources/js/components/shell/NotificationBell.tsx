@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { router, usePage } from '@inertiajs/react';
+import { Link, router, usePage } from '@inertiajs/react';
 import { Bell, CheckCheck } from 'lucide-react';
 import { Button, EmptyState, Popover, Skeleton, useToast } from '@/components/ui';
 import { loadNotifications, markRead, refreshUnread, notificationHref, startPolling, useNotifications, type NotificationRow } from '@/lib/notifications';
@@ -124,6 +124,9 @@ export function NotificationBell() {
                                 })}
                             </ul>
                         )}
+                    </div>
+                    <div className="border-t border-line p-2">
+                        <Link href="/lab/notifications" onClick={close} className="flex h-9 items-center justify-center rounded-lg text-[13px] font-medium text-accent hover:bg-hover" data-testid="bell-view-all">{t('ia.notif.viewAll')}</Link>
                     </div>
                 </div>
             )}

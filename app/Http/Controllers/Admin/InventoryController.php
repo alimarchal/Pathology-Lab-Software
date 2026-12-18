@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Models\Inventory\Item;
 use App\Models\Inventory\StockBatch;
 use App\Services\Admin\StockService;
+use App\Support\Perf\Pagination;
 use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -135,7 +136,8 @@ class InventoryController extends AdminController
         }
 
         $dir = str_starts_with((string) $request->query('sort', '-moved_at'), '-') ? 'desc' : 'asc';
-        $page = $q->orderBy('m.moved_at', $dir)->paginate($this->perPage($request, 50))->withQueryString();
+        $cap = [];
+        $page = $q->orderBy('m.moved_at', $dir)->orderBy('m.id', $dir)->paginate($this->perPage($request, 50), ['*'], 'page', null, Pagination::cappedTotal($q, $cap))->withQueryString();
         $page->through(fn ($r) => ['id' => $r->id, 'moved_at' => Carbon::parse($r->moved_at)->toIso8601String(), 'type' => $r->movement_type, 'quantity' => (string) (float) $r->quantity, 'unit_cost' => (string) $r->unit_cost,
             'note' => $r->note, 'item' => $r->item, 'sku' => $r->sku, 'uom' => $r->uom, 'batch_no' => $r->batch_no, 'user' => $r->user, 'reference_type' => $r->reference_type]);
 

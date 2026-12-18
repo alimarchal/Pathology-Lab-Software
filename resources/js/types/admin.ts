@@ -18,6 +18,8 @@ export interface TestRow {
     is_active: boolean;
     parameters_count: number | null;
     review_count: number | null;
+    /** numeric parameters of this test that have no numeric reference range */
+    range_needed_count?: number | null;
 }
 
 export interface RangeRow {
@@ -35,6 +37,9 @@ export interface RangeRow {
     effective_to?: string | null;
     needs_review?: boolean;
     reviewed_at?: string | null;
+    source_type?: string | null;
+    citation?: string | null;
+    source_badge?: string | null;
 }
 
 export interface ParameterRow {

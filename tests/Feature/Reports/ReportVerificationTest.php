@@ -101,6 +101,31 @@ class ReportVerificationTest extends TestCase
         $this->get($this->url.'/pdf')->assertOk();
     }
 
+    /** The other tests post without a CSRF token (it is skipped while running as `testing`); this one runs the real form the way a browser does. */
+    public function test_the_public_form_carries_a_csrf_token_and_the_lockout_works_with_real_csrf(): void
+    {
+        $this->app['env'] = 'local'; // PreventRequestForgery is bypassed only while running as `testing`
+
+        $page = $this->get($this->url)->assertOk();
+        $this->assertMatchesRegularExpression('/<form[^>]+method="post"[^>]*>\s*<input type="hidden" name="_token" value="[^"]+"/', $page->getContent());
+        preg_match('/name="_token" value="([^"]+)"/', $page->getContent(), $m);
+        $token = $m[1];
+
+        // no token (a script that never loaded the page): refused before it can count as an attempt, and the patient is sent back to the form
+        $this->post($this->url, ['dob' => '2000-01-01'])->assertRedirect($this->url)->assertSessionHas('verify_error', 'expired');
+        $this->assertSame(0, $this->token()->failed_attempts);
+
+        // the real flow: anonymous visitor, token from the page, wrong date of birth five times
+        for ($i = 0; $i < 5; $i++) {
+            $this->post($this->url, ['_token' => $token, 'dob' => '2000-01-01'])->assertRedirect($this->url);
+        }
+        $this->assertTrue($this->token()->locked_until?->isFuture(), 'five wrong attempts lock the link');
+
+        $this->post($this->url, ['_token' => $token, 'dob' => '1990-05-17'])->assertRedirect($this->url);
+        $this->get($this->url.'/pdf')->assertNotFound();
+        $this->get($this->url)->assertOk()->assertSee('Too many wrong attempts')->assertDontSee('name="dob"', false);
+    }
+
     public function test_a_pin_protected_link_needs_both_pin_and_dob(): void
     {
         $issued = $this->inLab($this->lab, fn () => app(ReportAccessService::class)->issueDerived($this->x['report'], ['verify', 'view'], null, requireDob: true, withPin: true));

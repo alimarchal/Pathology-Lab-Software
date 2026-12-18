@@ -49,7 +49,7 @@ export default function OrdersIndex({ orders }: { orders: Paginated<OrderRow> })
     ];
     return (
         <AppLayout
-            title={t('nav.orders')}
+            title={t('nav.i.orders')}
             wide
             actions={
                 <Can perm="orders.create">
@@ -62,7 +62,7 @@ export default function OrdersIndex({ orders }: { orders: Paginated<OrderRow> })
         >
             <DataList<OrderRow>
                 id="orders"
-                title={t('nav.orders')}
+                title={t('nav.i.orders')}
                 list={list}
                 rows={orders.data}
                 meta={orders}

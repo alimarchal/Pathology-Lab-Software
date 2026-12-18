@@ -37,13 +37,30 @@ class LabNotifier
             $user->notify(clone $notification);
         }
 
-        if (config('lab.realtime')) {
-            foreach ($users as $user) {
-                event(new NotificationPushed((string) $user->company_id, $user->getKey(), $notification::event(), $notification->payload(), DatabaseNotification::unreadCountFor($user->getKey())));
-            }
-        }
+        $this->push($users, $notification);
 
         return $users->count();
+    }
+
+    /**
+     * Real-time adapter (Reverb / Pusher protocol). Off unless LAB_REALTIME=true; a broadcaster that is down or not installed must never
+     * break the business step, the stored notification above is the source of truth and clients fall back to polling.
+     *
+     * @param  Collection<int, User>  $users
+     */
+    private function push(Collection $users, LabNotification $notification): void
+    {
+        if (! config('lab.realtime') || config('broadcasting.default') === null || config('broadcasting.default') === 'null') {
+            return;
+        }
+
+        foreach ($users as $user) {
+            try {
+                event(new NotificationPushed((string) $user->company_id, $user->getKey(), $notification::event(), $notification->payload(), DatabaseNotification::unreadCountFor($user->getKey())));
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
     }
 
     /** @return Collection<int, User> */

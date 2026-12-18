@@ -52,11 +52,11 @@ export default function AppointmentsIndex({ appointments, resources }: { appoint
         { key: 'city', header: t('patient.city'), defaultHidden: true, cell: (a) => a.city ?? '', value: (a) => a.city ?? '' },
     ];
     return (
-        <AppLayout title={t('nav.appointments')} wide>
+        <AppLayout title={t('nav.i.appointments')} wide>
             <AptTabs current="list" />
             <DataList<AptRow>
                 id="appointments"
-                title={t('nav.appointments')}
+                title={t('nav.i.appointments')}
                 list={list}
                 rows={appointments.data}
                 meta={appointments}

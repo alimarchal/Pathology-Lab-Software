@@ -97,7 +97,14 @@ class AiPayloadBuilder
 
         $json = json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION) ?: '';
 
-        if ($this->scrubber->leaks($json, $deny) !== []) {
+        // Leak assertion over what can carry free text (note, text values, range text) and the numbers; NOT over our own JSON keys and catalog
+        // codes/names: a patient whose e-mail or address contains "test", "unit" or "value" must not block every analysis.
+        $scan = json_encode([
+            $data['clinical_note'],
+            array_map(fn (array $r) => [$r['value'], $r['ref_text'], $r['ref_low'], $r['ref_high'], $r['critical_low'], $r['critical_high'], $r['delta_percent']], $out),
+        ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION) ?: '';
+
+        if ($this->scrubber->leaks($scan, $deny) !== []) {
             throw new LabRuleViolation('The request was blocked because identifying text could not be removed safely.', 'deidentification_failed', 422);
         }
 

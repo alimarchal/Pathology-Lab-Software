@@ -12,6 +12,10 @@ return [
     'public' => [
         'per_minute' => (int) env('APPOINTMENTS_PUBLIC_PER_MINUTE', 20),
         'bookings_per_hour' => (int) env('APPOINTMENTS_PUBLIC_BOOKINGS_PER_HOUR', 6),
+        /* per phone number (hashed), whoever submits it: stops booking-bombing one person's number from many IPs */
+        'bookings_per_phone_per_hour' => (int) env('APPOINTMENTS_PUBLIC_BOOKINGS_PER_PHONE_PER_HOUR', 3),
+        /* Optional OTP / captcha hook, OFF by default: a class implementing App\Services\Appointments\PublicBookingChallenge (passes(Request): bool). */
+        'challenge' => env('APPOINTMENTS_PUBLIC_CHALLENGE'),
         /* signed manage link (cancel / reschedule) stays valid this long after the appointment starts */
         'link_grace_hours' => 6,
     ],

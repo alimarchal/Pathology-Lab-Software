@@ -8,10 +8,12 @@ interface Props {
     patient: { name: string; mrn: string };
     orders: Array<{ id: string; order_no: string; ordered_at: string | null; status: string }>;
     reports: Array<{ id: string; order_id: string; report_no: string; status: string; version: number; released_at: string | null }>;
+    invoices?: Array<{ id: string; invoice_no: string; issued_at: string | null; status: string; total: string; paid: string; balance: string }>;
+    dues?: string;
 }
 
 /** The patient's own released reports. Orders without a released report show as "in progress". */
-export default function PortalHome({ patient, orders, reports }: Props) {
+export default function PortalHome({ patient, orders, reports, invoices = [], dues = '0.00' }: Props) {
     const { t } = useI18n();
     const released = new Set(reports.map((r) => r.order_id));
     const pending = orders.filter((o) => !released.has(o.id) && o.status !== 'cancelled');
@@ -42,6 +44,20 @@ export default function PortalHome({ patient, orders, reports }: Props) {
                     ))}
                 </ul>
             )}
+
+            {invoices.length > 0 ? (
+                <>
+                    <h2 className="mt-8 mb-3 text-[17px] font-semibold text-ink">Invoices{Number(dues) > 0 ? <span className="ml-2 text-[14px] font-normal text-ink-3">Amount due <span className="ltr-iso">{dues}</span></span> : null}</h2>
+                    <ul className="flex flex-col gap-2" data-testid="portal-invoices">
+                        {invoices.map((i) => (
+                            <li key={i.id} className="flex items-center justify-between rounded-xl bg-surface px-4 py-3 text-[14px] shadow-sm">
+                                <span><span className="ltr-iso font-medium">{i.invoice_no}</span> <span className="text-ink-3">{formatDate(i.issued_at)}</span></span>
+                                <span className="flex items-center gap-3"><span className="ltr-iso">{i.total}</span><Badge tone={i.status === 'paid' ? 'success' : 'warning'}>{i.status === 'paid' ? 'Paid' : `Due ${i.balance}`}</Badge></span>
+                            </li>
+                        ))}
+                    </ul>
+                </>
+            ) : null}
 
             {pending.length > 0 ? (
                 <>

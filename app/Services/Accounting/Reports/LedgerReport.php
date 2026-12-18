@@ -33,6 +33,25 @@ abstract class LedgerReport
         return $q;
     }
 
+    /**
+     * Posted lines of the scope with NO joins, to aggregate per account first and join the (tiny) chart of accounts afterwards.
+     * Joining first made PostgreSQL hash-join and sort every line (430k rows at 2M lines, 16 MB spilled to disk per worker); aggregating first streams
+     * the (company, account, branch, date) covering index in order and joins 74 rows.
+     */
+    protected function linesByAccount(ReportScope $s, string $alias = 'l'): Builder
+    {
+        $q = DB::table("accounting_journal_entry_lines as {$alias}")->where("{$alias}.company_id", $s->companyId)->where("{$alias}.is_posted", true);
+
+        if ($s->branchIds !== null) {
+            $q->whereIn("{$alias}.branch_id", $s->branchIds);
+        }
+        if ($s->departmentId !== null) {
+            $q->where("{$alias}.department_id", $s->departmentId);
+        }
+
+        return $q;
+    }
+
     protected function date(string $value): string
     {
         return CarbonImmutable::parse($value)->toDateString();

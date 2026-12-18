@@ -4,6 +4,7 @@ import { Popover, MenuItem } from '@/components/ui';
 import { useI18n } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme';
 import { cn } from '@/lib/cn';
+import { clearRecentPatients } from '@/lib/recentPatients';
 import type { SharedProps } from '@/types/shared';
 
 const initials = (name: string): string =>
@@ -64,7 +65,7 @@ export function UserMenu({ rail }: { rail: boolean }) {
                         {theme === 'dark' ? t('theme.light') : t('theme.dark')}
                     </MenuItem>
                     <div className="my-1 h-px bg-line" role="separator" />
-                    <MenuItem danger icon={<LogOut className="size-4" aria-hidden />} onClick={() => router.post('/logout')}>
+                    <MenuItem danger icon={<LogOut className="size-4" aria-hidden />} onClick={() => { clearRecentPatients(); router.post('/logout'); }}>
                         {t('user.logout')}
                     </MenuItem>
                 </>

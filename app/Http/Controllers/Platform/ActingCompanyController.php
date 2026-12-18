@@ -23,6 +23,6 @@ class ActingCompanyController extends Controller
     {
         $action->leave($request->user(), $request->session());
 
-        return redirect()->route('dashboard');
+        return redirect()->route('platform.console');
     }
 }

@@ -29,6 +29,10 @@ class DailyStatsRefresher
         $hi = $to->addDays(2)->toDateTimeString();
 
         return DB::transaction(function () use ($companyId, $tz, $f, $t, $lo, $hi) {
+            // one refresh per company at a time: the 10-minute schedule, the nightly run and a manual lab:refresh-stats may overlap, and two
+            // delete+insert passes over the same days would otherwise end in a unique violation on daily_*_stats_scope_uq (the second waits here instead)
+            DB::select('SELECT pg_advisory_xact_lock(hashtextextended(?, 21))', ['daily-stats:'.$companyId]);
+
             $branchRows = DB::select(<<<'SQL'
 WITH src AS (
     SELECT o.branch_id, (o.ordered_at AT TIME ZONE :tz1)::date AS d,

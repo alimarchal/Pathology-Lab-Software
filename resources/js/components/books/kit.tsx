@@ -1,6 +1,6 @@
 import { useId, useState, type ReactNode } from 'react';
-import { Link } from '@inertiajs/react';
-import { AlertCircle, ChevronRight, ListFilter, RefreshCw, X } from 'lucide-react';
+import { Link, usePage } from '@inertiajs/react';
+import { AlertCircle, ListFilter, RefreshCw, X } from 'lucide-react';
 import AppLayout from '@/layouts/AppLayout';
 import { SubNav } from '@/components/admin/kit';
 import { Badge, Button, Card, Skeleton, type Tone } from '@/components/ui';
@@ -8,6 +8,7 @@ import { fmt, fmtAcc, type Period } from '@/lib/accounting';
 import { cn } from '@/lib/cn';
 import { useI18n, type MessageKey } from '@/lib/i18n';
 import type { HttpError } from '@/lib/http';
+import type { SharedProps } from '@/types/shared';
 
 export interface Crumb {
     label: string;
@@ -17,17 +18,10 @@ export interface Crumb {
 /** Standard accounting page: shell, section tabs, breadcrumb (Accounting / ...), page heading row with primary action. */
 export function BooksPage({ title, subtitle, crumbs = [], actions, children, narrow }: { title: string; subtitle?: string; crumbs?: Crumb[]; actions?: ReactNode; children: ReactNode; narrow?: boolean }) {
     const { t } = useI18n();
+    const simple = (usePage<SharedProps>().props.auth?.permissions ?? []).some((p) => p.startsWith('finance.'));
     return (
-        <AppLayout title={title} wide={!narrow}>
-            {crumbs.length ? <nav aria-label={t('acc.crumb.label')} className="no-print mb-3 flex flex-wrap items-center gap-1.5 text-[13px] text-ink-3">
-                <Link href="/books" className="hover:text-ink">{t('acc.crumb.root')}</Link>
-                {crumbs.map((c) => (
-                    <span key={c.label} className="inline-flex items-center gap-1.5">
-                        <ChevronRight className="size-3.5 rtl:rotate-180" aria-hidden />
-                        {c.href ? <Link href={c.href} className="hover:text-ink">{c.label}</Link> : <span className="text-ink-2">{c.label}</span>}
-                    </span>
-                ))}
-            </nav> : null}
+        <AppLayout title={title} wide={!narrow} crumbs={crumbs.length ? [{ label: t('acc.crumb.root'), href: '/books' }, ...crumbs] : undefined}>
+            {simple ? <p className="no-print mb-3 text-[13px] text-ink-3"><Link href="/finance/money" className="rounded text-accent hover:underline">{t('fin.books.link')}</Link></p> : null}
             {subtitle || actions ? (
                 <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
                     <p className="no-print max-w-3xl text-[15px] text-ink-2">{subtitle}</p>

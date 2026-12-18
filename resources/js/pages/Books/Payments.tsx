@@ -71,7 +71,7 @@ export default function Payments() {
         { key: 'amount', header: t('acc.col.amount'), sortKey: 'amount', align: 'end', cell: (p) => <Amount value={p.amount} />, value: (p) => p.amount },
         {
             key: 'status', header: t('acc.col.status'), card: 'badge', cell: (p) => (
-                <span className="inline-flex items-center gap-2"><StatusPill status={p.status} />{p.status === 'posted' && can.payments_create ? <button type="button" className="rounded-md px-1.5 py-0.5 text-[12px] text-danger hover:bg-danger-soft" onClick={(e) => { e.stopPropagation(); void voidPayment(p); }} aria-label={t('acc.pay.voidFor', { name: p.party?.name ?? '' })}><Ban className="inline size-3.5" aria-hidden /> {t('acc.pay.void')}</button> : null}</span>
+                <span className="inline-flex items-center gap-2"><StatusPill status={p.status} />{p.status === 'posted' && can.payments_void ? <button type="button" className="rounded-md px-1.5 py-0.5 text-[12px] text-danger hover:bg-danger-soft" onClick={(e) => { e.stopPropagation(); void voidPayment(p); }} aria-label={t('acc.pay.voidFor', { name: p.party?.name ?? '' })}><Ban className="inline size-3.5" aria-hidden /> {t('acc.pay.void')}</button> : null}</span>
             ), value: (p) => t(`acc.status.${p.status}` as MessageKey),
         },
     ];

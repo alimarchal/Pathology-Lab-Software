@@ -43,7 +43,7 @@ export default function PurchaseOrders() {
         { key: 'st', header: t('ad.status'), sortKey: 'status', card: 'badge', cell: (r) => <Badge tone={TONE[r.status] ?? 'neutral'}>{t(`ad.po.st.${r.status}` as MessageKey)}</Badge>, value: (r) => r.status },
     ];
     return (
-        <AppLayout title={t('ad.inv.po')} wide>
+        <AppLayout title={t('nav.i.purchase_orders')} wide>
             <InventoryNav />
             <DataList<Po> id="inv-po" title={t('ad.inv.po')} list={list} rows={list.rows} meta={list.meta} error={list.error?.message ?? null} rowKey={(r) => r.id} filters={filters} columns={columns} searchKey="po_no" onRowClick={(r) => setOpen(r.id)}
                 emptyTitle={t('ad.po.empty')} emptyDescription={t('ad.po.emptyHint')}

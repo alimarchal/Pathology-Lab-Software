@@ -19,6 +19,7 @@ return [
         'purchase_order' => ['prefix' => 'PO-{yy}-', 'padding' => 5, 'yearly' => true, 'scope' => 'branch'],
         'appointment' => ['prefix' => 'APT-{yy}-', 'padding' => 6, 'yearly' => true, 'scope' => 'branch'],
         'sample_transfer' => ['prefix' => 'TRF-{yy}-', 'padding' => 5, 'yearly' => true, 'scope' => 'branch'],
+        'finance_entry' => ['prefix' => 'MIO-{yy}-', 'padding' => 5, 'yearly' => true, 'scope' => 'branch'],
         'goods_receipt' => ['prefix' => 'GRN-{yy}-', 'padding' => 5, 'yearly' => true, 'scope' => 'branch'],
     ],
 ];

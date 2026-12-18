@@ -251,11 +251,13 @@ class PermissionMatrixTest extends AccessTestCase
                 ->where('auth.permissions', fn ($perms) => collect($perms)->diff(app(EffectivePermissions::class)->names($user))->isEmpty()));
         }
 
-        // a Technician sees no Billing/Users menu, the Owner sees Users & Access
-        $keys = fn ($user) => $this->signIn($user)->get('/dashboard')->viewData('page')['props']['nav']['items'];
-        $tech = collect($keys($this->staff($lab, 'Technician')))->pluck('key');
-        $this->assertTrue($tech->doesntContain('billing') && $tech->doesntContain('access.users'));
-        $this->assertTrue(collect($keys($lab['owner']))->pluck('key')->contains('access.users'));
+        // a Technician sees no Billing menu and no Users card; the Owner's Settings hub holds Users and access (not the sidebar: addendum 23)
+        $nav = fn ($user) => $this->signIn($user)->get('/dashboard')->viewData('page')['props']['nav'];
+        $hubKeys = fn ($user) => collect($nav($user)['hub'])->flatMap(fn ($g) => collect($g['items'])->pluck('key'));
+        $tech = collect($nav($this->staff($lab, 'Technician'))['items'])->pluck('key');
+        $this->assertTrue($tech->doesntContain('billing') && $hubKeys($this->staff($lab, 'Technician'))->doesntContain('users'));
+        $this->assertTrue($hubKeys($lab['owner'])->contains('users'));
+        $this->assertTrue(collect($nav($lab['owner'])['items'])->pluck('key')->doesntContain('access.users'), 'users and roles are Settings cards, not sidebar entries');
     }
 
     public function test_a_custom_role_landing_and_clone_and_rename_work(): void

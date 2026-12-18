@@ -6,6 +6,7 @@ use App\Models\Catalog\ReferenceRange;
 use App\Models\Catalog\TestParameter;
 use App\Models\User;
 use App\Services\AuditLogger;
+use App\Support\Lab\RangeSource;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -21,9 +22,12 @@ class ReferenceRangeService
     /** @param  array<string, mixed>  $d */
     public function save(TestParameter $param, array $d, User $by, ?ReferenceRange $range = null, bool $signOff = false): ReferenceRange
     {
+        $sourced = trim((string) ($d['citation'] ?? '')) !== '';
+        $typed = isset($d['source_type']) && $d['source_type'] !== '';
         $d = $this->normalise($d, $range);
         $this->assertSane($d);
         $this->assertNoOverlap($param, $d, $range);
+        $d = $this->assertSourced($d, $range, $sourced, $typed);
 
         // a verified stamp must never cover changed numbers (the DB trigger reference_ranges_reset_verified enforces the same rule)
         $invalidated = $range !== null && $range->verified_from_primary_source && $this->clinicalChange($d, $range);
@@ -45,6 +49,30 @@ class ReferenceRangeService
 
             return $range;
         });
+    }
+
+    /**
+     * A new or changed numeric range must name its source (the editor and the CSV import share this rule). A range typed here is the lab's own
+     * choice, so it can never keep the seeded `unverified` / `manufacturer_insert_required` placeholder type: the type follows the declared source.
+     *
+     * @param  array<string, mixed>  $d
+     * @return array<string, mixed>
+     */
+    private function assertSourced(array $d, ?ReferenceRange $existing, bool $sourced, bool $typed): array
+    {
+        $numeric = $d['low'] !== null || $d['high'] !== null;
+        if (! $numeric || ($existing !== null && ! $this->clinicalChange($d, $existing))) {
+            return $d;
+        }
+        if (! $sourced || $d['citation'] === null) {
+            throw ValidationException::withMessages(['citation' => ['Name the source of this range (for example "In-house verified" or "Tietz 7th ed., table X").']]);
+        }
+        if (! $typed || in_array($d['source_type'], ['unverified', 'manufacturer_insert_required'], true)) {
+            $d['source_type'] = RangeSource::infer($d['citation']);
+        }
+        $d['source_year'] = $typed ? $d['source_year'] : RangeSource::year($d['citation']);
+
+        return $d;
     }
 
     /** @param  array<string, mixed>  $d */

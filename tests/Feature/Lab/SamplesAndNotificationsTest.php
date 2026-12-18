@@ -106,7 +106,9 @@ class SamplesAndNotificationsTest extends TestCase
     public function test_worklist_stays_within_a_small_query_budget(): void
     {
         $this->as($this->lab['tech']);
-        $this->assertQueryCountAtMost(8, fn () => $this->getJson('/lab/worklist')->assertOk());
+        // Nine fixed queries: per-user permission denies, modules, permissions, roles, branches,
+        // transfer check, count, list, departments. The guard is against queries that grow with data.
+        $this->assertQueryCountAtMost(9, fn () => $this->getJson('/lab/worklist')->assertOk());
     }
 
     public function test_tubes_of_another_lab_are_invisible(): void

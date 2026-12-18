@@ -196,9 +196,19 @@ class ReportAccessService
                 }
             }
 
-            $fresh->forceFill($ok
-                ? ['failed_attempts' => 0, 'locked_until' => null, 'access_count' => $fresh->access_count + 1, 'last_accessed_at' => now(), 'last_ip' => request()?->ip()]
-                : ['failed_attempts' => $fresh->failed_attempts + 1, 'locked_until' => $fresh->failed_attempts + 1 >= self::MAX_ATTEMPTS ? now()->addMinutes(self::LOCK_MINUTES) : $fresh->locked_until])->save();
+            if ($ok) {
+                $fresh->forceFill(['failed_attempts' => 0, 'locked_until' => null, 'access_count' => $fresh->access_count + 1, 'last_accessed_at' => now(), 'last_ip' => request()?->ip()])->save();
+            } else {
+                $failed = $fresh->failed_attempts + 1;
+                $lifetime = (int) $fresh->lifetime_failures + 1;
+                $until = $failed >= self::MAX_ATTEMPTS ? now()->addMinutes(self::LOCK_MINUTES) : $fresh->locked_until;
+                // a cumulative cap that never resets (a correct guess resets only failed_attempts): past it the link stays locked until it expires,
+                // so a slow guesser cannot keep trying 5 times per lock window forever. The lab issues a new link.
+                if ($lifetime >= (int) config('reports.verify.lifetime_attempts', 30)) {
+                    $until = $fresh->expires_at;
+                }
+                $fresh->forceFill(['failed_attempts' => $failed, 'lifetime_failures' => $lifetime, 'locked_until' => $until])->save();
+            }
 
             return $ok;
         });

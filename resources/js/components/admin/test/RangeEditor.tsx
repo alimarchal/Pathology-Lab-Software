@@ -9,7 +9,9 @@ import { useI18n } from '@/lib/i18n';
 import { usePermission } from '@/lib/permissions';
 import type { RangeRow } from '@/types/admin';
 
-const blank = (): RangeRow => ({ sex: 'any', age_min_days: 0, age_max_days: null, low: '', high: '', critical_low: '', critical_high: '', text_range: '' });
+const blank = (): RangeRow => ({ sex: 'any', age_min_days: 0, age_max_days: null, low: '', high: '', critical_low: '', critical_high: '', text_range: '', citation: '', source_type: '' });
+
+const SOURCE_TYPES = ['ifcc', 'clsi', 'who', 'textbook', 'lab_defined', 'population_study'] as const;
 
 /**
  * Reference ranges of one parameter. Every row is a wrapping grid (never a wide table), so nothing scrolls sideways.
@@ -44,6 +46,9 @@ function RangeRowEditor({ range, parameterId, numeric, readOnly, onChanged, isNe
         sex: r.sex, age_min_days: r.age_min_days, age_max_days: r.age_max_days,
         low: r.low === '' ? null : r.low, high: r.high === '' ? null : r.high, critical_low: r.critical_low === '' ? null : r.critical_low, critical_high: r.critical_high === '' ? null : r.critical_high,
         text_range: r.text_range === '' ? null : r.text_range, ...(signOff ? { sign_off: true } : {}),
+        // the source is sent only when the lab typed one (an untouched seeded range keeps its placeholder); the server demands it for any new or changed numeric range
+        ...(r.citation && r.citation !== range.citation ? { citation: r.citation } : {}),
+        ...(r.citation && r.citation !== range.citation && r.source_type && SOURCE_TYPES.includes(r.source_type as typeof SOURCE_TYPES[number]) ? { source_type: r.source_type } : {}),
     });
     const save = async (signOff = false) => {
         setBusy(true);
@@ -87,6 +92,12 @@ function RangeRowEditor({ range, parameterId, numeric, readOnly, onChanged, isNe
                         <Input label={t('ad.range.high')} type="number" step="any" value={r.high ?? ''} disabled={readOnly} onChange={(e) => set('high', e.target.value)} error={errors.high} />
                         <Input label={t('ad.range.critLow')} type="number" step="any" value={r.critical_low ?? ''} disabled={readOnly} onChange={(e) => set('critical_low', e.target.value)} error={errors.critical_low} />
                         <Input label={t('ad.range.critHigh')} type="number" step="any" value={r.critical_high ?? ''} disabled={readOnly} onChange={(e) => set('critical_high', e.target.value)} error={errors.critical_high} />
+                    </>
+                ) : null}
+                {numeric ? (
+                    <>
+                        <Input label={t('rng.source')} className="md:col-span-2" value={r.citation ?? ''} disabled={readOnly} onChange={(e) => set('citation', e.target.value)} error={errors.citation} hint={t('rng.sourceHint')} data-testid="range-source" />
+                        <Select label={t('rng.sourceType')} value={r.source_type && SOURCE_TYPES.includes(r.source_type as typeof SOURCE_TYPES[number]) ? r.source_type : ''} disabled={readOnly} onChange={(e) => set('source_type', e.target.value)} options={[{ value: '', label: t('rng.sourceAuto') }, ...SOURCE_TYPES.map((k) => ({ value: k, label: t(`rng.type.${k}` as 'rng.type.ifcc') }))]} />
                     </>
                 ) : null}
                 <Input label={t('ad.range.text')} className="md:col-span-2" value={r.text_range ?? ''} disabled={readOnly} onChange={(e) => set('text_range', e.target.value)} error={errors.text_range} hint={numeric ? t('ad.range.textHint') : undefined} />

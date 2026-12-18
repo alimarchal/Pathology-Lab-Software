@@ -15,8 +15,15 @@ return [
     */
     'phi_disk' => env('LAB_PHI_DISK', 'phi'),
 
-    /* A temporary patient-portal password is valid this many hours. */
-    'portal_temp_password_hours' => (int) env('LAB_PORTAL_TEMP_PASSWORD_HOURS', 72),
+    /* A temporary patient-portal password (printed on the report) is valid this many hours: 30 days (addendum 19). */
+    'portal_temp_password_hours' => (int) env('LAB_PORTAL_TEMP_PASSWORD_HOURS', 720),
+
+    /* A portal account holds ONE session; a session idle this long no longer blocks a new sign-in. */
+    'portal_idle_minutes' => (int) env('LAB_PORTAL_IDLE_MINUTES', 15),
+
+    /* Wrong date of birth / phone digits at first sign-in: lock the account for this long after this many misses. */
+    'portal_second_check_max' => (int) env('LAB_PORTAL_SECOND_CHECK_MAX', 5),
+    'portal_lock_minutes' => (int) env('LAB_PORTAL_LOCK_MINUTES', 15),
 
     /* Stored notifications that were read are deleted after this many days (model:prune). */
     'notification_retention_days' => (int) env('LAB_NOTIFICATION_RETENTION_DAYS', 90),
@@ -37,6 +44,8 @@ return [
 
     /* Orders/billing/results defaults; every key can be overridden per company/branch in the settings table. */
     'defaults' => [
+        'reports.print_portal_credentials' => true, // boxed "Online access" block on every printed report (addendum 19)
+        'portal.auto_issue_on_report' => true, // create the patient's portal login when their first report is issued
         'reports.show_range_source' => false, // print "Reference ranges: <source>" footnote (addendum 18)
         'results.allow_self_approval' => false,
         'results.require_sample_collected' => false,

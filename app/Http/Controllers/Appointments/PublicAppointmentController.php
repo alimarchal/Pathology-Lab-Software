@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Appointments;
 
+use App\Exceptions\LabRuleViolation;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Appointments\PublicBookRequest;
 use App\Jobs\SendAppointmentMessage;
@@ -15,6 +16,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\RateLimiter;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -54,6 +56,7 @@ class PublicAppointmentController extends Controller
 
         return $this->within($appointment, function (Appointment $a) use ($d) {
             $this->public->assertChangeable($a);
+            $this->public->assertRescheduleAllowed($a, $d['date'], $d['slot_start']);
             $a = $this->service->reschedule($a, $d + ['reason' => 'Patient changed the time online'], null, false, 'public_link');
             SendAppointmentMessage::dispatch($a->company_id, $a->branch_id, $a->id, 'rescheduled');
 
@@ -99,8 +102,30 @@ class PublicAppointmentController extends Controller
         }
         $found = $this->public->enabledBranch($branch, (int) $request->query('v')) ?? abort(404);
 
+        // optional challenge hook (OTP / captcha), off unless config appointments.public.challenge names a PublicBookingChallenge class
+        $challenge = config('appointments.public.challenge');
+        if (is_string($challenge) && $challenge !== '' && ! app($challenge)->passes($request)) {
+            return response()->json(['message' => 'Please complete the verification step.', 'reason' => 'challenge_failed'], 422);
+        }
+
+        // a phone number can only ask for a few bookings an hour, whoever's it is (stops booking-bombing a victim's number)
+        $phoneKey = 'apt-book-phone|'.hash('sha256', preg_replace('/\D+/', '', (string) $request->input('phone')) ?? '');
+        $perPhone = (int) config('appointments.public.bookings_per_phone_per_hour', 3);
+        if (RateLimiter::tooManyAttempts($phoneKey, $perPhone)) {
+            return response()->json(['message' => 'Too many requests. Please try again later or call the lab.', 'reason' => 'too_many_requests'], 429);
+        }
+        RateLimiter::hit($phoneKey, 3600);
+
         return $this->tenant->runAs($found['branch']->company_id, $found['branch']->id, function () use ($request, $found) {
-            $a = $this->public->book($found['branch']->id, $found['settings'], $request->validated());
+            try {
+                $a = $this->public->book($found['branch']->id, $found['settings'], $request->validated());
+            } catch (LabRuleViolation $e) {
+                // never say who already holds a slot: no appointment number, no patient hint
+                if (in_array($e->reason, ['patient_double_booked', 'household_exists', 'duplicate_patient'], true)) {
+                    return response()->json(['message' => 'That time is not available. Please pick another or call the lab.', 'reason' => 'slot_unavailable'], 409);
+                }
+                throw $e;
+            }
             SendAppointmentMessage::dispatch($a->company_id, $a->branch_id, $a->id, 'confirmation');
             $a->load('patient');
 

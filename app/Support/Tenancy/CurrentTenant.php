@@ -201,6 +201,22 @@ class CurrentTenant
         }
     }
 
+    /**
+     * Switch the tenant scopes back ON inside a withoutTenancy() block (e.g. a seeder that onboards several companies in one bypass): the code
+     * then names its company with runAs() and is confined to it again. The outer bypass is restored afterwards.
+     */
+    public function withTenancy(Closure $callback): mixed
+    {
+        $saved = $this->bypass;
+        $this->bypass = 0;
+
+        try {
+            return $callback();
+        } finally {
+            $this->bypass = $saved;
+        }
+    }
+
     /** Run code with all tenant scopes and write guards off (system tasks only). */
     public function withoutTenancy(Closure $callback): mixed
     {

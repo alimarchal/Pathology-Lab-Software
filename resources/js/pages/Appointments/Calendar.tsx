@@ -59,7 +59,7 @@ export default function Calendar({ date, channel }: Props) {
     const allClosed = data !== null && data.columns.length > 0 && data.columns.every((c) => c.closed);
 
     return (
-        <AppLayout title={t('nav.appointments')} wide>
+        <AppLayout title={t('nav.i.appointments')} wide>
             <AptTabs current="calendar" />
             <div className="no-print mb-4 flex flex-wrap items-end gap-2">
                 <div role="group" aria-label={t('apt.day')} className="flex items-center gap-1">

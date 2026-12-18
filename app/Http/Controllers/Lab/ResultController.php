@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Lab;
 
 use App\Http\Requests\Lab\CriticalCallRequest;
+use App\Http\Requests\Lab\NotPerformedRequest;
 use App\Http\Requests\Lab\ResultAmendRequest;
 use App\Http\Requests\Lab\ResultEntryRequest;
 use App\Http\Requests\Lab\VerifyApproveRequest;
@@ -72,6 +73,13 @@ class ResultController extends LabController
         $this->allow('enter', Result::class);
 
         return $this->done($request, 'Marked all normal.', ['entered' => $this->entry->allNormal(Order::query()->findOrFail($order), $item, $request->user())]);
+    }
+
+    public function notPerformed(NotPerformedRequest $request, string $order, string $item, string $parameter): JsonResponse|RedirectResponse
+    {
+        $this->allow('enter', Result::class);
+
+        return $this->done($request, 'Saved.', $this->entry->setNotPerformed(Order::query()->findOrFail($order), $item, $parameter, $request->boolean('not_performed'), $request->validated('reason'), $request->user()));
     }
 
     public function verify(VerifyApproveRequest $request, string $order): JsonResponse|RedirectResponse

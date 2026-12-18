@@ -19,7 +19,7 @@ export default function RolesIndex({ roles = [], catalogue, landings, role }: Pr
     const [creating, setCreating] = useState<RoleRow | 'blank' | null>(null);
     const [editing, setEditing] = useState<RoleRow | null>(role ?? null);
     return (
-        <AppLayout title={t('ad.acc.roles')} wide actions={can('roles.manage') ? <Button variant="primary" icon={<Plus className="size-4" aria-hidden />} onClick={() => setCreating('blank')} data-testid="role-new">{t('ad.new', { what: t('ad.acc.role') })}</Button> : undefined}>
+        <AppLayout title={t('ad.settings.i.roles')} wide actions={can('roles.manage') ? <Button variant="primary" icon={<Plus className="size-4" aria-hidden />} onClick={() => setCreating('blank')} data-testid="role-new">{t('ad.new', { what: t('ad.acc.role') })}</Button> : undefined}>
             <p className="mb-4 max-w-3xl text-sm text-ink-3">{t('ad.acc.rolesHint')}</p>
             <ul className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
                 {roles.filter((r) => r.name !== 'Patient').map((r) => (

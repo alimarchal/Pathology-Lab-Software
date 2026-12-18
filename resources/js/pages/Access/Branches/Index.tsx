@@ -17,7 +17,7 @@ export default function BranchesIndex({ branches, price_lists, plan }: Props) {
     const [creating, setCreating] = useState(false);
     const full = plan.branches.max !== null && plan.branches.used >= plan.branches.max;
     return (
-        <AppLayout title={t('ad.acc.branches')} wide actions={can('branches.manage') ? <Button variant="primary" icon={<Plus className="size-4" aria-hidden />} disabled={full} title={full ? t('ad.acc.planFull') : undefined} onClick={() => setCreating(true)} data-testid="branch-new">{t('ad.new', { what: t('ad.acc.branch') })}</Button> : undefined}>
+        <AppLayout title={t('ad.settings.i.branches')} wide actions={can('branches.manage') ? <Button variant="primary" icon={<Plus className="size-4" aria-hidden />} disabled={full} title={full ? t('ad.acc.planFull') : undefined} onClick={() => setCreating(true)} data-testid="branch-new">{t('ad.new', { what: t('ad.acc.branch') })}</Button> : undefined}>
             <p className="mb-4 text-[13px] text-ink-3">{t('ad.acc.planBranches', { used: plan.branches.used, max: plan.branches.max ?? t('ad.acc.unlimited') })}</p>
             <ul className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
                 {branches.map((b) => (

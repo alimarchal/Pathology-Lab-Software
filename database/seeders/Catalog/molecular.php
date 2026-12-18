@@ -25,7 +25,7 @@ return [
     T('DENPCR', 'Dengue RT-PCR (Serotyping)', 'MOL-VIR', 'SER', 'SST', 72, [O('DENPCR-R', 'Dengue RNA', $dn, 'Not detected'), X('DENPCR-S', 'Serotype')], ['out' => true]),
     T('HPVDNA', 'HPV DNA (High-Risk Genotyping)', 'MOL-VIR', 'CYT', 'SCN', 120, [O('HPV-R', 'High-Risk HPV DNA', $dn, 'Not detected'), X('HPV-G', 'Genotypes (16 / 18 / other hrHPV)')], ['sex' => 'female', 'alias' => ['HPV PCR', 'HPV test'], 'out' => true]),
     T('CTNG', 'Chlamydia trachomatis / Neisseria gonorrhoeae PCR', 'MOL-VIR', 'SWB', 'SWT', 72, [O('CT-R', 'Chlamydia trachomatis DNA', $dn, 'Not detected'), O('NG-R', 'Neisseria gonorrhoeae DNA', $dn, 'Not detected')], ['alias' => ['CT NG PCR', 'Chlamydia PCR', 'Gonorrhoea PCR'], 'out' => true]),
-    T('HCVRESIST', 'HBV / HCV Drug Resistance Testing', 'MOL-VIR', 'PLS', 'EDTA', 240, [X('RES-R', 'Resistance Mutations')], ['out' => true]),
+    T('HCVRESIST', 'HCV Drug Resistance Testing (Genotypic)', 'MOL-VIR', 'PLS', 'EDTA', 240, [X('RES-R', 'Resistance Mutations')], ['out' => true]),
 
     T('GXP', 'TB GeneXpert MTB/RIF (Ultra)', 'MOL-TB', 'SPT', 'SPC', 6, [
         O('GXP-MTB', 'M. tuberculosis DNA', ['Not detected', '!Detected - very low', '!Detected - low', '!Detected - medium', '!Detected - high', '!Trace', '!Invalid'], 'Not detected'),
@@ -49,7 +49,7 @@ return [
     T('HLAB27', 'HLA-B27 (Flow Cytometry / PCR)', 'MOL-ONC', 'WB', 'EDTA', 72, [O('HLAB27-R', 'HLA-B27', ['Negative', '!Positive'], 'Negative')], ['alias' => ['HLA B27', 'Ankylosing spondylitis marker'], 'method' => 'Flow cytometry / PCR-SSP']),
     T('HLATYPE', 'HLA Typing (Class I & II, High Resolution)', 'MOL-ONC', 'WB', 'EDTA', 336, [X('HLA-R', 'HLA Alleles')], ['out' => true, 'alias' => ['HLA matching', 'Transplant typing']]),
     T('HLADQ', 'HLA-DQ2 / DQ8 (Celiac)', 'MOL-ONC', 'WB', 'EDTA', 168, [O('DQ2', 'HLA-DQ2', ['Negative', '!Positive']), O('DQ8', 'HLA-DQ8', ['Negative', '!Positive'])], ['out' => true]),
-    T('MTHFR', 'MTHFR Gene Mutation (C677T / A1298C)', 'MOL-ONC', 'WB', 'EDTA', 168, [X('MTHFR-R', 'Genotype')], ['out' => true]),
+    T('MTHFR', 'MTHFR Gene Mutation (C677T / A1298C)', 'MOL-ONC', 'WB', 'EDTA', 168, [X('MTHFR-R', 'Genotype')], ['out' => true, 'prep' => 'Not recommended for the routine thrombophilia or recurrent-pregnancy-loss work-up (ACMG 2013, ACOG): the common variants have little clinical utility. Order only on a specialist\'s request.']),
     T('FVL', 'Factor V Leiden / Prothrombin G20210A', 'MOL-ONC', 'WB', 'EDTA', 168, [X('FVL-R', 'Factor V Leiden'), X('PT20210-R', 'Prothrombin G20210A')], ['out' => true]),
     T('THALMUT', 'Beta-Thalassemia Mutation Analysis (ARMS-PCR)', 'MOL-ONC', 'WB', 'EDTA', 240, [X('THAL-R', 'Mutations Detected')], ['out' => true, 'alias' => ['Thalassemia mutation', 'Beta thal DNA'], 'prep' => 'Peripheral blood only (EDTA). A prenatal (CVS / amniotic fluid) sample needs a different specimen and maternal-contamination exclusion: order PNDKFM.']),
     T('FRAGILEX', 'Fragile X (FMR1) Analysis', 'MOL-ONC', 'WB', 'EDTA', 504, [X('FX-R', 'CGG Repeats / Methylation')], ['out' => true]),

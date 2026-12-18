@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link, router } from '@inertiajs/react';
-import { AlertTriangle, CircleDollarSign, FileText, GitMerge, ListChecks, Pencil, Plus, Receipt, UsersRound } from 'lucide-react';
+import { AlertTriangle, BellOff, CircleDollarSign, FileText, GitMerge, ListChecks, MessageCircle, Pencil, Plus, Receipt, UsersRound } from 'lucide-react';
 import AppLayout from '@/layouts/AppLayout';
-import { Badge, Button, Card, Checkbox, EmptyState, Select, Sheet, Tabs, useToast } from '@/components/ui';
+import { Badge, Button, Card, Checkbox, EmptyState, Select, Sheet, Switch, Tabs, useToast } from '@/components/ui';
 import { AsyncSelect, FormAlert, patientLoader, useApiForm, type AsyncOption } from '@/components/form';
 import { FlagBadges, KeyValue, SectionTitle } from '@/components/counter/CounterBits';
 import { FamilyMemberSheet } from '@/components/counter/FamilyMemberSheet';
@@ -31,6 +31,8 @@ export default function PatientShow({ patient, timeline, family: initialFamily }
     const [family, setFamily] = useState<FamilyPayload | undefined>(initialFamily);
     const [addFor, setAddFor] = useState<Pick<PatientCard, 'id' | 'name' | 'phone_hint'> | null>(null);
     const [recent, setRecent] = useState<RepeatTest[] | null>(null);
+    const [noWa, setNoWa] = useState(patient.do_not_whatsapp);
+    const [waBusy, setWaBusy] = useState(false);
     const toast = useToast();
     const ago = useAgo();
     const { can } = usePermission();
@@ -55,6 +57,19 @@ export default function PatientShow({ patient, timeline, family: initialFamily }
             await reloadFamily();
         } catch {
             toast.error(t('common.error'));
+        }
+    };
+    const saveWhatsApp = async (value: boolean) => {
+        setWaBusy(true);
+        setNoWa(value);
+        try {
+            await api.put(`/patients/${patient.id}/whatsapp-preference`, { do_not_whatsapp: value });
+            toast.success(t('ia.wa.saved'));
+        } catch {
+            setNoWa(!value);
+            toast.error(t('common.error'));
+        } finally {
+            setWaBusy(false);
         }
     };
     const due = summary ? Number(summary.balance_due) : 0;
@@ -113,7 +128,7 @@ export default function PatientShow({ patient, timeline, family: initialFamily }
                                 <p className="mt-0.5 text-[14px] text-ink-3">
                                     <span className="ltr-iso">{patient.mrn}</span> · {patient.sex ? t(`patient.${patient.sex}`) : ''} · {ageLabel(patient.dob)}
                                 </p>
-                                <div className="mt-2 flex flex-wrap gap-1.5"><FlagBadges vip={patient.is_vip} infectious={patient.is_infectious_risk} pregnant={patient.is_pregnant} />{patient.is_difficult_draw ? <Badge tone="warning">{t('cn.flag.difficult')}</Badge> : null}</div>
+                                <div className="mt-2 flex flex-wrap gap-1.5"><FlagBadges vip={patient.is_vip} infectious={patient.is_infectious_risk} pregnant={patient.is_pregnant} />{patient.is_difficult_draw ? <Badge tone="warning">{t('cn.flag.difficult')}</Badge> : null}{noWa ? <Badge tone="neutral"><BellOff className="size-3.5" aria-hidden />{t('ia.wa.badge')}</Badge> : null}{patient.whatsapp_opted_out ? <Badge tone="warning">{t('ia.wa.optBadge')}</Badge> : null}</div>
                             </div>
                             <div className="no-print flex flex-wrap gap-2">
                                 <Can perm="patients.update"><Link href={`/patients/${patient.id}/edit`} className="inline-flex h-9 items-center gap-2 rounded-[10px] bg-surface px-4 text-sm font-medium shadow-sm hover:bg-hover"><Pencil className="size-4" aria-hidden />{t('cn.edit')}</Link></Can>
@@ -188,6 +203,19 @@ export default function PatientShow({ patient, timeline, family: initialFamily }
                 </div>
 
                 <aside className="flex min-w-0 flex-col gap-5">
+                    <Card className="p-5 sm:p-6" data-testid="whatsapp-card">
+                        <SectionTitle>{t('ia.wa.title')}</SectionTitle>
+                        <div className="flex items-start gap-3">
+                            <MessageCircle className="mt-0.5 size-5 shrink-0 text-ink-3" aria-hidden />
+                            <div className="min-w-0 flex-1">
+                                <p className="text-[14px] font-medium text-ink">{t('ia.wa.switch')}</p>
+                                <p className="mt-1 text-[13px] text-ink-3" data-testid="wa-state">{noWa ? t('ia.wa.on') : t('ia.wa.off')}</p>
+                            </div>
+                            <Switch checked={noWa} onChange={(v) => void saveWhatsApp(v)} label={t('ia.wa.switch')} disabled={waBusy || !can('patients.update')} data-testid="wa-switch" />
+                        </div>
+                        {patient.whatsapp_opted_out ? <p role="note" className="mt-4 rounded-xl bg-warning-soft px-4 py-3 text-[13px] text-warning" data-testid="wa-optout">{t('ia.wa.optedOut')}</p> : null}
+                    </Card>
+
                     <Card className="p-5 sm:p-6" data-testid="balance-card">
                         <SectionTitle>{t('cn.patient.balance')}</SectionTitle>
                         {summary ? (

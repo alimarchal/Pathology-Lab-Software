@@ -99,8 +99,12 @@ class ProfileService
         });
     }
 
+    /** parameter codes the data audit renamed to end a code collision; older profile rows still carry the old code ("TEST|OLD" => new) */
+    private const RENAMED_CODES = ['CBC|PCT' => 'PLTCRIT', 'PT|PTT' => 'PT-PAT'];
+
     private function resolveParameter(string $company, string $code, ?string $testCode): ?string
     {
+        $code = self::RENAMED_CODES[strtoupper((string) $testCode).'|'.strtoupper($code)] ?? $code;
         $rows = DB::table('test_parameters as tp')->join('tests as t', 't.id', '=', 'tp.test_id')->where('tp.company_id', $company)->where('tp.kind', 'parameter')
             ->whereNull('tp.deleted_at')->whereNull('t.deleted_at')->whereRaw('lower(tp.code) = ?', [mb_strtolower($code)])->orderBy('t.code')->get(['tp.id', 't.code as test_code']);
         if ($rows->isEmpty()) {

@@ -115,6 +115,7 @@ class RadiologyCatalogTest extends TestCase
         $head = fgetcsv($gap);
         $dept = array_search('proposed department', $head, true);
         $code = array_search('proposed code', $head, true);
+        $audit = require database_path('seeders/Catalog/expansion/retired.php');
         $n = 0;
         while (($r = fgetcsv($gap)) !== false) {
             if (! str_contains($r[$dept], 'RAD')) {
@@ -124,7 +125,8 @@ class RadiologyCatalogTest extends TestCase
             $this->assertArrayHasKey('gap|'.$r[$code], $resolved, $r[$code]);
             $row = $resolved['gap|'.$r[$code]];
             $this->assertContains($row[3], ['added_test', 'merged_alias'], $r[$code]);
-            $this->assertArrayHasKey($row[4], $byCode, "{$r[$code]} -> {$row[4]}");
+            // the research CSV is history: a code the data audit retired, merged or renamed (Catalog/expansion/retired.php) is still a legitimate target in it
+            $this->assertTrue(isset($byCode[$row[4]]) || array_key_exists($row[4], $audit['tests']) || in_array($row[4], $audit['test_code_renames'], true), "{$r[$code]} -> {$row[4]}");
         }
         $this->assertSame(261, $n);
 

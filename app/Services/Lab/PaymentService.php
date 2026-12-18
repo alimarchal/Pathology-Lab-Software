@@ -6,8 +6,10 @@ use App\Exceptions\LabRuleViolation;
 use App\Models\Billing\Invoice;
 use App\Models\Billing\Payment;
 use App\Models\Billing\Refund;
+use App\Models\Order\Order;
 use App\Models\User;
 use App\Services\NumberSequenceService;
+use App\Services\Reports\ReportLifecycleService;
 use App\Support\Lab\Money;
 use Illuminate\Support\Facades\DB;
 
@@ -51,8 +53,17 @@ class PaymentService
         ]);
 
         $this->invoices->refreshPaid($invoice);
+        $this->releaseHeldReports($invoice);
 
         return $payment;
+    }
+
+    /** A payment may clear the hold on reports that were issued while the visit was unpaid (nothing happens when there is none). */
+    public function releaseHeldReports(Invoice $invoice): void
+    {
+        if (DB::table('reports')->where('company_id', $invoice->company_id)->where('order_id', $invoice->order_id)->where('status', 'final')->whereNull('released_at')->exists()) {
+            app(ReportLifecycleService::class)->releaseIfPaid(Order::query()->findOrFail($invoice->order_id));
+        }
     }
 
     /** Approved refund of (part of) one payment. $creator asked for it, $approver decided; the DB forbids them being the same person. */

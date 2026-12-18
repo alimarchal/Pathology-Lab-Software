@@ -229,3 +229,35 @@ Details and the per-finding table are in `docs/catalog-domain-review-2.md`, sect
 - [ ] Donor screening packages PKG-XMSCR and PKG-XMNAT were removed. A donor needs its own identity (blood-bank module) before donor results can be reported; until then no donor result may be attached to a recipient order.
 - [ ] Clinical sign-off needed for: FIB-4 (now automatic, uses `sqrt`) and APRI cut-offs, ACTH/GH/DSTHIGH cut-offs (now "protocol/manufacturer-specific" text), FAI (female only, unitless), methaemoglobin critical note, TDM and urgent send-out TATs.
 - [ ] The dev/test DB event whitelist on `audit_logs` only allows a fixed set of event names; narrative audit entries are stored as event `custom` with the name in `new_values.event`.
+
+## Data audit resolution (docs/research/data-audit.csv) - pathologist and radiologist sign-off
+
+Full counts, the list of items where the resolution is stricter than the CSV, and what was not applied are in `docs/research/data-audit-summary.md`, section "Resolution". The audit's confidences are the reviewer's own judgement, not citations: nothing below makes a number verified.
+
+Rule applied: a number stays only if it genuinely exists internationally and the audit rated it at least 90 %. Every other range lost its number and now prints an honest text ("Assay/method specific: use the manufacturer insert", "Interpret per manufacturer/protocol", "No validated paediatric reference range: refer to age-specific source"), stored as `manufacturer_insert_required`. Numeric ranges 850 -> 152, critical limits 344 -> 93 values (227 -> 50 rows).
+
+- [ ] Choose, per analyte, the reference source your lab uses (own verification study, manufacturer insert, IFCC / CLSI / textbook) and enter the numbers in the range editor with a citation. Priority: the analytes your lab prints most (CBC, glucose, creatinine, urea, electrolytes, LFT, lipids, TSH / FT4, HbA1c). Until then those results print without H/L flags: that is intended, not a fault.
+- [ ] Paediatric ranges: no paediatric number was invented. 545 paediatric range rows (and any child outside every band) print "No validated paediatric reference range". Add sourced age/sex bands before reporting children.
+- [ ] Critical values: 177 of the 227 critical rows were removed. The 50 that remain (sodium, potassium, calcium, glucose-style, Hb 7 / 20 g/dL, neutrophils 0.5, lactate, blood gas) are the audit's "standard" set but still need the lab director's critical-value policy. Troponin: define your own call-now rule against the 99th percentile of YOUR assay.
+- [ ] Troponin (TROPI / TROPT): the stored 99th percentiles belonged to one analyser while the method field said CLIA/ELFA. They were removed; enter the sex-specific 99th percentile URL from your assay insert.
+- [ ] Retired tests (deactivated, never deleted): HAMS, LECELL, TBAB (WHO advises against TB serology), SOD, PROC3, FOODIGG, LIFEGEN, UD-MQL, UD-PPX, ADA (use ADA-PL / ADA-CSF), DOP-SINGSH, MRI-SPECPR. Merged into another test as aliases: MYCODOTG -> MYCOIGG, MYCODOTM -> MYCOIGM, USG-ANTEFE -> USG-OB2, TUBP -> FL-HSG, CT-ALLJOIN -> CT-BONEJOI. Package PKG-CHEM7 is merged into PKG-BMP. Confirm none is still printed on a price list or leaflet; reactivate one in the test editor if you really offer it.
+- [ ] Renamed in place (same record, the old code stays as an alias): RC-ETTTEST -> CARD-ETT, PKG-HEPB -> PKG-HEPSCR (a viral hepatitis screening package, not a hepatitis B test); names: TUBEX (typhoid IgM rapid), UD-METH, HCVRESIST (HCV only; HBV resistance is a separate assay not seeded), USG-FIBR (transient elastography), CT-ANGIBRA, CNVSEQ, FPSA, HIVCONF, PKG-CHEM12. Parameter codes: CBC `PCT` -> `PLTCRIT` (it clashed with the procalcitonin test), PT `PTT` -> `PT-PAT`. Analyzer maps use parameter ids and keep working; any hand-written code map or interface that names the old codes must be updated.
+- [ ] Free testosterone (both sexes) and BHCG-PREG weekly values: numbers removed (the female limit was a unit error, the weekly table is assay dependent). Enter your method's ranges.
+- [ ] OGTT: the 1-hour value has no diagnostic limit outside pregnancy; OGTT-GDM keeps the IADPSG 92 / 180 / 153 mg/dL limits (confirm the national protocol).
+- [ ] Insulin SI conversion now uses 6.0 pmol/L per uIU/mL (WHO IS 66/304, IFCC) instead of 6.945; the galectin-3 molar conversion was removed (no fixed molecular weight). Confirm with your insulin assay insert.
+- [ ] MALB is now urine albumin (mg/L) + urine creatinine (mg/dL) with a calculated ACR (mg/g, A1 < 30). Existing open orders keep their value; confirm the entry units with your analyser.
+- [ ] MANTOUX has no specimen (sample type "Not applicable (in-vivo test)") and carries the CDC / ATS risk-group cut-offs (5 / 10 / 15 mm) in its text; confirm against the national TB programme. BTCT now has a plain tube; TUBEX TAT is 24 h (outsourced).
+- [ ] Fasting preparation text added to CTX, CPEP, GH, LDL, FE, BSFR, INSR. A test that is flagged fasting can no longer be seeded without preparation text.
+- [ ] Imaging sex restrictions: MRI-FETA, USG-OBST3D, USG-FETAWE are female only, MRI-PROS is male only.
+- [ ] Narrative templates: ECHO-TTE, DOP-CAR, DOP-VEN-LL, DOP-ART-LL no longer offer a canned normal impression (a "no DVT" / "normal heart" line must be written by the reporter). The other 15 normal impressions are proposals inserted only by the logged "Insert normal impression" action after every section is confirmed; the radiologist lead must accept this. USG-OB2 has separate AFI and DVP fields; DOP-CAR has right / left internal carotid stenosis grade lists (categories: none, < 50 %, 50-69 %, >= 70 %, near-occlusion, occluded).
+- [ ] Not changed by this audit and still open: PKG-CARD (enzymes inside a risk package), PKG-MEN (PSA for every man), PKG-COUPLE (sex-restricted tests), `sample_volume_ml` empty for all tests, the analyzer machine library (separate owner).
+
+SQL sanity (add to the run above; every count must be 0 after seeding or `--refresh`):
+
+```sql
+SELECT 'numeric range with manufacturer-insert text' AS chk, count(*) FROM reference_ranges WHERE deleted_at IS NULL AND (low IS NOT NULL OR high IS NOT NULL) AND text_range IN ('Assay/method specific: use the manufacturer insert', 'Interpret per manufacturer/protocol', 'No validated paediatric reference range: refer to age-specific source')
+UNION ALL SELECT 'range without provenance note', count(*) FROM reference_ranges WHERE deleted_at IS NULL AND (citation IS NULL OR source_type IS NULL)
+UNION ALL SELECT 'fasting test without preparation', count(*) FROM tests WHERE deleted_at IS NULL AND is_active AND fasting_required AND coalesce(preparation, '') = ''
+UNION ALL SELECT 'lab test without sample type', count(*) FROM tests WHERE deleted_at IS NULL AND is_active AND kind <> 'imaging' AND sample_type_id IS NULL
+UNION ALL SELECT 'active package member that is retired', count(*) FROM package_items i JOIN tests t ON t.id = i.test_id WHERE NOT t.is_active OR t.deleted_at IS NOT NULL;
+```

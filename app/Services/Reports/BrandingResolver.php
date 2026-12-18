@@ -5,6 +5,7 @@ namespace App\Services\Reports;
 use App\Models\Platform\BrandingProfile;
 use App\Services\Reports\Pdf\PdfFactory;
 use App\Services\Reports\Pdf\Text;
+use App\Support\Fonts\UrduFonts;
 
 /**
  * Turns a branding_profiles row (+ the lab's name/address and the print template's layout JSON) into the flat "style" array the Blade
@@ -56,6 +57,12 @@ class BrandingResolver
 
         $font = (string) $get('font_family');
         $urduPrimary = in_array($font, ['urdu_nastaliq', 'urdu_naskh'], true);
+        // Urdu face for Urdu runs: the report template's own choice (layout.urdu_font), else the design's (branding profile), else the company setting (Settings > Urdu font)
+        $urduFont = match (true) {
+            UrduFonts::valid($layout['urdu_font'] ?? null) => (string) $layout['urdu_font'],
+            UrduFonts::valid($profile?->urdu_font) => (string) $profile->urdu_font,
+            default => UrduFonts::companyOrDefault(),
+        };
 
         $addressLine = trim(implode(', ', array_filter([$lab['address'] ?? null, $lab['city'] ?? null])));
         $contact = array_values(array_filter([
@@ -85,10 +92,13 @@ class BrandingResolver
             'reserved_bottom_mm' => max(10, $bottom),
             'accent' => $accent,
             'accent_tint' => Text::tint($accent, 0.5),
-            'font' => $urduPrimary ? PdfFactory::FONT_URDU : match ($font) {
+            'font' => $urduPrimary ? PdfFactory::urduKey($urduFont) : match ($font) {
                 'serif' => 'dejavuserif', 'mono' => 'dejavusansmono', default => PdfFactory::FONT_SANS,
             },
             'urdu_primary' => $urduPrimary,
+            'urdu_font' => $urduFont,
+            'urdu_css' => UrduFonts::pdfCss($urduFont),
+            'urdu_lh' => UrduFonts::meta(UrduFonts::pdfId($urduFont))['pdf_lh'],
             'font_size' => max(7, min(14, (int) $get('base_font_size'))),
             'signature_layout' => (string) $get('signature_layout'),
             'watermark_text' => $profile?->watermark_text,

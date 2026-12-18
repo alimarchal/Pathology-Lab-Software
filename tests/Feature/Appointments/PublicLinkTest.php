@@ -161,9 +161,10 @@ class PublicLinkTest extends TestCase
         $this->assertSame('requested', $row->status);
         $this->assertSame(1, DB::table('patients')->where('name', 'Walk In Web')->count());
         $this->assertSame(3, DB::table('appointment_messages')->where('appointment_id', $row->id)->where('kind', 'confirmation')->count());
-        // same person books again: the same patient record is reused, not duplicated
+        // security review 2: a public request is never attached to an existing patient record; the front desk matches it
+        $this->assertStringContainsString('not matched', (string) $row->notes);
         $this->postJson($u['store'], $this->form(['slot_start' => $slots[1]['start']]))->assertCreated();
-        $this->assertSame(1, DB::table('patients')->where('name', 'Walk In Web')->count());
+        $this->assertSame(2, DB::table('patients')->where('name', 'Walk In Web')->count());
     }
 
     public function test_honeypot_validation_notice_and_closed_types_are_handled(): void

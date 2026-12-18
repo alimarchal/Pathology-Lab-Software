@@ -10,6 +10,7 @@ import { useLookup } from '@/lib/admin/api';
 export interface SubNavItem {
     href: string;
     label: string;
+    /** Permission that shows the link (`a|b` = any of). */
     perm?: string;
     /** Path prefix that marks the item active (default: href). */
     match?: string;
@@ -20,7 +21,7 @@ export function SubNav({ items, label }: { items: ReadonlyArray<SubNavItem>; lab
     const { url } = usePage();
     const { can } = usePermission();
     const path = url.split('?')[0] ?? '';
-    const visible = items.filter((i) => !i.perm || can(i.perm));
+    const visible = items.filter((i) => !i.perm || i.perm.split('|').some((x) => can(x)));
     const activeHref = [...visible].sort((a, b) => (b.match ?? b.href).length - (a.match ?? a.href).length).find((i) => path === (i.match ?? i.href) || path.startsWith(`${i.match ?? i.href}/`))?.href;
     return (
         <nav aria-label={label} className="no-print mb-4 flex flex-wrap gap-1 rounded-xl bg-active p-1">

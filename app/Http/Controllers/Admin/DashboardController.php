@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Admin;
 
 use App\Models\Branch;
 use App\Services\Admin\DashboardService;
+use App\Services\Catalog\MissingPrices;
+use App\Services\Catalog\RangeCoverage;
 use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -19,7 +21,8 @@ class DashboardController extends AdminController
     {
         $data = $this->data($request);
 
-        return $request->expectsJson() ? response()->json($data) : Inertia::render('Dashboard', ['stats' => $data, 'branches' => $this->branches($request)]);
+        return $request->expectsJson() ? response()->json($data) : Inertia::render('Dashboard', ['stats' => $data, 'branches' => $this->branches($request), 'missing_prices' => $request->user()->can('price_lists.manage') ? app(MissingPrices::class)->count() : null,
+            'range_coverage' => $request->user()->can('catalog.ranges_import') ? app(RangeCoverage::class)->summary((string) app(CurrentTenant::class)->companyId()) : null]);
     }
 
     public function data(Request $request): array

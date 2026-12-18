@@ -33,18 +33,18 @@ class CatalogTest extends AdminTestCase
     {
         $tid = $this->newTest();
         $pid = $this->as($this->owner())->postJson($this->api("catalog/tests/{$tid}/parameters"), ['kind' => 'parameter', 'code' => 'TSH', 'name' => 'TSH', 'result_type' => 'numeric', 'decimals' => 2])->assertCreated()->json('data.id');
-        $r = $this->as($this->owner())->postJson($this->api("catalog/parameters/{$pid}/ranges"), ['sex' => 'any', 'age_min_days' => 0, 'age_max_days' => 365, 'low' => 1, 'high' => 9])->assertCreated();
+        $r = $this->as($this->owner())->postJson($this->api("catalog/parameters/{$pid}/ranges"), ['sex' => 'any', 'age_min_days' => 0, 'age_max_days' => 365, 'low' => 1, 'high' => 9, 'citation' => 'In-house verified'])->assertCreated();
         $this->assertSame('needs_review', DB::table('reference_ranges')->where('id', $r->json('data.id'))->value('condition'));
-        $bad = $this->as($this->owner())->postJson($this->api("catalog/parameters/{$pid}/ranges"), ['sex' => 'any', 'age_min_days' => 100, 'age_max_days' => 500, 'low' => 1, 'high' => 9]);
+        $bad = $this->as($this->owner())->postJson($this->api("catalog/parameters/{$pid}/ranges"), ['sex' => 'any', 'age_min_days' => 100, 'age_max_days' => 500, 'low' => 1, 'high' => 9, 'citation' => 'In-house verified']);
         $bad->assertStatus(422)->assertJsonValidationErrors('age_min_days');
         $this->assertStringContainsString('overlap', strtolower($bad->json('errors.age_min_days.0')));
-        $this->as($this->owner())->postJson($this->api("catalog/parameters/{$pid}/ranges"), ['sex' => 'any', 'age_min_days' => 366, 'low' => 1, 'high' => 5])->assertCreated();
+        $this->as($this->owner())->postJson($this->api("catalog/parameters/{$pid}/ranges"), ['sex' => 'any', 'age_min_days' => 366, 'low' => 1, 'high' => 5, 'citation' => 'In-house verified'])->assertCreated();
     }
 
     public function test_range_with_inverted_bounds_is_rejected(): void
     {
         $pid = $this->lab['params']['hb'];
-        $this->as($this->owner())->postJson($this->api("catalog/parameters/{$pid}/ranges"), ['sex' => 'male', 'age_min_days' => 0, 'age_max_days' => 100, 'low' => 20, 'high' => 5])->assertStatus(422);
+        $this->as($this->owner())->postJson($this->api("catalog/parameters/{$pid}/ranges"), ['sex' => 'male', 'age_min_days' => 0, 'age_max_days' => 100, 'low' => 20, 'high' => 5, 'citation' => 'In-house verified'])->assertStatus(422)->assertJsonValidationErrors('high');
     }
 
     public function test_sign_off_needs_the_approve_right_and_clears_the_review_flag(): void

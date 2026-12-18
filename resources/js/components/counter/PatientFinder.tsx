@@ -1,13 +1,15 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
-import { AlertTriangle, Plus, Search, UserRound, UsersRound } from 'lucide-react';
+import { AlertTriangle, History, Plus, Search, UserRound, UsersRound } from 'lucide-react';
 import { Badge, Button } from '@/components/ui';
 import { FlagBadges } from '@/components/counter/CounterBits';
 import { api } from '@/lib/http';
 import { useI18n, type MessageKey } from '@/lib/i18n';
+import { ltr, tIso } from '@/lib/i18n/iso';
 import { formatDate } from '@/lib/format';
 import { ageLabel, useMoney } from '@/lib/counter';
 import { usePermission } from '@/lib/permissions';
 import { cn } from '@/lib/cn';
+import { clearRecentPatients, rememberPatient, useRecentPatients, type RecentPatient } from '@/lib/recentPatients';
 import type { PatientCard } from '@/types/household';
 
 /** One patient as a selectable card: identity, relation, last visit, what they owe. Used by the finder, the family strip and the Family tab. */
@@ -30,8 +32,8 @@ export function PatientCardBody({ p }: { p: PatientCard }) {
                     {p.sex ? t(`patient.${p.sex}`) : ''} · {ageLabel(p.dob)} · <span className="ltr-iso">{p.mrn}</span>
                 </span>
                 <span className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-ink-3">
-                    <span>{p.last_visit_at ? t('hh.card.lastVisit', { date: formatDate(p.last_visit_at) }) : t('hh.card.noVisit')}</span>
-                    {owes ? <Badge tone="danger">{t('hh.card.owes', { amount: money(p.balance_due) })}</Badge> : null}
+                    <span>{p.last_visit_at ? tIso('hh.card.lastVisit', { date: formatDate(p.last_visit_at) }, ['date']) : t('hh.card.noVisit')}</span>
+                    {owes ? <Badge tone="danger">{tIso('hh.card.owes', { amount: money(p.balance_due) }, ['amount'])}</Badge> : null}
                     <FlagBadges vip={p.is_vip} infectious={p.is_infectious_risk} pregnant={p.is_pregnant} />
                 </span>
                 {p.alert_note ? <span className="mt-1 flex items-center gap-1 text-xs text-warning"><AlertTriangle className="size-3.5" aria-hidden />{p.alert_note}</span> : null}
@@ -44,6 +46,8 @@ interface Props {
     onSelect: (p: PatientCard) => void;
     onAddFamily: (anchor: PatientCard) => void;
     onNewPatient?: () => void;
+    /** Recent patients (this device, this user) as one-click chips while the box is empty. */
+    onPickRecent?: (r: RecentPatient) => void;
     autoFocus?: boolean;
 }
 
@@ -53,7 +57,7 @@ type Group = { id: string; label: string; phone: string | null; cards: PatientCa
  * Counter patient search. Phone, MRN or name; every hit comes with its household so one phone number shows the whole family as cards.
  * Keyboard only: type, ArrowDown into the cards, arrows move, Enter picks, Escape returns to the box.
  */
-export function PatientFinder({ onSelect, onAddFamily, onNewPatient, autoFocus }: Props) {
+export function PatientFinder({ onSelect: select, onAddFamily, onNewPatient, onPickRecent, autoFocus }: Props) {
     const { t } = useI18n();
     const { can } = usePermission();
     const inputId = useId();
@@ -61,6 +65,11 @@ export function PatientFinder({ onSelect, onAddFamily, onNewPatient, autoFocus }
     const [q, setQ] = useState('');
     const [cards, setCards] = useState<PatientCard[]>([]);
     const [state, setState] = useState<'idle' | 'loading' | 'done' | 'error'>('idle');
+    const recent = useRecentPatients();
+    const onSelect = (c: PatientCard) => {
+        rememberPatient(c);
+        select(c);
+    };
     const box = useRef<HTMLInputElement>(null);
     const list = useRef<HTMLDivElement>(null);
 
@@ -169,6 +178,25 @@ export function PatientFinder({ onSelect, onAddFamily, onNewPatient, autoFocus }
                 />
             </div>
             <p id={`${inputId}-hint`} className="mt-1.5 text-xs text-ink-3">{t('hh.find.hint')}</p>
+            {state === 'idle' && onPickRecent && recent.length > 0 ? (
+                <div className="mt-3" data-testid="recent-patients">
+                    <div className="mb-1.5 flex items-center justify-between gap-2">
+                        <p className="inline-flex items-center gap-1.5 text-xs font-medium text-ink-3"><History className="size-3.5" aria-hidden />{t('ux.recent.title')}</p>
+                        <button type="button" onClick={clearRecentPatients} className="rounded text-xs text-ink-3 hover:text-ink hover:underline">{t('ux.recent.clear')}</button>
+                    </div>
+                    <ul className="flex flex-wrap gap-2">
+                        {recent.slice(0, 6).map((r) => (
+                            <li key={r.id}>
+                                <button type="button" onClick={() => { rememberPatient(r); onPickRecent(r); }} className="inline-flex h-10 items-center gap-2 rounded-full bg-surface-2 px-3.5 text-[14px] text-ink ring-1 ring-line hover:bg-hover focus-visible:outline-2 focus-visible:outline-accent" data-testid="recent-chip">
+                                    <UserRound className="size-4 text-ink-3" aria-hidden />
+                                    <span>{r.name}</span>
+                                    {r.mrn ? <span className="ltr-iso text-xs text-ink-3">{r.mrn}</span> : null}
+                                </button>
+                            </li>
+                        ))}
+                    </ul>
+                </div>
+            ) : null}
             <p className="sr-only" role="status" aria-live="polite">{state === 'done' ? t('hh.find.count', { n: cards.length }) : state === 'loading' ? t('hh.find.searching') : ''}</p>
 
             {state === 'done' && cards.length === 0 ? (
@@ -188,14 +216,14 @@ export function PatientFinder({ onSelect, onAddFamily, onNewPatient, autoFocus }
                                 <div className="flex flex-wrap items-center justify-between gap-2 px-2 pb-2 pt-1">
                                     <span className="inline-flex items-center gap-2 text-[13px] font-medium text-ink-2">
                                         <UsersRound className="size-4" aria-hidden />
-                                        {t('hh.find.family', { phone: g.phone ?? '' })} · {t('hh.find.people', { n: g.cards.length })}
+                                        {tIso('hh.find.family', { phone: g.phone ?? '' }, ['phone'])} · {t('hh.find.people', { n: g.cards.length })}
                                     </span>
                                     {can('patients.create') ? (
                                         <Button size="sm" icon={<Plus className="size-4" aria-hidden />} onClick={() => onAddFamily(g.cards[0]!)} data-testid="add-family">{t('hh.find.addFamily')}</Button>
                                     ) : null}
                                 </div>
                             ) : null}
-                            <ul role="listbox" aria-label={g.label === 'family' ? t('hh.find.family', { phone: g.phone ?? '' }) : t('hh.find.label')} className="grid gap-2 md:grid-cols-2">
+                            <ul role="listbox" aria-label={g.label === 'family' ? t('hh.find.family', { phone: ltr(g.phone ?? '') }) : t('hh.find.label')} className="grid gap-2 md:grid-cols-2">
                                 {g.cards.map((c) => (
                                     <li
                                         key={c.id}

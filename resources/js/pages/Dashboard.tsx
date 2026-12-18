@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, usePage } from '@inertiajs/react';
-import { AlertOctagon, ArrowDownRight, ArrowUpRight, Banknote, Boxes, CalendarClock, ClipboardCheck, FlaskConical, Minus, PhoneCall, ShieldAlert } from 'lucide-react';
+import { AlertOctagon, ArrowDownRight, ArrowLeftRight, ArrowUpRight, Banknote, Boxes, CalendarCheck, CalendarClock, CalendarX2, ClipboardCheck, FlaskConical, Home, Minus, PhoneCall, Repeat2, ShieldAlert } from 'lucide-react';
 import AppLayout from '@/layouts/AppLayout';
 import { FormAlert } from '@/components/form';
+import { MissingPricesHint } from '@/components/admin/MissingPricesHint';
+import { RangeCoverageHint } from '@/components/admin/RangeCoverageHint';
 import { Select, Input, Skeleton, EmptyState } from '@/components/ui';
 import { BarList, ChartFrame, DataTable, Legend, TrendChart } from '@/components/admin/charts';
 import { A } from '@/lib/admin/api';
@@ -21,12 +23,12 @@ interface Stats {
         revenue?: { net: Kpi; collected: Kpi; discount: Kpi; refunded: Kpi };
         departments?: Array<{ id: string; name: string; ordered: number; approved: number; breaches: number; tat_minutes: number | null; revenue?: number }>;
         tat_minutes?: number | null;
-        live?: Partial<Record<'to_verify' | 'to_approve' | 'critical_calls' | 'dues_total' | 'dues_overdue' | 'low_stock' | 'expiring' | 'qc_attention', number>>;
+        live?: Partial<Record<'to_verify' | 'to_approve' | 'critical_calls' | 'dues_total' | 'dues_overdue' | 'low_stock' | 'expiring' | 'qc_attention' | 'appointments_today' | 'no_shows_today' | 'home_pending' | 'transfers_incoming' | 'transfers_outgoing' | 'repeat_tests_today', number>>;
         referrers?: Array<{ id: string; name: string; orders: number; revenue: number }>;
     };
     can: { operations: boolean; money: boolean };
 }
-interface Props { stats: Stats; branches: Array<{ id: string; name: string }> }
+interface Props { stats: Stats; branches: Array<{ id: string; name: string }>; missing_prices?: number | null; range_coverage?: { parameters: number; with_range: number; needed: number; percent: number } | null }
 
 const PRESETS = ['7', '30', '90', 'month', 'custom'] as const;
 type Preset = (typeof PRESETS)[number];
@@ -43,7 +45,7 @@ function rangeFor(p: Preset): { from: string; to: string } | null {
 
 const minutes = (m: number | null | undefined, t: ReturnType<typeof useI18n>['t']) => (m === null || m === undefined ? '-' : m >= 120 ? t('ad.dash.hours', { n: (m / 60).toFixed(1) }) : t('ad.dash.mins', { n: m }));
 
-export default function Dashboard({ stats: initial, branches }: Props) {
+export default function Dashboard({ stats: initial, branches, missing_prices, range_coverage }: Props) {
     const { t } = useI18n();
     const moneyFull = useMoney();
     const money = useCallback((v: number) => moneyFull(Math.round(v)).replace(/[.,]00$/, ''), [moneyFull]);
@@ -91,7 +93,7 @@ export default function Dashboard({ stats: initial, branches }: Props) {
         </div>
     );
 
-    const attention: Array<{ key: string; icon: typeof ClipboardCheck; label: string; value: string; href: string; hot?: boolean }> = [];
+    const attention: Array<{ key: string; icon: typeof ClipboardCheck; label: string; value: string; href: string; hot?: boolean; note?: string }> = [];
     if (live) {
         if (live.to_verify !== undefined) attention.push({ key: 'verify', icon: ClipboardCheck, label: t('ad.dash.toVerify'), value: num(live.to_verify), href: '/approvals/queue' });
         if (live.to_approve !== undefined) attention.push({ key: 'approve', icon: ClipboardCheck, label: t('ad.dash.toApprove'), value: num(live.to_approve), href: '/approvals/queue' });
@@ -102,6 +104,17 @@ export default function Dashboard({ stats: initial, branches }: Props) {
         if (live.qc_attention !== undefined) attention.push({ key: 'qc', icon: ShieldAlert, label: t('ad.dash.qcAttention'), value: num(live.qc_attention), href: '/qc', hot: live.qc_attention > 0 });
     }
 
+    // front desk today: bookings, no-shows, tubes on the road, repeat tests (each card opens the screen that fixes it)
+    const today: typeof attention = [];
+    if (live) {
+        if (live.appointments_today !== undefined) today.push({ key: 'appt', icon: CalendarCheck, label: t('ia.dash.apptToday'), value: num(live.appointments_today), href: '/appointments' });
+        if (live.no_shows_today !== undefined) today.push({ key: 'noshow', icon: CalendarX2, label: t('ia.dash.noShows'), value: num(live.no_shows_today), href: '/appointments', hot: live.no_shows_today > 0 });
+        if (live.home_pending !== undefined) today.push({ key: 'home', icon: Home, label: t('ia.dash.homePending'), value: num(live.home_pending), href: '/appointments/route-sheet' });
+        if (live.transfers_incoming !== undefined) today.push({ key: 'xin', icon: ArrowLeftRight, label: t('ia.dash.xferIn'), value: num(live.transfers_incoming), href: '/samples/transfers', hot: live.transfers_incoming > 0 });
+        if (live.transfers_outgoing !== undefined) today.push({ key: 'xout', icon: ArrowLeftRight, label: t('ia.dash.xferOut'), value: num(live.transfers_outgoing), href: '/samples/transfers' });
+        if (live.repeat_tests_today !== undefined) today.push({ key: 'repeat', icon: Repeat2, label: t('ia.dash.repeat'), value: num(live.repeat_tests_today), href: '/orders', note: t('ia.dash.repeatHint') });
+    }
+
     const kpis: Array<{ key: string; label: string; kpi: Kpi; fmt: (v: number) => string; good: 'up' | 'down' }> = [];
     if (s.revenue) kpis.push({ key: 'net', label: t('ad.dash.net'), kpi: s.revenue.net, fmt: money, good: 'up' }, { key: 'collected', label: t('ad.dash.collected'), kpi: s.revenue.collected, fmt: money, good: 'up' });
     if (s.activity?.orders) kpis.push({ key: 'orders', label: t('ad.dash.orders'), kpi: s.activity.orders, fmt: num, good: 'up' });
@@ -110,33 +123,22 @@ export default function Dashboard({ stats: initial, branches }: Props) {
     if (s.activity?.critical) kpis.push({ key: 'critical', label: t('ad.dash.criticals'), kpi: s.activity.critical, fmt: num, good: 'down' });
 
     const depts = s.departments ?? [];
-    const hasAnything = attention.length > 0 || kpis.length > 0 || depts.length > 0;
+    const hasAnything = attention.length > 0 || today.length > 0 || kpis.length > 0 || depts.length > 0;
 
     return (
-        <AppLayout title={t('nav.dashboard')} wide>
+        <AppLayout title={t('nav.i.dashboard')} wide>
             <div aria-busy={busy} className={cn('flex flex-col gap-5 transition-opacity', busy && 'opacity-70')}>
                 <div className="flex flex-wrap items-end justify-between gap-3">
                     <p className="text-[15px] text-ink-2">{t('ad.dash.hello', { name: user?.name?.split(' ')[0] ?? '' })} <span className="text-ink-3">{formatDate(stats.range.from)} - {formatDate(stats.range.to)}</span></p>
                     {filters}
                 </div>
                 <FormAlert message={err} />
+                <MissingPricesHint count={missing_prices} />
+                <RangeCoverageHint coverage={range_coverage} />
                 {!hasAnything ? <EmptyState icon={FlaskConical} title={t('ad.dash.emptyTitle')} description={t('ad.dash.emptyHint')} /> : null}
 
-                {attention.length > 0 ? (
-                    <section aria-labelledby="dash-attn">
-                        <h2 id="dash-attn" className="mb-2 text-[13px] font-semibold tracking-wide text-ink-3 uppercase">{t('ad.dash.attention')}</h2>
-                        <ul className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-7">
-                            {attention.map((a) => (
-                                <li key={a.key}>
-                                    <Link href={a.href} className={cn('flex h-full flex-col gap-1 rounded-2xl p-3.5 shadow-sm transition hover:shadow-md', a.hot ? 'bg-warning-soft' : 'bg-surface')}>
-                                        <span className="flex items-center gap-1.5 text-[13px] text-ink-2">{a.hot ? <AlertOctagon className="size-4 text-warning" aria-hidden /> : <a.icon className="size-4 text-ink-3" aria-hidden />}{a.label}</span>
-                                        <span className="text-[22px] leading-7 font-semibold tabular-nums text-ink">{a.value}</span>
-                                    </Link>
-                                </li>
-                            ))}
-                        </ul>
-                    </section>
-                ) : null}
+                {attention.length > 0 ? <Tiles id="dash-attn" title={t('ad.dash.attention')} tiles={attention} /> : null}
+                {today.length > 0 ? <Tiles id="dash-today" title={t('ia.dash.front')} tiles={today} /> : null}
 
                 {kpis.length > 0 ? (
                     <ul className="grid grid-cols-2 gap-3 md:grid-cols-3 2xl:grid-cols-6" aria-label={t('ad.dash.kpis')}>
@@ -180,6 +182,25 @@ export default function Dashboard({ stats: initial, branches }: Props) {
                 {busy && !hasAnything ? <Skeleton className="h-40 w-full" /> : null}
             </div>
         </AppLayout>
+    );
+}
+
+function Tiles({ id, title, tiles }: { id: string; title: string; tiles: Array<{ key: string; icon: typeof ClipboardCheck; label: string; value: string; href: string; hot?: boolean; note?: string }> }) {
+    return (
+        <section aria-labelledby={id}>
+            <h2 id={id} className="mb-2 text-[13px] font-semibold tracking-wide text-ink-3 uppercase">{title}</h2>
+            <ul className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-7">
+                {tiles.map((a) => (
+                    <li key={a.key}>
+                        <Link href={a.href} className={cn('flex h-full flex-col gap-1 rounded-2xl p-3.5 shadow-sm transition hover:shadow-md', a.hot ? 'bg-warning-soft' : 'bg-surface')} title={a.note}>
+                            <span className="flex items-center gap-1.5 text-[13px] text-ink-2">{a.hot ? <AlertOctagon className="size-4 text-warning" aria-hidden /> : <a.icon className="size-4 text-ink-3" aria-hidden />}{a.label}</span>
+                            <span className="text-[22px] leading-7 font-semibold tabular-nums text-ink">{a.value}</span>
+                            {a.note ? <span className="text-[12px] text-ink-3">{a.note}</span> : null}
+                        </Link>
+                    </li>
+                ))}
+            </ul>
+        </section>
     );
 }
 

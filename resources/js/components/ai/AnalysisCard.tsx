@@ -2,6 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { AlertTriangle, Check, ChevronDown, Info, Lightbulb, Pencil, Printer, RotateCcw, Sparkles, Stethoscope, X } from 'lucide-react';
 import { Badge, Button, Switch, Tabs, useToast } from '@/components/ui';
 import { AiWarningBox, ConfidenceBadge, PairText, ReviewStatus, SectionTitle, UrgencyBadge, type LangView } from '@/components/ai/parts';
+import { PatientSummary } from '@/components/ai/PatientSummary';
 import { ReviewSheet, type ReviewMode } from '@/components/ai/ReviewSheet';
 import { LangText } from '@/lib/ai/text';
 import type { AiAnalysis, AiFinding, AiWarningData, Lang, Pair } from '@/lib/ai/types';
@@ -163,6 +164,8 @@ export function AnalysisCard({ analysis: a, warning, languages, canReview, canRe
                     </>
                 )}
             </div>
+
+            <PatientSummary analysis={a} languages={languages} canReview={canReview} onChange={onChange} />
 
             <div>
                 <button type="button" onClick={() => setMore((m) => !m)} aria-expanded={more} className="inline-flex items-center gap-1.5 text-[13px] font-medium text-ink-2 hover:text-ink">

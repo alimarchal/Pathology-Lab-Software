@@ -142,7 +142,9 @@ class TenancyIsolationTest extends TestCase
             $this->as($this->a['reception'])->getJson($url)->assertForbidden();
         }
 
-        // the manager reads the books but cannot write them
+        // the manager reads the books but cannot write them (a fresh user: the nav check above cached roles outside the company team)
+        $this->a['manager'] = $this->a['manager']->refresh();
+        $this->as($this->a['manager'])->getJson('/accounting/reports/trial-balance?branch_id=all')->assertOk();
         $this->as($this->a['manager'])->getJson('/accounting/reports/trial-balance?branch_id=all')->assertOk();
         $this->as($this->a['manager'])->postJson('/accounting/journal-entries', ['branch_id' => $this->a['branch']->id, 'entry_date' => now()->toDateString(), 'description' => 'x', 'lines' => []])->assertForbidden();
         $this->as($this->a['manager'])->getJson('/accounting/ledger/verify')->assertForbidden();
@@ -153,7 +155,7 @@ class TenancyIsolationTest extends TestCase
         $this->as($this->a['reception'])->getJson('/accounting/reports/trial-balance')->assertForbidden();
         $this->assertContains('accounting', $nav($this->a['reception']->refresh()));
 
-        $this->as($this->a['owner'])->putJson("/access/users/{$this->a['accountant']->id}/overrides", ['grants' => [], 'denies' => [['permission' => 'accounting.reports', 'reason' => 'audit in progress']]])->assertOk();
+        $this->as($this->a['owner']->refresh())->putJson("/access/users/{$this->a['accountant']->id}/overrides", ['grants' => [], 'denies' => [['permission' => 'accounting.reports', 'reason' => 'audit in progress']]])->assertOk();
         $this->as($this->a['accountant']->refresh())->getJson('/accounting/reports/trial-balance')->assertForbidden();
         $this->as($this->a['accountant'])->getJson('/accounting/accounts')->assertOk();
     }

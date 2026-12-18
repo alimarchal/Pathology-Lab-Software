@@ -1,12 +1,19 @@
 import { accEn } from '@/lib/i18n/acc.en';
+import { finEn } from '@/lib/i18n/fin.en';
 import { integrationsEn } from '@/lib/i18n/integrations.en';
 import { aiEn } from '@/lib/i18n/ai.en';
+import { machinesEn } from '@/lib/i18n/machines.en';
 import { analyzerEn } from '@/lib/i18n/analyzer.en';
 import { adminEn } from '@/lib/i18n/admin.en';
 import { counterEn } from '@/lib/i18n/counter';
 /** English dictionary (source of truth for keys). Add a key here, then translate it in ur.ts (tsc enforces completeness). */
 import { aptEn } from '@/lib/i18n/apt.en';
+import { iaEn } from '@/lib/i18n/ia.en';
+import { urdufontEn } from '@/lib/i18n/urdufont.en';
 import { xferEn } from '@/lib/i18n/xfer.en';
+import { qaEn } from '@/lib/i18n/qa.en';
+import { rngEn } from '@/lib/i18n/rng.en';
+import { uxEn } from '@/lib/i18n/ux.en';
 import { householdEn } from '@/lib/i18n/household';
 import { labEn } from '@/lib/i18n/lab.en';
 
@@ -63,8 +70,9 @@ export const en = {
 
     'palette.title': 'Command palette',
     'palette.open': 'Open command palette',
-    'palette.placeholder': 'Search or jump to…',
+    'palette.placeholder': 'Find patient or page…',
     'palette.search': 'Search pages and actions',
+    'palette.searchAll': 'Patient phone, MRN, name or CNIC, or a page',
     'palette.goto': 'Go to',
     'palette.actions': 'Actions',
     'palette.newOrder': 'New order',
@@ -182,14 +190,21 @@ export const en = {
     'patient.city': 'City',
     ...labEn,
     ...analyzerEn,
+    ...machinesEn,
     ...counterEn,
     ...adminEn,
     ...aiEn,
     ...householdEn,
     ...aptEn,
     ...xferEn,
+    ...qaEn,
+    ...rngEn,
+    ...uxEn,
     ...integrationsEn,
     ...accEn,
+    ...finEn,
+    ...iaEn,
+    ...urdufontEn,
 } as const;
 
 export type MessageKey = keyof typeof en;

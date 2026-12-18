@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { router } from '@inertiajs/react';
 import AppLayout from '@/layouts/AppLayout';
+import { AnalyzerTabs } from '@/components/lab/AnalyzerTabs';
 import { DataList, useInertiaList, type DataListColumn, type FilterDef } from '@/components/datalist';
 import { AsyncSelect, endpointLoader, useConfirm, type AsyncOption } from '@/components/form';
 import { Badge, Button, Sheet, Tabs, useToast } from '@/components/ui';
@@ -123,7 +124,8 @@ export default function AnalyzerQueue({ items }: { items: Paginated<Item> }) {
     ], [t, can]);
 
     return (
-        <AppLayout title={t('lab.analyzer.title')} wide>
+        <AppLayout title={t('nav.i.analyzer')} wide>
+            <AnalyzerTabs />
             <div className="mb-4"><Tabs items={TABS.map((v) => ({ key: v, label: t(`lab.analyzer.tab.${v}` as 'lab.analyzer.tab.all') }))} value={tab} onChange={setTab} /></div>
             <DataList<Item> id="analyzer-queue" title={t('lab.analyzer.title')} list={list} rows={items.data} meta={items} rowKey={(i) => i.id} filters={filters} columns={columns} emptyTitle={t('lab.analyzer.empty')} />
             <Sheet

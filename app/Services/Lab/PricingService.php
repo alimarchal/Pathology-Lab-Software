@@ -5,6 +5,7 @@ namespace App\Services\Lab;
 use App\Exceptions\LabRuleViolation;
 use App\Models\Catalog\Package;
 use App\Models\Catalog\Test;
+use App\Models\User;
 use App\Support\Lab\Money;
 use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Support\Collection;
@@ -49,9 +50,11 @@ class PricingService
 
     /**
      * @param  list<array{type: string, id: string}>  $items
+     * @param  ?User  $by  who is ordering: only a holder of orders.price_override may price an unpriced test (item `price`)
+     * @param  bool  $strict  true when the basket is about to be written (an unpriced test without an allowed override is refused); false for quotes and bookings, which only flag it
      * @return array{lines: list<array<string, mixed>>, tests: Collection<string, Test>, warnings: list<string>}
      */
-    public function basket(array $items, ?string $priceListId, string $patientSex, array $existingTestIds = []): array
+    public function basket(array $items, ?string $priceListId, string $patientSex, array $existingTestIds = [], ?User $by = null, bool $strict = false): array
     {
         $testIds = collect($items)->where('type', 'test')->pluck('id')->all();
         $packageIds = collect($items)->where('type', 'package')->pluck('id')->all();
@@ -91,7 +94,11 @@ class PricingService
             }
             $t = $tests[$item['id']];
             $this->assertApplicable($t, $patientSex);
-            $lines[] = ['type' => 'test', 'id' => $t->id, 'code' => $t->code, 'name' => $t->name, 'price_cents' => $this->testPrice($t, $prices), 'test' => $t, 'children' => []];
+            $line = ['type' => 'test', 'id' => $t->id, 'code' => $t->code, 'name' => $t->name, 'price_cents' => $this->testPrice($t, $prices), 'test' => $t, 'children' => [], 'price_needed' => false, 'price_source' => 'list'];
+            if ($line['price_cents'] <= 0) {
+                $line = $this->resolveUnpriced($line, $item, $by, $strict);
+            }
+            $lines[] = $line;
             $leaf->put($t->id, $t);
         }
 
@@ -119,6 +126,36 @@ class PricingService
         }
 
         return ['lines' => $lines, 'tests' => $leaf, 'warnings' => $warnings];
+    }
+
+    /**
+     * A test with no price. Holders of orders.price_override may price it on the spot (item `price`, optional `save_as_price`); everybody else is
+     * stopped when the basket is written, with a message that says what to do. Quotes (strict = false) only flag the line.
+     *
+     * @param  array<string, mixed>  $line
+     * @param  array<string, mixed>  $item
+     * @return array<string, mixed>
+     */
+    private function resolveUnpriced(array $line, array $item, ?User $by, bool $strict): array
+    {
+        $allowed = $by?->can('orders.price_override') === true;
+        $typed = isset($item['price']) && is_numeric($item['price']) ? Money::cents($item['price']) : 0;
+
+        if ($allowed && $typed > 0) {
+            return ['price_cents' => $typed, 'price_needed' => false, 'price_source' => 'override', 'list_price_cents' => 0, 'save_as_price' => (bool) ($item['save_as_price'] ?? false)] + $line;
+        }
+
+        $line['price_needed'] = true;
+        $line['price_source'] = 'missing';
+
+        if (! $strict) {
+            return $line;
+        }
+        if ($allowed) {
+            throw new LabRuleViolation("{$line['name']} has no price yet. Enter the price for this order.", 'price_needed', 422, ['test_id' => $line['id'], 'code' => $line['code'], 'can_override' => true]);
+        }
+
+        throw new LabRuleViolation("{$line['name']} has no price yet, so it cannot be added to an order. Ask a manager to set its price (Catalog > Missing prices).", 'price_needed', 422, ['test_id' => $line['id'], 'code' => $line['code'], 'can_override' => false]);
     }
 
     /** @return array{test: array<string, int>, package: array<string, int>} */

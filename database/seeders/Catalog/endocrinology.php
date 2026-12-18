@@ -42,7 +42,7 @@ return [
     S('PROG-T2', 'Progesterone - Pregnancy 2nd Trimester', 'ENDO-PREG', 'SER', 'SST', 8, 'ng/mL', 1, ['F 12y- 25 83'], ['sex' => 'female', 'method' => $M]),
     S('PROG-T3', 'Progesterone - Pregnancy 3rd Trimester', 'ENDO-PREG', 'SER', 'SST', 8, 'ng/mL', 1, ['F 12y- 58 214'], ['sex' => 'female', 'method' => $M]),
     S('TESTO', 'Testosterone (Total)', 'ENDO-REP', 'SER', 'SST', 8, 'ng/dL', 0, ['M 18y- 240 830', 'F 18y- 8 60', 'A 1y-10y 0 20', 'M 10y-14y 0 300', 'M 14y-18y 100 1000', 'F 10y-18y 5 60'], ['alias' => ['Testosterone', 'Total testosterone'], 'method' => $M, 'prep' => 'Morning (8-10 am) sample.']),
-    S('FTESTO', 'Free Testosterone', 'ENDO-REP', 'SER', 'SST', 72, 'pg/mL', 1, ['M 18y- 50 210', 'F 18y- 0.3 1.9'], ['out' => true]),
+    S('FTESTO', 'Free Testosterone', 'ENDO-REP', 'SER', 'SST', 72, 'pg/mL', 1, ['M 18y- 50 210', 'F 18y- 0.3 1.9'], ['out' => true, 'prep' => 'Free testosterone is method specific (equilibrium dialysis, calculated from total testosterone + SHBG + albumin, or analogue immunoassay; analogue immunoassays are unreliable at female levels). Interpret only against the range of the method used; morning sample.']),
     S('SHBG', 'SHBG', 'ENDO-REP', 'SER', 'SST', 48, 'nmol/L', 1, ['M 18y- 18 54', 'F 18y- 18 144'], ['out' => true]),
     S('DHEAS', 'DHEA-Sulphate (DHEA-S)', 'ENDO-REP', 'SER', 'SST', 24, 'ug/dL', 0, array_merge($DHEAM, $DHEAF), ['alias' => ['DHEAS', 'DHEA'], 'prep' => 'DHEA-S falls steadily with age - age-banded ranges applied.']),
     S('17OHP', '17-OH Progesterone', 'ENDO-REP', 'SER', 'SST', 72, 'ng/mL', 2, ['A 0d-28d 0 5.0', 'M 18y- 0.2 1.3', 'F 18y- 0.1 1.0'], ['out' => true, 'alias' => ['17 OHP', 'CAH screen']]),
@@ -68,7 +68,7 @@ return [
     S('CORT-AM', 'Cortisol Morning (8 am) only', 'ENDO-ADR', 'SER', 'SST', 8, 'ug/dL', 1, ['A 18y- 6.2 19.4'], ['alias' => ['Morning cortisol'], 'method' => $M]),
     T('DST', 'Dexamethasone Suppression Test (1 mg overnight)', 'ENDO-ADR', 'SER', 'SST', 24, [N('DSTC', 'Cortisol post 1 mg dexamethasone (8 am)', 'ug/dL', 1, ['A 18y- 0 1.8'])], ['alias' => ['DST', 'Overnight dex suppression'], 'prep' => '1 mg dexamethasone at 11 pm; sample at 8 am.']),
     S('ACTH', 'ACTH', 'ENDO-ADR', 'PLS', 'EDTA', 48, 'pg/mL', 1, ['A 18y- 7.2 63.3'], ['out' => true, 'prep' => 'EDTA plasma on ice, separate within 30 min and freeze.']),
-    S('GH', 'Growth Hormone (GH)', 'ENDO-ADR', 'SER', 'SST', 24, 'ng/mL', 2, ['M 18y- 0 3', 'F 18y- 0 8', 'A 0d-18y 0 10'], ['alias' => ['HGH', 'GH', 'Somatotropin'], 'fast' => true]),
+    S('GH', 'Growth Hormone (GH)', 'ENDO-ADR', 'SER', 'SST', 24, 'ng/mL', 2, ['M 18y- 0 3', 'F 18y- 0 8', 'A 0d-18y 0 10'], ['alias' => ['HGH', 'GH', 'Somatotropin'], 'fast' => true, 'prep' => 'Fast overnight (10-12 hours, water allowed) and rest for 30 minutes before the sample; a single random GH is not diagnostic: dynamic (stimulation / suppression) testing follows the doctor\'s protocol.']),
     S('IGF1', 'IGF-1 (Somatomedin C)', 'ENDO-ADR', 'SER', 'SST', 72, 'ng/mL', 0, ['A 18y-40y 100 290', 'A 40y- 60 220'], ['out' => true]),
     S('ALDO', 'Aldosterone', 'ENDO-ADR', 'SER', 'SST', 72, 'ng/dL', 1, ['A 18y- 3 16'], ['out' => true]),
     S('RENIN', 'Renin (Plasma, Direct)', 'ENDO-ADR', 'PLS', 'EDTA', 72, 'uIU/mL', 1, ['A 18y- 4.4 46.1'], ['out' => true]),
@@ -81,11 +81,11 @@ return [
     S('INSF', 'Insulin (Fasting)', 'ENDO-PAN', 'SER', 'SST', 8, 'uIU/mL', 1, ['A 18y- 2.6 24.9'], ['fast' => true, 'alias' => ['Insulin', 'Fasting insulin', 'Serum insulin'], 'method' => $M, 'prep' => '8-12 hours fasting.']),
     S('PTH', 'Parathyroid Hormone (Intact PTH)', 'ENDO-PAN', 'SER', 'SST', 12, 'pg/mL', 1, ['A 18y- 15 65'], ['alias' => ['PTH', 'iPTH', 'Parathormone', 'Parathyroid'], 'method' => $M]),
     S('OSTEOC', 'Osteocalcin', 'ENDO-PAN', 'SER', 'SST', 96, 'ng/mL', 1, ['A 18y- 11 46'], ['out' => true]),
-    S('CTX', 'Beta-CrossLaps (CTX)', 'ENDO-PAN', 'SER', 'SST', 96, 'ng/mL', 2, ['M 18y- 0.1 0.85', 'F 18y- 0.1 0.65'], ['out' => true, 'fast' => true]),
+    S('CTX', 'Beta-CrossLaps (CTX)', 'ENDO-PAN', 'SER', 'SST', 96, 'ng/mL', 2, ['M 18y- 0.1 0.85', 'F 18y- 0.1 0.65'], ['out' => true, 'fast' => true, 'prep' => 'Morning sample (before 10:00) after an overnight fast of 8-12 hours: CTX is highest in the early morning and falls after food. Stop biotin supplements as advised by the laboratory.']),
     S('P1NP', 'P1NP', 'ENDO-PAN', 'SER', 'SST', 96, 'ng/mL', 1, ['M 18y- 20 76', 'F 18y- 15 69'], ['out' => true]),
     T('INSR', 'HOMA-IR (Fasting Glucose & Insulin)', 'ENDO-PAN', 'SER', 'SST', 24, [
         N('HG', 'Glucose Fasting', 'mg/dL', 0, ['A 0d- 70 100']), N('HI', 'Insulin Fasting', 'uIU/mL', 1, ['A 18y- 2.6 24.9']), F('HOMA', 'HOMA-IR', null, 2, '[HG]*[HI]/405', ['A 18y- 0 2.5']),
-    ], ['fast' => true, 'alias' => ['HOMA', 'Insulin resistance']]),
+    ], ['fast' => true, 'alias' => ['HOMA', 'Insulin resistance'], 'prep' => 'Overnight fast of 8-12 hours (water allowed); glucose and insulin must come from the same fasting sample. No insulin or glucose-lowering drug before the sample unless the doctor advises.']),
 
     // ---- Pregnancy ----
     Q('UPT', 'Urine Pregnancy Test (UPT / hCG Card)', 'ENDO-PREG', 'URN', 'URC', 1, ['Negative', '!Positive'], 'Negative', ['sex' => 'female', 'alias' => ['UPT', 'Pregnancy test urine', 'Urine hCG', 'Pregnancy card'], 'method' => 'Immunochromatography']),
@@ -93,7 +93,7 @@ return [
     T('BHCG-PREG', 'Beta-hCG Quantitative - Pregnancy Dating (Weeks from LMP)', 'ENDO-PREG', 'SER', 'SST', 6, [
         N('GA-WK', 'Gestational Age (weeks from LMP)', 'weeks', 0, []),
         N('BHCGP', 'Beta-hCG', 'mIU/mL', 1, ['F 12y- - - - -|3 wk 5-72; 4 wk 10-708; 5 wk 217-8245; 6 wk 152-32177; 7 wk 4059-153767; 8-12 wk 31366-149094 mIU/mL']),
-    ], ['sex' => 'female', 'method' => $M, 'alias' => ['hCG pregnancy dating', 'Serial beta hCG', 'Ectopic pregnancy hCG'], 'prep' => 'Reference text only (Roche / Quest weekly ranges, pathologist to confirm); serial values 48 h apart are used to exclude ectopic pregnancy / GTD.']),
+    ], ['sex' => 'female', 'method' => $M, 'alias' => ['hCG pregnancy dating', 'Serial beta hCG', 'Ectopic pregnancy hCG'], 'prep' => 'No weekly hCG range is printed: gestational values vary widely between patients and between assays. Use the manufacturer insert; serial values 48 h apart on the SAME assay are used to follow early pregnancy / exclude ectopic pregnancy and GTD.']),
     T('DOUBLE', 'Double Marker (Dual Screen, 1st Trimester)', 'ENDO-PREG', 'SER', 'SST', 72, [N('PAPPA', 'PAPP-A', 'mIU/mL', 2, []), N('FBHCG', 'Free beta-hCG', 'ng/mL', 2, []), X('DRISK', 'Risk (T21 / T18)')], ['sex' => 'female', 'out' => true, 'alias' => ['Dual marker', 'First trimester screening'], 'prep' => 'Gestation 9-13 wk + 6 d with NT scan details; results reported as MoM/risk by software.']),
     T('TRIPLE', 'Triple / Quad Marker (2nd Trimester)', 'ENDO-PREG', 'SER', 'SST', 72, [N('AFP-M', 'AFP', 'ng/mL', 1, ['F 12y- - - - -|Interpret as MoM; normal 0.5-2.5 MoM']), N('HCG-M', 'hCG (total)', 'mIU/mL', 0, []), N('UE3-M', 'Unconjugated Estriol (uE3)', 'ng/mL', 2, []), N('INHA-M', 'Inhibin A', 'pg/mL', 0, []), X('TRISK', 'Risk (T21 / T18 / NTD)')], ['sex' => 'female', 'out' => true, 'alias' => ['Quad marker', 'Second trimester screen']]),
     T('AFPPREG', 'AFP (Maternal Serum, MoM)', 'ENDO-PREG', 'SER', 'SST', 24, [

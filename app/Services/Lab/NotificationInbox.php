@@ -9,9 +9,12 @@ use App\Notifications\ApprovalDecided;
 use App\Notifications\ApprovalRequested;
 use App\Notifications\CriticalResultNeedsCall;
 use App\Notifications\InvoiceDue;
+use App\Notifications\ResultReadyAtProcessingBranch;
 use App\Notifications\ResultReadyToApprove;
 use App\Notifications\ResultReadyToVerify;
 use App\Notifications\SampleRejected;
+use App\Notifications\SampleTransferRefused;
+use App\Notifications\SampleTransferSent;
 use App\Notifications\ShiftReminder;
 use App\Notifications\StockAlert;
 use Illuminate\Support\Carbon;
@@ -25,6 +28,7 @@ class NotificationInbox
         'critical_result' => CriticalResultNeedsCall::class, 'result_ready_to_verify' => ResultReadyToVerify::class, 'result_ready_to_approve' => ResultReadyToApprove::class,
         'sample_rejected' => SampleRejected::class, 'stock_alert' => StockAlert::class, 'invoice_due' => InvoiceDue::class, 'shift_reminder' => ShiftReminder::class,
         'approval_requested' => ApprovalRequested::class, 'approval_decided' => ApprovalDecided::class,
+        'sample_transfer_sent' => SampleTransferSent::class, 'sample_transfer_refused' => SampleTransferRefused::class, 'result_ready_processing' => ResultReadyAtProcessingBranch::class,
     ];
 
     public const CHANNELS = ['in_app', 'email'];

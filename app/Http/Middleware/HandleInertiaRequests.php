@@ -6,6 +6,7 @@ use App\Models\Branch;
 use App\Models\Company;
 use App\Services\Access\EffectivePermissions;
 use App\Support\Access\NavBuilder;
+use App\Support\Fonts\UrduFonts;
 use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
@@ -45,6 +46,8 @@ class HandleInertiaRequests extends Middleware
             ],
             // Server-computed navigation: only what this user may open, plus the counter-first landing screen. See docs/api/access-contracts.md.
             'nav' => fn () => $this->navProps($request),
+            // Urdu screen font for this person (company choice or their own override); the client loads it only while the Urdu language is on
+            'urdu_font' => fn () => $this->urduFont($request),
         ];
     }
 
@@ -83,6 +86,15 @@ class HandleInertiaRequests extends Middleware
                 'available' => $available->map->only(['id', 'code', 'name', 'is_main'])->values(),
             ],
         ];
+    }
+
+    private function urduFont(Request $request): string
+    {
+        try {
+            return $request->user() === null ? UrduFonts::DEFAULT : UrduFonts::forUser($request->user());
+        } catch (\Throwable) {
+            return UrduFonts::DEFAULT; // no tenant yet (platform user, 403 page): the default font
+        }
     }
 
     /** @return array<string, mixed>|null */

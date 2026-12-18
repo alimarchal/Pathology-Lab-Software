@@ -71,8 +71,8 @@ export default function TestEditor({ testId }: { testId: string }) {
     }, [test, draft, prices, aliases, cons]);
     useUnsavedGuard(dirty);
 
-    if (loadError) return <AppLayout title={t('ad.cat.title')}><FormAlert message={loadError} /></AppLayout>;
-    if (!test || !draft) return <AppLayout title={t('ad.cat.title')} wide><CatalogNav /><Skeleton className="h-96 w-full" /></AppLayout>;
+    if (loadError) return <AppLayout title={t('ad.settings.i.tests')}><FormAlert message={loadError} /></AppLayout>;
+    if (!test || !draft) return <AppLayout title={t('ad.settings.i.tests')} wide><CatalogNav /><Skeleton className="h-96 w-full" /></AppLayout>;
 
     const set = <K extends keyof Draft>(k: K, v: Draft[K]) => { setDraft((d) => (d ? { ...d, [k]: v } : d)); setErrors((e) => { const { [k as string]: _x, ...r } = e; return r; }); };
     const spec = (key: keyof Draft, label: string, type: FieldSpec['type'], extra: Partial<FieldSpec> = {}) => (

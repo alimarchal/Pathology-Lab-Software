@@ -9,11 +9,13 @@ use App\Models\Result\Result;
 use App\Models\Result\ResultAmendment;
 use App\Models\User;
 use App\Notifications\CriticalResultNeedsCall;
+use App\Notifications\ResultReadyAtProcessingBranch;
 use App\Notifications\ResultReadyToApprove;
 use App\Notifications\ResultReadyToVerify;
 use App\Services\Lab\LabAudit;
 use App\Services\Lab\LabNotifier;
 use App\Services\Lab\OrderStatusSync;
+use App\Services\Reports\AutoFinalizeService;
 use App\Support\Lab\FlagCalculator;
 use App\Support\Lab\FormulaEngine;
 use App\Support\Lab\LabSettings;
@@ -21,6 +23,7 @@ use App\Support\Lab\SystemUsers;
 use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * Result sheet write path: save draft / enter, confirm prefilled defaults, bulk "all normal", verify, approve (per department workflow +
@@ -68,6 +71,9 @@ class ResultEntryService
                     }
                     $inputs[$p->id] = $row['value'] ?? null;
                     $remarks[$p->id] = $row['remarks'] ?? null;
+                    if (trim((string) ($row['value'] ?? '')) !== '' && isset($ctx->skips[$ctx->key($itemId, $p->id)])) {
+                        DB::table('result_skips')->where('order_item_id', $itemId)->where('parameter_id', $p->id)->delete(); // a value always wins over "not performed"
+                    }
                 }
 
                 $computed = $this->computer->section($ctx, $itemId, $inputs);
@@ -149,6 +155,58 @@ class ResultEntryService
         });
     }
 
+    /**
+     * Switch one parameter off for THIS order line ("not performed", with a reason) or back on. A skipped parameter has no result row: it is left out of
+     * the entry counters, never prefilled, never blocks verification / approval and never prints. A draft or entered value is discarded (the
+     * technician chose "not performed"); a verified / released value can only change through an amendment.
+     *
+     * @return array{not_performed: bool, discarded: bool}
+     */
+    public function setNotPerformed(Order $order, string $itemId, string $parameterId, bool $skip, ?string $reason, User $by): array
+    {
+        return DB::transaction(function () use ($order, $itemId, $parameterId, $skip, $reason, $by) {
+            $this->lockOrder($order);
+            $ctx = $this->loader->load($order->id);
+            $this->assertItemsEnterable($ctx, [$itemId], $by);
+            $p = ($ctx->paramsByTest[$ctx->items[$itemId]->test_id] ?? collect())->firstWhere('id', $parameterId);
+            if ($p === null || $p->kind !== 'parameter') {
+                throw new LabRuleViolation('That parameter does not belong to this test.', 'unknown_parameter', 422, ['parameter_id' => $parameterId]);
+            }
+            $key = $ctx->key($itemId, $parameterId);
+
+            if (! $skip) {
+                DB::table('result_skips')->where('company_id', $order->company_id)->where('order_item_id', $itemId)->where('parameter_id', $parameterId)->delete();
+                $this->audit->custom((string) $order->company_id, $order->branch_id, 'result_parameter_restored', 'order', $order->id, null, ['order_item_id' => $itemId, 'parameter_id' => $parameterId]);
+
+                return ['not_performed' => false, 'discarded' => false];
+            }
+
+            $reason = trim((string) $reason);
+            if ($reason === '') {
+                throw new LabRuleViolation('Say why this was not performed.', 'reason_required', 422);
+            }
+            $discarded = false;
+            $old = isset($ctx->results[$key]) ? Result::query()->lockForUpdate()->find($ctx->results[$key]->id) : null;
+            if ($old !== null) {
+                if (in_array($old->status, ['verified', 'approved', 'amended'], true)) {
+                    throw new LabRuleViolation('A verified or released result can only be changed through an amendment.', 'use_amend', 409, ['result_id' => $old->id]);
+                }
+                $old->delete();
+                $discarded = true;
+            }
+            DB::table('result_skips')->upsert([[
+                'id' => (string) Str::uuid7(), 'company_id' => $order->company_id, 'order_item_id' => $itemId, 'parameter_id' => $parameterId,
+                'reason' => mb_substr($reason, 0, 200), 'skipped_by' => $by->getKey(), 'skipped_at' => now(),
+            ]], ['order_item_id', 'parameter_id'], ['reason', 'skipped_by', 'skipped_at']);
+
+            $this->refreshItems([$itemId]);
+            $this->status->refresh($order->id);
+            $this->audit->custom((string) $order->company_id, $order->branch_id, 'result_parameter_not_performed', 'order', $order->id, null, ['order_item_id' => $itemId, 'parameter_id' => $parameterId, 'reason' => $reason, 'discarded' => $discarded]);
+
+            return ['not_performed' => true, 'discarded' => $discarded];
+        });
+    }
+
     /** "Confirm section": the technician has looked at the prefilled defaults of one test and takes responsibility for them (draft -> entered). */
     public function confirmSection(Order $order, string $itemId, User $by): int
     {
@@ -179,7 +237,7 @@ class ResultEntryService
             $count = 0;
 
             foreach ($ctx->paramsByTest[$item->test_id] ?? [] as $p) {
-                if ($p->kind !== 'parameter' || ! $p->allow_default) {
+                if ($p->kind !== 'parameter' || ! $p->allow_default || isset($ctx->skips[$ctx->key($itemId, $p->id)])) {
                     continue;
                 }
                 $old = isset($ctx->results[$ctx->key($itemId, $p->id)]) ? Result::query()->lockForUpdate()->find($ctx->results[$ctx->key($itemId, $p->id)]->id) : null;
@@ -298,6 +356,7 @@ class ResultEntryService
             $this->refreshItems(array_keys($itemIds));
             $this->status->refresh($order->id);
             $this->audit->custom((string) $order->company_id, $order->branch_id, 'results_approved', 'order', $order->id, null, ['count' => $done, 'skipped' => count($skipped)]);
+            app(AutoFinalizeService::class)->afterApproval($order, $by);
 
             return ['approved' => $done, 'skipped' => $skipped];
         });
@@ -331,7 +390,7 @@ class ResultEntryService
      */
     public function amend(Result $result, User $by, string $newValue, string $reason, ?array $criticalCall = null): ResultAmendment
     {
-        if (! $by->can('results.amend')) {
+        if (! $by->can(WorkflowResolver::scopeOfItem((string) $result->order_item_id).'.amend')) {
             throw new LabRuleViolation('You are not allowed to amend results.', 'forbidden', 403);
         }
         if (trim($reason) === '') {
@@ -381,7 +440,8 @@ class ResultEntryService
     /** Second signature on an amendment that was not self-approvable (stamp only: the amendment row itself stays append-only). */
     public function approveAmendment(ResultAmendment $amendment, User $by): ResultAmendment
     {
-        if (! $by->can('results.approve')) {
+        $itemId = (string) DB::table('result_amendments as ra')->join('results as r', 'r.id', '=', 'ra.result_id')->where('ra.id', $amendment->id)->value('r.order_item_id');
+        if (! $by->can(WorkflowResolver::scopeOfItem($itemId).'.approve')) {
             throw new LabRuleViolation('You are not allowed to approve amendments.', 'forbidden', 403);
         }
 
@@ -492,7 +552,7 @@ class ResultEntryService
         $result->forceFill(['value_text' => mb_substr($text, 0, 2000), 'value_numeric' => $numeric, 'flag' => $flag])->markAmended();
 
         // self-approvable when the amender may approve and is not the original approver (or self-approval is enabled)
-        if ($by->can('results.approve') && ($originalApprover !== $by->getKey() || WorkflowResolver::allowSelfApproval())) {
+        if ($by->can(WorkflowResolver::scopeOfItem((string) $result->order_item_id).'.approve') && ($originalApprover !== $by->getKey() || WorkflowResolver::allowSelfApproval())) {
             DB::table('result_amendments')->where('id', $amendment->id)->update(['approved_by' => $by->getKey(), 'approved_at' => now()]);
         }
 
@@ -608,6 +668,17 @@ class ResultEntryService
         $needsVerify = collect($itemIds)->contains(fn ($i) => $ctx->workflow[$ctx->items[$i]->department_id]['requires_verification']);
         $notification = $needsVerify ? new ResultReadyToVerify($order->id, $order->order_no, $count) : new ResultReadyToApprove($order->id, $order->order_no, $count);
         $this->notifier->toPermission($needsVerify ? 'results.verify' : 'results.approve', $notification, $order->branch_id, [$by->getKey()]);
+        $this->notifyProcessingBranches($order, $count, $needsVerify ? 'verify' : 'approve', $by);
+    }
+
+    /** Tubes processed at another branch: the people there who can act on the next step hear about it too (the order's own branch was told above). */
+    private function notifyProcessingBranches(Order $order, int $count, string $stage, User $by): void
+    {
+        $branches = DB::table('sample_transfers as t')->join('samples as s', 's.id', '=', 't.sample_id')
+            ->where('s.order_id', $order->id)->where('t.status', 'received')->where('t.to_branch_id', '<>', $order->branch_id)->distinct()->pluck('t.to_branch_id');
+        foreach ($branches as $branchId) {
+            $this->notifier->toPermission($stage === 'verify' ? 'results.verify' : 'results.approve', new ResultReadyAtProcessingBranch($order->id, $order->order_no, $count, $stage), $branchId, [$by->getKey()]);
+        }
     }
 
     private function f(mixed $v): ?float

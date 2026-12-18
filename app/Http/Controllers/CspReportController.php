@@ -11,13 +11,15 @@ class CspReportController extends Controller
 {
     public function __invoke(Request $request): Response
     {
-        $raw = json_decode($request->getContent(), true);
+        $raw = json_decode(mb_substr($request->getContent(), 0, 20000), true);
         $report = is_array($raw) ? ($raw['csp-report'] ?? $raw[0]['body'] ?? $raw) : [];
 
         if (is_array($report)) {
-            $origin = fn ($u) => is_string($u) ? (parse_url($u, PHP_URL_SCHEME) ? parse_url($u, PHP_URL_SCHEME).'://'.parse_url($u, PHP_URL_HOST) : mb_substr($u, 0, 40)) : null;
+            // untrusted browser input: control characters (log forging) are stripped and every value is cut short
+            $clean = fn ($v, int $max = 60) => is_string($v) ? mb_substr((string) preg_replace('/[\x00-\x1F\x7F\x{2028}\x{2029}]+/u', '', $v), 0, $max) : null;
+            $origin = fn ($u) => is_string($u) ? $clean(parse_url($u, PHP_URL_SCHEME) ? parse_url($u, PHP_URL_SCHEME).'://'.parse_url($u, PHP_URL_HOST) : $u, 40) : null;
             Log::warning('csp_violation', [
-                'directive' => $report['effective-directive'] ?? $report['violated-directive'] ?? $report['effectiveDirective'] ?? null,
+                'directive' => $clean($report['effective-directive'] ?? $report['violated-directive'] ?? $report['effectiveDirective'] ?? null),
                 'blocked' => $origin($report['blocked-uri'] ?? $report['blockedURL'] ?? null),
                 'document' => $origin($report['document-uri'] ?? $report['documentURL'] ?? null),
             ]);

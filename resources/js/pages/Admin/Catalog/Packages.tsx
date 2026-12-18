@@ -34,10 +34,10 @@ export default function Packages() {
         { key: 'st', header: t('ad.status'), card: 'badge', cell: (r) => <Badge tone={r.is_active ? 'success' : 'neutral'}>{r.is_active ? t('ad.active') : t('ad.inactive')}</Badge>, value: (r) => (r.is_active ? t('ad.active') : t('ad.inactive')) },
     ];
     return (
-        <AppLayout title={t('ad.cat.packages')} wide>
+        <AppLayout title={t('ad.settings.i.packages')} wide>
             <CatalogNav />
             <DataList<Pkg>
-                id="catalog-packages" title={t('ad.cat.packages')} list={list} rows={list.rows} meta={list.meta} error={list.error?.message ?? null} rowKey={(r) => r.id} filters={filters} columns={columns}
+                id="catalog-packages" title={t('ad.settings.i.packages')} list={list} rows={list.rows} meta={list.meta} error={list.error?.message ?? null} rowKey={(r) => r.id} filters={filters} columns={columns}
                 searchKey="search" onRowClick={(r) => setEditing(r)} emptyTitle={t('ad.pkg.empty')} emptyDescription={t('ad.pkg.emptyHint')}
                 toolbar={can('packages.create') ? <Button variant="primary" icon={<Plus className="size-4" aria-hidden />} onClick={() => setEditing('new')} data-testid="pkg-new">{t('ad.new', { what: t('ad.n.package') })}</Button> : null}
             />

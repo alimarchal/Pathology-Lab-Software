@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Appointments;
 
 use App\Exceptions\LabRuleViolation;
 use App\Http\Controllers\Lab\LabController;
+use App\Http\Requests\Appointments\CancelAppointmentRequest;
 use App\Http\Requests\Appointments\ConvertAppointmentRequest;
 use App\Http\Requests\Appointments\RescheduleAppointmentRequest;
 use App\Http\Requests\Appointments\StoreAppointmentRequest;
@@ -12,6 +13,7 @@ use App\Http\Requests\Lab\ReasonRequest;
 use App\Jobs\SendAppointmentMessage;
 use App\Models\Appointment\Appointment;
 use App\Models\Appointment\AppointmentResource;
+use App\Services\Appointments\AppointmentAdvanceService;
 use App\Services\Appointments\AppointmentConversion;
 use App\Services\Appointments\AppointmentNotifier;
 use App\Services\Appointments\AppointmentPrep;
@@ -36,7 +38,7 @@ class AppointmentController extends LabController
 {
     public function __construct(
         private AppointmentService $service, private AppointmentConversion $conversion, private AppointmentNotifier $notifier, private SlotService $slots,
-        private AppointmentPrep $prep, private LabAudit $audit, private CurrentTenant $tenant,
+        private AppointmentPrep $prep, private LabAudit $audit, private CurrentTenant $tenant, private AppointmentAdvanceService $advances,
     ) {}
 
     public function index(Request $request): Response|JsonResponse
@@ -191,14 +193,29 @@ class AppointmentController extends LabController
         return $this->done($request, 'Appointment moved.', $this->summaryRow($a));
     }
 
-    public function cancel(ReasonRequest $request, string $appointment): JsonResponse|RedirectResponse
+    public function cancel(CancelAppointmentRequest $request, string $appointment): JsonResponse|RedirectResponse
     {
         $a = Appointment::query()->findOrFail($appointment);
         $this->allow('update', $a);
-        $a = $this->service->cancel($a, $request->validated('reason'), $request->user());
+        $user = $request->user();
+        $refund = $request->boolean('refund_advance');
+        if ($refund && ! $user->can('payments.create')) {
+            throw new LabRuleViolation('You are not allowed to ask for a refund.', 'forbidden', 403);
+        }
+        $a = $this->service->cancel($a, $request->validated('reason'), $user, 'staff', $refund);
         SendAppointmentMessage::dispatch($a->company_id, $a->branch_id, $a->id, 'cancelled');
 
-        return $this->done($request, 'Appointment cancelled.', $this->summaryRow($a));
+        return $this->done($request, 'Appointment cancelled.', $this->summaryRow($a) + ['advance' => $this->advances->state($a)]);
+    }
+
+    /** Ask for the unused advance to be paid back (maker-checker: a second user with payments.refund approves it from the approvals queue). */
+    public function refundAdvance(ReasonRequest $request, string $appointment): JsonResponse|RedirectResponse
+    {
+        $a = Appointment::query()->findOrFail($appointment);
+        $this->allow('update', $a);
+        $approval = $this->advances->requestRefund($a, $request->validated('reason'), $request->user());
+
+        return $this->done($request, 'Refund sent for approval.', ['approval_request_id' => $approval->id, 'advance' => $this->advances->state($a)]);
     }
 
     /** confirm | arrive | dispatch | collect | complete | no-show */
@@ -209,6 +226,8 @@ class AppointmentController extends LabController
         // front desk (appointments.create) drives everything; a phlebotomist may dispatch / collect their own visits
         $field = $request->user()->can('home_collections.complete') && in_array($to, ['dispatched', 'collected'], true) ? 'view' : 'progress';
         $this->allow($field, $a);
+        // ... and only on THEIR OWN home-collection visit, never on someone else's booking or a lab visit
+        abort_if($field === 'view' && ! $request->user()->can('appointments.create') && ! $this->isOwnHomeVisit($a, (string) $request->user()->getKey()), 403);
         $reason = $request->validate(['reason' => ['nullable', 'string', 'max:255']])['reason'] ?? null;
         $a = $this->service->transition($a, $to, $request->user(), $reason);
         if ($to === 'confirmed') {
@@ -216,6 +235,19 @@ class AppointmentController extends LabController
         }
 
         return $this->done($request, 'Appointment '.str_replace('_', ' ', $to).'.', $this->summaryRow($a));
+    }
+
+    /** A home-collection booking whose visit (or route) is assigned to this user. */
+    private function isOwnHomeVisit(Appointment $a, string $userId): bool
+    {
+        if ($a->type !== 'home_collection') {
+            return false;
+        }
+        if ($a->resource_id !== null && DB::table('appointment_resources')->where('id', $a->resource_id)->where('company_id', $a->company_id)->where('user_id', $userId)->exists()) {
+            return true;
+        }
+
+        return $a->order_id !== null && DB::table('home_collection_visits')->where('company_id', $a->company_id)->where('order_id', $a->order_id)->where('phlebotomist_id', $userId)->exists();
     }
 
     /** One click: the booking becomes a real order (OrderService), idempotent. */
@@ -348,13 +380,13 @@ class AppointmentController extends LabController
             'patient' => ['id' => $a->patient->id, 'mrn' => $a->patient->mrn, 'name' => $a->patient->name, 'sex' => $a->patient->sex, 'dob' => $a->patient->dob?->toDateString(), 'phone' => $a->contact_phone ?: $a->patient->phone],
             'resource' => $a->resource?->only(['id', 'name', 'kind', 'modality']), 'collection_centre_id' => $a->collection_centre_id, 'corporate_client_id' => $a->corporate_client_id, 'referrer_id' => $a->referrer_id,
             'address' => $a->address, 'city' => $a->city, 'zone' => $a->zone, 'latitude' => $a->latitude, 'longitude' => $a->longitude, 'notes' => $a->notes,
-            'visit_charge' => $a->visit_charge, 'estimated_total' => $a->estimated_total, 'advance' => ['amount' => $a->advance_amount, 'method' => $a->advance_method, 'reference' => $a->advance_reference, 'received_at' => $a->advance_received_at?->toIso8601String()],
+            'visit_charge' => $a->visit_charge, 'estimated_total' => $a->estimated_total, 'advance' => ['amount' => $a->advance_amount, 'method' => $a->advance_method, 'reference' => $a->advance_reference, 'received_at' => $a->advance_received_at?->toIso8601String()] + $this->advances->state($a),
             'items' => $items, 'prep' => $this->prep->lines($a->id, $a->type, $locale), 'capacity_override_reason' => $a->capacity_override_reason, 'reschedule_count' => (int) $a->reschedule_count,
             'order' => $order, 'home_visit' => $visit,
             'history' => $history->map(fn ($h) => ['id' => $h->id, 'event' => $h->event, 'from' => $h->from_status, 'to' => $h->to_status, 'reason' => $h->reason, 'meta' => $h->meta === null ? null : json_decode($h->meta, true), 'at' => Carbon::parse($h->created_at)->toIso8601String(), 'actor' => $h->actor])->all(),
             'messages' => $a->messages()->get(['id', 'kind', 'channel', 'status', 'error', 'sent_at', 'created_at'])->map->toArray()->all(),
             'actions' => $actions,
-            'can' => ['edit' => $createOk && $open, 'reschedule' => $createOk && $open, 'cancel' => $createOk && $open, 'convert' => $createOk && $user->can('orders.create') && $a->order_id === null && ! in_array($a->status, ['cancelled', 'no_show', 'completed'], true), 'remind' => $createOk && $a->isLive(), 'override' => $user->can('appointments.override')],
+            'can' => ['edit' => $createOk && $open, 'reschedule' => $createOk && $open, 'cancel' => $createOk && $open, 'convert' => $createOk && $user->can('orders.create') && $a->order_id === null && ! in_array($a->status, ['cancelled', 'no_show', 'completed'], true), 'remind' => $createOk && $a->isLive(), 'override' => $user->can('appointments.override'), 'refund_advance' => $createOk && $user->can('payments.create')],
         ];
     }
 }

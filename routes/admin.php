@@ -9,13 +9,16 @@ use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\InstrumentController;
 use App\Http\Controllers\Admin\InventoryController;
 use App\Http\Controllers\Admin\LookupController;
+use App\Http\Controllers\Admin\MachineLibraryController;
 use App\Http\Controllers\Admin\MasterController;
+use App\Http\Controllers\Admin\MissingPricesController;
 use App\Http\Controllers\Admin\NarrativeTemplateController;
 use App\Http\Controllers\Admin\PackageController;
 use App\Http\Controllers\Admin\ParameterController;
 use App\Http\Controllers\Admin\PriceListController;
 use App\Http\Controllers\Admin\PurchaseOrderController;
 use App\Http\Controllers\Admin\QcController;
+use App\Http\Controllers\Admin\RangeImportController;
 use App\Http\Controllers\Admin\ReferrerRulesController;
 use App\Http\Controllers\Admin\TestController;
 use App\Http\Controllers\Admin\WorkflowController;
@@ -40,6 +43,14 @@ Route::middleware(['auth'])->prefix('admin/api')->name('admin.api.')->group(func
 
     // ---- catalog ---------------------------------------------------------------------------------------------------------------
     Route::prefix('catalog')->name('catalog.')->group(function () {
+        Route::get('missing-prices', [MissingPricesController::class, 'index'])->middleware('permission:price_lists.manage')->name('missing-prices.index');
+        Route::put('missing-prices/{test}', [MissingPricesController::class, 'update'])->whereUuid('test')->middleware('permission:price_lists.manage')->name('missing-prices.update');
+        Route::prefix('ranges')->name('ranges.')->middleware('permission:catalog.ranges_import')->group(function () {
+            Route::get('coverage', [RangeImportController::class, 'coverage'])->name('coverage');
+            Route::get('template', [RangeImportController::class, 'template'])->name('template');
+            Route::get('export', [RangeImportController::class, 'export'])->name('export');
+            Route::post('import', [RangeImportController::class, 'import'])->middleware('throttle:upload')->name('import');
+        });
         Route::get('tests', [TestController::class, 'index'])->middleware('permission:tests.view')->name('tests.index');
         Route::post('tests', [TestController::class, 'store'])->middleware('permission:tests.create')->name('tests.store');
         Route::get('tests/{test}', [TestController::class, 'show'])->whereUuid('test')->middleware('permission:tests.view')->name('tests.show');
@@ -87,6 +98,16 @@ Route::middleware(['auth'])->prefix('admin/api')->name('admin.api.')->group(func
     Route::prefix('instruments')->name('instruments.')->group(function () {
         Route::get('/', [InstrumentController::class, 'index'])->middleware('permission:instruments.view')->name('index');
         Route::post('/', [InstrumentController::class, 'store'])->middleware('permission:instruments.manage')->name('store');
+        // machine library + "Add machine" wizard (addendum 27b)
+        Route::get('library', [MachineLibraryController::class, 'index'])->middleware('permission:instruments.view')->name('library');
+        Route::get('library/facets', [MachineLibraryController::class, 'facets'])->middleware('permission:instruments.view')->name('library.facets');
+        Route::get('library/{machine}', [MachineLibraryController::class, 'show'])->whereUuid('machine')->middleware('permission:instruments.view')->name('library.show');
+        Route::post('library/{machine}/instruments', [MachineLibraryController::class, 'store'])->whereUuid('machine')->middleware('permission:instruments.manage')->name('library.create');
+        Route::get('{instrument}/setup-card', [MachineLibraryController::class, 'setup'])->whereUuid('instrument')->middleware('permission:instruments.view')->name('setup-card');
+        Route::post('{instrument}/test-connection', [MachineLibraryController::class, 'testConnection'])->whereUuid('instrument')->middleware('permission:instruments.manage')->name('test-connection');
+        Route::post('{instrument}/simulate', [MachineLibraryController::class, 'simulate'])->whereUuid('instrument')->middleware('permission:instruments.manage')->name('simulate');
+        Route::get('{instrument}/map-suggestions', [MachineLibraryController::class, 'suggestions'])->whereUuid('instrument')->middleware('permission:instruments.view')->name('map-suggestions');
+        Route::post('{instrument}/map-suggestions', [MachineLibraryController::class, 'acceptSuggestions'])->whereUuid('instrument')->middleware('permission:instruments.manage')->name('map-suggestions.accept');
         Route::get('parameter-search', [InstrumentController::class, 'parameterSearch'])->middleware('permission:instruments.view')->name('parameter-search');
         Route::get('messages', [InstrumentController::class, 'messages'])->middleware('permission:analyzer.view')->name('messages');
         Route::get('department-modes', [InstrumentController::class, 'departmentModes'])->middleware('permission:instruments.view')->name('department-modes');

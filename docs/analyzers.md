@@ -126,5 +126,63 @@ A person's own value is never silently replaced by a machine value, and a machin
 * No host query or worklist download (analyzers cannot ask the LIS what to run); results are push only.
 * One analyzer code maps to one parameter per instrument.
 * Raw TCP is protected by IP allow-list and network firewalling only (no TLS); use the HTTPS endpoint through a gateway where the network is not trusted.
-* Serial (RS-232) instruments need a serial-to-TCP gateway.
+* Serial (RS-232) instruments need the built-in bridge (section 8) or a serial-to-TCP gateway.
 * Profiles are generic; vendor-specific quirks are for you to adapt and verify.
+
+## 8. Machine library, "Add machine" wizard, serial bridge
+
+447 machines (haematology 81, chemistry 97, immunoassay 62, ISE 14, coagulation 25, urine 31, HbA1c 18, blood gas 18, ESR 10, microbiology 9, PCR 18, ELISA 19, ECG/ultrasound/microscope 39, generic 6) are seeded as reference data (`php artisan analyzer:seed-library`, also run by `db:seed`). Full list, one row per vendor and family: **[analyzer-machines.md](analyzer-machines.md)** (generated: `php artisan analyzer:library-docs`).
+
+| Step | Where | What happens |
+|---|---|---|
+| Pick | Settings > Instruments > Add machine | search vendor/model or chip by type; the protocol, link and code template come from the library |
+| Create | same | instrument (mode `manual_only`), free listener port (from 5100), allowed IP, your own editable profile and code map, all in one transaction, audited |
+| Connect | flow diagram | `[Analyzer] -> [cable / network] -> [serial bridge] -> [LIS listener] -> [mapping] -> [result sheet]`, with the exact values to type on the machine at each step |
+| Test connection | button | green / amber / red per step: listener answering, allowed IP, mapped codes, mode, last message. Checks this server only |
+| Send sample message | button | dry run: builds a message in the machine's dialect, parses it, shows how each code maps. Nothing is stored |
+| Map missing codes | button | suggests catalog parameters by code, name and test alias for codes the template could not place |
+| Connection card | Print | one A4 page for the vendor engineer |
+
+Units: the wizard asks whether the machine sends the catalog's units or SI (mmol/L, umol/L, g/L); for SI each mapped parameter gets multiplier = 1 / factor from the company's unit conversion table (parameters with no conversion, such as U/L enzymes, stay x1 and are listed). Which units a given machine sends is **not verified** for any model: check a printout.
+
+Models with no code template are picture-only devices, washers, or the generic entries (shown as "Mapping needed" / "Pictures only" in the wizard).
+
+Direction: the library records whether a machine can do two-way, but this LIS only receives results. Keep host query / order download **off** on the machine.
+
+### What to install (everything else is built in)
+
+| Situation | Install |
+|---|---|
+| Network (HL7 / ASTM over TCP/IP) | nothing |
+| RS-232 analyzer | nothing if the LIS PC has the cable: run `php artisan analyzer:serial-bridge COM3 <port> --baud=9600 --format=8N1` (Linux: `/dev/ttyUSB0`). A USB-serial adapter needs its own Windows driver (FTDI or Prolific, by chip). Or use a hardware serial-to-TCP gateway (for example a Moxa NPort) as a TCP client to the same port |
+| CSV / file export | nothing: share the instrument inbox folder, `analyzer:watch` reads it |
+| Pictures (ECG, ultrasound, microscope) | nothing for JPEG/PNG. DICOM-only machines need a converter (for example Orthanc); PDF export and DICOM are not read |
+
+Bridge on a separate PC: `--host=<LIS server IP>` and put that PC's IP in the instrument's allowed IPs. Run it as a service (NSSM on Windows, systemd or supervisor on Linux) like the listener in section 3.
+
+### Setup checklist per vendor family
+
+| Family | Protocol | On the machine | Watch out |
+|---|---|---|---|
+| Sysmex XN / XP / XS / XT | ASTM (LAN or RS-232) | host interface = ASTM, send automatically, sample ID = barcode | codes like `^^^^WBC^1` are read; KX-21 (not N) may use a Sysmex-specific serial format |
+| Mindray BC / BS / CL | HL7 (LAN) | LIS = HL7, auto communication on | BC-series use LOINC-style identifiers; HGB may be g/L |
+| Roche cobas c / e, Integra | ASTM | host communication on, result transmission | test codes are defined in the application setup |
+| Abbott Architect / Alinity | ASTM | host interface on | codes are the assay numbers |
+| Siemens Dimension / Atellica / Immulite / Centaur | ASTM | host interface on | check units per assay |
+| Beckman AU / DxH / Access | ASTM | host on, LIS code per channel | DxH needs the host-connectivity licence |
+| Erba / Transasia, URIT, Dirui, Rayto, Diatron | ASTM or HL7 (mostly RS-232) | output format and baud | semi-automatic units may not send the sample ID |
+| Stago, Sysmex CA, ACL | ASTM | host on | PT/INR/APTT/fibrinogen units |
+| Tosoh G8, Bio-Rad D-10 | ASTM / ASCII (RS-232) | data output on | NGSP % vs IFCC are different parameters |
+| ISE (Medica, AVL, Erba Lyte) | simple RS-232 ASCII | print/serial output | may need a small converter: unverified |
+| GeneXpert | ASTM / HL7 (LAN) | LIS option in GeneXpert Dx | licensed option on some versions |
+| ELISA readers, POC readers | CSV | export `barcode,code,value,unit,flag` | cut-off call is done by the reader software |
+
+### Honest limits
+
+* No row was tested on real hardware; every row is flagged "verify against your analyzer's interface manual".
+* The proxy used while building this blocked every vendor host: no manual, driver page or video was opened. Links are official home pages only, all marked `unchecked`.
+* Chemistry and immunoassay codes are lab-defined on the analyzer; the template uses common names.
+* HL7 picture identifiers differ per model: if histograms arrive as "other", copy the identifier from the message log into the profile picture codes.
+* Microbiology (VITEK, Phoenix, BACTEC) carries bottle flags and simple text only, not full ID/AST.
+* No worklist / host query, no DICOM, no PDF import.
+

@@ -50,6 +50,21 @@ class StockService
         });
     }
 
+    /**
+     * Several batches in ONE transaction (e.g. a kit issue that touches two reagents). The batches are locked in a fixed order (by id), whatever order the caller
+     * lists them in, so two operations that touch the same batches in opposite orders queue up instead of deadlocking (PostgreSQL would abort one with 40P01).
+     * Use this whenever one business action moves more than one batch.
+     *
+     * @param  list<array{batch: StockBatch, type: string, quantity: float|int|string, note?: ?string}>  $moves
+     * @return list<StockBatch>
+     */
+    public function moveMany(array $moves, User $by): array
+    {
+        usort($moves, fn (array $x, array $y) => strcmp((string) $x['batch']->id, (string) $y['batch']->id));
+
+        return DB::transaction(fn () => array_map(fn (array $m) => $this->move($m['batch'], $m['type'], (float) $m['quantity'], $by, $m['note'] ?? null), $moves));
+    }
+
     public function quarantine(StockBatch $batch, bool $on): StockBatch
     {
         $batch->forceFill(['is_quarantined' => $on])->save();

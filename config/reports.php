@@ -17,6 +17,8 @@ return [
         'ttl_years' => (int) env('REPORTS_VERIFY_TTL_YEARS', 10),
         /* Public /verify routes: attempts per minute per IP (the token itself also locks after 5 wrong answers). */
         'per_minute' => (int) env('REPORTS_VERIFY_PER_MINUTE', 20),
+        /* Wrong date-of-birth / PIN proofs a single link tolerates over its whole life (never reset); past it the link stays locked until it expires. */
+        'lifetime_attempts' => (int) env('REPORTS_VERIFY_LIFETIME_ATTEMPTS', 30),
     ],
 
     /* Printed QR code (bacon/bacon-qr-code, vector SVG). ecc: L|M|Q|H. A module is module_dots printer dots of 1/600 inch

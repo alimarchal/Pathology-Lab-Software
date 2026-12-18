@@ -11,7 +11,7 @@ import { cn } from '@/lib/cn';
 
 interface Profile {
     id: string; branch_id: string | null; name: string; header_mode: 'image' | 'text' | 'none'; footer_mode: 'image' | 'text' | 'none'; letterhead_mode: 'full' | 'compact' | 'blank_preprinted'; layout_preset: Preset;
-    margin_top_mm: number; margin_bottom_mm: number; accent_color: string; font_family: string; base_font_size: number; signature_layout: 'left' | 'center' | 'right' | 'split';
+    margin_top_mm: number; margin_bottom_mm: number; accent_color: string; font_family: string; urdu_font: string | null; base_font_size: number; signature_layout: 'left' | 'center' | 'right' | 'split';
     watermark_text: string | null; watermark_opacity: number | string; footer_cta_text: string | null; disclaimer: string | null; show_qr: boolean; show_barcode: boolean; show_page_numbers: boolean; is_active: boolean;
     has_logo: boolean; has_header_image: boolean; has_footer_image: boolean; has_watermark_logo: boolean;
     header_blocks?: Blocks | null; footer_blocks?: Blocks | null;
@@ -23,6 +23,7 @@ type AssetKind = 'logo' | 'header_image' | 'footer_image' | 'watermark_logo';
 
 const KINDS = ['cbc', 'lft', 'lipid', 'urine', 'stool', 'culture', 'ultrasound', 'xray', 'ecg', 'histopathology', 'semen', 'long'];
 const PRESETS: Preset[] = ['classic', 'modern', 'compact'];
+const URDU_FONTS = ['nastaliq', 'naskh', 'notosans', 'amiri', 'lateef', 'scheherazade', 'harmattan', 'vazirmatn'];
 const FONTS = ['sans', 'serif', 'mono', 'urdu_nastaliq', 'urdu_naskh'];
 const lines = (v?: string[]) => (v ?? []).join('\n');
 const toLines = (v: string) => v.split('\n').map((s) => s.trim()).filter(Boolean).slice(0, 4);
@@ -33,7 +34,7 @@ export default function Designer() {
     const [tab, setTab] = useState<'letterhead' | 'style' | 'signatures'>('letterhead');
     const tabs = [{ key: 'letterhead' as const, label: t('ad.br.tabLetterhead') }, { key: 'style' as const, label: t('ad.br.tabStyle') }, { key: 'signatures' as const, label: t('ad.br.tabSignatures') }];
     return (
-        <AppLayout title={t('ad.br.title')} wide>
+        <AppLayout title={t('ad.settings.i.branding')} wide>
             <div className="no-print mb-4"><Tabs items={tabs} value={tab} onChange={setTab} /></div>
             {tab === 'signatures' ? <Signatures canManage={can('signatures.manage')} /> : <ProfileDesigner part={tab} canManage={can('branding.manage')} canPreview={can('branding.view')} />}
         </AppLayout>
@@ -210,6 +211,8 @@ function ProfileDesigner({ part, canManage, canPreview }: { part: 'letterhead' |
                                     <div className="min-w-0 flex-1"><Input label={t('ad.br.accent')} value={p.accent_color} disabled={dis} onChange={(e) => set('accent_color', e.target.value)} error={errors.accent_color} className="font-mono" /></div>
                                 </div>
                                 <Select label={t('ad.br.font')} value={p.font_family} disabled={dis} onChange={(e) => set('font_family', e.target.value)} options={FONTS.map((f) => ({ value: f, label: t(`ad.br.font.${f}` as MessageKey) }))} />
+                                <Select label={t('uf.report.label')} hint={t('uf.report.hint')} value={p.urdu_font ?? ''} disabled={dis} onChange={(e) => set('urdu_font', e.target.value === '' ? null : e.target.value)}
+                                    options={[{ value: '', label: t('uf.report.follow') }, ...URDU_FONTS.map((f) => ({ value: f, label: f }))]} />
                                 <Input label={t('ad.br.fontSize')} type="number" min={7} max={14} value={p.base_font_size} disabled={dis} onChange={(e) => set('base_font_size', Number(e.target.value))} error={errors.base_font_size} hint={t('ad.br.fontSizeHint')} />
                                 <Select label={t('ad.br.sigLayout')} value={p.signature_layout} disabled={dis} onChange={(e) => set('signature_layout', e.target.value as Profile['signature_layout'])} options={['left', 'center', 'right', 'split'].map((f) => ({ value: f, label: t(`ad.br.sl.${f}` as MessageKey) }))} />
                             </div>

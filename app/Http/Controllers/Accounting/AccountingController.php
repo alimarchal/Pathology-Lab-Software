@@ -40,7 +40,7 @@ class AccountingController extends Controller
             ],
             'ledger_head' => DB::table('accounting_ledger_heads')->where('company_id', $company)->first(['last_seq', 'last_hash', 'updated_at']),
             'reports' => collect(ReportCatalog::REPORTS)->map(fn ($r, $key) => ['key' => $key] + $r)->values(),
-            'can' => collect(['view', 'reports', 'journal_create', 'journal_post', 'journal_reverse', 'chart_manage', 'periods_manage', 'banks_manage', 'payments_create', 'ledger_verify'])
+            'can' => collect(['view', 'reports', 'journal_create', 'journal_post', 'journal_reverse', 'chart_manage', 'periods_manage', 'banks_manage', 'payments_create', 'payments_void', 'ledger_verify'])
                 ->mapWithKeys(fn ($a) => [$a => $user->can("accounting.{$a}")])->all(),
         ]);
     }

@@ -311,8 +311,8 @@ body {
     .ai-glass { background: #fff !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; box-shadow: none !important; border: 0.25pt solid #8a8a8e; }
     .ai-panel { background-image: none !important; }
 }
-/* Urdu text inside AI cards: Nastaliq needs room above and below the line, Latin runs stay isolated LTR */
-.ai-ur { font-family: 'Noto Nastaliq Urdu', 'Jameel Noori Nastaleeq', 'Noto Naskh Arabic', 'Segoe UI', Tahoma, sans-serif; line-height: 2; letter-spacing: 0; }
+/* Urdu text inside AI cards (also shown while the UI is English): the chosen Urdu font, generous line height, Latin runs isolated LTR */
+.ai-ur { font-family: var(--urdu-family); line-height: var(--ur-lh-body); letter-spacing: 0; }
 .ai-ur bdi { unicode-bidi: isolate; }
 @keyframes ai-slide {
     0% { transform: translateX(-120%); }
@@ -320,3 +320,60 @@ body {
 }
 .ai-bar { animation: ai-slide 1.4s ease-in-out infinite; }
 [dir='rtl'] .ai-bar { animation-direction: reverse; }
+
+/* ---------- Urdu typography (Settings > Urdu font) ----------
+   Google Urdu fonts, self-hosted (public/fonts/urdu), loaded by lib/urduFont.ts only while Urdu is on. <html data-urdu-font=id> picks the family and
+   its own line-height set: Nastaliq stacks letters diagonally and its dots/ascenders reach far above and below the line, so it needs ~2.2 for
+   body text where a Naskh/Sans face is happy with ~1.7. Latin text and digits keep the UI font (the files carry the Arabic block only). */
+:root {
+    --urdu-family: 'UrduUI-nastaliq', 'Noto Nastaliq Urdu', 'Noto Naskh Arabic', 'Segoe UI', Tahoma, sans-serif;
+    --ur-lh-body: 2.2;
+    --ur-lh-head: 1.9;
+    --ur-lh-table: 1.95;
+    --ur-lh-input: 1.8;
+    --ur-lh-tight: 1.8; /* buttons, badges, tabs, menu rows */
+    --ur-pad: 0.3em; /* vertical room added around single-line chrome so dots and tails are never cut */
+}
+html[data-urdu-font='nastaliq'], [data-urdu-preview='nastaliq'] { --urdu-family: 'UrduUI-nastaliq', 'Noto Nastaliq Urdu', 'Segoe UI', Tahoma, sans-serif; --ur-lh-body: 2.3; --ur-lh-head: 1.95; --ur-lh-table: 2; --ur-lh-input: 1.85; --ur-lh-tight: 1.95; --ur-pad: 0.34em; }
+html[data-urdu-font='naskh'], [data-urdu-preview='naskh'] { --urdu-family: 'UrduUI-naskh', 'Noto Naskh Arabic', 'Segoe UI', Tahoma, sans-serif; --ur-lh-body: 1.95; --ur-lh-head: 1.6; --ur-lh-table: 1.7; --ur-lh-input: 1.55; --ur-lh-tight: 1.6; --ur-pad: 0.18em; }
+html[data-urdu-font='notosans'], [data-urdu-preview='notosans'] { --urdu-family: 'UrduUI-notosans', 'Noto Sans Arabic', 'Segoe UI', Tahoma, sans-serif; --ur-lh-body: 1.95; --ur-lh-head: 1.6; --ur-lh-table: 1.7; --ur-lh-input: 1.55; --ur-lh-tight: 1.6; --ur-pad: 0.16em; }
+html[data-urdu-font='amiri'], [data-urdu-preview='amiri'] { --urdu-family: 'UrduUI-amiri', 'Amiri', 'Segoe UI', Tahoma, sans-serif; --ur-lh-body: 2; --ur-lh-head: 1.7; --ur-lh-table: 1.75; --ur-lh-input: 1.6; --ur-lh-tight: 1.7; --ur-pad: 0.2em; }
+html[data-urdu-font='lateef'], [data-urdu-preview='lateef'] { --urdu-family: 'UrduUI-lateef', 'Lateef', 'Segoe UI', Tahoma, sans-serif; --ur-lh-body: 1.95; --ur-lh-head: 1.65; --ur-lh-table: 1.7; --ur-lh-input: 1.55; --ur-lh-tight: 1.65; --ur-pad: 0.2em; }
+html[data-urdu-font='scheherazade'], [data-urdu-preview='scheherazade'] { --urdu-family: 'UrduUI-scheherazade', 'Scheherazade New', 'Segoe UI', Tahoma, sans-serif; --ur-lh-body: 2.05; --ur-lh-head: 1.75; --ur-lh-table: 1.8; --ur-lh-input: 1.65; --ur-lh-tight: 1.75; --ur-pad: 0.22em; }
+html[data-urdu-font='harmattan'], [data-urdu-preview='harmattan'] { --urdu-family: 'UrduUI-harmattan', 'Harmattan', 'Segoe UI', Tahoma, sans-serif; --ur-lh-body: 2; --ur-lh-head: 1.7; --ur-lh-table: 1.75; --ur-lh-input: 1.6; --ur-lh-tight: 1.7; --ur-pad: 0.2em; }
+html[data-urdu-font='vazirmatn'], [data-urdu-preview='vazirmatn'] { --urdu-family: 'UrduUI-vazirmatn', 'Vazirmatn', 'Segoe UI', Tahoma, sans-serif; --ur-lh-body: 1.9; --ur-lh-head: 1.55; --ur-lh-table: 1.65; --ur-lh-input: 1.5; --ur-lh-tight: 1.55; --ur-pad: 0.16em; }
+
+html[lang='ur'] body,
+html[lang='ur'] :is(input, select, textarea, button, optgroup) {
+    font-family: var(--urdu-family), var(--font-sans);
+    letter-spacing: 0;
+}
+html[lang='ur'] body { line-height: var(--ur-lh-body); }
+html[lang='ur'] :is(h1, h2, h3, h4, h5, h6) { line-height: var(--ur-lh-head); }
+html[lang='ur'] :is(table, th, td, li) { line-height: var(--ur-lh-table); }
+html[lang='ur'] :is(input, select, textarea) { line-height: var(--ur-lh-input); }
+/* single-line chrome: line-height set by the utility classes (leading-none, text-xs ...) is too tight for Urdu */
+html[lang='ur'] :is(button, a, label, summary, [role='tab'], [role='menuitem'], [role='option'], [role='button'], .truncate, .badge, .tabular-nums) { line-height: var(--ur-lh-tight); }
+/* utility classes (text-xs, text-sm, leading-*) pin a Latin-sized line height; Urdu needs the font's own set */
+html[lang='ur'] :is(p, dt, dd, small, legend, figcaption, blockquote, pre) { line-height: var(--ur-lh-body); }
+html[lang='ur'] :is([class*='text-xs'], [class*='text-sm'], [class*='text-base'], [class*='text-lg'], [class*='leading-'], [class*='text-[1']) { line-height: var(--ur-lh-tight); }
+html[lang='ur'] :is([class*='text-xl'], [class*='text-2xl'], [class*='text-3xl'], [class*='text-4xl']) { line-height: var(--ur-lh-head); }
+html[lang='ur'] :is(.truncate, [class*='line-clamp']) { padding-block: var(--ur-pad); }
+/* fixed-height controls become minimum-height controls, so a taller Urdu line grows the control instead of spilling out of it */
+html[lang='ur'] :is(button, a, [role='tab'], [role='menuitem'], [role='option'], [role='button'], summary, label):is(.h-7, .h-8, .h-9, .h-10, .h-11, .h-12, .h-14) { height: auto; }
+html[lang='ur'] :is(.h-7) { min-height: 1.75rem; }
+html[lang='ur'] :is(.h-8) { min-height: 2rem; }
+html[lang='ur'] :is(.h-9) { min-height: 2.25rem; }
+html[lang='ur'] :is(.h-10) { min-height: 2.5rem; }
+html[lang='ur'] :is(.h-11) { min-height: 2.75rem; }
+html[lang='ur'] :is(.h-12) { min-height: 3rem; }
+html[lang='ur'] :is(.h-14) { min-height: 3.5rem; }
+html[lang='ur'] :is(th, td) { padding-block: max(var(--ur-pad), 0.45rem); }
+/* [lang=ur] text while the UI is English (patient names, AI summary) */
+[lang='ur'], [dir='rtl'].ai-ur { font-family: var(--urdu-family), var(--font-sans); }
+
+/* Settings > Urdu font live preview: same variables as the real screens, scoped to the sample box */
+[data-urdu-preview] { font-family: var(--urdu-family), var(--font-sans); line-height: var(--ur-lh-body); letter-spacing: 0; }
+[data-urdu-preview] :is(h1, h2, h3, h4) { line-height: var(--ur-lh-head); }
+[data-urdu-preview] :is(td, th, li) { line-height: var(--ur-lh-table); }
+[data-urdu-preview] :is(button, .badge, span, a) { line-height: var(--ur-lh-tight); }

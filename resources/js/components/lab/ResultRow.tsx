@@ -4,6 +4,7 @@ import { Bot, History, PhoneCall, Pencil, Keyboard, TriangleAlert } from 'lucide
 import { Button, Popover, useToast } from '@/components/ui';
 import { api } from '@/lib/http';
 import { useLabError } from '@/components/lab/badges';
+import { NotPerformedButton } from '@/components/lab/NotPerformed';
 import { controlClass } from '@/components/ui/Field';
 import { FlagWord } from '@/components/lab/badges';
 import { useI18n } from '@/lib/i18n';
@@ -17,6 +18,7 @@ interface Props {
     section: SheetSection;
     row: SheetRow;
     canAmend: boolean;
+    orderId: string;
     onCall: (resultId: string, name: string) => void;
     onAmend: (resultId: string, name: string, value: string, critical: boolean) => void;
 }
@@ -24,7 +26,7 @@ interface Props {
 const sourceKey = { analyzer: 'lab.source.analyzer', imported: 'lab.source.imported' } as const;
 
 /** One parameter row. Subscribes to its own key only: typing re-renders this row, never the other 100. */
-export const ResultRow = memo(function ResultRow({ store, section, row, canAmend, onCall, onAmend }: Props) {
+export const ResultRow = memo(function ResultRow({ store, section, row, canAmend, orderId, onCall, onAmend }: Props) {
     const { t } = useI18n();
     const key = rowKey(section.order_item_id, row.parameter_id);
     const s = useSyncExternalStore(store.subscribe(key), () => store.get(key));
@@ -37,7 +39,7 @@ export const ResultRow = memo(function ResultRow({ store, section, row, canAmend
 
     return (
         <Fragment>
-        <tr className={cn('border-t border-line align-middle even:bg-[color-mix(in_srgb,var(--text-3)_5%,transparent)]', s.critical && 'bg-danger-soft even:bg-danger-soft')} data-testid={`row-${row.code ?? row.parameter_id}`}>
+        <tr className={cn('group border-t border-line align-middle even:bg-[color-mix(in_srgb,var(--text-3)_5%,transparent)]', s.critical && 'bg-danger-soft even:bg-danger-soft')} data-testid={`row-${row.code ?? row.parameter_id}`}>
             <td className="px-3 py-1.5 text-[14px] leading-snug">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                     <span className="font-medium text-ink">{row.name}</span>
@@ -45,10 +47,12 @@ export const ResultRow = memo(function ResultRow({ store, section, row, canAmend
                     {analyzer ? (
                         <span className="inline-flex items-center gap-1 rounded bg-accent-soft px-1.5 text-[11px] font-medium text-accent" data-testid="source-badge" title={row.result?.instrument ? t('an.source.from', { name: row.result.instrument }) : undefined}><Bot className="size-3" aria-hidden />{t(sourceKey[s.source as 'analyzer'])}{row.result?.instrument ? <span className="max-w-[9ch] truncate font-normal text-ink-2">{row.result.instrument}</span> : null}</span>
                     ) : null}
+                    {row.reference?.needed ? <span className="rounded bg-warning-soft px-1.5 text-[11px] font-medium text-warning" title={t('rng.neededHint')} data-testid="range-needed">{t('rng.needed')}</span> : null}
                     {s.isDefault ? <span className="rounded bg-warning-soft px-1.5 text-[11px] font-medium text-warning">{t('lab.defaultConfirm')}</span> : null}
                     {s.status === 'draft' && !s.isDefault && !s.dirty ? <span className="text-[11px] text-ink-3">{t('lab.status.draft')}</span> : null}
                 </div>
                 <div className="text-[12px] text-ink-3 md:hidden">{[ref, row.unit].filter(Boolean).join(' ')}</div>
+                {editable && section.can.enter && !analyzer && !['verified', 'approved', 'amended'].includes(s.status ?? '') ? <NotPerformedButton orderId={orderId} itemId={section.order_item_id} row={row} /> : null}
             </td>
             <td className="px-2 py-1">
                 {editable ? (

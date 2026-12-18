@@ -29,7 +29,7 @@ return [
     ['TESTO', 'ng/dL', 'nmol/L', 0.03467, 0, 2],
     ['T4', 'ug/dL', 'nmol/L', 12.87, 0, 0],
     ['T3', 'ng/dL', 'nmol/L', 0.01536, 0, 2],
-    ['INS', 'uIU/mL', 'pmol/L', 6.945, 0, 0],
+    ['INS', 'uIU/mL', 'pmol/L', 6.0, 0, 0],
     ['CPEP', 'ng/mL', 'nmol/L', 0.331, 0, 2],
     // IFCC HbA1c (mmol/mol) = (NGSP % - 2.15) * 10.929 = 10.929 * % - 23.4974
     ['HBA1C', '%', 'mmol/mol', 10.929, -23.4974, 0],

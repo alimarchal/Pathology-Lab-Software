@@ -22,7 +22,7 @@ Route::middleware('auth')->group(function () {
     // ---- bench: department worklists (also the "Results" menu entry and the technician landing)
     Route::get('/results', [SampleController::class, 'worklist'])->middleware('permission:results.view')->name('results');
     Route::get('/worklist', [SampleController::class, 'worklist'])->middleware('permission:results.view')->name('results.worklist');
-    Route::get('/approvals/queue', fn () => Inertia::render('Lab/ApprovalQueue'))->middleware('permission:results.verify|results.approve')->name('results.approvals');
+    Route::get('/approvals/queue', fn () => Inertia::render('Lab/ApprovalQueue'))->middleware('permission:results.verify|results.approve|imaging.verify|imaging.approve')->name('results.approvals');
 
     // ---- reports desk (list is JSON at /reports/list; detail page lives under /reports/view so it never clashes with the uuid JSON routes)
     Route::get('/reports', fn () => Inertia::render('Lab/Reports/Index'))->middleware('permission:reports.view')->name('reports');

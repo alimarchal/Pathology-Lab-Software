@@ -20,6 +20,9 @@ use Spatie\Permission\PermissionRegistrar;
 
 abstract class TestCase extends BaseTestCase
 {
+    /** Fixture labs are bare (accounting is opt-in for most suites); a test class sets this to true to get the production onboarding. */
+    protected bool $provisionAccounting = false;
+
     /**
      * Onboard a company the way production does (company + main branch + owner + roles).
      *
@@ -33,6 +36,7 @@ abstract class TestCase extends BaseTestCase
         return app(CreateCompanyWithDefaults::class)->handle(
             ['name' => $name.' '.$n],
             ['owner_name' => "Owner {$n}", 'owner_email' => "owner{$n}@lab{$n}.test", 'owner_password' => 'secret-password'],
+            provisionAccounting: $this->provisionAccounting,
         );
     }
 

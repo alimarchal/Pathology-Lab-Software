@@ -9,14 +9,26 @@ use App\Services\Access\PlanLimits;
 use App\Support\Access\ModuleCatalog;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class PlanController extends AccessController
 {
     /** Company admin: current usage against the plan. */
-    public function show(PlanLimits $limits): JsonResponse
+    public function show(Request $request, PlanLimits $limits): JsonResponse|Response
     {
-        return response()->json(['data' => $limits->usage($this->companyId()) + ['modules' => ModuleCatalog::keys()]]);
+        $data = $limits->usage($this->companyId()) + ['modules' => ModuleCatalog::keys()];
+
+        if ($request->expectsJson()) {
+            return response()->json(['data' => $data]);
+        }
+
+        // browsers get the read-only "Company and plan" page (Settings hub card); the figures are the same
+        $company = DB::table('companies')->where('id', $this->companyId())->first(['name', 'currency', 'timezone', 'locale']);
+
+        return Inertia::render('Access/Plan', ['plan' => $data, 'company' => ['name' => $company->name ?? '', 'currency' => $company->currency ?? '', 'timezone' => $company->timezone ?? '', 'locale' => $company->locale ?? '']]);
     }
 
     /** Platform admin only: sell / change a company's plan (limits and enabled modules). NULL = unlimited / all modules. */

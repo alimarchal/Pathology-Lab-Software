@@ -115,7 +115,7 @@ class JournalService
             $row = (array) DB::table('accounting_journal_entries')->where('id', $locked->id)->first();
             $row['voucher_number'] = $this->numbers->next('voucher_'.strtolower($this->voucherCode($locked->voucher_type_id)), $locked->branch_id, Carbon::parse($locked->entry_date), $companyId);
             $seq = (int) $head->last_seq + 1;
-            $hash = $this->chain->hash($row, $lines->all(), (string) $head->last_hash);
+            $hash = $this->chain->hash($row, $lines->all(), (string) $head->last_hash, $this->chain->sealedWithHmac($head, $seq));
 
             $locked->forceFill([
                 'voucher_number' => $row['voucher_number'], 'status' => 'posted', 'posted_at' => now(), 'posted_by' => $by?->getKey() ?? $this->tenant->user()?->getKey(),

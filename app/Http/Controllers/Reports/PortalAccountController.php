@@ -14,8 +14,8 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 /**
- * Staff side of the patient portal: issue a login, reset it, switch it off. The temporary password is returned ONCE in the response
- * (and is never stored in clear or written to the audit log); the patient must change it at first sign-in.
+ * Staff side of the patient portal: issue a login, reset it, switch it off, release a stuck session, lift a lockout. The temporary password is returned in the
+ * response (it is also printed on the patient's reports; stored encrypted only while unused, never written to the audit log); the patient must change it at first sign-in.
  */
 class PortalAccountController extends Controller
 {
@@ -65,12 +65,35 @@ class PortalAccountController extends Controller
         return response()->json(['data' => $this->state($p, $account->refresh())]);
     }
 
+    /** Staff force-release of a patient's session (the patient is signed out on their next request and may sign in again). */
+    public function releaseSession(Request $request, string $patient): JsonResponse
+    {
+        $p = Patient::query()->findOrFail($patient);
+        $account = PatientPortalAccount::query()->where('patient_id', $p->getKey())->firstOrFail();
+        $this->portal->releaseSession($account);
+        $this->audit->custom((string) $p->company_id, null, 'portal_session_released', $p->getMorphClass(), (string) $p->getKey(), null, ['by' => $request->user()->getKey()]);
+
+        return response()->json(['data' => $this->state($p, $account->refresh())]);
+    }
+
+    /** Lift a lockout caused by wrong second checks. */
+    public function unlock(Request $request, string $patient): JsonResponse
+    {
+        $p = Patient::query()->findOrFail($patient);
+        $account = PatientPortalAccount::query()->where('patient_id', $p->getKey())->firstOrFail();
+        $account->forceFill(['locked_until' => null, 'second_check_failures' => 0])->save();
+        $this->audit->custom((string) $p->company_id, null, 'portal_account_unlocked', $p->getMorphClass(), (string) $p->getKey(), null, ['by' => $request->user()->getKey()]);
+
+        return response()->json(['data' => $this->state($p, $account->refresh())]);
+    }
+
     /** @return array<string, mixed> */
     private function state(Patient $p, ?PatientPortalAccount $a): array
     {
         return [
             'patient_id' => $p->id, 'has_account' => $a !== null, 'is_active' => $a?->is_active, 'must_change_password' => $a?->must_change_password,
             'temp_password_expires_at' => $a?->temp_password_expires_at?->toIso8601String(), 'temp_password_expired' => $a ? $this->portal->temporaryPasswordExpired($a) : null,
+            'session_active' => $a?->session_seen_at !== null && $a->session_seen_at->gt(now()->subMinutes((int) config('lab.portal_idle_minutes', 15))), 'locked_until' => $a?->locked_until?->isFuture() ? $a->locked_until->toIso8601String() : null,
         ];
     }
 }

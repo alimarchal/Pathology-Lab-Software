@@ -10,6 +10,7 @@ use App\Models\Order\Sample;
 use App\Models\Result\Result;
 use App\Services\Lab\SampleService;
 use App\Support\Lab\LabSettings;
+use App\Support\Perf\Pagination;
 use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -119,11 +120,15 @@ class SampleController extends LabController
         $this->allow('viewAny', Result::class);
         $branches = $this->tenant->branchId() !== null ? [$this->tenant->branchId()] : $this->tenant->accessibleBranchIds($request->user());
 
+        // Lines that reached this branch on a live transfer are the only reason to look beyond the branch's own orders. Almost always there are none, and then a plain
+        // branch predicate lets the planner start from the worklist index and probe orders by key; the OR ... EXISTS form forces a join over every order.
+        $inbound = DB::table('sample_transfers')->where('company_id', $this->tenant->companyId())->whereIn('to_branch_id', $branches)->whereIn('status', ['in_transit', 'received'])->exists();
+
         $base = OrderItem::query()
             ->join('orders', 'orders.id', '=', 'order_items.order_id')->join('patients', 'patients.id', '=', 'orders.patient_id')
             ->join('tests', 'tests.id', '=', 'order_items.test_id')->join('departments', 'departments.id', '=', 'tests.department_id')
             ->leftJoin('narrative_templates', 'narrative_templates.id', '=', 'tests.narrative_template_id')
-            ->where(fn ($b) => $b->whereIn('orders.branch_id', $branches)->orWhereExists(fn ($e) => $e->select(DB::raw(1))->from('sample_order_items as soi')->join('sample_transfers as st', fn ($j) => $j->on('st.sample_id', '=', 'soi.sample_id')->on('st.company_id', '=', 'soi.company_id'))->whereColumn('soi.order_item_id', 'order_items.id')->whereIn('st.to_branch_id', $branches)->whereIn('st.status', ['in_transit', 'received'])))->whereNotIn('order_items.status', ['cancelled'])->where('orders.status', '<>', 'cancelled')
+            ->where(fn ($b) => $inbound ? $b->whereIn('orders.branch_id', $branches)->orWhereExists(fn ($e) => $e->select(DB::raw(1))->from('sample_order_items as soi')->join('sample_transfers as st', fn ($j) => $j->on('st.sample_id', '=', 'soi.sample_id')->on('st.company_id', '=', 'soi.company_id'))->whereColumn('soi.order_item_id', 'order_items.id')->whereIn('st.to_branch_id', $branches)->whereIn('st.status', ['in_transit', 'received'])) : $b->whereIn('orders.branch_id', $branches))->whereNotIn('order_items.status', ['cancelled'])->where('orders.status', '<>', 'cancelled')
             ->where('order_items.item_type', 'test')
             ->select(['order_items.id', 'order_items.order_id', 'order_items.status', 'order_items.tat_due_at', 'orders.order_no', 'orders.priority', 'orders.ordered_at', 'patients.name as patient_name', 'patients.mrn as patient_mrn', 'patients.sex', 'tests.id as test_id', 'tests.name as test_name', 'tests.code as test_code', 'tests.kind', 'departments.id as department_id', 'departments.name as department', 'narrative_templates.modality', 'narrative_templates.name as template_name'])
             // referral: the branch that owns the order, and whether this line reached us on a live transfer from another branch
@@ -148,8 +153,21 @@ class SampleController extends LabController
             )
             ->allowedSorts(AllowedSort::field('tat_due_at', 'order_items.tat_due_at'), AllowedSort::field('ordered_at', 'orders.ordered_at'), AllowedSort::field('priority', 'orders.priority'), AllowedSort::field('status', 'order_items.status'), AllowedSort::field('patient_name', 'patients.name'), AllowedSort::field('order_no', 'orders.order_no'))
             ->defaultSort('order_items.tat_due_at')
-            ->paginate($this->perPage($request, 50))->withQueryString();
+            // tenant predicate on the big table itself so the (company_id, status, ...) worklist index is usable
+            ->where('order_items.company_id', $this->tenant->companyId());
 
-        return $this->page($request, 'Lab/Worklist', ['items' => $list, 'filters' => $request->query('filter', []), 'departments' => DB::table('departments')->where('company_id', $this->tenant->companyId())->orderBy('name')->get(['id', 'name'])]);
+        // A worklist is the OPEN work. Without any narrowing filter, leave out finished lines (`filter[stage]=done` still shows them): at a million orders
+        // the approved lines are the vast majority and nobody works from them.
+        $narrowing = array_intersect(array_keys((array) $request->query('filter', [])), ['stage', 'status', 'order_id', 'order_no', 'patient_name', 'mrn', 'from', 'to', 'test_id']);
+        if ($narrowing === []) {
+            // spelled as an IN list (not <> 'approved') so the planner can prove the partial order_items_worklist_idx predicate
+            $list->whereIn('order_items.status', ['pending', 'sample_collected', 'in_progress', 'resulted', 'verified']);
+        }
+
+        // total capped at 1,000 ("1,000+"): a worklist is read from the top, and a small cap lets the planner walk the (status, tat) index instead of joining everything
+        $cap = [];
+        $list = $list->paginate($this->perPage($request, 50), ['*'], 'page', null, Pagination::cappedTotal($list, $cap, 1_000))->withQueryString();
+
+        return $this->page($request, 'Lab/Worklist', ['items' => $list, 'items_total_capped' => $cap['capped'] ?? false, 'filters' => $request->query('filter', []), 'departments' => DB::table('departments')->where('company_id', $this->tenant->companyId())->orderBy('name')->get(['id', 'name'])]);
     }
 }

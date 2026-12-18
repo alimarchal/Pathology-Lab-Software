@@ -19,7 +19,7 @@ return [
     ['PKG-PREOP', 'Pre-Operative Package', 'Routine pre-surgical screen', ['CBC', 'BG', 'PT', 'APTT', 'RFT', 'FBS', 'HBSAG', 'ANTIHCV', 'HIV', 'URE']],
     ['PKG-BONE', 'Bone Health Package', 'Bone and mineral metabolism', ['CAPHOS', 'VITD', 'PTH']],
     ['PKG-STD', 'STD / Sexual Health Screen', 'Common sexually transmitted infections', ['HIV', 'HBSAG', 'ANTIHCV', 'VDRL', 'TPHA', 'CTNG']],
-    ['PKG-HEPB', 'Hepatitis Screening Package', 'HBV/HCV/HAV screen', ['HBSAG', 'ANTIHCV', 'HAVIGM', 'LFT']],
+    ['PKG-HEPSCR', 'Viral Hepatitis Screening Package (HBsAg, Anti-HCV, HAV IgM, LFT)', 'Hepatitis B, C and A screen with liver function', ['HBSAG', 'ANTIHCV', 'HAVIGM', 'LFT']],
     ['PKG-PCOS', 'PCOS Package', 'Women\'s hormonal and metabolic profile', ['PCOS', 'HBA1C', 'LIPID', 'VITD']],
     ['PKG-NEOJ', 'Neonatal Jaundice Profile', 'Hour-specific bilirubin with haemolysis work-up', ['NBIL', 'HB', 'RETIC', 'DCT', 'BG']],
     ['PKG-THROMBO', 'Thrombophilia Screen', 'Inherited and acquired thrombophilia screen', ['PROTC', 'PROTS', 'ATIII', 'LA', 'APLAB', 'FVL', 'HCY']],

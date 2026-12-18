@@ -18,9 +18,8 @@ return [
     ['FL-UA', 'mg/dL', 'umol/L', 59.48, 0, 0], ['FL-BILI', 'mg/dL', 'umol/L', 17.104, 0, 0],
     ['CORTMN', 'ug/dL', 'nmol/L', 27.59, 0, 0], ['ACTHST-0', 'ug/dL', 'nmol/L', 27.59, 0, 0], ['ACTHST-30', 'ug/dL', 'nmol/L', 27.59, 0, 0], ['ACTHST-60', 'ug/dL', 'nmol/L', 27.59, 0, 0], ['ACTHST-PK', 'ug/dL', 'nmol/L', 27.59, 0, 0],
     ['CAHST-C0', 'ug/dL', 'nmol/L', 27.59, 0, 0], ['CAHST-C60', 'ug/dL', 'nmol/L', 27.59, 0, 0], ['DSTL-0', 'ug/dL', 'nmol/L', 27.59, 0, 0], ['DSTL-48', 'ug/dL', 'nmol/L', 27.59, 0, 0], ['DSTH-0', 'ug/dL', 'nmol/L', 27.59, 0, 0], ['DSTH-1', 'ug/dL', 'nmol/L', 27.59, 0, 0],
-    ['INSTM-0', 'uIU/mL', 'pmol/L', 6.945, 0, 0], ['INSTM-60', 'uIU/mL', 'pmol/L', 6.945, 0, 0], ['INSTM-120', 'uIU/mL', 'pmol/L', 6.945, 0, 0], ['INSTM-180', 'uIU/mL', 'pmol/L', 6.945, 0, 0],
-    ['INSRAND-V', 'uIU/mL', 'pmol/L', 6.945, 0, 0], ['OGI-I0', 'uIU/mL', 'pmol/L', 6.945, 0, 0], ['OGI-I60', 'uIU/mL', 'pmol/L', 6.945, 0, 0], ['OGI-I120', 'uIU/mL', 'pmol/L', 6.945, 0, 0],
+    ['INSTM-0', 'uIU/mL', 'pmol/L', 6.0, 0, 0], ['INSTM-60', 'uIU/mL', 'pmol/L', 6.0, 0, 0], ['INSTM-120', 'uIU/mL', 'pmol/L', 6.0, 0, 0], ['INSTM-180', 'uIU/mL', 'pmol/L', 6.0, 0, 0],
+    ['INSRAND-V', 'uIU/mL', 'pmol/L', 6.0, 0, 0], ['OGI-I0', 'uIU/mL', 'pmol/L', 6.0, 0, 0], ['OGI-I60', 'uIU/mL', 'pmol/L', 6.0, 0, 0], ['OGI-I120', 'uIU/mL', 'pmol/L', 6.0, 0, 0],
     ['RCF', 'ng/mL', 'nmol/L', 2.266, 0, 1],
     ['BIOTIN', 'ng/L', 'pmol/L', 4.094, 0, 0],
-    ['GAL3', 'ng/mL', 'nmol/L', 0.0345, 0, 2],
 ];

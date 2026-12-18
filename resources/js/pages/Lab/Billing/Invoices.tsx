@@ -37,7 +37,7 @@ export default function Invoices({ invoices }: { invoices: Paginated<InvoiceRow>
         { key: 'balance', header: t('cn.invoice.balance'), sortKey: 'balance', align: 'end', cell: (i) => (Number(i.balance) > 0 ? <span className="font-medium text-danger">{money(i.balance)}</span> : money(i.balance)), value: (i) => i.balance },
     ];
     return (
-        <AppLayout title={t('nav.billing')} wide>
+        <AppLayout title={t('nav.i.billing')} wide>
             <BillingTabs />
             <DataList<InvoiceRow> id="invoices" title={t('cn.tab.invoices')} list={list} rows={invoices.data} meta={invoices} rowKey={(i) => i.id} rowHref={(i) => `/billing/invoices/${i.id}`} searchKey="patient_name" searchPlaceholder={t('cn.order.searchPh')} filters={filters} columns={columns} emptyTitle={t('cn.invoice.empty')} />
         </AppLayout>

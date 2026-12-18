@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Home, MapPin, Phone } from 'lucide-react';
+import { SamplesTabs } from '@/components/lab/SamplesTabs';
 import AppLayout from '@/layouts/AppLayout';
 import { DataList, useFetchList, type DataListColumn, type FilterDef } from '@/components/datalist';
 import { useConfirm } from '@/components/form';
@@ -109,6 +110,7 @@ export default function Collect() {
 
     return (
         <AppLayout title={t('lab.collect.title')} wide>
+            <SamplesTabs active="collect" />
             <Card className="mb-4 p-4">
                 <ScanInput label={t('lab.collect.scan')} onScan={scan} busy={scanBusy} />
                 {scanned ? (

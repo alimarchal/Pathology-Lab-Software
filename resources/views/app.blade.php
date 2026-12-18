@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
+@php($urduFont = rescue(fn () => auth()->check() ? \App\Support\Fonts\UrduFonts::forUser(auth()->user()) : \App\Support\Fonts\UrduFonts::DEFAULT, \App\Support\Fonts\UrduFonts::DEFAULT, false))
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" data-urdu-font="{{ $urduFont }}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">

@@ -24,7 +24,7 @@ class BankAccount extends Model
 
     protected function casts(): array
     {
-        return ['is_default' => 'boolean', 'is_active' => 'boolean', 'created_at' => 'datetime', 'updated_at' => 'datetime'];
+        return ['account_no' => 'encrypted', 'iban' => 'encrypted', 'is_default' => 'boolean', 'is_active' => 'boolean', 'created_at' => 'datetime', 'updated_at' => 'datetime'];
     }
 
     public function account(): BelongsTo

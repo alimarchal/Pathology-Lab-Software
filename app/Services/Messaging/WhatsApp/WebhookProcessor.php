@@ -182,6 +182,11 @@ class WebhookProcessor
         $text = $type === 'text' ? (string) ($m['text']['body'] ?? '') : ($type === 'button' ? (string) ($m['button']['text'] ?? '') : '');
         $keyword = $this->optOuts->keyword($text);
         $companies = $this->candidateCompanies($phoneId);
+        $contextRef = (string) ($m['context']['id'] ?? '');
+        if ($keyword === 'out') {
+            // a STOP also reaches the company that actually wrote to this recipient (the wamid being replied to, or any company holding an outbound to the number)
+            $companies = array_values(array_unique([...$companies, ...$this->owningCompanies($contextRef, $from)]));
+        }
         $at = isset($m['timestamp']) && is_numeric($m['timestamp']) ? Carbon::createFromTimestamp((int) $m['timestamp']) : now();
 
         foreach ($companies as $companyId) {
@@ -217,9 +222,29 @@ class WebhookProcessor
     private function candidateCompanies(string $phoneId): array
     {
         return $this->tenant->withoutTenancy(function () use ($phoneId): array {
-            $own = $phoneId === '' ? [] : WhatsAppSetting::query()->where('phone_number_id', $phoneId)->pluck('company_id')->all();
+            // the platform's own sender id can never be claimed by a tenant row (validated on save, unique-indexed); ignore any legacy claim
+            $platform = array_filter([(string) config('whatsapp.phone_number_id'), (string) config('reports.whatsapp.phone_number_id')]);
+            $own = $phoneId === '' || in_array($phoneId, $platform, true) ? [] : WhatsAppSetting::query()->where('phone_number_id', $phoneId)->pluck('company_id')->all();
 
             return array_map('strval', $own !== [] ? $own : WhatsAppSetting::query()->whereNull('phone_number_id')->pluck('company_id')->all());
+        });
+    }
+
+    /** @return list<string> companies that sent the replied-to message, or hold an outbound message to this number */
+    private function owningCompanies(string $contextRef, string $from): array
+    {
+        return $this->tenant->withoutTenancy(function () use ($contextRef, $from): array {
+            $ids = [];
+            if ($contextRef !== '') {
+                $ids = DB::table('whatsapp_messages')->where('direction', 'out')->where('provider_ref', $contextRef)->pluck('company_id')->all();
+            }
+            foreach (DB::table('whatsapp_settings')->pluck('company_id') as $companyId) {
+                if (DB::table('whatsapp_messages')->where('company_id', $companyId)->where('direction', 'out')->where('recipient_hash', PhoneNumber::hash((string) $companyId, $from))->exists()) {
+                    $ids[] = $companyId;
+                }
+            }
+
+            return array_values(array_unique(array_map('strval', $ids)));
         });
     }
 }

@@ -13,8 +13,8 @@
 @endphp
 @page { size: A4; margin-left: 10mm; margin-right: 10mm; margin-top: {{ $mm($marginTopCont) }}; margin-bottom: {{ $mm($marginBottom) }}; margin-header: {{ $mm($marginHeader) }}; margin-footer: {{ $mm($marginFooter) }}; header: html_hcont; footer: html_pfooter; }
 @page :first { margin-top: {{ $mm($marginTopFirst) }}; header: html_hfirst; footer: html_pfooter; }
-body { font-family: {{ $b['font'] }}, notosans; font-size: {{ $b['font_size'] }}pt; color: #111111; line-height: 1.25; }
-.ur { font-family: lateef; font-size: 1.3em; }
+body { font-family: {{ $b['font'] }}, notosans; font-size: {{ $b['font_size'] }}pt; color: #111111; line-height: {{ ! empty($b['urdu_primary']) ? $b['urdu_lh'] : 1.25 }}; }
+{!! $b['urdu_css'] ?? '.ur { font-family: lateef; font-size: 1.3em; line-height: 1.9; }' !!}
 .aib-c { font-size: 8.2pt; padding: 0.8mm 1.4mm; vertical-align: top; line-height: 1.2; }
 .aib-t { font-weight: bold; font-size: 8pt; color: #222222; padding-bottom: 0.3mm; }
 p { margin: 0; padding: 0; }

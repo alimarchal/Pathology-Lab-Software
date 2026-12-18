@@ -12,6 +12,12 @@ use Illuminate\Support\Carbon;
  */
 final class ReferenceRangeSelector
 {
+    /** shown instead of a range when a patient under 18 y falls outside every stored band: the adult range is never used as a stand-in */
+    public const NO_PAEDIATRIC_TEXT = 'No validated paediatric reference range: refer to age-specific source';
+
+    /** 18 years in days (the age unit of reference_ranges) */
+    public const ADULT_FROM_DAYS = 6570;
+
     public static function ageDays(CarbonInterface|string $dob, CarbonInterface|string|null $on = null): int
     {
         $dob = Carbon::parse($dob)->startOfDay();
@@ -58,6 +64,26 @@ final class ReferenceRangeSelector
         }
 
         return $best;
+    }
+
+    /**
+     * Stand-in for "no range" when a patient under 18 y matches no stored band of a parameter that does have ranges for other ages.
+     * Carries only text: no bounds (so nothing is flagged), no id (so no range is recorded against the result).
+     *
+     * @param  iterable<object|array>  $ranges  rows of reference_ranges for ONE parameter
+     */
+    public static function paediatricGap(iterable $ranges, int $ageDays): ?object
+    {
+        if ($ageDays >= self::ADULT_FROM_DAYS) {
+            return null;
+        }
+        foreach ($ranges as $r) {
+            if ((is_array($r) ? ($r['deleted_at'] ?? null) : ($r->deleted_at ?? null)) === null) {
+                return (object) ['id' => null, 'low' => null, 'high' => null, 'critical_low' => null, 'critical_high' => null, 'text_range' => self::NO_PAEDIATRIC_TEXT];
+            }
+        }
+
+        return null;
     }
 
     /** Printable range: "low - high", "< high", "> low" or the free-text range. */

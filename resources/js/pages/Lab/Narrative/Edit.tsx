@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { Head, router } from '@inertiajs/react';
 import { ImagePlus, Eye, Save, Send, ShieldCheck, Stamp, Trash2, Plus, CheckCheck, Check, Wand2 } from 'lucide-react';
+import { PatientBanner } from '@/components/lab/PatientBanner';
 import AppLayout from '@/layouts/AppLayout';
 import { Badge, Button, Card, CardHeader, Select, Sheet, Textarea, useToast } from '@/components/ui';
 import { controlClass } from '@/components/ui/Field';
@@ -212,22 +213,19 @@ export default function NarrativeEdit({ report }: { report: Report }) {
             <div className="sticky top-14 z-10 -mx-4 -mt-6 mb-4 border-b border-line bg-surface px-4 py-2.5 shadow-sm sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                     <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-[17px] font-semibold">{report.patient.name}</span>
-                            <span className="ltr-iso text-[13px] text-ink-2">{report.patient.mrn}</span>
-                            <span className="text-[13px] text-ink-2">{age}</span>
+                        <PatientBanner name={report.patient.name} mrn={report.patient.mrn} dob={report.patient.dob} sex={report.patient.sex} age={age}>
                             <PriorityBadge priority={report.order.priority} />
                             <StatusBadge status={report.status === 'not_started' ? 'pending' : report.status} />
                             <Badge tone="accent">{report.template.name}</Badge>
-                        </div>
-                        <div className="text-[13px] text-ink-3"><span className="ltr-iso">{report.order.order_no}</span> · {report.test.name} · <span aria-live="polite">{dirty ? t('lab.narr.unsaved') : t('lab.sheet.allSaved')}</span>{editableStatus ? <> · <span data-testid="narr-unconfirmed" className={allConfirmed ? 'text-success' : 'font-medium text-warning'}>{allConfirmed ? t('lab.narr.allReviewed') : t('lab.narr.unconfirmedN', { n: unconfirmed.length })}</span></> : null}</div>
+                        </PatientBanner>
+                        <div className="mt-0.5 text-[13px] text-ink-3"><span className="ltr-iso">{report.order.order_no}</span> · {report.test.name} · <span aria-live="polite">{dirty ? t('lab.narr.unsaved') : t('lab.sheet.allSaved')}</span>{editableStatus ? <> · <span data-testid="narr-unconfirmed" className={allConfirmed ? 'text-success' : 'font-medium text-warning'}>{allConfirmed ? t('lab.narr.allReviewed') : t('lab.narr.unconfirmedN', { n: unconfirmed.length })}</span></> : null}</div>
                     </div>
                     <div className="ms-auto flex flex-wrap items-center gap-2">
                         {canEnter ? <Button size="sm" icon={<Save className="size-4" aria-hidden />} loading={busy === 'draft'} onClick={() => void run('draft', async () => { await save(); }, t('lab.sheet.saved'))} data-testid="narr-save">{t('lab.sheet.saveDraft')}</Button> : null}
                         {canEnter && !allConfirmed ? <Button size="sm" icon={<CheckCheck className="size-4" aria-hidden />} loading={busy === 'confirm-all'} onClick={() => void confirmAll()} data-testid="narr-confirm-all">{t('lab.narr.confirmAll')}</Button> : null}
                         {canEnter ? <Button size="sm" variant="primary" icon={<Send className="size-4" aria-hidden />} loading={busy === 'submit'} onClick={() => void run('submit', post('submit'), t('lab.sheet.submitted'))} data-testid="narr-submit">{t('lab.sheet.submit')}</Button> : null}
                         {report.can?.verify && report.status === 'entered' && report.requires_verification ? <Button size="sm" icon={<ShieldCheck className="size-4" aria-hidden />} loading={busy === 'verify'} onClick={() => void run('verify', post('verify'), t('lab.sheet.verified', { n: 1 }))} data-testid="narr-verify">{t('lab.sheet.verify')}</Button> : null}
-                        {report.can?.approve && ['entered', 'verified'].includes(report.status) ? <Button size="sm" variant="primary" icon={<Stamp className="size-4" aria-hidden />} loading={busy === 'approve'} onClick={() => void run('approve', post('approve'), t('lab.sheet.approved', { n: 1 }))} data-testid="narr-approve">{t('lab.narr.sign')}</Button> : null}
+                        {report.can?.approve && ['entered', 'verified'].includes(report.status) ? <Button size="sm" variant={canEnter ? 'secondary' : 'primary'} icon={<Stamp className="size-4" aria-hidden />} loading={busy === 'approve'} onClick={() => void run('approve', post('approve'), t('lab.sheet.approved', { n: 1 }))} data-testid="narr-approve">{t('lab.narr.sign')}</Button> : null}
                         {report.can?.amend && ['verified', 'approved', 'amended'].includes(report.status) ? <Button size="sm" onClick={() => setAmendOpen(true)}>{t('lab.amend.title')}</Button> : null}
                         <Button size="sm" icon={<Eye className="size-4" aria-hidden />} onClick={() => setPreview(true)} data-testid="narr-preview">{t('lab.narr.preview')}</Button>
                     </div>

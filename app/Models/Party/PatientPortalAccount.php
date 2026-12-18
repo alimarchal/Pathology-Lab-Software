@@ -19,10 +19,17 @@ class PatientPortalAccount extends Model
 
     protected $guarded = ['id', 'company_id'];
 
+    /** The temporary password is encrypted (app key) and never serialised; session_hash is a digest of a random per-login token. */
+    protected $hidden = ['temp_password_enc', 'session_hash'];
+
     protected function casts(): array
     {
         return [
             'must_change_password' => 'boolean',
+            'temp_password_enc' => 'encrypted',
+            'locked_until' => 'datetime',
+            'session_started_at' => 'datetime',
+            'session_seen_at' => 'datetime',
             'temp_password_expires_at' => 'datetime',
             'last_login_at' => 'datetime',
             'is_active' => 'boolean',

@@ -4,6 +4,7 @@ namespace App\Services\Reports\Print;
 
 use App\Services\Reports\Pdf\PdfFactory;
 use App\Services\Reports\Pdf\Text;
+use App\Support\Fonts\UrduFonts;
 use Mpdf\Output\Destination;
 
 /**
@@ -25,7 +26,7 @@ class DocumentPrinter
      */
     public function receipt(array $d): array
     {
-        $body = '<style>body{font-size:8.5pt;} td{padding:0.4mm 0;vertical-align:top;} .c{text-align:center;} .r{text-align:right;} hr{border:0;border-top:0.2mm dashed #000;}</style>'
+        $body = '<style>body{font-size:8.5pt;} td{padding:0.4mm 0;vertical-align:top;} .c{text-align:center;} .r{text-align:right;} hr{border:0;border-top:0.2mm dashed #000;}'.UrduFonts::pdfCss().'</style>'
             .'<div class="c"><b style="font-size:11pt;">'.Text::e($d['lab']['name'] ?? '').'</b><br>'.Text::e($d['lab']['address'] ?? '').'<br>'.Text::e($d['lab']['phone'] ?? '').'</div><hr>'
             .'<table width="100%"><tr><td>Receipt</td><td class="r"><b>'.Text::e($d['receipt_no'] ?? '').'</b></td></tr><tr><td>Date</td><td class="r">'.Text::e($d['date'] ?? '').'</td></tr>'
             .'<tr><td>Order</td><td class="r">'.Text::e($d['order_no'] ?? '').'</td></tr><tr><td>Patient</td><td class="r">'.Text::e($d['patient'] ?? '').'</td></tr></table><hr>'
@@ -65,7 +66,7 @@ class DocumentPrinter
         $mpdf = $this->factory->make(['margin_top' => 18, 'margin_bottom' => 16, 'margin_header' => 8, 'margin_footer' => 6]);
         $mpdf->SetHTMLFooter('<table width="100%" style="font-size:7.5pt;color:#555;border-top:0.2mm solid #bbb;"><tr><td>'.Text::e($d['lab']['name'] ?? '').' - computer generated invoice</td><td align="right">Page {PAGENO} of {nbpg}</td></tr></table>');
 
-        $h = '<style>body{font-size:9.5pt;} th{background:'.Text::tint($accent, 0.12).';border-bottom:0.4mm solid '.$accent.';padding:1.5mm;text-align:left;} td{padding:1.4mm;border-bottom:0.15mm solid #ccc;vertical-align:top;} tr{page-break-inside:avoid;} .r{text-align:right;}</style>'
+        $h = '<style>body{font-size:9.5pt;} th{background:'.Text::tint($accent, 0.12).';border-bottom:0.4mm solid '.$accent.';padding:1.5mm;text-align:left;} td{padding:1.4mm;border-bottom:0.15mm solid #ccc;vertical-align:top;} tr{page-break-inside:avoid;} .r{text-align:right;}'.UrduFonts::pdfCss().'</style>'
             .'<table width="100%"><tr><td><b style="font-size:15pt;color:'.$accent.';">'.Text::e($d['lab']['name'] ?? '').'</b><br>'.Text::nl2br($d['lab']['address'] ?? '').'<br>'.Text::e($d['lab']['phone'] ?? '').(isset($d['lab']['tax_no']) ? '<br>Tax no: '.Text::e($d['lab']['tax_no']) : '').'</td>'
             .'<td class="r"><b style="font-size:16pt;">INVOICE</b><br>No: <b>'.Text::e($d['invoice_no'] ?? '').'</b><br>Date: '.Text::e($d['date'] ?? '').(isset($d['due_date']) ? '<br>Due: '.Text::e($d['due_date']) : '').'<br>Status: '.Text::e(strtoupper((string) ($d['status'] ?? ''))).'</td></tr></table><br>'
             .'<table width="100%" style="border:0.2mm solid #bbb;"><tr><td style="border:0;"><b>Bill to</b><br>'.Text::e($d['patient']['name'] ?? '').'<br>MRN: '.Text::e($d['patient']['mrn'] ?? '').' &nbsp; '.Text::e($d['patient']['phone'] ?? '').'</td></tr></table><br>'
@@ -102,9 +103,9 @@ class DocumentPrinter
             }
 
             $code = preg_replace('/[^\x20-\x7E]/', '', (string) $l['barcode']);
-            $mpdf->WriteHTML('<div style="font-size:7pt;"><b>'.Text::e(mb_strimwidth((string) $l['patient'], 0, 26, '…')).'</b>'.(isset($l['mrn']) ? ' &nbsp;'.Text::e($l['mrn']) : '').'<br>'
+            $mpdf->WriteHTML('<style>'.UrduFonts::pdfCss().' .ur{font-size:1.15em;line-height:1.5;}</style><div style="font-size:7pt;"><b>'.Text::e(mb_strimwidth((string) $l['patient'], 0, 26, '…')).'</b>'.(isset($l['mrn']) ? ' &nbsp;'.Text::e($l['mrn']) : '').'<br>'
                 .Text::e($l['order_no']).' &nbsp; <b>'.Text::e($l['sample_type']).'</b>'.(isset($l['collected']) ? ' &nbsp;'.Text::e($l['collected']) : '').'</div>'
-                .'<div style="text-align:center;"><barcode code="'.htmlspecialchars($code).'" type="C128B" size="0.75" height="0.55" /><br><span style="font-size:6pt;">'.Text::e($code).'</span></div>');
+                .'<div style="text-align:center;"><barcode code="'.htmlspecialchars($code).'" type="C128B" size="0.6" height="0.55" /><br><span style="font-size:6pt;">'.Text::e($code).'</span></div>');
         }
 
         return ['pdf' => $mpdf->Output('', Destination::STRING_RETURN), 'pages' => $mpdf->page];

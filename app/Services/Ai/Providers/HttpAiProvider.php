@@ -39,7 +39,7 @@ abstract class HttpAiProvider implements AiProvider
             $wait = (int) ($backoff[min($attempt - 1, max(count($backoff) - 1, 0))] ?? 500);
 
             try {
-                $res = Http::withHeaders($headers)->acceptJson()->asJson()->withoutRedirecting()
+                $res = Http::withHeaders($headers)->withOptions(['curl' => (array) ($this->config['curl_options'] ?? [])])->acceptJson()->asJson()->withoutRedirecting()
                     ->timeout((int) ($http['timeout'] ?? 60))->connectTimeout((int) ($http['connect_timeout'] ?? 10))
                     ->post($url, $body);
             } catch (ConnectionException $e) {

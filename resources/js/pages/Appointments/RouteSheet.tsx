@@ -42,7 +42,7 @@ export default function RouteSheet({ date, rows, resources, resource_id }: Props
     const routeName = routes.find((r) => r.id === resource_id)?.name ?? t('apt.allRoutes');
 
     return (
-        <AppLayout title={t('nav.appointments')} wide>
+        <AppLayout title={t('nav.i.appointments')} wide>
             <div className="no-print"><AptTabs current="route" /></div>
             <PrintHeader title={t('apt.route.title')} filters={[{ label: t('apt.field.date'), value: dayLabel(date) }, { label: t('apt.field.route'), value: routeName }]} />
             <div className="no-print mb-4 flex flex-wrap items-end gap-2">

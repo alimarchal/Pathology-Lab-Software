@@ -60,6 +60,7 @@ class JournalEntryController extends Controller
         Gate::authorize('create', JournalEntry::class);
         $d = $request->validated();
         ReportScope::resolve($this->tenant, $d['branch_id']); // 403 for a branch the user cannot work in
+        $this->assertLineBranches($d['lines']);
 
         $entry = DB::transaction(function () use ($d, $request) {
             $entry = $this->journal->draft($d, $d['lines'], $request->user());
@@ -70,11 +71,20 @@ class JournalEntryController extends Controller
         return response()->json(['message' => $entry->status === 'posted' ? 'Entry posted.' : 'Draft saved.', 'data' => $this->present($entry->load(['lines.account:id,code,name', 'voucherType:id,code']), true)], 201);
     }
 
+    /** @param  list<array<string, mixed>>  $lines  every line's own branch must be one the user may work in (403 otherwise) */
+    private function assertLineBranches(array $lines): void
+    {
+        foreach (array_unique(array_filter(array_column($lines, 'branch_id'))) as $branchId) {
+            ReportScope::resolve($this->tenant, (string) $branchId);
+        }
+    }
+
     public function update(JournalEntryRequest $request, string $entry): JsonResponse
     {
         $e = $this->visible()->findOrFail($entry);
         Gate::authorize('update', $e);
         $d = $request->validated();
+        $this->assertLineBranches($d['lines']);
 
         $e = DB::transaction(function () use ($e, $d, $request) {
             $e = $this->journal->updateDraft($e, $d, $d['lines']);

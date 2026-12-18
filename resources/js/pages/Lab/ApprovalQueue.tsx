@@ -91,7 +91,7 @@ export default function ApprovalQueue() {
     ], [t]);
 
     return (
-        <AppLayout title={t('lab.queue.title')} wide>
+        <AppLayout title={t('nav.i.approvals')} wide>
             {pendingCalls > 0 ? (
                 <Link href="/lab/results?filter[pending_critical_call]=1" className="mb-4 flex items-center gap-2 rounded-xl bg-danger-soft px-4 py-3 text-[14px] font-semibold text-danger" data-testid="critical-banner">
                     <PhoneCall className="size-4" aria-hidden />{t('lab.queue.criticalBanner', { n: pendingCalls })}
@@ -103,7 +103,7 @@ export default function ApprovalQueue() {
                     <Button variant="primary" icon={<CheckCheck className="size-4" aria-hidden />} onClick={() => void batch()} data-testid="batch-approve">{t('lab.queue.batch', { n: clean.length })}</Button>
                 ) : null}
             </div>
-            <DataList<WorklistItem> id="approval-queue" title={t('lab.queue.title')} list={list} rows={list.rows} meta={list.meta} rowKey={(i) => i.id} rowHref={itemHref} searchKey="patient_name" filters={filters} columns={columns} error={list.error?.message} emptyTitle={t('lab.queue.empty')} />
+            <DataList<WorklistItem> id="approval-queue" title={t('nav.i.approvals')} list={list} rows={list.rows} meta={list.meta} rowKey={(i) => i.id} rowHref={itemHref} searchKey="patient_name" filters={filters} columns={columns} error={list.error?.message} emptyTitle={t('lab.queue.empty')} />
         </AppLayout>
     );
 }
