@@ -49,6 +49,14 @@ class PrintDataBuilder
         return $y >= 2 ? $y.'y' : (int) $d->diffInMonths(now()).'m';
     }
 
+    /** A stored (UTC) time shown in the lab's own time zone, the same zone the report header uses. */
+    private function local(mixed $v, string $companyId, string $format): string
+    {
+        $tz = (string) (DB::table('companies')->where('id', $companyId)->value('timezone') ?: 'UTC');
+
+        return Carbon::parse($v)->setTimezone($tz)->format($format);
+    }
+
     /** @return array<string, mixed> */
     public function invoice(Invoice $inv): array
     {
@@ -67,17 +75,17 @@ class PrintDataBuilder
         $pays = DB::table('payments as pa')->leftJoin('users as u', fn ($j) => $j->on('u.id', '=', 'pa.received_by')->on('u.company_id', '=', 'pa.company_id'))
             ->where('pa.company_id', $inv->company_id)->where('pa.invoice_id', $inv->getKey())->whereNull('pa.voided_at')->orderBy('pa.received_at')->get(['pa.received_at', 'pa.method', 'pa.receipt_no', 'pa.amount', 'u.name as by']);
         $methods = $pays->pluck('method')->unique()->map(fn ($m) => ucfirst(str_replace('_', ' ', (string) $m)))->values()->all();
-        $payments = $pays->map(fn ($r) => ['date' => Carbon::parse($r->received_at)->format('d-M-Y'), 'method' => ucfirst(str_replace('_', ' ', (string) $r->method)), 'receipt_no' => $r->receipt_no, 'amount' => $r->amount, 'by' => $r->by])->all();
-        $paidOn = $pays->isNotEmpty() ? Carbon::parse($pays->last()->received_at)->format('d-M-Y') : null;
+        $payments = $pays->map(fn ($r) => ['date' => $this->local($r->received_at, (string) $inv->company_id, 'd-M-Y'), 'method' => ucfirst(str_replace('_', ' ', (string) $r->method)), 'receipt_no' => $r->receipt_no, 'amount' => $r->amount, 'by' => $r->by])->all();
+        $paidOn = $pays->isNotEmpty() ? $this->local($pays->last()->received_at, (string) $inv->company_id, 'd-M-Y') : null;
         $void = in_array($inv->status, ['void', 'cancelled'], true);
         $lab = $this->lab((string) $inv->company_id, (string) $inv->branch_id);
         $portal = $void ? null : $this->portal($inv->patient_id);
 
         return [
-            'lab' => $lab, 'look' => $this->look($lab, (string) $inv->branch_id), 'invoice_no' => $inv->invoice_no, 'date' => ($inv->issued_at ?? $inv->created_at)?->format('d-M-Y'), 'time' => ($inv->issued_at ?? $inv->created_at)?->format('H:i'),
+            'lab' => $lab, 'look' => $this->look($lab, (string) $inv->branch_id), 'invoice_no' => $inv->invoice_no, 'date' => ($at = $inv->issued_at ?? $inv->created_at) ? $this->local($at, (string) $inv->company_id, 'd-M-Y') : null, 'time' => $at ? $this->local($at, (string) $inv->company_id, 'H:i') : null,
             'due_date' => $inv->due_date?->format('d-M-Y'), 'status' => $inv->status,
             'patient' => ['name' => $patient->name ?? '', 'mrn' => $patient->mrn ?? '', 'phone' => $patient->phone ?? '', 'sex' => ucfirst((string) ($patient->sex ?? '')), 'age' => self::ageText($patient->dob ?? null)],
-            'order_no' => $order->order_no ?? null, 'referrer' => $order->referrer ?? null, 'ready_at' => $ready ? Carbon::parse($ready)->format('d-M-Y H:i') : null, 'methods' => $methods, 'payments' => $payments, 'paid_on' => $paidOn,
+            'order_no' => $order->order_no ?? null, 'referrer' => $order->referrer ?? null, 'ready_at' => $ready ? $this->local($ready, (string) $inv->company_id, 'd-M-Y H:i') : null, 'methods' => $methods, 'payments' => $payments, 'paid_on' => $paidOn,
             'samples' => $this->sampleIds($inv),
             'items' => $items->map(fn ($i) => ['description' => $i->description, 'code' => $i->code, 'qty' => $i->quantity, 'unit_price' => $i->unit_price, 'discount' => $i->discount_amount, 'total' => $i->line_total])->all(),
             'subtotal' => $inv->subtotal, 'discount' => $inv->discount_total, 'tax' => $inv->tax_total, 'total' => $inv->total, 'paid' => $inv->amount_paid, 'balance' => $inv->balance, 'notes' => $inv->notes ?? '',
@@ -141,7 +149,7 @@ class PrintDataBuilder
         $cashier = $cashierPayment?->received_by ? DB::table('users')->where('company_id', $inv->company_id)->where('id', $cashierPayment->received_by)->value('name') : null;
 
         return [
-            'lab' => $d['lab'], 'receipt_no' => $payment?->receipt_no ?? $inv->invoice_no, 'date' => ($payment?->received_at ?? now())->format('d-M-Y H:i'), 'order_no' => $orderNo, 'patient' => $d['patient']['name'],
+            'lab' => $d['lab'], 'receipt_no' => $payment?->receipt_no ?? $inv->invoice_no, 'date' => $this->local($payment?->received_at ?? now(), (string) $inv->company_id, 'd-M-Y H:i'), 'order_no' => $orderNo, 'patient' => $d['patient']['name'],
             'items' => array_map(fn ($i) => ['name' => $i['description'], 'amount' => $i['total']], $d['items']), 'subtotal' => $d['subtotal'], 'discount' => $d['discount'], 'total' => $d['total'],
             'paid' => $payment?->amount ?? $d['paid'], 'balance' => $d['balance'], 'method' => $payment?->method, 'cashier' => $cashier ?? '', 'portal' => $d['portal'], 'invoice' => $d, 'payment_ref' => $payment?->reference,
         ];
@@ -155,7 +163,7 @@ class PrintDataBuilder
     {
         return $samples->map(fn ($s) => [
             'barcode' => (string) $s->barcode, 'patient' => (string) ($order->patient?->name ?? ''), 'mrn' => (string) ($order->patient?->mrn ?? ''), 'order_no' => (string) $order->order_no,
-            'sample_type' => (string) ($s->sampleType?->code ?? $s->sampleType?->name ?? ''), 'collected' => $s->collected_at?->format('d-M H:i') ?? '',
+            'sample_type' => (string) ($s->sampleType?->code ?? $s->sampleType?->name ?? ''), 'collected' => ($s->collected_at ? $this->local($s->collected_at, (string) $order->company_id, 'd-M H:i') : ''),
         ])->values()->all();
     }
 }
