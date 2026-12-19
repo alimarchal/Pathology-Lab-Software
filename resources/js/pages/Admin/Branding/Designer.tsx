@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ImagePlus, Paintbrush, Plus, Trash2 } from 'lucide-react';
 import AppLayout from '@/layouts/AppLayout';
 import { FormAlert } from '@/components/form';
+import { PrintColourSetting } from '@/components/admin/PrintColourSetting';
 import { SignaturePad } from '@/components/admin/SignaturePad';
 import { Badge, Button, Input, Select, Sheet, Skeleton, Tabs, Textarea, EmptyState, useToast } from '@/components/ui';
 import { Section, StickyBar, ToggleRow, useUnsavedGuard } from '@/components/admin/kit';
@@ -39,6 +40,7 @@ export default function Designer() {
     return (
         <AppLayout title={t('ad.settings.i.branding')} wide>
             <div className="no-print mb-4"><Tabs items={tabs} value={tab} onChange={setTab} /></div>
+            {tab === 'style' ? <div className="mb-5"><PrintColourSetting /></div> : null}
             {tab === 'signatures' ? <Signatures canManage={can('signatures.manage')} /> : <ProfileDesigner part={tab} canManage={can('branding.manage')} canPreview={can('branding.view')} />}
         </AppLayout>
     );
@@ -73,6 +75,18 @@ function PresetThumb({ preset, accent }: { preset: Preset; accent: string }) {
                 );
             })}
             <rect x="8" y="138" width="104" height="5" fill={preset === 'modern' ? 'none' : accent} opacity={preset === 'compact' ? 0.3 : 1} />
+        </svg>
+    );
+}
+
+function LetterheadThumb({ mode, accent }: { mode: 'full' | 'compact' | 'blank_preprinted'; accent: string }) {
+    const blank = mode === 'blank_preprinted';
+    return (
+        <svg viewBox="0 0 120 80" className="h-auto w-full rounded-md bg-white ring-1 ring-black/10" aria-hidden focusable="false">
+            {blank ? <><rect x="6" y="5" width="108" height="14" rx="2" fill="none" stroke="#9aa0a6" strokeDasharray="3 2" strokeWidth="0.8" /><rect x="6" y="66" width="108" height="9" rx="2" fill="none" stroke="#9aa0a6" strokeDasharray="3 2" strokeWidth="0.8" /></>
+                : mode === 'full' ? <><rect x="6" y="5" width="14" height="10" rx="2" fill={accent} /><rect x="24" y="6" width="40" height="4" rx="1" fill={accent} /><rect x="24" y="12" width="26" height="2" rx="1" fill="#9aa0a6" /><rect x="6" y="19" width="108" height="1.5" fill={accent} /><rect x="6" y="67" width="108" height="8" fill={accent} opacity="0.85" /></>
+                : <><rect x="6" y="5" width="10" height="6" rx="1.5" fill={accent} /><rect x="20" y="6" width="34" height="3" rx="1" fill={accent} /><rect x="6" y="13" width="108" height="0.8" fill={accent} /><rect x="6" y="72" width="108" height="3" fill={accent} opacity="0.5" /></>}
+            {[0, 1, 2, 3, 4, 5].map((i) => <rect key={i} x="10" y={(mode === 'compact' ? 20 : 26) + i * 6.5} width={50 + ((i * 11) % 30)} height="2" rx="1" fill="#555" opacity={blank ? 0.6 : 1} />)}
         </svg>
     );
 }
@@ -196,7 +210,8 @@ function ProfileDesigner({ part, canManage, canPreview }: { part: 'letterhead' |
                             <fieldset className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                                 <legend className="sr-only">{t('ad.br.letterheadMode')}</legend>
                                 {(['full', 'compact', 'blank_preprinted'] as const).map((m) => (
-                                    <label key={m} className={cn('flex cursor-pointer flex-col gap-1 rounded-xl p-3 shadow-sm ring-1 transition has-[:focus-visible]:ring-2', p.letterhead_mode === m ? 'bg-accent-soft ring-[var(--accent)]' : 'bg-surface ring-[var(--border)] hover:bg-hover')}>
+                                    <label key={m} className={cn('flex cursor-pointer flex-col gap-2 rounded-xl p-3 shadow-sm ring-1 transition has-[:focus-visible]:ring-2', p.letterhead_mode === m ? 'bg-accent-soft ring-[var(--accent)]' : 'bg-surface ring-[var(--border)] hover:bg-hover')}>
+                                        <LetterheadThumb mode={m} accent={/^#[0-9A-Fa-f]{6}$/.test(p.accent_color) ? p.accent_color : '#0B5FA5'} />
                                         <span className="flex items-center gap-2 text-sm font-medium text-ink"><input type="radio" name="lhm" className="accent-[var(--accent)]" checked={p.letterhead_mode === m} disabled={dis} onChange={() => set('letterhead_mode', m)} />{t(`ad.br.lh.${m}` as MessageKey)}</span>
                                         <span className="text-[13px] text-ink-2">{t(`ad.br.lh.${m}.hint` as MessageKey)}</span>
                                     </label>

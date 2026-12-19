@@ -358,7 +358,7 @@ await step('refund: request by the cashier, approve by a different user', async 
     await settle();
     await shot('invoice-detail-1440', { full: false });
     await check('invoice detail @1440');
-    await printPdf('receipt-payment', (await page.getByTestId('payments').getByRole('link', { name: 'Receipt (80 mm)' }).last().getAttribute('href')));
+    await printPdf('receipt-payment', (await page.getByTestId('payments').getByRole('link', { name: 'Print receipt' }).last().getAttribute('href')));
     // the card payment (2nd row) is refunded 150 by card; the cash payment stays
     const row = page.getByTestId('payments').locator('li').filter({ hasText: 'Card' });
     await row.getByTestId('request-refund').click();

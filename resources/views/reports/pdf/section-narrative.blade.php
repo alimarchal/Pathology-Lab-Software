@@ -15,7 +15,6 @@
         <div class="nar-t">{!! Text::nl2br($blk['text']) !!}</div>
     @endif
 @endforeach
-@if (! empty($tailK) && ! empty($s['impression']))<pagebreak />@endif
 @if (! empty($s['impression']))
     <div class="impr"><div class="nar-h">{{ $s['impression_label'] ?? 'Impression' }} :</div><div class="nar-t" style="font-weight:bold">{!! Text::nl2br($s['impression']) !!}</div></div>
 @endif
@@ -23,7 +22,8 @@
     <div class="nar-h">Recommendation :</div><div class="nar-t">{!! Text::nl2br($s['recommendation']) !!}</div>
 @endif
 @if (! empty($s['images']))
-    @php $imgs = array_values($s['images']); $per = count($imgs) === 1 ? 1 : 2; $h = count($imgs) <= 2 ? 62 : 48; @endphp
+    @if (! empty($tailK))<pagebreak />@endif
+    @php $imgs = array_values($s['images']); $per = count($imgs) === 1 ? 1 : 2; $h = count($imgs) <= 2 ? 52 : 42; @endphp
     <table style="width:100%; page-break-inside:avoid">
         <tr><td colspan="{{ $per }}" class="nar-h">Images :</td></tr>
         @foreach (array_chunk($imgs, $per) as $row)

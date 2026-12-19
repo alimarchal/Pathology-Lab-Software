@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, router, usePage } from '@inertiajs/react';
 import { Ban, Banknote, Check, FileText, Pencil, Plus, XCircle } from 'lucide-react';
+import { ReportPrintMenu } from '@/components/print/ReportPrintMenu';
 import AppLayout from '@/layouts/AppLayout';
 import { Badge, Button, Card, EmptyState, Select, Sheet, Textarea, useToast } from '@/components/ui';
 import { AiPanel } from '@/components/ai/AiPanel';
@@ -234,7 +235,7 @@ export default function OrderShow({ order, items, samples, invoice }: { order: O
                                         <li key={r.id} className="flex items-center justify-between gap-2 rounded-lg bg-surface-2 px-3 py-2 text-[14px]">
                                             <span className="ltr-iso">{r.report_no}</span>
                                             {r.held ? <Badge tone="warning">{t('cn.order.held')}</Badge> : <Badge tone={r.released_at ? 'success' : 'neutral'}>{r.released_at ? t('cn.order.released') : statusLabel(r.status)}</Badge>}
-                                            {can('reports.print') ? <a className="text-accent underline" target="_blank" rel="noopener noreferrer" href={`/reports/${r.id}/pdf`}>PDF</a> : null}
+                                            {can('reports.print') ? <span className="flex items-center gap-3"><a className="text-accent underline" target="_blank" rel="noopener noreferrer" href={`/reports/${r.id}/pdf`}>PDF</a><ReportPrintMenu reportId={r.id} size="sm" /></span> : null}
                                         </li>
                                     ))}
                                 </ul>

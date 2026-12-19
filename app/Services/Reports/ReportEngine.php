@@ -49,6 +49,10 @@ class ReportEngine
         $profile ??= $this->branding->forBranch((string) $order->branch_id);
 
         $style = $this->branding->resolve($profile, $doc['lab'], $doc['meta']['layout'] ?? []);
+        if (($opts['colour_mode'] ?? 'colour') === 'mono') {
+            $style = BrandingResolver::mono($style);
+        }
+
         $out = $this->renderer->render($doc, $style);
 
         return $out + ['doc' => $doc];

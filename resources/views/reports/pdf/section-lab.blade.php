@@ -13,7 +13,7 @@
         $mcol => [24, 12, 10, 14, 20, 20, 0],
         $trend => [24, 0, 10, 14, 16, 12, 24],
         $semen => [29, 0, 12, 14, 24, 21, 0],
-        default => [33, 0, 12, 15, 24, 16, 0],
+        default => [37, 0, 11, 15, 21, 16, 0],
     };
     $cols = 4 + ($mcol ? 1 : 0) + ($trend ? 1 : 0) + 1;
     // Orphan guard (renderer, second pass): the last rows of the final table move to a fresh page together with the end block and the signatures.

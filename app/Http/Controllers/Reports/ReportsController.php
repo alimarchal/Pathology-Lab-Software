@@ -6,13 +6,16 @@ use App\Exceptions\ReportHeldException;
 use App\Http\Controllers\Controller;
 use App\Models\Order\Order;
 use App\Models\Result\Report;
+use App\Services\Reports\BrandingResolver;
 use App\Services\Reports\ReportAudit;
 use App\Services\Reports\ReportLifecycleService;
 use App\Services\Reports\VerificationLinks;
+use App\Support\Lab\LabSettings;
 use App\Support\Perf\Pagination;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Validation\Rule;
 use InvalidArgumentException;
 use Spatie\QueryBuilder\AllowedFilter;
 use Spatie\QueryBuilder\QueryBuilder;
@@ -75,10 +78,31 @@ class ReportsController extends Controller
             return $this->held($r);
         }
 
-        $bytes = $this->lifecycle->pdf($r);
+        $bytes = $this->lifecycle->pdf($r, $this->colourMode($request, $download));
         $this->audit->custom((string) $r->company_id, (string) $r->order->branch_id, $download ? 'report_downloaded' : 'report_viewed', $r->getMorphClass(), (string) $r->getKey());
 
         return $this->pdfResponse($bytes, $r->report_no.'.pdf', $download);
+    }
+
+    /**
+     * Colour or mono for this request. An explicit `colour_mode` (colour|mono) always wins; `for=print` (the Print buttons) falls back to the lab
+     * setting `print.colour_mode`; everything else (view, Download, WhatsApp / e-mail) renders colour.
+     */
+    private function colourMode(Request $request, bool $download): string
+    {
+        $data = $request->validate(['colour_mode' => ['sometimes', 'string', Rule::in(BrandingResolver::COLOUR_MODES)], 'for' => ['sometimes', 'string', Rule::in(['print', 'view', 'download'])]]);
+
+        if (isset($data['colour_mode'])) {
+            return $data['colour_mode'];
+        }
+
+        if (($data['for'] ?? null) === 'print' && ! $download) {
+            $lab = LabSettings::get('print.colour_mode', 'colour');
+
+            return in_array($lab, BrandingResolver::COLOUR_MODES, true) ? $lab : 'colour';
+        }
+
+        return 'colour';
     }
 
     public function download(Request $request, string $labReport): Response|JsonResponse
@@ -121,7 +145,7 @@ class ReportsController extends Controller
         $o = Order::query()->findOrFail($order);
 
         try {
-            $bytes = $this->lifecycle->preview($o, $request->query('group'));
+            $bytes = $this->lifecycle->preview($o, $request->query('group'), $this->colourMode($request, false));
         } catch (InvalidArgumentException $e) {
             abort(404, $e->getMessage());
         }

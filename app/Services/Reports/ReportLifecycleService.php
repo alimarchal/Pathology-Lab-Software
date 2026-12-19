@@ -250,7 +250,7 @@ class ReportLifecycleService
     }
 
     /** Draft (PRELIMINARY) PDF of whatever is entered so far; never stored. */
-    public function preview(Order $order, ?string $groupKey = null): string
+    public function preview(Order $order, ?string $groupKey = null, string $colourMode = 'colour'): string
     {
         $extra = [];
 
@@ -259,12 +259,17 @@ class ReportLifecycleService
             $extra = ['item_ids' => $group->itemIds, 'group_label' => $group->label];
         }
 
-        return $this->engine->render($order, ['status' => 'draft', 'include_unapproved' => true, 'verify_url' => null] + $extra)['pdf'];
+        return $this->engine->render($order, ['status' => 'draft', 'include_unapproved' => true, 'verify_url' => null, 'colour_mode' => $colourMode] + $extra)['pdf'];
     }
 
     /** PDF bytes of a stored version (decrypted). Self-healing: missing or altered files are re-rendered. */
-    public function pdf(Report $report): string
+    public function pdf(Report $report, string $colourMode = 'colour'): string
     {
+        // mono is a print-time rendering of the same frozen content (same version, same QR); it is never stored
+        if ($colourMode === 'mono' && $report->status === 'final') {
+            return $this->regenerate($report, rewrite: false, colourMode: 'mono');
+        }
+
         if ($report->status === 'draft') {
             throw new InvalidArgumentException('A draft report has no stored PDF.');
         }
@@ -292,7 +297,7 @@ class ReportLifecycleService
     }
 
     /** Re-render with the CURRENT look (letterhead / logo / signatures). Same version and the same verification QR. */
-    public function regenerate(Report $report, bool $rewrite = true): string
+    public function regenerate(Report $report, bool $rewrite = true, string $colourMode = 'colour'): string
     {
         if ($report->status !== 'final') {
             throw new InvalidArgumentException('Only the current final version can be re-rendered; older versions are frozen.');
@@ -303,7 +308,7 @@ class ReportLifecycleService
         $out = $this->engine->render($order, [
             'report_id' => $report->getKey(), 'report_no' => $report->report_no, 'version' => $report->version, 'is_partial' => $report->is_partial,
             'status' => 'final', 'amendment_reason' => $report->amendment_reason, 'verify_url' => $this->links->verificationUrl($report),
-            'generated_at' => $report->generated_at, 'group_label' => $report->group_label, 'ai' => $report->ai_print, 'portal' => $this->portalBlock($order, issue: false),
+            'generated_at' => $report->generated_at, 'group_label' => $report->group_label, 'ai' => $report->ai_print, 'portal' => $this->portalBlock($order, issue: false), 'colour_mode' => $colourMode,
         ] + ($items === null ? [] : ['item_ids' => $items]));
 
         if ($rewrite) {

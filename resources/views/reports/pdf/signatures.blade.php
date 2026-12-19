@@ -35,7 +35,7 @@
     $stampedN = count(array_filter($doc['signers'], fn ($x) => ! empty($x['stamped'])));
     $at = ! empty($doc['signers'][0]['signed_at']) ? ' on '.$doc['signers'][0]['signed_at'] : '';
 @endphp
-<div style="text-align:center; font-size:7pt; color:#555555; padding-top:1mm">
+<div class="grey" style="text-align:center; font-size:7pt; padding-top:1mm">
 @if ($stampedN === count($doc['signers']))Electronically verified and signed{{ $at }}. No physical signature is required.
 @elseif ($stampedN > 0)Electronically verified{{ $at }}. Signatories without a digital stamp sign above where required.
 @else Electronically verified{{ $at }}. The authorised signatory signs above where required.

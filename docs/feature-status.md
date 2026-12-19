@@ -17,6 +17,7 @@ Last updated 2026-12-18. For the owner's decisions. Each "Done" below was re-che
 | Tests, panels, packages, price lists | Done | Yes | Yes | Yes |
 | Discounts, coupons, free-test waivers | Done | Yes | ? | ? |
 | Receipt, invoice A4, 80 mm receipt, due balance, refunds | Done | Yes | ? | ? |
+| Invoice and receipt in thermal 80 mm, A5 half page and A4, colour or black and white, print preview with Print / Download, QR and patient online-access block | Done (tested as PDFs; not tried on a physical printer) | Yes | ? | ? |
 | Unpriced-test guard and Missing prices screen | Done | ? | ? | ? |
 | Appointments, slots, public booking page, advance payment | Done | Yes | Yes | Yes |
 | Home collection visits and collection centres | Done | Yes | Yes | Yes |

@@ -130,7 +130,30 @@ class BrandingResolver
             'page_break_per_department' => (bool) ($layout['page_break_per_department'] ?? false),
             'layout_kind' => $layout['kind'] ?? null,
             'preset' => $preset,
+            'colour_mode' => 'colour',
         ];
+    }
+
+    public const COLOUR_MODES = ['colour', 'mono'];
+
+    /**
+     * Black-and-white print variant of a resolved style: black accent, no tints, logo and header/footer pictures as high-contrast greyscale.
+     * The renderer additionally forces a DeviceGray colour space, so nothing coloured can reach a mono laser printer.
+     *
+     * @param  array<string, mixed>  $b
+     * @return array<string, mixed>
+     */
+    public static function mono(array $b): array
+    {
+        foreach (['logo', 'header_image', 'footer_image', 'watermark_logo'] as $k) {
+            $b[$k] = ImageTools::monoDataUri($b[$k] ?? null);
+        }
+
+        foreach (['header_style', 'footer_style'] as $k) {
+            $b[$k] = ($b[$k] ?? '') === 'band' ? 'classic' : ($b[$k] ?? 'classic'); // a solid band is a block of toner on a mono printer
+        }
+
+        return ['colour_mode' => 'mono', 'accent' => '#000000', 'accent_tint' => '#000000'] + $b;
     }
 
     /**

@@ -16,9 +16,11 @@ class UserPreferences
 
     public const LOCALES = ['en', 'ur'];
 
+    public const PRINT_FORMATS = ['thermal', 'a5', 'a4'];
+
     public const MAX_VIEWS = 30;
 
-    /** @return array{locale: ?string, theme: ?string, sidebar: array<string, bool>, saved_views: list<array<string, string>>} */
+    /** @return array{locale: ?string, theme: ?string, print_format: ?string, sidebar: array<string, bool>, saved_views: list<array<string, string>>} */
     public function get(User $user): array
     {
         $data = (array) (UserPreference::query()->where('user_id', $user->getKey())->value('data') ?? []);
@@ -55,6 +57,10 @@ class UserPreferences
             $out['theme'] = in_array($input['theme'], self::THEMES, true) ? $input['theme'] : $this->fail('theme');
         }
 
+        if (array_key_exists('print_format', $input)) {
+            $out['print_format'] = in_array($input['print_format'], self::PRINT_FORMATS, true) ? $input['print_format'] : $this->fail('print_format');
+        }
+
         if (array_key_exists('sidebar', $input)) {
             $map = is_array($input['sidebar']) ? $input['sidebar'] : $this->fail('sidebar');
             $out['sidebar'] = [];
@@ -85,12 +91,13 @@ class UserPreferences
         return $ok ? ['id' => $v['id'], 'name' => trim($v['name']), 'path' => $v['path'], 'query' => ltrim((string) ($v['query'] ?? ''), '?')] : $this->fail('saved_views');
     }
 
-    /** @param array<string, mixed> $data @return array{locale: ?string, theme: ?string, sidebar: array<string, bool>, saved_views: list<array<string, string>>} */
+    /** @param array<string, mixed> $data @return array{locale: ?string, theme: ?string, print_format: ?string, sidebar: array<string, bool>, saved_views: list<array<string, string>>} */
     private function normalise(array $data): array
     {
         return [
             'locale' => in_array($data['locale'] ?? null, self::LOCALES, true) ? $data['locale'] : null,
             'theme' => in_array($data['theme'] ?? null, self::THEMES, true) ? $data['theme'] : null,
+            'print_format' => in_array($data['print_format'] ?? null, self::PRINT_FORMATS, true) ? $data['print_format'] : null,
             'sidebar' => array_filter((array) ($data['sidebar'] ?? []), 'is_bool'),
             'saved_views' => array_values((array) ($data['saved_views'] ?? [])),
         ];

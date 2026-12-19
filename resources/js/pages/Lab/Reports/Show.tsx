@@ -5,6 +5,7 @@ import AppLayout from '@/layouts/AppLayout';
 import { useConfirm } from '@/components/form';
 import { Badge, Button, Card, CardHeader, Checkbox, Input, Select, Sheet, useToast } from '@/components/ui';
 import { StatusBadge, useLabError } from '@/components/lab/badges';
+import { ReportPrintMenu } from '@/components/print/ReportPrintMenu';
 import { ReleaseBadge } from '@/components/lab/ReleaseBadge';
 import type { ReportRow } from '@/lib/lab/types';
 import { useFeature, usePermission } from '@/lib/permissions';
@@ -167,6 +168,7 @@ export default function ReportShow({ reportId }: { reportId: string }) {
                         <div className="mt-4 flex flex-wrap gap-2">
                             {r.held && can('reports.deliver') ? <Button variant="primary" icon={<Unlock className="size-4" aria-hidden />} loading={busy === 'release'} onClick={() => void release()} data-testid="release">{t('lab.reports.release')}</Button> : null}
                             {r.status === 'final' && !r.held && can('reports.deliver') ? <Button variant="primary" icon={<Send className="size-4" aria-hidden />} onClick={() => setSend(true)} data-testid="send">{t('lab.delivery.send')}</Button> : null}
+                            <ReportPrintMenu reportId={r.id} />
                             {can('reports.print') ? <a href={`/reports/${r.id}/download`} className="inline-flex h-9 items-center gap-2 rounded-[10px] bg-surface px-4 text-sm font-medium text-ink shadow-sm hover:bg-hover"><Download className="size-4" aria-hidden />{t('lab.reports.download')}</a> : null}
                             {r.status === 'final' && can('reports.sign') ? <Button icon={<RefreshCw className="size-4" aria-hidden />} loading={busy === 'regen'} onClick={() => void regenerate()}>{t('lab.reports.regenerate')}</Button> : null}
                         </div>

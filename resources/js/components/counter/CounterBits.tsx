@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
+import { PrintPreviewSheet } from '@/components/print/PrintPreviewSheet';
 import { Link, usePage } from '@inertiajs/react';
 import { FileText, Receipt, Tags } from 'lucide-react';
 import { Badge, type Tone } from '@/components/ui';
@@ -30,14 +31,17 @@ export function FlagBadges({ vip, infectious, pregnant }: { vip?: boolean; infec
 }
 
 /** `<a>` that looks like a Button: print PDFs open in a new tab (the browser PDF viewer prints them). */
-export function DocLink({ href, icon, children, variant = 'secondary', size = 'md', testId }: { testId?: string; href: string; icon: ReactNode; children: ReactNode; variant?: 'primary' | 'secondary'; size?: 'sm' | 'md' | 'lg' }) {
+export function DocLink({ href, icon, children, variant = 'secondary', size = 'md', testId, preview }: { preview?: 'invoice' | 'receipt'; testId?: string; href: string; icon: ReactNode; children: ReactNode; variant?: 'primary' | 'secondary'; size?: 'sm' | 'md' | 'lg' }) {
     const sizes = { sm: 'h-8 px-3 text-[13px] gap-1.5', md: 'h-9 px-4 text-sm gap-2', lg: 'h-11 px-5 text-[15px] gap-2' } as const;
+    const [open, setOpen] = useState(false);
     return (
+        <>
         <a
             href={href}
             data-testid={testId}
             target="_blank"
             rel="noopener noreferrer"
+            onClick={preview ? (e) => { if (e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return; e.preventDefault(); setOpen(true); } : undefined}
             className={cn(
                 'no-print inline-flex shrink-0 items-center justify-center rounded-[10px] font-medium transition active:scale-[0.98]',
                 variant === 'primary' ? 'bg-accent-solid text-white shadow-sm hover:brightness-110' : 'bg-surface text-ink shadow-sm hover:bg-hover',
@@ -47,6 +51,8 @@ export function DocLink({ href, icon, children, variant = 'secondary', size = 'm
             {icon}
             {children}
         </a>
+        {preview ? <PrintPreviewSheet open={open} onClose={() => setOpen(false)} url={href} kind={preview} /> : null}
+        </>
     );
 }
 
@@ -58,10 +64,10 @@ export function PrintDocs({ invoiceId, orderId, size = 'md', samples = true, pri
         <div className="flex flex-wrap gap-2" data-testid="print-docs">
             {invoiceId && can('invoices.print') ? (
                 <>
-                    <DocLink size={size} variant={primaryReceipt ? 'primary' : 'secondary'} testId={testIds ? 'print-receipt' : undefined} href={`/print/receipt?invoice_id=${invoiceId}`} icon={<Receipt className="size-4" aria-hidden />}>
+                    <DocLink size={size} variant={primaryReceipt ? 'primary' : 'secondary'} testId={testIds ? 'print-receipt' : undefined} preview="receipt" href={`/print/receipt?invoice_id=${invoiceId}`} icon={<Receipt className="size-4" aria-hidden />}>
                         {t('cn.print.receipt')}
                     </DocLink>
-                    <DocLink size={size} testId={testIds ? 'print-invoice' : undefined} href={`/print/invoices/${invoiceId}`} icon={<FileText className="size-4" aria-hidden />}>
+                    <DocLink size={size} testId={testIds ? 'print-invoice' : undefined} preview="invoice" href={`/print/invoices/${invoiceId}`} icon={<FileText className="size-4" aria-hidden />}>
                         {t('cn.print.invoice')}
                     </DocLink>
                 </>

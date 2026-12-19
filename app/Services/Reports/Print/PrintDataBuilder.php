@@ -7,35 +7,103 @@ use App\Models\Billing\Payment;
 use App\Models\Order\Order;
 use App\Models\Order\Sample;
 use App\Models\Party\Patient;
+use App\Services\PatientPortalService;
+use App\Services\Reports\BrandingResolver;
+use App\Support\Lab\LabSettings;
+use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /** Database side of the non-report prints (the renderers in DocumentPrinter only see arrays). Explicit company filters on every raw query. */
 class PrintDataBuilder
 {
+    public function __construct(private readonly BrandingResolver $branding) {}
+
     /** @return array<string, mixed> */
     private function lab(string $companyId, ?string $branchId): array
     {
-        $c = DB::table('companies')->where('id', $companyId)->first(['name']);
-        $b = $branchId ? DB::table('branches')->where('company_id', $companyId)->where('id', $branchId)->first(['name', 'address', 'city', 'phone']) : null;
+        $c = DB::table('companies')->where('id', $companyId)->first(['name', 'legal_name', 'phone', 'email', 'ntn', 'address', 'city']);
+        $b = $branchId ? DB::table('branches')->where('company_id', $companyId)->where('id', $branchId)->first(['name', 'address', 'city', 'phone', 'email']) : null;
+        $address = trim(implode(', ', array_filter([trim((string) ($b->address ?? $c->address ?? '')), trim((string) ($b->city ?? $c->city ?? ''))])));
 
-        return ['name' => $c->name ?? '', 'address' => trim(($b->address ?? '').' '.($b->city ?? '')), 'phone' => $b->phone ?? ''];
+        return ['name' => $c->name ?? '', 'address' => $address, 'phone' => $b->phone ?? $c->phone ?? '', 'email' => $b->email ?? $c->email ?? '', 'tax_no' => $c->ntn ?? null, 'branch_name' => $b->name ?? ''];
+    }
+
+    /** Lab look for the print: the same branding profile as the reports (accent colour, logo, Urdu face, header lines). @return array<string, mixed> */
+    private function look(array $lab, ?string $branchId): array
+    {
+        $r = $this->branding->resolve($this->branding->forBranch($branchId), $lab + ['city' => null]);
+
+        return ['accent' => $r['accent'], 'logo' => $r['logo'], 'urdu_css' => $r['urdu_css'], 'urdu_font' => $r['urdu_font'], 'name' => $r['lab_name'] ?: $lab['name'], 'tagline' => $r['tagline'], 'footer_cta' => $r['footer_cta']];
+    }
+
+    private static function ageText(mixed $dob): string
+    {
+        if (empty($dob)) {
+            return '';
+        }
+
+        $d = Carbon::parse($dob);
+        $y = (int) $d->diffInYears(now());
+
+        return $y >= 2 ? $y.'y' : (int) $d->diffInMonths(now()).'m';
     }
 
     /** @return array<string, mixed> */
     public function invoice(Invoice $inv): array
     {
         // Eloquent (not DB::table): the phone is encrypted at rest and only the model cast decrypts it
-        $patient = $inv->patient_id ? Patient::query()->withoutGlobalScopes()->where('company_id', $inv->company_id)->find($inv->patient_id, ['id', 'name', 'mrn', 'phone']) : null;
-        $items = DB::table('invoice_items')->where('company_id', $inv->company_id)->where('invoice_id', $inv->getKey())->orderBy('id')->get();
+        $patient = $inv->patient_id ? Patient::query()->withoutGlobalScopes()->where('company_id', $inv->company_id)->find($inv->patient_id, ['id', 'name', 'mrn', 'phone', 'sex', 'dob']) : null;
+        $items = DB::table('invoice_items as ii')
+            ->leftJoin('order_items as oi', fn ($j) => $j->on('oi.id', '=', 'ii.order_item_id')->on('oi.company_id', '=', 'ii.company_id'))
+            ->leftJoin('tests as t', fn ($j) => $j->on('t.id', '=', 'oi.test_id')->on('t.company_id', '=', 'ii.company_id'))
+            ->where('ii.company_id', $inv->company_id)->where('ii.invoice_id', $inv->getKey())->orderBy('ii.id')
+            ->get(['ii.description', 'ii.quantity', 'ii.unit_price', 'ii.discount_amount', 'ii.line_total', 't.code as code']);
         $inv->refresh();
 
+        $order = $inv->order_id ? DB::table('orders as o')->leftJoin('referrers as r', fn ($j) => $j->on('r.id', '=', 'o.referrer_id')->on('r.company_id', '=', 'o.company_id'))
+            ->where('o.company_id', $inv->company_id)->where('o.id', $inv->order_id)->first(['o.order_no', 'o.ordered_at', 'r.name as referrer']) : null;
+        $ready = $inv->order_id ? DB::table('order_items')->where('company_id', $inv->company_id)->where('order_id', $inv->order_id)->max('tat_due_at') : null;
+        $methods = DB::table('payments')->where('company_id', $inv->company_id)->where('invoice_id', $inv->getKey())->whereNull('voided_at')->orderBy('received_at')->pluck('method')->unique()->map(fn ($m) => ucfirst((string) $m))->values()->all();
+        $lab = $this->lab((string) $inv->company_id, (string) $inv->branch_id);
+        $portal = $this->portal($inv->patient_id);
+
         return [
-            'lab' => $this->lab((string) $inv->company_id, (string) $inv->branch_id), 'invoice_no' => $inv->invoice_no, 'date' => ($inv->issued_at ?? $inv->created_at)?->format('d-M-Y'),
-            'due_date' => $inv->due_date?->format('d-M-Y'), 'status' => $inv->status, 'patient' => ['name' => $patient->name ?? '', 'mrn' => $patient->mrn ?? '', 'phone' => $patient->phone ?? ''],
-            'items' => $items->map(fn ($i) => ['description' => $i->description, 'qty' => $i->quantity, 'unit_price' => $i->unit_price, 'discount' => $i->discount_amount, 'total' => $i->line_total])->all(),
+            'lab' => $lab, 'look' => $this->look($lab, (string) $inv->branch_id), 'invoice_no' => $inv->invoice_no, 'date' => ($inv->issued_at ?? $inv->created_at)?->format('d-M-Y'), 'time' => ($inv->issued_at ?? $inv->created_at)?->format('H:i'),
+            'due_date' => $inv->due_date?->format('d-M-Y'), 'status' => $inv->status,
+            'patient' => ['name' => $patient->name ?? '', 'mrn' => $patient->mrn ?? '', 'phone' => $patient->phone ?? '', 'sex' => ucfirst((string) ($patient->sex ?? '')), 'age' => self::ageText($patient->dob ?? null)],
+            'order_no' => $order->order_no ?? null, 'referrer' => $order->referrer ?? null, 'ready_at' => $ready ? Carbon::parse($ready)->format('d-M-Y H:i') : null, 'methods' => $methods,
+            'items' => $items->map(fn ($i) => ['description' => $i->description, 'code' => $i->code, 'qty' => $i->quantity, 'unit_price' => $i->unit_price, 'discount' => $i->discount_amount, 'total' => $i->line_total])->all(),
             'subtotal' => $inv->subtotal, 'discount' => $inv->discount_total, 'tax' => $inv->tax_total, 'total' => $inv->total, 'paid' => $inv->amount_paid, 'balance' => $inv->balance, 'notes' => $inv->notes ?? '',
+            'portal' => $portal, 'qr_url' => rtrim((string) config('app.url'), '/').'/portal/login',
         ];
+    }
+
+    /**
+     * The patient's online-access login for the invoice / receipt (same rules as the report block): created on first print when the lab
+     * issues logins automatically, printed only while the temporary password is unused, and switched off by `reports.print_portal_credentials`.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function portal(?string $patientId): ?array
+    {
+        if ($patientId === null || ! LabSettings::get('reports.print_portal_credentials', true) || ! LabSettings::get('invoices.print_portal_credentials', true)) {
+            return null;
+        }
+
+        $patient = Patient::query()->find($patientId);
+
+        if ($patient === null) {
+            return null;
+        }
+
+        $portal = app(PatientPortalService::class);
+
+        if (LabSettings::get('portal.auto_issue_on_report', true)) {
+            $portal->ensureAccount($patient);
+        }
+
+        return $portal->printBlock($patient);
     }
 
     /** @return array<string, mixed> */
@@ -50,7 +118,7 @@ class PrintDataBuilder
         return [
             'lab' => $d['lab'], 'receipt_no' => $payment?->receipt_no ?? $inv->invoice_no, 'date' => ($payment?->received_at ?? now())->format('d-M-Y H:i'), 'order_no' => $orderNo, 'patient' => $d['patient']['name'],
             'items' => array_map(fn ($i) => ['name' => $i['description'], 'amount' => $i['total']], $d['items']), 'subtotal' => $d['subtotal'], 'discount' => $d['discount'], 'total' => $d['total'],
-            'paid' => $payment?->amount ?? $d['paid'], 'balance' => $d['balance'], 'method' => $payment?->method, 'cashier' => $cashier ?? '',
+            'paid' => $payment?->amount ?? $d['paid'], 'balance' => $d['balance'], 'method' => $payment?->method, 'cashier' => $cashier ?? '', 'portal' => $d['portal'], 'invoice' => $d, 'payment_ref' => $payment?->reference,
         ];
     }
 

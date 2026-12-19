@@ -64,7 +64,7 @@ class AccountSettingsController extends Controller
     {
         abort_if($request->user()->isPortalUser(), 404);
 
-        return response()->json(['data' => $this->prefs->update($request->user(), $request->only(['locale', 'theme', 'sidebar', 'saved_views']))]);
+        return response()->json(['data' => $this->prefs->update($request->user(), $request->only(['locale', 'theme', 'print_format', 'sidebar', 'saved_views']))]);
     }
 
     public function defaultBranch(Request $request, AccessAudit $audit): JsonResponse|RedirectResponse

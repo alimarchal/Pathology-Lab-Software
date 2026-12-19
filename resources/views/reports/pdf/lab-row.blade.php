@@ -3,7 +3,7 @@
 @use('App\Services\Reports\Pdf\Arrow')
 @php $abn = ! in_array($r['flag'] ?? 'normal', ['normal', null, ''], true); @endphp
 <tr @if ($abn) class="abn" @endif @if (! empty($keepNext)) style="page-break-after:avoid" @endif>
-    <td style="width:{{ $w[0] }}%">{!! Text::e($r['name']) !!}@if ($b['show_method_line'] && ! ($dense ?? false) && ! $mcol && ! empty($r['method']))<div class="method">{!! Text::e($r['method']) !!}</div>@endif</td>
+    <td style="width:{{ $w[0] }}%">{!! Text::e($r['name']) !!}@if ($b['show_method_line'] && ! ($dense ?? false) && ! $mcol && ! empty($r['method']))@php $inlineMethod = mb_strlen((string) $r['name']) + mb_strlen((string) $r['method']) * 0.65 + 2 <= 37; @endphp{{-- the method shares the name's line when both fit (saves a line per row); long ones stack under the name --}}@if ($inlineMethod)<span class="method" style="white-space:nowrap">&nbsp;&middot; {!! Text::e($r['method']) !!}</span>@else<div class="method">{!! Text::e($r['method']) !!}</div>@endif @endif</td>
     @if ($mcol)<td class="ref" style="width:{{ $w[1] }}%">{!! Text::e($r['method'] ?? '') !!}</td>@endif
     <td class="val {{ $r['flag_class'] ?? '' }}" style="width:{{ $w[2] }}%">{!! Text::nl2br($r['value']) !!}</td>
     <td class="{{ $r['flag_class'] ?? '' }}" style="width:{{ $w[3] }}%; font-size:{{ $short ? 7.8 : 8.5 }}pt; white-space:nowrap">{!! Text::flagWord($r['flag_word'] ?? '', $short) !!}</td>

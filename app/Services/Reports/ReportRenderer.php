@@ -75,6 +75,10 @@ class ReportRenderer
         ]);
 
         // The footer (QR + text + band) decides how much room it needs: body text can never run underneath it.
+        if (($b['colour_mode'] ?? 'colour') === 'mono') {
+            $mpdf->restrictColorSpace = 1; // DeviceGray only: a mono laser printer never receives an RGB operator
+        }
+
         $mpdf->setAutoBottomMargin = 'stretch';
         $mpdf->autoMarginPadding = 2;
 
@@ -102,7 +106,7 @@ class ReportRenderer
         $trigger = $mpdf->PageBreakTrigger;
         $ai = $doc['ai'] ?? null;
         $portal = $doc['portal'] ?? null;
-        $need = self::END_BLOCK_MM + self::SIGNATURE_BLOCK_MM + 3 + ($portal === null ? 0.0 : self::PORTAL_BLOCK_MM);
+        $need = self::END_BLOCK_MM + self::SIGNATURE_BLOCK_MM + 1 + ($portal === null ? 0.0 : self::PORTAL_BLOCK_MM);
 
         $orphan = $mpdf->y + $need > $trigger;
 

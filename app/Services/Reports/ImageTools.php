@@ -50,6 +50,31 @@ final class ImageTools
         return [$out, $png ? 'image/png' : 'image/jpeg'];
     }
 
+    /** High-contrast greyscale copy of a data-URI picture on a white ground (logo / header / footer images for mono printing); the original when it cannot be read. */
+    public static function monoDataUri(?string $uri): ?string
+    {
+        if ($uri === null || ! preg_match('#^data:image/[a-z+]+;base64,(.+)$#', $uri, $m)) {
+            return $uri;
+        }
+
+        $src = @imagecreatefromstring((string) base64_decode($m[1]));
+
+        if ($src === false) {
+            return $uri;
+        }
+
+        [$w, $h] = [imagesx($src), imagesy($src)];
+        $dst = imagecreatetruecolor($w, $h);
+        imagefill($dst, 0, 0, imagecolorallocate($dst, 255, 255, 255));
+        imagecopy($dst, $src, 0, 0, 0, 0, $w, $h); // alpha is composited onto white
+        imagefilter($dst, IMG_FILTER_GRAYSCALE);
+        imagefilter($dst, IMG_FILTER_CONTRAST, -45);
+        ob_start();
+        imagepng($dst, null, 6);
+
+        return 'data:image/png;base64,'.base64_encode((string) ob_get_clean());
+    }
+
     public static function dataUri(string $bytes, int $maxWidth, int $maxHeight): ?string
     {
         $norm = self::normalise($bytes, $maxWidth, $maxHeight);

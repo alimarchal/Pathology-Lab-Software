@@ -3,13 +3,17 @@
 namespace App\Http\Controllers\Settings;
 
 use App\Http\Controllers\Controller;
+use App\Models\Platform\Setting;
 use App\Services\Feedback\FeedbackService;
 use App\Services\Lab\LabAudit;
+use App\Services\Reports\BrandingResolver;
 use App\Services\Reports\ReportExtras;
+use App\Support\Lab\LabSettings;
 use App\Support\Reports\ParameterGlossary;
 use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -53,12 +57,25 @@ class ReportExtrasController extends Controller
         return response()->json(['data' => $new]);
     }
 
+    /** Lab default for what the Print buttons render (reports and invoices): `print.colour_mode` = colour|mono. Download / WhatsApp / e-mail stay colour. */
+    public function printMode(Request $request, CurrentTenant $tenant, LabAudit $audit): JsonResponse
+    {
+        $d = $request->validate(['colour_mode' => ['required', 'string', Rule::in(BrandingResolver::COLOUR_MODES)]]);
+        $cid = (string) $tenant->companyId();
+        $old = LabSettings::get('print.colour_mode', 'colour');
+        Setting::put('print', 'print.colour_mode', $d['colour_mode']);
+        $audit->custom($cid, null, 'print_colour_mode_changed', 'settings', $cid, ['colour_mode' => $old], ['colour_mode' => $d['colour_mode']]);
+
+        return response()->json(['data' => ['colour_mode' => $d['colour_mode']]]);
+    }
+
     /** @return array<string, mixed> */
     private function props(string $cid, ReportExtras $extras, FeedbackService $feedback): array
     {
         $s = $extras->settings($cid, null);
 
         return [
+            'print_colour_mode' => LabSettings::get('print.colour_mode', 'colour'),
             'range_bar' => (bool) ($s['range_bar'] ?? false), 'trend_chart' => (bool) ($s['trend_chart'] ?? false), 'smart_page' => (bool) ($s['smart_page'] ?? false),
             'feedback' => ['enabled' => $feedback->enabled($cid), 'days' => $feedback->expiryDays($cid)],
             'glossary' => ParameterGlossary::status() + ['count' => ParameterGlossary::count()],

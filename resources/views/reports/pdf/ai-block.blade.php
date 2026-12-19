@@ -16,7 +16,8 @@
     };
     $list = fn (array $items, string $k) => implode("\n", array_map(fn ($i) => '- '.($i[$k] ?? ''), array_filter($items, fn ($i) => ! empty($i[$k]))));
 @endphp
-<table style="width:190mm; margin-top:4mm; border:0.4mm solid #444444; background-color:#F0F0F0; page-break-inside:avoid;"><tr><td style="padding:2mm 3mm">
+<table style="width:190mm; margin-top:3mm; border:0.4mm solid #444444; background-color:#F0F0F0; page-break-inside:avoid;"><tr><td style="padding:2mm 3mm">
+    <div style="text-align:center; font-size:11pt; font-weight:bold; padding-bottom:1mm">Interpretation</div>
     <table style="width:100%"><tr>
         <td style="vertical-align:middle"><span style="background-color:#222222; color:#FFFFFF; font-weight:bold; font-size:8pt; padding:0.4mm 1.6mm">&nbsp;AI&nbsp;</span>
             <b style="font-size:9.5pt">&nbsp;AI-generated interpretation</b></td>

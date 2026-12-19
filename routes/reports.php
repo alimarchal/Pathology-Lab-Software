@@ -102,6 +102,8 @@ Route::middleware('auth')->group(function () {
         Route::prefix('print')->name('print.')->group(function () {
             Route::get('/invoices/{invoice}', [PrintController::class, 'invoice'])->whereUuid('invoice')->middleware('permission:invoices.print')->name('invoice');
             Route::get('/receipt', [PrintController::class, 'receipt'])->middleware('permission:invoices.print')->name('receipt');
+            Route::get('/options', [PrintController::class, 'choices'])->middleware('permission:invoices.print')->name('options');
+            Route::put('/default-format', [PrintController::class, 'setDefaultFormat'])->middleware(['permission:settings.update', 'throttle:30,1'])->name('default-format');
             Route::get('/labels', [PrintController::class, 'labels'])->middleware('permission:samples.print_label')->name('labels');
             Route::post('/table', [PrintController::class, 'table'])->middleware(['permission:reports.print', 'throttle:20,1'])->name('table');
         });

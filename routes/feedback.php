@@ -18,6 +18,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/feedback', [FeedbackController::class, 'index'])->middleware('permission:feedback.view')->name('feedback.index');
     Route::post('/orders/{order}/feedback-link', [FeedbackController::class, 'link'])->whereUuid('order')->middleware(['permission:feedback.manage', 'throttle:30,1'])->name('feedback.link');
     Route::get('/settings/report-extras', [ReportExtrasController::class, 'show'])->middleware('permission:settings.update')->name('settings.report-extras.show');
+    Route::put('/settings/print-colour-mode', [ReportExtrasController::class, 'printMode'])->middleware(['permission:settings.update', 'throttle:30,1'])->name('settings.print-colour-mode.update');
     Route::put('/settings/report-extras', [ReportExtrasController::class, 'update'])->middleware(['permission:settings.update', 'throttle:30,1'])->name('settings.report-extras.update');
 
     Route::get('/patients/{patient}/vitals', [PatientVitalsController::class, 'index'])->whereUuid('patient')->middleware('permission:patients.view')->name('patients.vitals.index');
