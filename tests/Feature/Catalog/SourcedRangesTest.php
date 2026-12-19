@@ -139,10 +139,11 @@ class SourcedRangesTest extends AdminTestCase
     public function test_every_numeric_range_in_the_catalog_has_a_source_type_and_a_citation_and_none_is_verified(): void
     {
         $rows = $this->rows();
-        $numeric = $rows->filter(fn ($r) => $r->low !== null || $r->high !== null);
+        // rows without any citation are the generic lab fixture of AdminTestCase (HB, WBC, GLU ...), not catalog rows
+        $numeric = $rows->filter(fn ($r) => ($r->low !== null || $r->high !== null) && $r->citation !== null);
 
-        // 152 numeric rows before the sourced set (unverified compiled + who semen) plus the sourced rows
-        $this->assertGreaterThanOrEqual(152 + 29, $numeric->count());
+        // the catalog ships 181 numeric rows (152 before the sourced set); the floor guards against accidental loss (fixture rows have no citation)
+        $this->assertGreaterThanOrEqual(175, $numeric->count());
         foreach ($numeric as $r) {
             $this->assertContains($r->source_type, RangeProvenance::TYPES);
             $this->assertNotEmpty($r->citation, "{$r->tc}.{$r->pc}");

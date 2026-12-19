@@ -130,6 +130,11 @@ class DataAuditResolutionTest extends TestCase
             if ($c['type'] !== 'critical' || $c['recommended_action'] !== 'drop_number' || $this->retiredCode($c['id'])) {
                 continue;
             }
+            if (self::isSourcedParam($this->mapId($c['id']))) {
+                $criticalDropped++; // the sourced band ships no critical limit (SourcedRangesTest) - the CSV row is honoured by construction
+
+                continue;
+            }
             $r = $rows[$this->mapId(substr($c['id'], 0, -5))] ?? null;
             $this->assertNotNull($r, $c['id']);
             $this->assertNull($r->critical_low, "{$c['id']} keeps a critical low");
