@@ -146,7 +146,6 @@ class InvoiceFormatsTest extends TestCase
         $part = $this->pdfText($printer->invoice($this->data(2, ['paid' => 400, 'balance' => 600]), 'thermal')['pdf']);
 
         $this->assertStringContainsString('PAID', $paid);
-        $this->assertStringContainsString('Paid (Cash)', $paid);
         $this->assertStringContainsString('DUE', $due);
         $this->assertStringContainsString('PARTIAL', $part);
     }
@@ -284,5 +283,38 @@ class InvoiceFormatsTest extends TestCase
         [$lab] = $this->lab('Pref Row Lab', false);
         $this->signIn($lab['owner'])->putJson('/account/preferences', ['print_format' => 'a5'])->assertOk()->assertJsonPath('data.print_format', 'a5');
         $this->assertSame(1, UserPreference::query()->withoutGlobalScopes()->where('user_id', $lab['owner']->id)->count());
+    }
+
+    public function test_paid_partial_and_sample_sections_render_in_every_format(): void
+    {
+        $printer = app(DocumentPrinter::class);
+        $pay = ['date' => '19-Dec-2026', 'method' => 'Cash', 'receipt_no' => 'RCT-26-000045', 'amount' => 1000, 'by' => 'Sana'];
+        $samples = [['type' => 'Serum', 'tube' => 'SST (Gold)', 'barcode' => '260012345679']];
+
+        foreach (['thermal', 'a5', 'a4'] as $f) {
+            $paid = preg_replace('/\s+/', ' ', $this->pdfText($printer->invoice($this->data(2, ['status' => 'paid', 'paid' => 1000, 'balance' => 0, 'paid_on' => '19-Dec-2026', 'payments' => [$pay], 'samples' => $samples]), $f)['pdf']));
+            $this->assertStringContainsString('Paid in full on 19-Dec-2026', $paid, $f);
+            $this->assertStringContainsString('RCT-26-000045', $paid, $f);
+            $this->assertStringContainsString('260012345679', $paid, "$f lists the tube barcode");
+            $this->assertStringContainsString('SST (Gold)', $paid, $f);
+
+            $part = preg_replace('/\s+/', ' ', $this->pdfText($printer->invoice($this->data(2, ['paid' => 400, 'balance' => 600, 'payments' => [['amount' => 400] + $pay]]), $f)['pdf']));
+            $this->assertStringContainsString('PARTIAL', $part, $f);
+            $this->assertStringNotContainsString('Paid in full', $part, $f);
+            $this->assertStringNotContainsString('260012345679', $part, "$f: no samples given, none printed");
+
+            $void = preg_replace('/\s+/', ' ', $this->pdfText($printer->invoice($this->data(2, ['status' => 'void']), $f)['pdf']));
+            $this->assertStringContainsString('VOID', $void, $f);
+            $this->assertStringNotContainsString('Xk7p-Q2mR', $void, "$f: no credentials on a void invoice");
+        }
+    }
+
+    public function test_long_names_and_a_full_info_strip_still_fit_one_a4_and_one_a5_page(): void
+    {
+        $d = $this->data(6, ['referrer' => 'Dr. Muhammad Muzaffar Hussain Abbasi (Consultant Pathologist)', 'patient' => ['name' => 'Muhammad Abdul Rehman Siddiqui-Khan Jr.', 'mrn' => 'MRN-1', 'phone' => '0300-1111111', 'sex' => 'Male', 'age' => '41y']]);
+
+        foreach (['a4', 'a5'] as $f) {
+            $this->assertSame(1, $this->info(app(DocumentPrinter::class)->invoice($d, $f)['pdf'])['pages'], $f);
+        }
     }
 }

@@ -14,4 +14,12 @@ Black and white is pure black on white (no tints; the status box is a plain fram
 
 The invoice shows the lab name, address and phone, accent colour and logo from the branding profile (same as reports), patient, order, referring doctor, report-ready time, items, totals, a PAID / PARTIAL / DUE box, one QR code, and the patient's online-access block (portal address, Login ID, temporary password while it is unused and unexpired; never a password once the patient has their own). Switch the block off with `invoices.print_portal_credentials`.
 
+**Layout (A4 / A5).** A clean grid: the info strip is equal columns with the label above the value (A4: Patient, Order, Referred by, Report ready in one row; A5: two rows of two), long doctor or patient names wrap inside their cell. Under the items: payments / samples on the left and the totals on the right, with the status stamp inside the totals block; the online-access block runs full width underneath with the QR on the left and aligned Portal / Login ID / Temporary password rows.
+
+**Due, partial, paid.** An invoice keeps one number for life. Recording a payment turns its status to `partially_paid`, then `paid` (the printed stamp follows the balance, so every reprint shows it): a green PAID box (a plain bordered box in black and white), "Paid in full on <date>" and a "Payments received" list (date, method, receipt no, amount, received by on A4) for every payment. PARTIAL shows the received lines plus the balance due. The receipt stays its own document. A voided or cancelled invoice prints a VOID stamp and never the portal login.
+
+**Sample / tube numbers (optional).** Setting `invoices.print_sample_ids` (default off; Settings > Report design > Printing, needs `settings.update`, audited as `print_sample_ids_changed`). When on and samples exist, the invoice lists each sample's type, tube and barcode (A4/A5 table, compact lines on thermal); when nothing is collected yet nothing is printed. Only barcode values are printed, no extra patient data.
+
+Screenshots: `docs/screenshots/invoice-formats/`.
+
 URL parameters (same endpoints as before): `/print/invoices/{id}` and `/print/receipt?invoice_id=` or `payment_id=` accept `format=thermal|a5|a4`, `colour_mode=colour|mono`, `for=print|view|download`, `download=1`. Anything else is refused with 422. Needs the `invoices.print` permission; every print is audited with its format.

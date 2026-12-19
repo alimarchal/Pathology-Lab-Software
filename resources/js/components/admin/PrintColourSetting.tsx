@@ -16,10 +16,11 @@ export function PrintColourSetting() {
     const allowed = can('settings.update');
     const [mode, setMode] = useState<Mode | null>(null);
     const [busy, setBusy] = useState(false);
+    const [sampleIds, setSampleIds] = useState<boolean | null>(null);
 
     useEffect(() => {
         if (!allowed) return;
-        api.get<{ print_colour_mode?: string }>('/settings/report-extras').then((r) => setMode(r.print_colour_mode === 'mono' ? 'mono' : 'colour')).catch(() => setMode('colour'));
+        api.get<{ print_colour_mode?: string; print_sample_ids?: boolean }>('/settings/report-extras').then((r) => { setMode(r.print_colour_mode === 'mono' ? 'mono' : 'colour'); setSampleIds(Boolean(r.print_sample_ids)); }).catch(() => { setMode('colour'); setSampleIds(false); });
     }, [allowed]);
 
     if (!allowed) return null;
@@ -28,6 +29,12 @@ export function PrintColourSetting() {
         const prev = mode;
         setMode(m); setBusy(true);
         try { await api.put('/settings/print-colour-mode', { colour_mode: m }); toast.success(t('ad.pr.saved')); } catch { setMode(prev); toast.error(t('common.error')); } finally { setBusy(false); }
+    };
+    const toggleSamples = async () => {
+        if (busy || sampleIds === null) return;
+        const next = !sampleIds;
+        setSampleIds(next); setBusy(true);
+        try { await api.put('/settings/print-sample-ids', { enabled: next }); toast.success(t('ad.pr.saved')); } catch { setSampleIds(!next); toast.error(t('common.error')); } finally { setBusy(false); }
     };
     const opts: Array<{ id: Mode; label: string }> = [{ id: 'colour', label: t('ad.pr.colour') }, { id: 'mono', label: t('ad.pr.mono') }];
 
@@ -44,6 +51,15 @@ export function PrintColourSetting() {
                     ))}
                 </div>
                 <p className="mt-2 text-[13px] text-ink-3">{t('ad.pr.help')}</p>
+            </div>
+            <div className="mt-5" data-testid="print-sample-ids">
+                <label className="flex cursor-pointer items-start gap-3">
+                    <input type="checkbox" className="mt-1 size-4 accent-[var(--accent)]" checked={sampleIds === true} disabled={sampleIds === null || busy} onChange={() => void toggleSamples()} data-testid="print-sample-ids-toggle" />
+                    <span>
+                        <span className="block text-[13px] font-medium text-ink-2">{t('ad.pr.samples')}</span>
+                        <span className="mt-0.5 block text-[13px] text-ink-3">{t('ad.pr.samplesHelp')}</span>
+                    </span>
+                </label>
             </div>
         </Section>
     );

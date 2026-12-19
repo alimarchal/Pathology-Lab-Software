@@ -64,19 +64,44 @@ class PrintDataBuilder
         $order = $inv->order_id ? DB::table('orders as o')->leftJoin('referrers as r', fn ($j) => $j->on('r.id', '=', 'o.referrer_id')->on('r.company_id', '=', 'o.company_id'))
             ->where('o.company_id', $inv->company_id)->where('o.id', $inv->order_id)->first(['o.order_no', 'o.ordered_at', 'r.name as referrer']) : null;
         $ready = $inv->order_id ? DB::table('order_items')->where('company_id', $inv->company_id)->where('order_id', $inv->order_id)->max('tat_due_at') : null;
-        $methods = DB::table('payments')->where('company_id', $inv->company_id)->where('invoice_id', $inv->getKey())->whereNull('voided_at')->orderBy('received_at')->pluck('method')->unique()->map(fn ($m) => ucfirst((string) $m))->values()->all();
+        $pays = DB::table('payments as pa')->leftJoin('users as u', fn ($j) => $j->on('u.id', '=', 'pa.received_by')->on('u.company_id', '=', 'pa.company_id'))
+            ->where('pa.company_id', $inv->company_id)->where('pa.invoice_id', $inv->getKey())->whereNull('pa.voided_at')->orderBy('pa.received_at')->get(['pa.received_at', 'pa.method', 'pa.receipt_no', 'pa.amount', 'u.name as by']);
+        $methods = $pays->pluck('method')->unique()->map(fn ($m) => ucfirst(str_replace('_', ' ', (string) $m)))->values()->all();
+        $payments = $pays->map(fn ($r) => ['date' => Carbon::parse($r->received_at)->format('d-M-Y'), 'method' => ucfirst(str_replace('_', ' ', (string) $r->method)), 'receipt_no' => $r->receipt_no, 'amount' => $r->amount, 'by' => $r->by])->all();
+        $paidOn = $pays->isNotEmpty() ? Carbon::parse($pays->last()->received_at)->format('d-M-Y') : null;
+        $void = in_array($inv->status, ['void', 'cancelled'], true);
         $lab = $this->lab((string) $inv->company_id, (string) $inv->branch_id);
-        $portal = $this->portal($inv->patient_id);
+        $portal = $void ? null : $this->portal($inv->patient_id);
 
         return [
             'lab' => $lab, 'look' => $this->look($lab, (string) $inv->branch_id), 'invoice_no' => $inv->invoice_no, 'date' => ($inv->issued_at ?? $inv->created_at)?->format('d-M-Y'), 'time' => ($inv->issued_at ?? $inv->created_at)?->format('H:i'),
             'due_date' => $inv->due_date?->format('d-M-Y'), 'status' => $inv->status,
             'patient' => ['name' => $patient->name ?? '', 'mrn' => $patient->mrn ?? '', 'phone' => $patient->phone ?? '', 'sex' => ucfirst((string) ($patient->sex ?? '')), 'age' => self::ageText($patient->dob ?? null)],
-            'order_no' => $order->order_no ?? null, 'referrer' => $order->referrer ?? null, 'ready_at' => $ready ? Carbon::parse($ready)->format('d-M-Y H:i') : null, 'methods' => $methods,
+            'order_no' => $order->order_no ?? null, 'referrer' => $order->referrer ?? null, 'ready_at' => $ready ? Carbon::parse($ready)->format('d-M-Y H:i') : null, 'methods' => $methods, 'payments' => $payments, 'paid_on' => $paidOn,
+            'samples' => $this->sampleIds($inv),
             'items' => $items->map(fn ($i) => ['description' => $i->description, 'code' => $i->code, 'qty' => $i->quantity, 'unit_price' => $i->unit_price, 'discount' => $i->discount_amount, 'total' => $i->line_total])->all(),
             'subtotal' => $inv->subtotal, 'discount' => $inv->discount_total, 'tax' => $inv->tax_total, 'total' => $inv->total, 'paid' => $inv->amount_paid, 'balance' => $inv->balance, 'notes' => $inv->notes ?? '',
             'portal' => $portal, 'qr_url' => rtrim((string) config('app.url'), '/').'/portal/login',
         ];
+    }
+
+    /**
+     * Optional "Samples" list (lab switch `invoices.print_sample_ids`, default off): tube type and barcode only, so the patient can match the tube.
+     *
+     * @return list<array{type: string, tube: string, barcode: string}>
+     */
+    private function sampleIds(Invoice $inv): array
+    {
+        if (! $inv->order_id || ! LabSettings::get('invoices.print_sample_ids', false)) {
+            return [];
+        }
+
+        return DB::table('samples as s')
+            ->leftJoin('sample_types as st', fn ($j) => $j->on('st.id', '=', 's.sample_type_id')->on('st.company_id', '=', 's.company_id'))
+            ->leftJoin('containers as c', fn ($j) => $j->on('c.id', '=', 's.container_id')->on('c.company_id', '=', 's.company_id'))
+            ->where('s.company_id', $inv->company_id)->where('s.order_id', $inv->order_id)->where('s.status', '<>', 'rejected')->orderBy('s.created_at')->orderBy('s.barcode')
+            ->get(['s.barcode', 'st.name as type', 'c.name as tube', 'c.cap_colour'])
+            ->map(fn ($r) => ['type' => (string) $r->type, 'tube' => trim((string) $r->tube.($r->cap_colour ? ' ('.$r->cap_colour.')' : '')), 'barcode' => (string) $r->barcode])->all();
     }
 
     /**

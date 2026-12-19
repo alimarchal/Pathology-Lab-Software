@@ -68,4 +68,39 @@ class InvoicePortalBlockTest extends TestCase
         $this->assertStringNotContainsString('Online access to your reports', $text);
         $this->assertSame(0, DB::table('patient_portal_accounts')->where('company_id', $lab['company']->id)->count());
     }
+
+    public function test_sample_ids_print_only_when_the_lab_switch_is_on_and_a_sample_exists(): void
+    {
+        Storage::fake(config('lab.phi_disk', 'phi'));
+        $lab = $this->createLab('Sample Ids Lab');
+        [$x, $inv] = $this->invoiceWithItem($lab);
+        $cid = $lab['company']->id;
+        $this->flushSession();
+        $this->app['auth']->forgetGuards();
+        $this->actingAs($lab['owner']);
+        $print = fn () => $this->pdfText($this->get(route('print.invoice', ['invoice' => $inv]))->assertOk()->getContent());
+
+        $this->asSystem(function () use ($lab, $x, $cid) {
+            $st = $this->ins('sample_types', ['company_id' => $cid, 'code' => 'SER', 'name' => 'Serum']);
+            $ct = $this->ins('containers', ['company_id' => $cid, 'code' => 'SST', 'name' => 'SST tube', 'cap_colour' => 'Gold']);
+            $this->ins('samples', ['company_id' => $cid, 'order_id' => $x['order']->id, 'branch_id' => $lab['branch']->id, 'sample_type_id' => $st, 'container_id' => $ct, 'barcode' => 'SMP-998877', 'status' => 'collected', 'collected_at' => now()]);
+        });
+
+        // default off: nothing changes
+        $this->assertStringNotContainsString('SMP-998877', $print());
+
+        // switch on through the settings endpoint (settings.update, audited)
+        $this->putJson('/settings/print-sample-ids', ['enabled' => true])->assertOk()->assertJsonPath('data.enabled', true);
+        $this->assertSame(1, DB::table('audit_logs')->where('company_id', $cid)->whereRaw("new_values->>'action' = ?", ['print_sample_ids_changed'])->count());
+        $on = $print();
+        $this->assertStringContainsString('SMP-998877', $on);
+        $this->assertStringContainsString('SST tube', $on);
+        $this->assertStringContainsString('Serum', $on);
+
+        // on but nothing collected: no samples block
+        $this->asSystem(fn () => DB::table('samples')->where('company_id', $cid)->delete());
+        $this->assertStringNotContainsString('SAMPLES COLLECTED', strtoupper($print()));
+
+        $this->putJson('/settings/print-sample-ids', ['enabled' => false])->assertOk();
+    }
 }

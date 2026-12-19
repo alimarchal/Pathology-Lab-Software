@@ -94,33 +94,105 @@ class InvoiceLayout
         return '<img src="'.$qr->dataUri().'" style="width:'.$mm.'mm; height:'.$mm.'mm" />';
     }
 
-    /** Patient online-access block: QR beside login ID and (while unused) the temporary password. Same wording and rules as the report's block. */
+    /** Patient online-access block: QR beside aligned Login ID / Temporary password / Portal URL rows. Never printed on a void invoice. */
     private function portal(array $d, array $p, string $format): string
     {
         $portal = $d['portal'] ?? null;
 
-        if (! is_array($portal) || empty($portal['url'])) {
+        if (! is_array($portal) || empty($portal['url']) || $this->isVoid($d)) {
             return '';
         }
 
         $big = $format === 'a4';
         $thermal = $format === 'thermal';
-        $qr = $this->qrImg((string) $portal['url'], $thermal ? 24.0 : ($big ? 27.0 : 22.0));
-        $fs = $thermal ? '7.5pt' : ($big ? '8.8pt' : '8pt');
+        $qr = $this->qrImg((string) $portal['url'], $thermal ? 24.0 : ($big ? 28.0 : 23.0));
+        $fs = $thermal ? '7.5pt' : ($big ? '9pt' : '8pt');
+        $mute = $p['mute'];
         $head = '<b style="color:'.$p['accent'].';font-size:'.($thermal ? '8pt' : '9pt').';">Online access to your reports</b>';
-        $text = 'Portal: <b>'.Text::e($portal['url']).'</b><br>Login ID: <b>'.Text::e($portal['login'] ?? '').'</b><br>'
-            .match ($portal['state'] ?? '') {
-                'temp' => 'Temporary password: <b style="font-size:'.($thermal ? '9pt' : '10pt').';">'.Text::e($portal['password'] ?? '').'</b><br><span style="font-size:'.($thermal ? '6.5pt' : '7pt').';color:'.$p['mute'].';">First sign-in asks for your date of birth (or the last 4 digits of your phone) and a new password.'.(! empty($portal['expires_at']) ? ' Valid until '.Text::e($portal['expires_at']).'.' : '').'</span>',
-                'own' => 'Use your own password. If you forgot it, ask at the counter to reset it.',
-                default => 'Your temporary password has expired. Ask at the counter for a new one.',
-            };
-        $box = 'border:0.3mm solid '.($p['mono'] ? '#000' : $p['accent']).';background:'.$p['tint'].';';
+        $url = (string) $portal['url'];
+        $urlSize = strlen($url) > 44 ? ($thermal ? '6.2pt' : '7.4pt') : $fs;
+        $state = $portal['state'] ?? '';
+        $rows = [['Portal', '<span style="font-size:'.$urlSize.';white-space:nowrap;"><b>'.Text::e($url).'</b></span>'], ['Login ID', '<b>'.Text::e($portal['login'] ?? '').'</b>']];
 
-        if ($thermal) {
-            return '<table width="100%" style="'.$box.'margin-top:2mm;page-break-inside:avoid;"><tr><td style="text-align:center;padding:1.5mm 1mm 0 1mm;">'.$qr.'</td></tr><tr><td style="font-size:'.$fs.';padding:1mm 1.5mm 1.5mm 1.5mm;text-align:center;">'.$head.'<br>'.$text.'</td></tr></table>';
+        if ($state === 'temp') {
+            $rows[] = ['Temporary password', '<b style="font-size:'.($thermal ? '9pt' : '10.5pt').';">'.Text::e($portal['password'] ?? '').'</b>'];
         }
 
-        return '<table width="100%" style="'.$box.'page-break-inside:avoid;"><tr><td colspan="2" style="padding:1.5mm 2mm 0 2mm;">'.$head.'</td></tr><tr><td style="width:'.($big ? 31 : 25).'mm;text-align:center;vertical-align:middle;padding:1mm 1.5mm 1.5mm 1.5mm;">'.$qr.'</td><td style="font-size:'.$fs.';padding:0.5mm 2mm 1.5mm 0;vertical-align:middle;">'.$text.'</td></tr></table>';
+        $note = match ($state) {
+            'temp' => 'First sign-in asks for your date of birth (or the last 4 digits of your phone) and a new password.'.(! empty($portal['expires_at']) ? ' Valid until '.Text::e($portal['expires_at']).'.' : ''),
+            'own' => 'Use your own password. If you forgot it, ask at the counter to reset it.',
+            default => 'Your temporary password has expired. Ask at the counter for a new one.',
+        };
+        $box = 'border:0.3mm solid '.($p['mono'] ? '#000' : $p['accent']).';background:'.$p['tint'].';';
+        $noteHtml = '<div style="font-size:'.($thermal ? '6.5pt' : '7.3pt').';color:'.$mute.';margin-top:1mm;">'.$note.'</div>';
+
+        if ($thermal) {
+            $kv = '';
+
+            foreach ($rows as [$k, $v]) {
+                $kv .= $k === 'Portal' ? '<div style="margin-top:0.5mm;">'.$v.'</div>' : '<div>'.$k.': '.$v.'</div>';
+            }
+
+            return '<table width="100%" style="'.$box.'margin-top:2mm;page-break-inside:avoid;"><tr><td style="text-align:center;padding:1.5mm 1mm 0 1mm;">'.$qr.'</td></tr><tr><td style="font-size:'.$fs.';padding:1mm 1.5mm 1.5mm 1.5mm;text-align:center;">'.$head.$kv.$noteHtml.'</td></tr></table>';
+        }
+
+        $kv = '<table cellspacing="0" cellpadding="0" style="width:100%;">';
+
+        foreach ($rows as [$k, $v]) {
+            $kv .= '<tr><td style="width:'.($big ? 38 : 33).'mm;color:'.$mute.';font-size:'.($big ? '8.3pt' : '7.5pt').';padding:0.9mm 0;">'.$k.'</td><td style="font-size:'.$fs.';padding:0.9mm 0;">'.$v.'</td></tr>';
+        }
+
+        $kv .= '</table>';
+
+        return '<table width="100%" cellspacing="0" style="'.$box.'page-break-inside:avoid;"><tr><td style="width:'.($big ? 36 : 29).'mm;text-align:center;vertical-align:middle;padding:2.5mm;">'.$qr.'</td><td style="vertical-align:middle;padding:2.5mm 3mm 2.5mm 0;">'.$head.'<div style="font-size:1pt;line-height:1.5mm;">&nbsp;</div>'.$kv.$noteHtml.'</td></tr></table>';
+    }
+
+    private function isVoid(array $d): bool
+    {
+        return in_array(strtolower((string) ($d['status'] ?? '')), ['void', 'cancelled', 'canceled'], true);
+    }
+
+    /** Payments received (date, method, receipt no, amount, optional received-by) for the A4/A5 body; null when there are none. */
+    private function payments(array $d, array $p, string $format): string
+    {
+        $rows = array_values($d['payments'] ?? []);
+
+        if ($rows === [] || $this->isVoid($d)) {
+            return '';
+        }
+
+        $big = $format === 'a4';
+        $by = $big && (bool) array_filter($rows, fn ($r) => ! empty($r['by']));
+        $th = 'font-size:'.($big ? '7.5pt' : '6.8pt').';color:'.$p['mute'].';text-transform:uppercase;text-align:left;padding:0.8mm 1mm;border-bottom:0.3mm solid '.$p['accent'].';';
+        $td = 'padding:1mm;border-bottom:0.15mm solid '.$p['line'].';font-size:'.($big ? '8.5pt' : '7.6pt').';';
+        $h = '<div class="lbl" style="font-weight:bold;color:'.$p['ink'].';margin-bottom:1mm;">Payments received</div><table width="100%" cellspacing="0"><tr><th style="'.$th.'">Date</th><th style="'.$th.'">Method</th><th style="'.$th.'">Receipt</th>'.($by ? '<th style="'.$th.'">By</th>' : '').'<th style="'.$th.'text-align:right;">Amount</th></tr>';
+
+        foreach ($rows as $r) {
+            $h .= '<tr><td nowrap="nowrap" style="'.$td.'white-space:nowrap;">'.Text::e($r['date'] ?? '').'</td><td nowrap="nowrap" style="'.$td.'white-space:nowrap;">'.Text::e($r['method'] ?? '').'</td><td nowrap="nowrap" style="'.$td.'white-space:nowrap;">'.Text::e($r['receipt_no'] ?? '').'</td>'.($by ? '<td nowrap="nowrap" style="'.$td.'white-space:nowrap;">'.Text::e(mb_strimwidth((string) ($r['by'] ?? ''), 0, 9, '.')).'</td>' : '').'<td style="'.$td.'text-align:right;"><b>'.self::money($r['amount'] ?? 0).'</b></td></tr>';
+        }
+
+        return $h.'</table>';
+    }
+
+    /** Optional "Samples" table (sample type, tube, barcode); empty when the lab switch is off or nothing is collected yet. */
+    private function samples(array $d, array $p, string $format): string
+    {
+        $rows = array_values($d['samples'] ?? []);
+
+        if ($rows === []) {
+            return '';
+        }
+
+        $big = $format === 'a4';
+        $th = 'font-size:'.($big ? '7.5pt' : '6.8pt').';color:'.$p['mute'].';text-transform:uppercase;text-align:left;padding:0.8mm 1mm;border-bottom:0.3mm solid '.$p['accent'].';';
+        $td = 'padding:1mm;border-bottom:0.15mm solid '.$p['line'].';font-size:'.($big ? '8.5pt' : '7.6pt').';';
+        $h = '<div class="lbl" style="font-weight:bold;color:'.$p['ink'].';margin-bottom:1mm;">Samples collected</div><table width="100%" cellspacing="0"><tr><th style="'.$th.'">Sample</th><th style="'.$th.'">Tube</th><th style="'.$th.'">Barcode / ID</th></tr>';
+
+        foreach ($rows as $r) {
+            $h .= '<tr><td style="'.$td.'">'.Text::e($r['type'] ?? '').'</td><td style="'.$td.'">'.Text::e($r['tube'] ?? '').'</td><td style="'.$td.'"><b>'.Text::e($r['barcode'] ?? '').'</b></td></tr>';
+        }
+
+        return $h.'</table>';
     }
 
     private function css(array $p, string $format): string
@@ -164,15 +236,21 @@ class InvoiceLayout
     {
         $pt = $d['patient'] ?? [];
         $ageSex = trim(implode(' / ', array_filter([$pt['age'] ?? '', $pt['sex'] ?? ''])));
-        $cell = fn (string $label, string $val) => '<span class="lbl">'.$label.'</span><br><b>'.($val === '' ? '-' : $val).'</b>';
-        $bg = 'background:'.$p['tint'].';border:0.2mm solid '.$p['line'].';padding:1.8mm 2.2mm;';
-        $small = $format !== 'a4';
+        $a4 = $format === 'a4';
+        $td = 'background:'.$p['tint'].';border:0.2mm solid '.$p['line'].';padding:2mm 2.5mm;vertical-align:top;';
+        $cell = fn (string $label, string $val, string $w = '', int $span = 1) => '<td '.($span > 1 ? 'colspan="'.$span.'" ' : '').'style="'.$td.($w !== '' ? 'width:'.$w.';' : '').'"><span class="lbl">'.$label.'</span><br><b>'.($val === '' ? '-' : $val).'</b></td>';
+        $patient = '<td style="'.$td.($a4 ? 'width:34%;' : 'width:50%;').'"><span class="lbl">Patient</span><br><b style="font-size:'.($a4 ? '11pt' : '10pt').';">'.Text::e($pt['name'] ?? '').'</b><br><span class="mute" style="font-size:0.92em;">'.(str_starts_with(strtoupper((string) ($pt['mrn'] ?? '')), 'MRN') ? '' : 'MRN ').Text::e($pt['mrn'] ?? '-').($ageSex !== '' ? ' &middot; '.Text::e($ageSex) : '').(! empty($pt['phone']) ? '<br>'.Text::e($pt['phone']) : '').'</span></td>';
+        $order = Text::e($d['order_no'] ?? '');
+        $ref = Text::e($d['referrer'] ?? '');
+        $ready = Text::e($d['ready_at'] ?? '');
 
-        $left = '<b style="font-size:'.($small ? '10pt' : '11.5pt').';">'.Text::e($pt['name'] ?? '').'</b><br><span class="mute">'.(str_starts_with(strtoupper((string) ($pt['mrn'] ?? '')), 'MRN') ? '' : 'MRN ').Text::e($pt['mrn'] ?? '-').($ageSex !== '' ? ' &middot; '.Text::e($ageSex) : '').(! empty($pt['phone']) ? ' &middot; '.Text::e($pt['phone']) : '').'</span>';
-        $right = '<table width="100%"><tr><td>'.$cell('Order', Text::e($d['order_no'] ?? '')).'</td><td>'.$cell('Referred by', Text::e($d['referrer'] ?? '')).'</td>'
-            .(! empty($d['ready_at']) ? '<td>'.$cell('Report ready', Text::e($d['ready_at'])).'</td>' : '').'</tr></table>';
+        if ($a4) {
+            $grid = '<tr>'.$patient.$cell('Order', $order, '20%').$cell('Referred by', $ref, '26%').$cell('Report ready', $ready, '20%').'</tr>';
+        } else {
+            $grid = '<tr>'.$patient.$cell('Order', $order, '50%').'</tr><tr>'.$cell('Referred by', $ref, '50%').$cell('Report ready', $ready, '50%').'</tr>';
+        }
 
-        return '<table width="100%" style="margin-top:2.5mm;" cellspacing="0"><tr><td style="width:44%;'.$bg.'"><span class="lbl">Patient</span><br>'.$left.'</td><td style="width:2mm;"></td><td style="'.$bg.'vertical-align:middle;">'.$right.'</td></tr></table>';
+        return '<table width="100%" style="margin-top:3mm;border-collapse:collapse;table-layout:fixed;" cellspacing="0">'.$grid.'</table>';
     }
 
     private function itemsTable(array $d, array $p, string $format): string
@@ -194,7 +272,8 @@ class InvoiceLayout
     private function totals(array $d, array $p, string $format): string
     {
         [$word, $col] = $this->status($d, $p);
-        $row = fn (string $l, string $v, bool $b = false, string $extra = '') => '<tr><td style="padding:0.7mm 0;'.$extra.'">'.($b ? '<b>'.$l.'</b>' : $l).'</td><td class="r" style="padding:0.7mm 0;'.$extra.'">'.($b ? '<b>'.$v.'</b>' : $v).'</td></tr>';
+        $big = $format === 'a4';
+        $row = fn (string $l, string $v, bool $b = false, string $extra = '') => '<tr><td style="padding:0.8mm 1.5mm;'.$extra.'">'.($b ? '<b>'.$l.'</b>' : $l).'</td><td class="r" style="padding:0.8mm 1.5mm;'.$extra.'">'.($b ? '<b>'.$v.'</b>' : $v).'</td></tr>';
         $t = '<table width="100%" cellspacing="0">'.$row('Subtotal', self::money($d['subtotal'] ?? 0));
 
         if ((float) ($d['discount'] ?? 0) > 0) {
@@ -206,14 +285,14 @@ class InvoiceLayout
         }
 
         $t .= '<tr><td colspan="2" style="border-top:0.5mm solid '.$p['accent'].';font-size:1pt;line-height:1pt;">&nbsp;</td></tr>'
-            .$row('Total', self::money($d['total'] ?? 0), true, 'font-size:'.($format === 'a4' ? '12pt' : '10.5pt').';')
-            .$row('Paid'.(! empty($d['methods']) ? ' ('.Text::e(implode(', ', $d['methods'])).')' : ''), self::money($d['paid'] ?? 0))
-            .$row('Balance due', self::money($d['balance'] ?? 0), true, 'background:'.$p['tint2'].';')
-            .'</table>';
+            .$row('Total', self::money($d['total'] ?? 0), true, 'font-size:'.($big ? '12pt' : '10.5pt').';')
+            .$row('Paid', self::money($d['paid'] ?? 0))
+            .$row('Balance due', self::money($d['balance'] ?? 0), true, 'background:'.$p['tint2'].';');
 
-        $stamp = '<table align="center" style="margin-top:2.5mm;border:0.7mm solid '.$col.';"><tr><td style="color:'.$col.';font-size:'.($format === 'a4' ? '14pt' : '12pt').';font-weight:bold;letter-spacing:0.8mm;padding:0.8mm 5mm;">'.$word.'</td></tr></table>';
+        $paidOn = $word === 'PAID' && ! empty($d['paid_on']) ? '<div style="font-size:'.($big ? '8.3pt' : '7.5pt').';color:'.$p['mute'].';margin-top:1mm;text-align:right;">Paid in full on <b style="color:'.$p['ink'].';">'.Text::e($d['paid_on']).'</b></div>' : '';
+        $t .= '<tr><td colspan="2" style="padding:2.5mm 0 0 0;text-align:right;"><table align="right" style="border:0.7mm solid '.$col.';"><tr><td style="color:'.$col.';font-size:'.($big ? '14pt' : '12pt').';font-weight:bold;letter-spacing:0.8mm;padding:0.8mm 5mm;">'.$word.'</td></tr></table>'.$paidOn.'</td></tr></table>';
 
-        return $t.$stamp;
+        return $t;
     }
 
     private function footer(array $d, array $p, string $format, bool $pages): string
@@ -243,12 +322,58 @@ class InvoiceLayout
 
         $mpdf->WriteHTML($this->itemsTable($d, $p, $format));
 
-        $portal = $this->portal($d, $p, $format);
-        $bottom = '<table width="100%" style="margin-top:3.5mm;page-break-inside:avoid;" cellspacing="0"><tr><td style="width:'.($portal === '' ? '1' : '54').'%;vertical-align:top;padding-right:3mm;">'.$portal
-            .(($d['notes'] ?? '') !== '' ? '<div style="font-size:7.5pt;margin-top:1.5mm;" class="mute"><b>Notes:</b> '.Text::nl2br($d['notes']).'</div>' : '').'</td><td style="vertical-align:top;">'.$this->totals($d, $p, $format).'</td></tr></table>';
+        $left = $this->payments($d, $p, $format);
+        $left = $left !== '' ? '<table width="100%" cellspacing="0"><tr><td style="padding:0 0 5mm 0;">'.$left.'</td></tr></table>' : '';
+        $left .= $this->samples($d, $p, $format);
+
+        if (($d['notes'] ?? '') !== '') {
+            $left .= '<div style="font-size:7.8pt;margin-top:2mm;" class="mute"><b>Notes:</b> '.Text::nl2br($d['notes']).'</div>';
+        }
+
+        $bottom = '<table width="100%" style="margin-top:4mm;page-break-inside:avoid;" cellspacing="0"><tr><td style="width:'.($left === '' ? '1' : ($format === 'a4' ? '56' : '60')).'%;vertical-align:top;padding-right:'.($left === '' ? '0' : ($format === 'a4' ? '5mm' : '4mm')).';">'.$left.'</td><td style="vertical-align:top;">'.$this->totals($d, $p, $format).'</td></tr></table>';
         $mpdf->WriteHTML($bottom);
 
+        $portal = $this->portal($d, $p, $format);
+
+        if ($portal !== '') {
+            $mpdf->WriteHTML('<div style="margin-top:4mm;">'.$portal.'</div>');
+        }
+
         return ['pdf' => $mpdf->Output('', Destination::STRING_RETURN), 'pages' => $mpdf->page];
+    }
+
+    private function thermalPayments(array $d, array $p): string
+    {
+        $rows = array_values($d['payments'] ?? []);
+
+        if ($rows === [] || $this->isVoid($d)) {
+            return '';
+        }
+
+        $h = '<div style="margin-top:1.5mm;font-size:7pt;"><b>PAYMENTS RECEIVED</b></div><table width="100%" style="font-size:7.2pt;">';
+
+        foreach ($rows as $r) {
+            $h .= '<tr><td style="border-bottom:0.1mm dotted #777;">'.Text::e($r['date'] ?? '').' '.Text::e($r['method'] ?? '').'<br><span class="mute" style="font-size:6.6pt;">'.Text::e($r['receipt_no'] ?? '').(! empty($r['by']) ? ' &middot; '.Text::e($r['by']) : '').'</span></td><td class="r" style="border-bottom:0.1mm dotted #777;width:20mm;"><b>'.self::money($r['amount'] ?? 0).'</b></td></tr>';
+        }
+
+        return $h.'</table>';
+    }
+
+    private function thermalSamples(array $d, array $p): string
+    {
+        $rows = array_values($d['samples'] ?? []);
+
+        if ($rows === []) {
+            return '';
+        }
+
+        $h = '<div style="margin-top:1.5mm;font-size:7pt;"><b>SAMPLES</b></div><table width="100%" style="font-size:7.2pt;">';
+
+        foreach ($rows as $r) {
+            $h .= '<tr><td>'.Text::e(trim(($r['type'] ?? '').(! empty($r['tube']) ? ' / '.$r['tube'] : ''))).'</td><td class="r"><b>'.Text::e($r['barcode'] ?? '').'</b></td></tr>';
+        }
+
+        return $h.'</table>';
     }
 
     /** @return array{pdf: string, pages: int, height_mm: float} */
@@ -280,9 +405,12 @@ class InvoiceLayout
 
         $body .= '</table>'.$sep.'<table width="100%">'.$kv('Subtotal', self::money($d['subtotal'] ?? 0)).((float) ($d['discount'] ?? 0) > 0 ? $kv('Discount', '-'.self::money($d['discount'])) : '').((float) ($d['tax'] ?? 0) > 0 ? $kv('Tax', self::money($d['tax'])) : '')
             .'<tr><td style="font-size:10.5pt;"><b>TOTAL</b></td><td class="r" style="font-size:10.5pt;"><b>'.self::money($d['total'] ?? 0).'</b></td></tr>'
-            .$kv('Paid'.(! empty($d['methods']) ? ' ('.Text::e(implode(', ', $d['methods'])).')' : (! empty($d['method']) ? ' ('.Text::e($d['method']).')' : '')), self::money($d['paid'] ?? 0))
+            .$kv('Paid', self::money($d['paid'] ?? 0))
             .'<tr><td><b>Balance</b></td><td class="r"><b>'.self::money($d['balance'] ?? 0).'</b></td></tr></table>'
             .'<table align="center" style="margin-top:1.5mm;border:0.6mm solid '.$col.';"><tr><td style="color:'.$col.';font-size:11pt;font-weight:bold;letter-spacing:0.7mm;padding:0.5mm 4mm;">'.$word.'</td></tr></table>'
+            .($word === 'PAID' && ! empty($d['paid_on']) ? '<div class="c" style="font-size:7.3pt;margin-top:0.8mm;">Paid in full on <b>'.Text::e($d['paid_on']).'</b></div>' : '')
+            .$this->thermalPayments($d, $p)
+            .$this->thermalSamples($d, $p)
             .(! empty($d['ready_at']) ? '<div class="c" style="margin-top:1.5mm;font-size:7.5pt;">Reports ready: <b>'.Text::e($d['ready_at']).'</b></div>' : '')
             .$this->portal($d, $p, 'thermal')
             .$sep.'<div class="c" style="font-size:7pt;">'.(! empty($d['cashier']) ? 'Cashier: '.Text::e($d['cashier']).'<br>' : '').'<b>Thank you for choosing '.Text::e($p['name']).'.</b><br>Keep this to collect your reports.<br>Computer generated - no signature required.</div>';

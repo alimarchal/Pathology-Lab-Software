@@ -50,6 +50,7 @@ return [
     /* Orders/billing/results defaults; every key can be overridden per company/branch in the settings table. */
     'defaults' => [
         'print.colour_mode' => 'colour', // colour|mono: what the Print buttons (reports, invoices) render; Download / WhatsApp / e-mail stay colour unless mono is picked explicitly
+        'invoices.print_sample_ids' => false, // optional "Samples" list (tube type + barcode) on the printed invoice
         'reports.print_portal_credentials' => true, // boxed "Online access" block on every printed report (addendum 19)
         'portal.auto_issue_on_report' => true, // create the patient's portal login when their first report is issued
         'reports.show_range_source' => false, // print "Reference ranges: <source>" footnote (addendum 18)

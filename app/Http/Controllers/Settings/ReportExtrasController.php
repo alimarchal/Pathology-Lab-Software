@@ -63,10 +63,22 @@ class ReportExtrasController extends Controller
         $d = $request->validate(['colour_mode' => ['required', 'string', Rule::in(BrandingResolver::COLOUR_MODES)]]);
         $cid = (string) $tenant->companyId();
         $old = LabSettings::get('print.colour_mode', 'colour');
-        Setting::put('print', 'print.colour_mode', $d['colour_mode']);
+        $tenant->runAs($cid, null, fn () => Setting::put('print', 'print.colour_mode', $d['colour_mode'])); // company-wide row whatever branch the person is working in
         $audit->custom($cid, null, 'print_colour_mode_changed', 'settings', $cid, ['colour_mode' => $old], ['colour_mode' => $d['colour_mode']]);
 
         return response()->json(['data' => ['colour_mode' => $d['colour_mode']]]);
+    }
+
+    /** Optional "Samples" (tube type + barcode) list on the printed invoice: `invoices.print_sample_ids`, default off. */
+    public function printSampleIds(Request $request, CurrentTenant $tenant, LabAudit $audit): JsonResponse
+    {
+        $d = $request->validate(['enabled' => ['required', 'boolean']]);
+        $cid = (string) $tenant->companyId();
+        $old = (bool) LabSettings::get('invoices.print_sample_ids', false);
+        $tenant->runAs($cid, null, fn () => Setting::put('invoices', 'invoices.print_sample_ids', (bool) $d['enabled'])); // company-wide row whatever branch the person is working in
+        $audit->custom($cid, null, 'print_sample_ids_changed', 'settings', $cid, ['enabled' => $old], ['enabled' => (bool) $d['enabled']]);
+
+        return response()->json(['data' => ['enabled' => (bool) $d['enabled']]]);
     }
 
     /** @return array<string, mixed> */
@@ -76,6 +88,7 @@ class ReportExtrasController extends Controller
 
         return [
             'print_colour_mode' => LabSettings::get('print.colour_mode', 'colour'),
+            'print_sample_ids' => (bool) LabSettings::get('invoices.print_sample_ids', false),
             'range_bar' => (bool) ($s['range_bar'] ?? false), 'trend_chart' => (bool) ($s['trend_chart'] ?? false), 'smart_page' => (bool) ($s['smart_page'] ?? false),
             'feedback' => ['enabled' => $feedback->enabled($cid), 'days' => $feedback->expiryDays($cid)],
             'glossary' => ParameterGlossary::status() + ['count' => ParameterGlossary::count()],

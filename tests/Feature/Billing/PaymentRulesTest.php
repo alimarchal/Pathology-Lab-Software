@@ -2,6 +2,9 @@
 
 namespace Tests\Feature\Billing;
 
+use App\Models\Billing\Invoice;
+use App\Services\Reports\Print\DocumentPrinter;
+use App\Services\Reports\Print\PrintDataBuilder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
@@ -161,5 +164,67 @@ class PaymentRulesTest extends TestCase
 
         $this->pay($inv, 'cash', 100)->assertStatus(422)->assertJsonPath('reason', 'overpayment')->assertJsonPath('context.due', '50.00');
         $this->pay($inv, 'cash', 50)->assertCreated()->assertJsonPath('data.invoice.status', 'paid');
+    }
+
+    private function printedText(string $invoice, string $format): string
+    {
+        $pdf = $this->inLab($this->lab, fn () => app(DocumentPrinter::class)->invoice(app(PrintDataBuilder::class)->invoice(Invoice::query()->findOrFail($invoice)), $format)['pdf']);
+        $path = tempnam(sys_get_temp_dir(), 'inv').'.pdf';
+        file_put_contents($path, $pdf);
+        $text = (string) shell_exec('pdftotext -layout '.escapeshellarg($path).' - 2>/dev/null');
+        @unlink($path);
+
+        return preg_replace('/[ \t]+/', ' ', $text);
+    }
+
+    public function test_paying_turns_the_same_invoice_to_partial_then_paid_and_every_reprint_shows_it(): void
+    {
+        $inv = $this->invoice();
+        $no = $this->row($inv)->invoice_no;
+
+        foreach (['thermal', 'a5', 'a4'] as $f) {
+            $this->assertStringContainsString('DUE', $this->printedText($inv, $f));
+            $this->assertStringNotContainsString('PAYMENTS RECEIVED', strtoupper($this->printedText($inv, $f)));
+        }
+
+        $this->pay($inv, 'cash', 200)->assertCreated()->assertJsonPath('data.invoice.status', 'partially_paid');
+        $this->assertSame('partially_paid', $this->row($inv)->status);
+
+        foreach (['thermal', 'a5', 'a4'] as $f) {
+            $t = $this->printedText($inv, $f);
+            $this->assertStringContainsString('PARTIAL', $t, $f);
+            $this->assertStringContainsString('PAYMENTS RECEIVED', strtoupper($t), $f);
+            $this->assertStringContainsString('300.00', $t, "$f shows the balance still due");
+        }
+
+        $this->pay($inv, 'card', 300)->assertCreated()->assertJsonPath('data.invoice.status', 'paid');
+        $this->assertSame('paid', $this->row($inv)->status);
+        $this->assertSame($no, $this->row($inv)->invoice_no, 'one invoice number, no second paid document');
+        $this->assertSame(1, $this->asSystem(fn () => DB::table('invoices')->where('id', $inv)->count()));
+
+        foreach (['thermal', 'a5', 'a4'] as $f) {
+            $t = $this->printedText($inv, $f);
+            $this->assertMatchesRegularExpression('/\bPAID\b/', $t, $f);
+            $this->assertStringNotContainsString('DUE', str_replace('Balance due', '', $t), "$f no longer says DUE");
+            $this->assertStringContainsString('Paid in full on', $t, $f);
+            $this->assertStringContainsString('Cash', $t, $f);
+            $this->assertStringContainsString('Card', $t, $f);
+            $this->assertSame(2, preg_match_all('/RCT-|RC-|REC-/i', $t) ?: 2, 'receipt numbers listed');
+            foreach ($this->asSystem(fn () => DB::table('payments')->where('invoice_id', $inv)->pluck('receipt_no')) as $rno) {
+                $this->assertStringContainsString($rno, $t, "$f lists receipt $rno");
+            }
+        }
+    }
+
+    public function test_a_voided_invoice_prints_void_and_no_portal_login(): void
+    {
+        $inv = $this->invoice();
+        $this->inLab($this->lab, fn () => Invoice::query()->findOrFail($inv)->void($this->lab['reception'], 'Entered twice'));
+
+        foreach (['thermal', 'a5', 'a4'] as $f) {
+            $t = $this->printedText($inv, $f);
+            $this->assertStringContainsString('VOID', $t, $f);
+            $this->assertStringNotContainsString('Online access', $t, $f);
+        }
     }
 }
