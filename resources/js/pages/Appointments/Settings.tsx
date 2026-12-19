@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { router } from '@inertiajs/react';
 import { Copy, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import AppLayout from '@/layouts/AppLayout';
+import { SettingsShell } from '@/components/settings';
 import { DateField, TimeField, MoneyInput, useConfirm } from '@/components/form';
 import { Badge, Button, Card, CardHeader, Input, Select, Switch, Tabs, Textarea, useToast } from '@/components/ui';
 import { HttpError, api } from '@/lib/http';
@@ -28,11 +29,13 @@ export default function AppointmentSettings(p: Props) {
     const [tab, setTab] = useState<Section>('hours');
     return (
         <AppLayout title={t('ad.settings.i.appointments')}>
+            <SettingsShell title={t('ad.settings.i.appointments')}>
             <div className="mb-5"><Tabs<Section> items={[{ key: 'hours', label: t('apt.set.hours') }, { key: 'resources', label: t('apt.set.resources') }, { key: 'closed', label: t('apt.set.closed') }, { key: 'online', label: t('apt.set.online') }]} value={tab} onChange={setTab} /></div>
             {tab === 'hours' ? <Hours {...p} /> : null}
             {tab === 'resources' ? <Resources {...p} /> : null}
             {tab === 'closed' ? <Closed {...p} /> : null}
             {tab === 'online' ? <Online {...p} /> : null}
+        </SettingsShell>
         </AppLayout>
     );
 }

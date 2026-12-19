@@ -34,14 +34,20 @@ class RangeProvenanceTest extends AdminTestCase
         $this->assertSame(0, (clone $live)->whereNotIn('source_type', RangeProvenance::TYPES)->count());
 
         $types = (clone $live)->selectRaw('source_type, count(*) n')->groupBy('source_type')->pluck('n', 'source_type')->all();
-        // only the three types the data files can support honestly are used at seed time
-        $this->assertEqualsCanonicalizing(['who', 'manufacturer_insert_required', 'unverified'], array_keys($types));
+        // only the types the data files can support honestly are used at seed time: 'textbook' = a published reference with a URL citation (sourced_ranges.php)
+        $this->assertEqualsCanonicalizing(['who', 'manufacturer_insert_required', 'unverified', 'textbook'], array_keys($types));
 
         $semen = DB::table('reference_ranges as r')->join('test_parameters as p', 'p.id', '=', 'r.parameter_id')->join('tests as t', 't.id', '=', 'p.test_id')
             ->where('r.company_id', $c)->where('t.code', 'SEMEN')->whereNull('r.deleted_at')->pluck('r.source_type')->unique()->all();
         $this->assertSame(['who'], $semen);
 
-        foreach (['PSA', 'TROPI', 'TSH', 'FERR', 'AFP'] as $code) {
+        // ferritin: text-only rows stay manufacturer-insert; the only numbers are the WHO 2020 deficiency cut-offs
+        $ferr = DB::table('reference_ranges as r')->join('test_parameters as p', 'p.id', '=', 'r.parameter_id')->join('tests as t', 't.id', '=', 'p.test_id')
+            ->where('r.company_id', $c)->where('t.code', 'FERR')->whereNull('r.deleted_at');
+        $this->assertSame(['manufacturer_insert_required'], (clone $ferr)->whereNull('r.low')->whereNull('r.high')->pluck('r.source_type')->unique()->all());
+        $this->assertSame(['who'], (clone $ferr)->whereNotNull('r.low')->pluck('r.source_type')->unique()->all());
+
+        foreach (['PSA', 'TROPI', 'TSH', 'AFP'] as $code) {
             $t = DB::table('reference_ranges as r')->join('test_parameters as p', 'p.id', '=', 'r.parameter_id')->join('tests as t', 't.id', '=', 'p.test_id')
                 ->where('r.company_id', $c)->where('t.code', $code)->whereNull('r.deleted_at')->pluck('r.source_type')->unique()->all();
             $this->assertSame(['manufacturer_insert_required'], $t, $code);

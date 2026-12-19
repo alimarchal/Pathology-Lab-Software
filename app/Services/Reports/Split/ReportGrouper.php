@@ -24,6 +24,9 @@ class ReportGrouper
 
     public const KEY = 'reports.split';
 
+    /** Effective mode when no setting row exists: one report per ordered test (panels/packages count as one line). */
+    public const DEFAULT_MODE = 'per_test';
+
     /** narrative_templates.modality values printed as their own report by default */
     public const SEPARATE_MODALITIES = ['ultrasound', 'xray', 'ct', 'mri', 'doppler', 'ecg', 'echo', 'histopathology', 'cytology'];
 
@@ -79,7 +82,7 @@ class ReportGrouper
             ->orderByRaw('branch_id IS NULL DESC') // company rows first, branch rows overwrite them below
             ->get(['key', 'branch_id', 'value']);
 
-        $general = 'combined';
+        $general = self::DEFAULT_MODE;
         $perDept = [];
 
         foreach ($rows as $r) {

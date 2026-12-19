@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Check, Download, FileUp, Upload } from 'lucide-react';
 import AppLayout from '@/layouts/AppLayout';
+import { SettingsShell } from '@/components/settings';
 import { Badge, Button, Card, CardHeader, Checkbox, Input, Select, Table, useToast, type Column } from '@/components/ui';
 import { FormAlert } from '@/components/form';
 import { api, HttpError } from '@/lib/http';
@@ -97,7 +98,7 @@ export default function ImportPage({ kinds, limits, recent }: Props) {
 
     return (
         <AppLayout title={t('im.title')}>
-            <p className="mb-5 max-w-2xl text-[15px] text-ink-2">{t('im.intro')}</p>
+            <SettingsShell title={t('im.title')} description={t('im.intro')}>
 
             <ol className="mb-6 flex flex-wrap gap-2" aria-label={t('im.title')} data-testid="im-steps">
                 {STEPS.map((s, i) => (
@@ -218,6 +219,7 @@ export default function ImportPage({ kinds, limits, recent }: Props) {
                     </ul>
                 </Card>
             ) : null}
+        </SettingsShell>
         </AppLayout>
     );
 }

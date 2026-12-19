@@ -17,7 +17,7 @@ Starting hardware for one small lab: 2 vCPU / 2 GB RAM. That sizing is a reasone
 
 ## 1. ERD summary
 
-179 tables (189 counting the 10 yearly partitions of `audit_logs` and `stock_movements`) from 73 migrations, 1,058 indexes and 619 foreign keys (index and foreign-key counts include partitions). Counted on 2026-12-18 on an empty PostgreSQL 19 database after `php artisan migrate --force`, with `pg_class` / `pg_indexes` / `pg_constraint` in schema `public`; the table count includes framework tables (`migrations`, `jobs`, `sessions`...) and Spatie's. The permission catalog has 176 permissions. Every table carries `company_id` (the tenant); operational tables also carry `branch_id`. Children reference parents with a
+179 tables (189 counting the 10 yearly partitions of `audit_logs` and `stock_movements`) from 73 migrations, 1,058 indexes and 619 foreign keys (index and foreign-key counts include partitions). Counted on 2026-12-18 on an empty PostgreSQL 19 database after `php artisan migrate --force`, with `pg_class` / `pg_indexes` / `pg_constraint` in schema `public`; the table count includes framework tables (`migrations`, `jobs`, `sessions`...) and Spatie's. The permission catalog has 177 permissions. Every table carries `company_id` (the tenant); operational tables also carry `branch_id`. Children reference parents with a
 composite foreign key `(company_id, parent_id) -> parent (company_id, id)`, so a row can never point at another company's row, even through a bug.
 
 ```mermaid

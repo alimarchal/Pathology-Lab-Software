@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { router } from '@inertiajs/react';
 import { AlertTriangle, DatabaseBackup, Download, ShieldCheck } from 'lucide-react';
 import AppLayout from '@/layouts/AppLayout';
+import { SettingsShell } from '@/components/settings';
 import { Badge, Button, Card, CardHeader, EmptyState, Table, useToast, type Column } from '@/components/ui';
 import { api, HttpError } from '@/lib/http';
 import { useI18n, type MessageKey } from '@/lib/i18n';
@@ -99,14 +100,17 @@ export default function BackupsPage({ backups, config, last_success_at, last_ver
 
     return (
         <AppLayout title={t('bk.title')}>
-            <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
-                <p className="max-w-2xl text-[15px] text-ink-2">{t('bk.intro')}</p>
-                <Button variant="primary" icon={<DatabaseBackup className="size-4" aria-hidden />} loading={busy} disabled={running} onClick={() => void runNow()} data-testid="bk-run">
-                    {running ? t('bk.running') : t('bk.runNow')}
-                </Button>
-            </div>
+            <SettingsShell
+                title={t('bk.title')}
+                description={t('bk.intro')}
+                actions={(
+                    <Button variant="primary" icon={<DatabaseBackup className="size-4" aria-hidden />} loading={busy} disabled={running} onClick={() => void runNow()} data-testid="bk-run">
+                        {running ? t('bk.running') : t('bk.runNow')}
+                    </Button>
+                )}
+            >
 
-            <div role="note" className="mb-6 flex gap-3 rounded-2xl bg-warning-soft p-4 text-warning" data-testid="bk-key-warning">
+            <div role="note" className="flex gap-3 rounded-xl bg-warning-soft p-4 text-warning" data-testid="bk-key-warning">
                 <AlertTriangle className="mt-0.5 size-5 shrink-0" aria-hidden />
                 <div>
                     <p className="text-[15px] font-semibold">{t('bk.keyWarningTitle')}</p>
@@ -114,7 +118,7 @@ export default function BackupsPage({ backups, config, last_success_at, last_ver
                 </div>
             </div>
 
-            <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-4">
                 <Card className="p-5">
                     <p className="text-[13px] text-ink-3">{t('bk.lastGood')}</p>
                     <p className="mt-1 text-[17px] font-semibold text-ink">{last_success_at ? formatDate(last_success_at, true) : t('bk.never')}</p>
@@ -150,6 +154,7 @@ export default function BackupsPage({ backups, config, last_success_at, last_ver
                     <Table columns={columns} rows={backups} rowKey={(b) => b.id} caption={t('bk.title')} />
                 )}
             </Card>
+            </SettingsShell>
         </AppLayout>
     );
 }

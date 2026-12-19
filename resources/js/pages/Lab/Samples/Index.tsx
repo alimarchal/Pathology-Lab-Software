@@ -17,6 +17,7 @@ import type { RejectionReason, SampleRow } from '@/lib/lab/types';
 interface Props {
     samples: Paginated<SampleRow>;
     rejection_reasons: RejectionReason[];
+    numbering_mode?: string;
 }
 
 const ONLY = ['samples'];
@@ -25,7 +26,7 @@ const VIEWS = ['waiting_receive', 'waiting_collect', 'all'] as const;
 type View = (typeof VIEWS)[number];
 
 /** Lab receiving: scan tubes in (bulk), plus every tube with its state. */
-export default function SamplesIndex({ samples, rejection_reasons }: Props) {
+export default function SamplesIndex({ samples, rejection_reasons, numbering_mode }: Props) {
     const { t } = useI18n();
     const toast = useToast();
     const err = useLabError();
@@ -33,7 +34,7 @@ export default function SamplesIndex({ samples, rejection_reasons }: Props) {
     const list = useInertiaList({ only: ONLY, defaults: DEFAULTS });
     const [busy, setBusy] = useState(false);
     const [lastScan, setLastScan] = useState<{ ok: boolean; text: string } | null>(null);
-    const actions = useSampleActions(rejection_reasons, () => router.reload({ only: ONLY }));
+    const actions = useSampleActions(rejection_reasons, () => router.reload({ only: ONLY }), numbering_mode);
     const view: View = list.query.filters.waiting_receive ? 'waiting_receive' : list.query.filters.waiting_collect ? 'waiting_collect' : 'all';
 
     const setView = (v: View) => {
@@ -90,6 +91,7 @@ export default function SamplesIndex({ samples, rejection_reasons }: Props) {
                 <span className="no-print inline-flex gap-1.5" onClick={(e) => e.stopPropagation()}>
                     {s.status === 'pending' && can('samples.collect') ? <Button size="sm" onClick={() => void actions.collect(s)}>{t('lab.sample.collect')}</Button> : null}
                     {s.status === 'collected' && can('samples.receive') ? <Button size="sm" variant="primary" onClick={() => void actions.receive(s)}>{t('lab.sample.receive')}</Button> : null}
+                    {['pending', 'collected', 'received'].includes(s.status) && can('samples.edit_barcode') ? <Button size="sm" variant="ghost" onClick={() => actions.editBarcode(s)} data-testid={`edit-barcode-${s.barcode}`}>{t('lab.sample.editBarcode')}</Button> : null}
                     {['pending', 'collected'].includes(s.status) && can('samples.reject') ? <Button size="sm" variant="ghost" onClick={() => actions.reject(s)}>{t('lab.sample.reject')}</Button> : null}
                 </span>
             ),

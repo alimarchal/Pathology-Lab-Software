@@ -145,7 +145,7 @@ Sample output: `php artisan lab:reports:samples` writes PDFs + PNG previews of s
 ### 10.1 Split of one visit into several printed reports
 
 One order = one invoice (unchanged). The printed report is split per **report group**: `all` (combined), `dept:<department uuid>`, `item:<order item uuid>` (per test).
-Setting `reports.split` = `combined` (default) | `by_department` | `per_test`: company default, per-branch override, per-department override
+Setting `reports.split` = `per_test` (built-in default, when no row exists) | `by_department` | `combined`: company default, per-branch override, per-department override
 (`reports.split.dept.<department uuid>`, branch row beats company row). Imaging, histopathology, cytology, ECG/echo tests are separate reports per department by
 default (a department override can switch that off). Each report has its own `report_no` (`BR-ORD-123`, split: `BR-ORD-123-RAD`, amendment `-R2`), QR / verification link,
 release gate (a department that does not require payment before release releases its own report), signer(s), versions (per group) and deliveries. DB: one `final` per

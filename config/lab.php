@@ -47,6 +47,9 @@ return [
     /* Turn-around cap (hours) by priority; the longer of this and the test TAT never applies, the shorter wins. null = test TAT only. */
     'priority_tat_hours' => ['routine' => null, 'urgent' => 6, 'stat' => 2],
 
+    /* Tube numbering (Settings > Sample numbering): longest number accepted, and the sample-ID length most analyzers take over HL7 / ASTM (longer is allowed with a warning). */
+    'sample_numbering' => ['max_length' => 30, 'analyzer_limit' => 20],
+
     /* Orders/billing/results defaults; every key can be overridden per company/branch in the settings table. */
     'defaults' => [
         'print.colour_mode' => 'colour', // colour|mono: what the Print buttons (reports, invoices) render; Download / WhatsApp / e-mail stay colour unless mono is picked explicitly

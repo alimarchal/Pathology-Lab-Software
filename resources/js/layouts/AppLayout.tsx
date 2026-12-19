@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Head, Link, usePage } from '@inertiajs/react';
-import { ChevronRight, Command, Menu, Moon, Search, Sun } from 'lucide-react';
+import { ChevronRight, Command, Menu, Moon, PanelLeft, Search, Sun } from 'lucide-react';
 import { QuickBookLauncher } from '@/components/appointments/QuickBook';
 import { CommandPalette } from '@/components/CommandPalette';
 import { ActingBanner } from '@/components/platform/ActingBanner';
@@ -12,6 +12,7 @@ import { useViewport } from '@/hooks/useMediaQuery';
 import { useI18n } from '@/lib/i18n';
 import { crumbsFor, type Crumb } from '@/lib/nav';
 import { usePreferenceSync } from '@/lib/preferences';
+import { useSidebarCollapsed } from '@/lib/sidebarState';
 import { setRecentUser } from '@/lib/recentPatients';
 import { useTheme } from '@/lib/theme';
 import { cn } from '@/lib/cn';
@@ -28,19 +29,20 @@ interface Props {
     children: ReactNode;
 }
 
-/** `Settings / Roles / Cashier`: the trail above the page. Hidden in print; the last item is the page itself. */
-function Breadcrumbs({ crumbs }: { crumbs: ReadonlyArray<Crumb> }) {
+/** `Settings / Roles / Cashier`: the trail in the header, starter-kit style. Parents are links; the page title itself is the h1 at the end. Hidden in print. */
+function HeaderCrumbs({ crumbs, title }: { crumbs: ReadonlyArray<Crumb>; title: string }) {
     const { t } = useI18n();
-    if (crumbs.length < 2) return null;
+    const parents = crumbs.length >= 2 ? crumbs.slice(0, -1) : [];
     return (
-        <nav aria-label={t('nav.crumb')} className="no-print mb-4" data-testid="breadcrumb">
-            <ol className="flex flex-wrap items-center gap-1.5 text-[13px] text-ink-3">
-                {crumbs.map((c, i) => (
-                    <li key={`${i}-${c.label}`} className="inline-flex items-center gap-1.5">
-                        {i > 0 ? <ChevronRight className="size-3.5 rtl:rotate-180" aria-hidden /> : null}
-                        {c.href && i < crumbs.length - 1 ? <Link href={c.href} className="rounded hover:text-ink hover:underline">{c.label}</Link> : <span className={i === crumbs.length - 1 ? 'text-ink-2' : undefined} aria-current={i === crumbs.length - 1 ? 'page' : undefined}>{c.label}</span>}
+        <nav aria-label={t('nav.crumb')} className="no-print min-w-0" data-testid="breadcrumb">
+            <ol className="flex min-w-0 items-center gap-1.5 text-[14px] text-ink-3">
+                {parents.map((c, i) => (
+                    <li key={`${i}-${c.label}`} className="hidden items-center gap-1.5 sm:inline-flex">
+                        {c.href ? <Link href={c.href} className="rounded hover:text-ink hover:underline">{c.label}</Link> : <span>{c.label}</span>}
+                        <ChevronRight className="size-3.5 rtl:rotate-180" aria-hidden />
                     </li>
                 ))}
+                <li className="min-w-0"><h1 className="truncate text-[15px] font-semibold tracking-tight text-ink" aria-current="page">{title}</h1></li>
             </ol>
         </nav>
     );
@@ -60,6 +62,8 @@ export default function AppLayout({ title, actions, wide, crumbs, children }: Pr
     const isDark = theme === 'dark';
     const closePalette = useCallback(() => setPaletteOpen(false), []);
     usePreferenceSync();
+    const { collapsed, toggle: toggleSidebar } = useSidebarCollapsed(viewport === 'tablet');
+    const rail = viewport !== 'phone' && collapsed;
     const closeDrawer = useCallback(() => setDrawer(false), []);
 
     useEffect(() => {
@@ -72,6 +76,11 @@ export default function AppLayout({ title, actions, wide, crumbs, children }: Pr
             // "/" opens the patient search from anywhere, unless the person is typing in a field
             const el = e.target as HTMLElement | null;
             const typing = el !== null && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName) || el.closest('[role="dialog"]') !== null);
+            if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'b') {
+                e.preventDefault();
+                toggleSidebar();
+                return;
+            }
             if (e.key === '/' && !e.metaKey && !e.ctrlKey && !e.altKey && !typing) {
                 e.preventDefault();
                 setPaletteOpen(true);
@@ -79,7 +88,7 @@ export default function AppLayout({ title, actions, wide, crumbs, children }: Pr
         };
         window.addEventListener('keydown', onKey);
         return () => window.removeEventListener('keydown', onKey);
-    }, []);
+    }, [toggleSidebar]);
 
     useEffect(() => {
         setRecentUser(props.auth?.user.id ?? 'anon');
@@ -89,7 +98,6 @@ export default function AppLayout({ title, actions, wide, crumbs, children }: Pr
         if (viewport !== 'phone') setDrawer(false);
     }, [viewport]);
 
-    const rail = viewport === 'tablet';
     const trail = crumbs ?? crumbsFor(url.split('?')[0] ?? '', props.nav, t, title);
 
     return (
@@ -103,8 +111,8 @@ export default function AppLayout({ title, actions, wide, crumbs, children }: Pr
             {viewport !== 'phone' ? (
                 <aside
                     className={cn(
-                        'glass no-print fixed inset-y-0 start-0 z-30 flex flex-col border-e border-line bg-[var(--sidebar)] px-3 pt-4 pb-3',
-                        rail ? 'w-[72px]' : 'w-60',
+                        'no-print fixed inset-y-0 start-0 z-30 flex flex-col border-e border-line bg-[var(--sidebar)] px-3 pt-3 pb-3 transition-[width] duration-200',
+                        rail ? 'w-[68px]' : 'w-64',
                     )}
                 >
                     <SidebarContent rail={rail} />
@@ -117,14 +125,19 @@ export default function AppLayout({ title, actions, wide, crumbs, children }: Pr
                 </Sheet>
             )}
 
-            <div className={cn('print-shell-reset', viewport === 'desktop' ? 'ps-60' : viewport === 'tablet' ? 'ps-[72px]' : '')}>
-                <header className="glass no-print sticky top-0 z-20 flex h-14 items-center gap-2 border-b border-line px-4 sm:gap-4 sm:px-6 lg:px-8">
+            <div className={cn('print-shell-reset', viewport === 'phone' ? '' : rail ? 'ps-[68px]' : 'ps-64', 'transition-[padding] duration-200')}>
+                <header className="glass no-print sticky top-0 z-20 flex h-14 items-center gap-2 border-b border-line px-4 sm:gap-3 sm:px-6 lg:px-8">
                     {viewport === 'phone' ? (
-                        <button onClick={() => setDrawer(true)} aria-label={t('shell.menu')} className="-ms-1 grid size-9 shrink-0 place-items-center rounded-full text-ink-2 hover:bg-hover">
+                        <button onClick={() => setDrawer(true)} aria-label={t('shell.menu')} className="-ms-1 grid size-9 shrink-0 place-items-center rounded-lg text-ink-2 hover:bg-hover">
                             <Menu className="size-5" aria-hidden />
                         </button>
-                    ) : null}
-                    <h1 className="min-w-0 truncate text-[17px] font-semibold tracking-tight text-ink">{title}</h1>
+                    ) : (
+                        <button onClick={toggleSidebar} aria-label={t('ui.sidebar.toggle')} aria-pressed={!collapsed} title={`${collapsed ? t('ui.sidebar.expand') : t('ui.sidebar.collapse')} (Ctrl+B)`} data-testid="sidebar-toggle" className="-ms-1 grid size-9 shrink-0 place-items-center rounded-lg text-ink-2 hover:bg-hover hover:text-ink">
+                            <PanelLeft className="size-[18px] rtl:-scale-x-100" aria-hidden />
+                        </button>
+                    )}
+                    <span className="h-5 w-px shrink-0 bg-line" role="presentation" />
+                    <HeaderCrumbs crumbs={trail} title={title} />
                     <div className="flex-1" />
                     <button
                         onClick={() => setPaletteOpen(true)}
@@ -147,7 +160,6 @@ export default function AppLayout({ title, actions, wide, crumbs, children }: Pr
                 </header>
                 <ActingBanner />
                 <main id="main" tabIndex={-1} className={cn('print-shell-reset mx-auto px-4 py-6 sm:px-6 sm:py-8 lg:px-8', wide ? 'max-w-none' : 'max-w-[1280px]')}>
-                    <Breadcrumbs crumbs={trail} />
                     {children}
                 </main>
             </div>

@@ -59,19 +59,123 @@ class ReportSplitTest extends TestCase
         return $this->inLab($this->lab, fn () => app(ReportLifecycleService::class)->finalizeAll($x['order'], $by ?? $this->lab['owner'], $opts));
     }
 
-    public function test_combined_is_the_default_one_report_for_a_radiology_free_visit(): void
+    public function test_per_test_is_the_built_in_default_one_report_per_ordered_test(): void
     {
         $x = $this->visit($this->lab, $this->patientFor($this->lab), ['radiology' => null]);
+        $this->assertSame('per_test', ReportGrouper::DEFAULT_MODE);
+        $this->assertSame('per_test', $this->asSystem(fn () => app(ReportGrouper::class)->settings($this->lab['company']->id, null)[0]));
         $reports = $this->finalizeAll($x);
 
-        $this->assertCount(1, $reports);
-        $this->assertSame('all', $reports[0]->group_key);
-        $this->assertSame('MAIN-'.$x['order']->order_no, $reports[0]->report_no, 'report numbers of combined reports are unchanged');
-        $this->assertCount(2, $this->asSystem(fn () => DB::table('report_items')->where('report_id', $reports[0]->id)->get()));
+        $this->assertCount(2, $reports);
+        $this->assertEqualsCanonicalizing(['MAIN-'.$x['order']->order_no.'-CBC', 'MAIN-'.$x['order']->order_no.'-LFT'], array_map(fn ($r) => $r->report_no, $reports));
+        $this->assertEqualsCanonicalizing(['item:'.$x['items']['cbc'], 'item:'.$x['items']['lft']], array_map(fn ($r) => $r->group_key, $reports));
+
+        foreach ($reports as $r) {
+            $this->assertCount(1, $this->asSystem(fn () => DB::table('report_items')->where('report_id', $r->id)->get()), 'each report carries exactly its own test');
+        }
+    }
+
+    public function test_a_three_test_order_gives_three_reports_with_distinct_numbers_qr_pdf_and_signers(): void
+    {
+        $x = $this->visit($this->lab, $this->patientFor($this->lab));
+        $reports = $this->finalizeAll($x);
+
+        $this->assertCount(3, $reports);
+        $this->assertCount(3, array_unique(array_map(fn ($r) => $r->report_no, $reports)));
+        $this->assertCount(3, array_unique(array_map(fn ($r) => $r->verify_token_id, $reports)), 'each report has its own QR');
+        $this->assertCount(3, array_unique(array_map(fn ($r) => $r->pdf_path, $reports)), 'each report has its own PDF');
+        $this->assertCount(3, $this->asSystem(fn () => DB::table('report_signers')->whereIn('report_id', array_map(fn ($r) => $r->id, $reports))->get()->groupBy('report_id')));
+
+        $cbc = collect($reports)->firstWhere('group_label', 'Complete Blood Count');
+        $text = $this->pdfText($this->inLab($this->lab, fn () => app(ReportLifecycleService::class)->pdf($cbc)));
+        $this->assertStringContainsString('Hemoglobin (Hb)', $text);
+        $this->assertStringNotContainsString('ALT (SGPT)', $text, 'another test never prints on this report');
+        $this->assertStringNotContainsString('ULTRASOUND', $text);
+    }
+
+    public function test_one_invoice_one_online_access_login_for_a_split_order(): void
+    {
+        $x = $this->visit($this->lab, $this->patientFor($this->lab));
+        $invoice = $this->invoiceFor($this->lab, $x['order'], 2400);
+        $this->asSystem(fn () => DB::table('invoices')->where('id', $invoice)->update(['status' => 'paid', 'amount_paid' => 2400]));
+        $reports = $this->finalizeAll($x);
+
+        $this->assertCount(3, $reports);
+        $this->assertSame(1, $this->asSystem(fn () => DB::table('invoices')->where('order_id', $x['order']->id)->count()));
+        $this->assertSame(1, $this->asSystem(fn () => DB::table('patient_portal_accounts')->where('patient_id', $x['order']->patient_id)->count()), 'one login for the patient, not one per report');
+    }
+
+    public function test_partial_approval_releases_only_the_approved_report_and_never_leaks_pending_values(): void
+    {
+        $x = $this->visit($this->lab, $this->patientFor($this->lab), ['chemistry' => 'pending']);
+        $reports = $this->finalizeAll($x);
+
+        $this->assertCount(2, $reports, 'the pending LFT has no report yet');
+        $this->assertEqualsCanonicalizing(['MAIN-'.$x['order']->order_no.'-CBC', 'MAIN-'.$x['order']->order_no.'-USABD'], array_map(fn ($r) => $r->report_no, $reports));
+
+        foreach ($reports as $r) {
+            $this->assertNotNull($r->released_at);
+            $this->assertStringNotContainsString('ALT (SGPT)', $this->pdfText($this->inLab($this->lab, fn () => app(ReportLifecycleService::class)->pdf($r))));
+        }
+
+        $over = collect($this->inLab($this->lab, fn () => app(ReportLifecycleService::class)->groupsOverview($x['order'])))->keyBy('label');
+        $this->assertNull($over['Liver Function']['report_id']);
+        $this->assertTrue($over['Liver Function']['pending']);
+    }
+
+    public function test_an_unpaid_invoice_holds_each_report_by_its_own_gate_in_per_test_mode(): void
+    {
+        $cat = $this->splitCatalog($this->lab);
+        $this->asSystem(fn () => $this->ins('department_workflow_settings', ['company_id' => $this->lab['company']->id, 'department_id' => $cat['dept']['rad'], 'release_requires_payment' => false]));
+        $x = $this->visit($this->lab, $this->patientFor($this->lab), ['chemistry' => 'pending']);
+        $this->invoiceFor($this->lab, $x['order'], 2000);
+        $reports = collect($this->finalizeAll($x))->keyBy('group_label');
+
+        $this->assertCount(2, $reports);
+        $this->assertNotNull($reports->first(fn ($r) => str_ends_with((string) $r->report_no, 'USABD'))->released_at);
+        $this->assertNull($reports['Complete Blood Count']->released_at, 'CBC is held until paid, the ultrasound is not');
+    }
+
+    public function test_switching_to_combined_produces_one_report_and_the_invoice_stays_single(): void
+    {
+        $x = $this->visit($this->lab, $this->patientFor($this->lab), ['radiology' => null]);
+        $first = $this->finalizeAll($x);
+        $this->assertCount(2, $first);
+
+        $this->setSplit($this->lab, 'combined');
+        $second = $this->finalizeAll($x);
+        $this->assertCount(1, $second);
+        $this->assertSame('all', $second[0]->group_key);
+        $this->assertCount(1, $this->finals($x['order']->id), 'the per-test reports were superseded');
+        $this->assertSame(['superseded', 'superseded'], collect($first)->map(fn ($r) => $this->asSystem(fn () => Report::query()->withoutGlobalScopes()->find($r->id))->status)->all());
+    }
+
+    public function test_staff_payload_lists_every_report_with_status_signers_and_urls(): void
+    {
+        $x = $this->visit($this->lab, $this->patientFor($this->lab));
+        $owner = $this->lab['owner'];
+        $res = $this->as($owner)->postJson(route('reports.generate', ['order' => $x['order']->id]), [])->assertCreated();
+        $this->assertCount(3, $res->json('reports'));
+        $this->assertNotEmpty($res->json('reports.0.urls.download'));
+
+        $groups = $this->as($owner)->getJson(route('reports.groups', ['order' => $x['order']->id]))->assertOk()->json('data');
+
+        foreach ($groups as $g) {
+            $this->assertSame('final', $g['status']);
+            $this->assertNotEmpty($g['signers']);
+            $this->assertArrayHasKey('view', $g['urls']);
+            $this->assertArrayHasKey('print', $g['urls']);
+        }
+
+        $show = $this->as($owner)->getJson(route('reports.show', ['labReport' => $res->json('reports.0.id')]))->assertOk();
+        $this->assertCount(3, $show->json('data.bundle'));
+        $this->assertNotEmpty($show->json('data.bundle.0.signers'));
+        $this->assertNotEmpty($show->json('data.bundle.0.urls.view'));
     }
 
     public function test_radiology_is_separate_by_default_even_when_the_lab_prints_combined(): void
     {
+        $this->setSplit($this->lab, 'combined');
         $x = $this->visit($this->lab, $this->patientFor($this->lab));
         $reports = $this->finalizeAll($x);
 
@@ -265,6 +369,7 @@ class ReportSplitTest extends TestCase
 
     public function test_changing_the_split_mode_supersedes_the_old_combined_report(): void
     {
+        $this->setSplit($this->lab, 'combined');
         $x = $this->visit($this->lab, $this->patientFor($this->lab), ['radiology' => null]);
         $old = $this->finalizeAll($x)[0];
         $this->assertSame('all', $old->group_key);

@@ -4,6 +4,19 @@ All notable changes to this project are written here. The format follows [Keep a
 versions follow [Semantic Versioning](https://semver.org/). The only date this file claims is the date of the work session that
 wrote it (2026-12-18); earlier waves were built over the preceding days and are not dated individually here (see `git log`).
 
+## [Unreleased]
+
+### Changed
+
+- **Reports are now one per ordered test by default.** With no `reports.split` setting the lab prints `per_test` (was `combined`): a visit with CBC + Lipid Profile + Ultrasound gives three reports, each with its own number (`{branch}-{order no}-{TEST code}`), signers, QR, release gate, delivery and PDF. A panel or package is one test line, so one report. The invoice and receipt stay one per order, with one online-access login. `combined` and `by_department` remain selectable in Settings (company, branch, per-department overrides); a lab that chose a mode keeps it. `GET /reports-split` also returns `built_in_default`.
+- Report lists for the UI (`reports.groups`, the `bundle` of `reports.show`) now also carry `status`, `signers` (names) and `urls` (`view`, `print`, `download`) per report; report rows carry `urls`.
+
+## [Unreleased]
+
+### Added
+
+- **Sample numbering.** Settings > Sample numbering: automatic, scan-a-pre-printed-tube or scan-every-time modes; format builder (`{BRANCH} {YY} {YYYY} {MM} {DD} {SEQ:n}`) with yearly / monthly / daily / never restart in the lab time zone, starting number, optional letter per tube type, per-branch override, live preview and analyzer-length warning. New permission `samples.edit_barcode` to renumber a tube (audited, label reprinted). Guide: `docs/guides/sample-numbering.md`.
+
 ## [3.0.0] - 2026-12-19
 
 First numbered release of the Pathology Lab ERP / LIS (supersedes the 1.0.0-rc.1 candidate; version 3 is the owner's chosen number).

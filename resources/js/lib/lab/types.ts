@@ -191,6 +191,12 @@ export interface HomeVisit {
 export interface ReportRow {
     id: string;
     report_no: string;
+    /** One report per test/department group: stable key and the name to show (both already in the list endpoint). */
+    group_key?: string | null;
+    group_label?: string | null;
+    /** Signer names and ready-made links (view / print / download); empty or null until the group has a final report. */
+    signers?: string[];
+    urls?: { view: string; print: string; download: string } | null;
     order_id: string;
     order_no: string;
     version: number;

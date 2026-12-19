@@ -16,11 +16,13 @@ import { misUr } from '@/lib/i18n/mis.ur';
 import { ptUr } from '@/lib/i18n/pt.ur';
 import { dpUr } from '@/lib/i18n/dp.ur';
 import { rxUr } from '@/lib/i18n/rx.ur';
+import { snoUr } from '@/lib/i18n/sno.ur';
 import { qaUr } from '@/lib/i18n/qa.ur';
 import { rngUr } from '@/lib/i18n/rng.ur';
 import { opsUr } from '@/lib/i18n/ops.ur';
 import { csoUr } from '@/lib/i18n/cso.ur';
 import { uxUr } from '@/lib/i18n/ux.ur';
+import { uiUr } from '@/lib/i18n/ui.ur';
 import { setUr } from '@/lib/i18n/set.ur';
 import { householdUr } from '@/lib/i18n/household';
 import { labUr } from '@/lib/i18n/lab.ur';
@@ -199,11 +201,13 @@ export const ur: Record<MessageKey, string> = {
     ...ptUr,
     ...dpUr,
     ...rxUr,
+    ...snoUr,
     ...qaUr,
     ...rngUr,
     ...opsUr,
     ...csoUr,
     ...uxUr,
+    ...uiUr,
     ...integrationsUr,
     ...accUr,
     ...finUr,

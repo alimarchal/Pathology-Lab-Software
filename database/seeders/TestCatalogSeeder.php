@@ -52,6 +52,9 @@ class TestCatalogSeeder extends Seeder
     /** audit resolution (Catalog/audit_resolution.php), keyed for O(1) lookup: range_drop / range_assay / critical_drop */
     private array $audit = [];
 
+    /** web-sourced numeric ranges with their citations (Catalog/sourced_ranges.php): ['sources' => key => provenance, 'ranges' => 'TEST.PARAM' => [[range, source key]]] */
+    private array $sourced = ['sources' => [], 'ranges' => []];
+
     /** @return array<int,array> */
     public function run(?string $companyId = null, bool $refresh = false, bool $dryRun = false): array
     {
@@ -82,6 +85,7 @@ class TestCatalogSeeder extends Seeder
         $this->retired = array_merge_recursive(require __DIR__.'/Catalog/retired.php', require "$x/retired.php");
         $audit = require __DIR__.'/Catalog/audit_resolution.php';
         $this->audit = ['range_text' => $audit['range_text']] + array_map('array_flip', array_diff_key($audit, ['range_text' => 1]));
+        $this->sourced = require __DIR__.'/Catalog/sourced_ranges.php';
         $masters = array_merge_recursive(require __DIR__.'/Catalog/masters.php', require "$x/masters.php");
         $files = ['hematology', 'chemistry', 'immunology', 'endocrinology', 'tumor_markers', 'microbiology', 'urine_stool', 'histopathology', 'molecular', 'toxicology'];
 
@@ -420,7 +424,7 @@ class TestCatalogSeeder extends Seeder
 
     private function seedRanges(string $paramId, array $ranges, bool $isNew): void
     {
-        $desired = array_map(fn ($r) => $this->parseRange($paramId, $r), $ranges);
+        $desired = $this->applySourced($paramId, array_map(fn ($r) => $this->parseRange($paramId, $r), $ranges));
         if (! $isNew) {
             $live = DB::table('reference_ranges')->where('parameter_id', $paramId)->whereNull('deleted_at')->get();
             if ($live->contains(fn ($r) => $r->condition !== 'needs_review')) {
@@ -431,7 +435,7 @@ class TestCatalogSeeder extends Seeder
             $liveKeys = $live->map(fn ($r) => $this->rangeKey((array) $r))->sort()->values()->all();
             $wantKeys = collect($desired)->map(fn ($r) => $this->rangeKey($r))->sort()->values()->all();
             if ($liveKeys === $wantKeys) {
-                $this->retagProvenance($live);
+                $this->retagProvenance($live, $desired);
 
                 return;
             }
@@ -448,14 +452,73 @@ class TestCatalogSeeder extends Seeder
     }
 
     /** same ranges, corrected provenance: update only unsigned, unverified rows (never touch what a pathologist confirmed or the lab typed) */
-    private function retagProvenance($live): void
+    private function retagProvenance($live, array $desired): void
     {
-        $prov = RangeProvenance::classify($this->cache['current_test'] ?? '', $this->cache['current_category'] ?? '');
-        $ids = $live->filter(fn ($r) => ! $r->verified_from_primary_source && ($r->source_type !== $prov['source_type'] || $r->citation !== $prov['citation'] || $r->source_year !== $prov['source_year']))->pluck('id');
-        if ($ids->isNotEmpty()) {
-            DB::table('reference_ranges')->whereIn('id', $ids)->update($prov + ['updated_at' => now()]);
-            $this->stats['ranges_retagged'] = ($this->stats['ranges_retagged'] ?? 0) + $ids->count();
+        $default = RangeProvenance::classify($this->cache['current_test'] ?? '', $this->cache['current_category'] ?? '');
+        $wanted = [];
+        foreach ($desired as $d) {
+            $wanted[$this->rangeKey($d)] = ['source_type' => $d['source_type'], 'citation' => $d['citation'], 'source_year' => $d['source_year']];
         }
+        $n = 0;
+        foreach ($live as $r) {
+            $prov = $wanted[$this->rangeKey((array) $r)] ?? $default;
+            if (! $r->verified_from_primary_source && ($r->source_type !== $prov['source_type'] || $r->citation !== $prov['citation'] || $r->source_year !== $prov['source_year'])) {
+                DB::table('reference_ranges')->where('id', $r->id)->update($prov + ['updated_at' => now()]);
+                $n++;
+            }
+        }
+        if ($n > 0) {
+            $this->stats['ranges_retagged'] = ($this->stats['ranges_retagged'] ?? 0) + $n;
+        }
+    }
+
+    /**
+     * Web-sourced numeric ranges (Catalog/sourced_ranges.php) replace the part of the parameter's text-only placeholder rows that they cover.
+     * A placeholder that starts before the sourced band keeps that earlier part, one that runs past it keeps the later part; a row that already
+     * carries a number is a data error (a sourced band never silently replaces a number).
+     *
+     * @param  array<int,array<string,mixed>>  $desired  parsed rows of the data file
+     * @return array<int,array<string,mixed>>
+     */
+    private function applySourced(string $paramId, array $desired): array
+    {
+        $key = ($this->cache['current_test'] ?? '').'.'.($this->cache['current_param'] ?? '');
+        if (! isset($this->sourced['ranges'][$key])) {
+            return $desired;
+        }
+        foreach ($this->sourced['ranges'][$key] as [$spec, $srcKey]) {
+            $src = $this->sourced['sources'][$srcKey] ?? throw new \RuntimeException("unknown source $srcKey for $key");
+            $new = $this->parseRange($paramId, $spec);
+            // the sourced numbers win over the data-audit text for the same band; provenance is the source's own
+            [, , $lo, $hi, $cl, $ch] = array_pad(preg_split('/\s+/', trim($spec)), 6, '-');
+            $num = fn ($v) => $v === '-' ? null : $v;
+            $new = array_merge($new, ['low' => $num($lo), 'high' => $num($hi), 'critical_low' => $num($cl), 'critical_high' => $num($ch), 'text_range' => null,
+                'source_type' => $src['type'], 'citation' => $src['citation'], 'source_year' => $src['year']]);
+            $out = [];
+            foreach ($desired as $row) {
+                $sameSexScope = $row['sex'] === $new['sex'] || $row['sex'] === 'any' || $new['sex'] === 'any';
+                $rMax = $row['age_max_days'] ?? PHP_INT_MAX;
+                $nMax = $new['age_max_days'] ?? PHP_INT_MAX;
+                if (! $sameSexScope || $row['age_min_days'] >= $nMax || $rMax <= $new['age_min_days']) {
+                    $out[] = $row;
+
+                    continue;
+                }
+                if ($row['low'] !== null || $row['high'] !== null) {
+                    throw new \RuntimeException("sourced range for $key overlaps an existing numeric range");
+                }
+                if ($row['age_min_days'] < $new['age_min_days']) {
+                    $out[] = array_merge($row, ['age_max_days' => $new['age_min_days']]);
+                }
+                if ($rMax > $nMax) {
+                    $out[] = array_merge($row, ['age_min_days' => $nMax]);
+                }
+            }
+            $out[] = $new;
+            $desired = $out;
+        }
+
+        return array_values($desired);
     }
 
     /** SI/conventional pairs: only for analytes whose live parameter really uses the conventional unit (units + conversions stay in the DB, offline) */

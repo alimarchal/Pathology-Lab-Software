@@ -9,3 +9,4 @@ export { ToastProvider, useToast, type ToastApi, type ToastOptions } from './Toa
 export { Tabs, type TabItem } from './Tabs';
 export { EmptyState } from './EmptyState';
 export { Skeleton } from './Skeleton';
+export { Segmented, type SegmentOption } from './Segmented';

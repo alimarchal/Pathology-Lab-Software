@@ -15,6 +15,7 @@ use App\Support\Perf\Pagination;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use InvalidArgumentException;
 use Spatie\QueryBuilder\AllowedFilter;
@@ -64,8 +65,7 @@ class ReportsController extends Controller
         return response()->json(['data' => $this->row($r) + [
             'amendment_reason' => $r->amendment_reason, 'release_note' => $r->release_note,
             'verification_url' => $r->status === 'final' ? $this->links->verificationUrl($r) : null,
-            'bundle' => Report::query()->where('order_id', $r->order_id)->where('status', 'final')->orderBy('report_no')->get(['id', 'report_no', 'group_key', 'group_label', 'released_at', 'is_partial', 'page_count'])
-                ->map(fn ($b) => ['id' => $b->id, 'report_no' => $b->report_no, 'group_key' => $b->group_key, 'group_label' => $b->group_label, 'released' => $b->released_at !== null, 'is_partial' => (bool) $b->is_partial, 'pages' => $b->page_count]),
+            'bundle' => $this->bundle($r->order_id),
             'versions' => Report::query()->where('order_id', $r->order_id)->where('group_key', $r->group_key)->orderByDesc('version')->get(['id', 'version', 'status', 'report_no', 'generated_at'])->map(fn ($v) => ['id' => $v->id, 'version' => $v->version, 'status' => $v->status, 'report_no' => $v->report_no, 'generated_at' => $v->generated_at?->toIso8601String()]),
         ]]);
     }
@@ -158,7 +158,51 @@ class ReportsController extends Controller
     /** The printed reports this visit produces (one per report group) and the state of each. */
     public function groups(string $order): JsonResponse
     {
-        return response()->json(['data' => $this->lifecycle->groupsOverview(Order::query()->findOrFail($order))]);
+        $groups = $this->lifecycle->groupsOverview(Order::query()->findOrFail($order));
+        $ids = array_values(array_filter(array_column($groups, 'report_id')));
+        $reports = $ids === [] ? collect() : Report::query()->whereIn('id', $ids)->get()->keyBy('id');
+        $signers = $this->signersOf($ids);
+
+        // added fields on top of the existing ones: status, signers, urls (null while the group has no final report yet)
+        return response()->json(['data' => array_map(fn (array $g) => $g + [
+            'status' => $g['report_id'] ? $reports[$g['report_id']]->status : null,
+            'signers' => $g['report_id'] ? ($signers[$g['report_id']] ?? []) : [],
+            'urls' => $g['report_id'] ? $this->urls($g['report_id']) : null,
+        ], $groups)]);
+    }
+
+    /** Every current (final) report of an order, one entry per test / department / combined report, with signers and view / print / download urls. */
+    private function bundle(string $orderId): array
+    {
+        $rows = Report::query()->where('order_id', $orderId)->where('status', 'final')->orderBy('report_no')->get(['id', 'report_no', 'group_key', 'group_label', 'released_at', 'is_partial', 'page_count', 'status', 'version']);
+        $signers = $this->signersOf($rows->pluck('id')->all());
+
+        return $rows->map(fn ($b) => [
+            'id' => $b->id, 'report_no' => $b->report_no, 'group_key' => $b->group_key, 'group_label' => $b->group_label, 'released' => $b->released_at !== null, 'is_partial' => (bool) $b->is_partial, 'pages' => $b->page_count,
+            'status' => $b->status, 'version' => $b->version, 'signers' => $signers[$b->id] ?? [], 'urls' => $this->urls($b->id),
+        ])->all();
+    }
+
+    /** @return array{view: string, print: string, download: string} */
+    private function urls(string $reportId): array
+    {
+        return [
+            'view' => route('reports.pdf', ['labReport' => $reportId]), 'print' => route('reports.pdf', ['labReport' => $reportId, 'for' => 'print']),
+            'download' => route('reports.download', ['labReport' => $reportId]),
+        ];
+    }
+
+    /**
+     * @param  list<string>  $reportIds
+     * @return array<string, list<string>> report id => signer names in print order
+     */
+    private function signersOf(array $reportIds): array
+    {
+        if ($reportIds === []) {
+            return [];
+        }
+
+        return DB::table('report_signers')->forCompany()->whereIn('report_id', $reportIds)->orderBy('sort_order')->get(['report_id', 'signer_name'])->groupBy('report_id')->map(fn ($g) => $g->pluck('signer_name')->all())->all();
     }
 
     /**
@@ -211,7 +255,7 @@ class ReportsController extends Controller
         return [
             'id' => $r->id, 'report_no' => $r->report_no, 'group_key' => $r->group_key, 'group_label' => $r->group_label, 'department_id' => $r->department_id, 'order_id' => $r->order_id, 'order_no' => $r->order?->order_no, 'version' => $r->version, 'status' => $r->status,
             'is_partial' => (bool) $r->is_partial, 'pages' => $r->page_count, 'generated_at' => $r->generated_at?->toIso8601String(),
-            'released_at' => $r->released_at?->toIso8601String(), 'released_unpaid' => (bool) $r->released_unpaid, 'held' => $r->status === 'final' && $r->released_at === null,
+            'released_at' => $r->released_at?->toIso8601String(), 'released_unpaid' => (bool) $r->released_unpaid, 'held' => $r->status === 'final' && $r->released_at === null, 'urls' => $this->urls($r->id),
             'patient' => $r->relationLoaded('order') && $r->order->relationLoaded('patient') ? ['id' => $r->order->patient?->id, 'name' => $r->order->patient?->name, 'mrn' => $r->order->patient?->mrn] : null,
         ];
     }

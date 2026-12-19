@@ -8,6 +8,7 @@ use App\Models\Lab\RejectionReason;
 use App\Models\Order\OrderItem;
 use App\Models\Order\Sample;
 use App\Models\Result\Result;
+use App\Services\Lab\SampleNumberer;
 use App\Services\Lab\SampleService;
 use App\Support\Lab\LabSettings;
 use App\Support\Perf\Pagination;
@@ -25,7 +26,7 @@ use Spatie\QueryBuilder\QueryBuilder;
 /** Tube tracking (collect / receive / reject) and the per-department worklists of order lines. */
 class SampleController extends LabController
 {
-    public function __construct(private SampleService $samples, private CurrentTenant $tenant) {}
+    public function __construct(private SampleService $samples, private CurrentTenant $tenant, private SampleNumberer $numbering) {}
 
     public function index(Request $request): Response|JsonResponse
     {
@@ -47,7 +48,7 @@ class SampleController extends LabController
             ->defaultSort('-samples.created_at')
             ->paginate($this->perPage($request))->withQueryString();
 
-        return $this->page($request, 'Lab/Samples/Index', ['samples' => $list, 'filters' => $request->query('filter', []), 'rejection_reasons' => RejectionReason::query()->where('is_active', true)->orderBy('name')->get(['id', 'code', 'name', 'requires_recollection'])]);
+        return $this->page($request, 'Lab/Samples/Index', ['samples' => $list, 'filters' => $request->query('filter', []), 'numbering_mode' => $this->numbering->mode((string) $this->tenant->companyId(), $this->tenant->branchId()), 'rejection_reasons' => RejectionReason::query()->where('is_active', true)->orderBy('name')->get(['id', 'code', 'name', 'requires_recollection'])]);
     }
 
     /** Scan a barcode: the tube, its order and the tests on it. */
@@ -61,12 +62,32 @@ class SampleController extends LabController
         return response()->json(['data' => ['sample' => $sample->only(['id', 'barcode', 'status', 'order_id', 'collected_at', 'received_at']), 'order' => $order, 'tests' => $tests]]);
     }
 
+    /** Same as lookup() but the barcode travels in the query: a number may contain "/", which cannot sit in a URL path. */
+    public function scan(Request $request): JsonResponse
+    {
+        return $this->lookup($request, strtoupper((string) $request->validate(['barcode' => ['required', 'string', 'max:40']])['barcode']));
+    }
+
+    /** `barcode` (optional): the tube number scanned or typed at the desk; required while a manual-numbering tube has none, refused when the lab numbers automatically. */
     public function collect(Request $request, string $sample): JsonResponse|RedirectResponse
     {
         $model = Sample::query()->findOrFail($sample);
         $this->allow('collect', $model);
+        $barcode = $request->validate(['barcode' => ['nullable', 'string', 'max:40']])['barcode'] ?? null;
+        $done = $this->samples->collect($model, $request->user(), $barcode);
 
-        return $this->done($request, 'Sample collected.', $this->samples->collect($model, $request->user())->only(['id', 'barcode', 'status', 'collected_at']));
+        return $this->done($request, 'Sample collected.', $done->only(['id', 'barcode', 'status', 'collected_at']) + ['label_url' => route('print.labels', ['sample_ids' => [$done->id]])]);
+    }
+
+    /** Renumber an existing tube (samples.edit_barcode): audited, returns the label to reprint. */
+    public function changeBarcode(Request $request, string $sample): JsonResponse|RedirectResponse
+    {
+        $model = Sample::query()->findOrFail($sample);
+        $this->allow('editBarcode', $model);
+        $d = $request->validate(['barcode' => ['required', 'string', 'max:40']]);
+        $done = $this->samples->changeBarcode($model, $d['barcode'], $request->user());
+
+        return $this->done($request, 'Tube barcode changed.', $done->only(['id', 'barcode', 'status']) + ['label_url' => route('print.labels', ['sample_ids' => [$done->id]])]);
     }
 
     public function receive(Request $request, string $sample): JsonResponse|RedirectResponse

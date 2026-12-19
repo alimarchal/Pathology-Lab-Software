@@ -72,6 +72,19 @@ class DataAuditResolutionTest extends TestCase
         return $out;
     }
 
+    /** "TEST.PARAM" keys that carry web-sourced numeric ranges (Catalog/sourced_ranges.php): covered by SourcedRangesTest, not by the audit CSV */
+    private static function sourcedParams(): array
+    {
+        return array_keys((require database_path('seeders/Catalog/sourced_ranges.php'))['ranges']);
+    }
+
+    private static function isSourcedParam(string $rowKey): bool
+    {
+        [$test, $param] = array_pad(explode('.', $rowKey), 3, '');
+
+        return in_array("$test.$param", self::sourcedParams(), true);
+    }
+
     private function mapId(string $csvId): string
     {
         foreach (self::RENAMED as $old => $new) {
@@ -96,7 +109,7 @@ class DataAuditResolutionTest extends TestCase
         $dropped = $assay = $criticalDropped = $kept = 0;
 
         foreach (self::csv() as $c) {
-            if ($c['type'] !== 'range' || $this->retiredCode($c['id'])) {
+            if ($c['type'] !== 'range' || $this->retiredCode($c['id']) || self::isSourcedParam($this->mapId($c['id']))) {
                 continue;
             }
             $r = $rows[$this->mapId($c['id'])] ?? null;
@@ -143,6 +156,10 @@ class DataAuditResolutionTest extends TestCase
         $unknown = [];
         foreach ($rows as $key => $r) {
             if ($r->low === null && $r->high === null) {
+                continue;
+            }
+            // a web-sourced range replaces the audit row of its parameter and is checked by SourcedRangesTest
+            if (self::isSourcedParam($key) && str_contains((string) $r->citation, 'Looked up')) {
                 continue;
             }
             if (! isset($keep[$key])) {

@@ -23,3 +23,15 @@ The invoice shows the lab name, address and phone, accent colour and logo from t
 Screenshots: `docs/screenshots/invoice-formats/`.
 
 URL parameters (same endpoints as before): `/print/invoices/{id}` and `/print/receipt?invoice_id=` or `payment_id=` accept `format=thermal|a5|a4`, `colour_mode=colour|mono`, `for=print|view|download`, `download=1`. Anything else is refused with 422. Needs the `invoices.print` permission; every print is audited with its format.
+
+## One report per test (default)
+
+One order is always ONE invoice and ONE receipt (with one online-access login). The result reports are separate: by default every ordered test
+gets its own report (`per_test`). A panel or package is one test line, so a Lipid Profile is one report and a CBC is another. Each report has its
+own number (`{branch}-{order no}-{TEST code}`), signers, QR / verification link, release rule (unpaid holds only the reports whose department
+requires payment), PDF and delivery (WhatsApp, e-mail, portal link). A test that is still pending has no report yet, and approved tests can be
+released and printed while it waits; unapproved values never appear on another report.
+
+A lab that prefers fewer papers can switch in Settings > Reports: `combined` (one report for the whole visit), `by_department`, or `per_test`, company-wide,
+per branch, or per department (a department setting wins). After a switch, generating reports again issues the new set and supersedes the old ones.
+Imaging, histopathology, cytology and ECG/echo tests are always their own report unless a department override says otherwise.

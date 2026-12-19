@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, MessageSquareText, Send, Trash2, XCircle } from 'lucide-react';
 import AppLayout from '@/layouts/AppLayout';
+import { SettingsShell } from '@/components/settings';
 import { Badge, Button, Input, Select, Skeleton, Switch, Textarea, useToast, type Tone } from '@/components/ui';
 import { Section } from '@/components/admin/kit';
 import { ErrorBox } from '@/components/books/kit';
@@ -135,11 +136,8 @@ export default function IntegrationsSms() {
     const title = t('pt.sms.title');
 
     return (
-        <AppLayout title={title} wide>
-            <div className="mb-5">
-                <h1 className="text-xl font-semibold text-ink">{title}</h1>
-                <p className="max-w-3xl text-[14px] text-ink-2">{t('pt.sms.intro')}</p>
-            </div>
+        <AppLayout title={title}>
+            <SettingsShell title={title} description={t('pt.sms.intro')}>
             {error ? <ErrorBox error={error} onRetry={load} /> : !st ? (
                 <div className="flex flex-col gap-4"><Skeleton className="h-40 w-full rounded-2xl" /><Skeleton className="h-64 w-full rounded-2xl" /></div>
             ) : (
@@ -273,6 +271,7 @@ export default function IntegrationsSms() {
                     </Section>
                 </div>
             )}
+        </SettingsShell>
         </AppLayout>
     );
 }

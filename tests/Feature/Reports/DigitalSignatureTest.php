@@ -71,9 +71,11 @@ class DigitalSignatureTest extends TestCase
         $this->assertMatchesRegularExpression('/^[0-9A-F]{8}$/', $rows[$path->id]->stamp_ref);
         $this->assertNotNull($rows[$path->id]->consent_at);
 
-        $this->assertFalse((bool) $rows[$this->lab['owner']->id]->stamped, 'a finalizing user who approved nothing must never be stamped');
-        $this->assertNull($rows[$this->lab['owner']->id]->signature_path);
-        $this->assertNull($rows[$this->lab['owner']->id]->stamp_ref);
+        // a per-test report (the default) is signed only by its own approver; a finalizing user who approved nothing is never stamped either way
+        $finalizer = $rows[$this->lab['owner']->id] ?? null;
+        $this->assertFalse((bool) ($finalizer->stamped ?? false), 'a finalizing user who approved nothing must never be stamped');
+        $this->assertNull($finalizer->signature_path ?? null);
+        $this->assertNull($finalizer->stamp_ref ?? null);
     }
 
     public function test_stamped_pdf_shows_reference_and_signing_time_in_the_lab_timezone(): void

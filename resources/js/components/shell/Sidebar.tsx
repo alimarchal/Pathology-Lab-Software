@@ -79,14 +79,14 @@ export function SidebarContent({ rail, onNavigate }: { rail: boolean; onNavigate
 
     return (
         <>
-            <Link href={landing} onClick={onNavigate} className={cn('flex items-center gap-2.5 px-2 pb-4', rail && 'justify-center')} title={props.app.name}>
-                <span className="grid size-8 shrink-0 place-items-center rounded-[9px] bg-accent-solid text-sm font-semibold text-white">P</span>
+            <Link href={landing} onClick={onNavigate} className={cn('flex h-10 items-center gap-2.5 rounded-lg px-1.5 pb-0 mb-3 hover:bg-hover', rail && 'justify-center')} title={props.app.name}>
+                <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-accent-solid text-sm font-semibold text-white">P</span>
                 <span className={rail ? 'sr-only' : 'truncate text-[15px] font-semibold tracking-tight text-ink'}>{props.app.name}</span>
             </Link>
 
             <BranchSwitcher rail={rail} />
 
-            <nav className="flex flex-1 flex-col gap-0.5 overflow-auto" aria-label={t('nav.main')} data-testid="sidebar">
+            <nav className="-mx-1 flex flex-1 flex-col gap-0.5 overflow-auto px-1" aria-label={t('nav.main')} data-testid="sidebar">
                 {groups.map(({ group, items: groupItemsList }, gi) => {
                     const single = groupItemsList.length === 1;   // one entry (Books, Settings...) is a plain link, no group header
                     const gk = single ? null : groupLabelKey(group);
@@ -127,13 +127,13 @@ export function SidebarContent({ rail, onNavigate }: { rail: boolean; onNavigate
                                         aria-label={rail ? (badge > 0 ? `${label}, ${t('nav.transfers.badge', { n: badge })}` : label) : undefined}
                                         aria-current={active ? 'page' : undefined}
                                         className={cn(
-                                            'flex h-9 items-center gap-3 rounded-lg px-2.5 text-[14px] font-medium transition',
+                                            'flex h-9 items-center gap-3 rounded-lg px-2.5 text-[14px] font-medium transition-colors',
                                             rail && 'justify-center',
-                                            active ? 'bg-accent-soft text-accent' : 'text-ink-2 hover:bg-hover hover:text-ink',
+                                            active ? 'bg-active text-ink' : 'text-ink-2 hover:bg-hover hover:text-ink',
                                         )}
                                     >
                                         <span className="relative shrink-0">
-                                            <Icon className="size-[18px]" strokeWidth={active ? 2.2 : 1.9} aria-hidden />
+                                            <Icon className={cn('size-[18px]', active && 'text-accent')} strokeWidth={active ? 2.1 : 1.8} aria-hidden />
                                             {rail && badge > 0 ? <span className="absolute -top-1 -end-1.5 size-2.5 rounded-full bg-danger-solid ring-2 ring-[var(--sidebar)]" aria-hidden /> : null}
                                         </span>
                                         {rail ? null : <span className="min-w-0 flex-1 truncate">{label}</span>}
@@ -152,7 +152,7 @@ export function SidebarContent({ rail, onNavigate }: { rail: boolean; onNavigate
                 })}
             </nav>
 
-            <UserMenu rail={rail} />
+            <div className="mt-2 border-t border-line pt-2"><UserMenu rail={rail} /></div>
         </>
     );
 }

@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link, router, usePage } from '@inertiajs/react';
 import { Ban, Banknote, Check, FileText, Pencil, Plus, XCircle } from 'lucide-react';
-import { ReportPrintMenu } from '@/components/print/ReportPrintMenu';
+import { ReportList } from '@/components/reports/ReportList';
 import AppLayout from '@/layouts/AppLayout';
 import { Badge, Button, Card, EmptyState, Select, Sheet, Textarea, useToast } from '@/components/ui';
 import { AiPanel } from '@/components/ai/AiPanel';
@@ -49,15 +49,6 @@ interface InvoiceDetail {
     payments: PaymentRow[];
     discounts: Array<{ id: string; amount: string; mode: string; reason: string; source: string }>;
 }
-interface ReportRow {
-    id: string;
-    report_no: string;
-    version: number;
-    status: string;
-    held: boolean;
-    released_at: string | null;
-}
-
 const STEPS = ['registered', 'sample_collected', 'in_progress', 'completed'] as const;
 const referrerLoader = endpointLoader<{ id: string; name: string; code?: string }>('/lab/referrers/search', (r) => ({ value: r.id, label: r.name, description: r.code }));
 const centreLoader = endpointLoader<{ id: string; name: string; code?: string }>('/lab/collection-centres/search', (r) => ({ value: r.id, label: r.name, description: r.code }));
@@ -71,18 +62,12 @@ export default function OrderShow({ order, items, samples, invoice }: { order: O
     const [payOpen, setPayOpen] = useState(false);
     const [editOpen, setEditOpen] = useState(false);
     const [addOpen, setAddOpen] = useState(false);
-    const [reports, setReports] = useState<ReportRow[]>([]);
     const userId = usePage<SharedProps>().props.auth?.user.id ?? '';
     const cancelled = order.status === 'cancelled';
     const stepIdx = STEPS.indexOf(order.status as (typeof STEPS)[number]);
     const lines = items.filter((i) => i.parent_item_id === null);
     const done = items.filter((i) => ['approved', 'completed', 'released'].includes(i.status)).length;
     const balance = invoice ? Number(invoice.balance) : 0;
-
-    useEffect(() => {
-        if (!can('reports.view')) return;
-        api.get<{ data: ReportRow[] }>('/reports/list', { 'filter[order_id]': order.id }).then((r) => setReports(r.data)).catch(() => undefined);
-    }, [order.id, can]);
 
     const reload = () => router.reload();
 
@@ -169,7 +154,7 @@ export default function OrderShow({ order, items, samples, invoice }: { order: O
                             {items.map((i) => (
                                 <li key={i.id} className={cn('flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-line py-2.5 last:border-0', i.parent_item_id && 'ps-6 text-ink-2')}>
                                     <span className="ltr-iso w-16 shrink-0 text-[13px] font-semibold text-ink-2">{i.test_code}</span>
-                                    <span className="min-w-0 flex-1 text-[14px]">{i.test_name}</span>
+                                    <span className="min-w-[10rem] flex-1 text-[14px]">{i.test_name}</span>
                                     <Badge tone={i.status === 'cancelled' ? 'danger' : 'neutral'}>{statusLabel(i.status)}</Badge>
                                     <span className="w-24 text-end text-[14px] tabular-nums">{i.parent_item_id ? '' : money(i.net_price)}</span>
                                     {!i.parent_item_id && !cancelled && i.status !== 'cancelled' ? (
@@ -180,6 +165,8 @@ export default function OrderShow({ order, items, samples, invoice }: { order: O
                         </ul>
                         {lines.length === 0 ? <EmptyState icon={FileText} title={t('cn.order.noItems')} /> : null}
                     </Card>
+
+                    {can('reports.view') ? <ReportList orderId={order.id} /> : null}
 
                     <AiPanel orderId={order.id} />
                 </div>
@@ -225,23 +212,6 @@ export default function OrderShow({ order, items, samples, invoice }: { order: O
                             </ul>
                         )}
                     </Card>
-
-                    {can('reports.view') ? (
-                        <Card className="p-5 sm:p-6" data-testid="report-card">
-                            <SectionTitle>{t('cn.order.reports')}</SectionTitle>
-                            {reports.length === 0 ? <p className="text-[14px] text-ink-3">{t('cn.order.noReports')}</p> : (
-                                <ul className="flex flex-col gap-1.5">
-                                    {reports.map((r) => (
-                                        <li key={r.id} className="flex items-center justify-between gap-2 rounded-lg bg-surface-2 px-3 py-2 text-[14px]">
-                                            <span className="ltr-iso">{r.report_no}</span>
-                                            {r.held ? <Badge tone="warning">{t('cn.order.held')}</Badge> : <Badge tone={r.released_at ? 'success' : 'neutral'}>{r.released_at ? t('cn.order.released') : statusLabel(r.status)}</Badge>}
-                                            {can('reports.print') ? <span className="flex items-center gap-3"><a className="text-accent underline" target="_blank" rel="noopener noreferrer" href={`/reports/${r.id}/pdf`}>PDF</a><ReportPrintMenu reportId={r.id} size="sm" /></span> : null}
-                                        </li>
-                                    ))}
-                                </ul>
-                            )}
-                        </Card>
-                    ) : null}
                 </aside>
             </div>
             <EditSheet open={editOpen} onClose={() => setEditOpen(false)} order={order} onSaved={reload} />

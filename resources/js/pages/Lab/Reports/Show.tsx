@@ -6,6 +6,7 @@ import { useConfirm } from '@/components/form';
 import { Badge, Button, Card, CardHeader, Checkbox, Input, Select, Sheet, useToast } from '@/components/ui';
 import { StatusBadge, useLabError } from '@/components/lab/badges';
 import { ReportPrintMenu } from '@/components/print/ReportPrintMenu';
+import { ReportList } from '@/components/reports/ReportList';
 import { ReleaseBadge } from '@/components/lab/ReleaseBadge';
 import type { ReportRow } from '@/lib/lab/types';
 import { useFeature, usePermission } from '@/lib/permissions';
@@ -64,6 +65,17 @@ export default function ReportShow({ reportId }: { reportId: string }) {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [reportId]);
     useEffect(load, [load]);
+
+    // `?send=whatsapp|email` (from the report cards) opens the send sheet with that channel ready
+    useEffect(() => {
+        if (!r || !can('reports.deliver') || r.status !== 'final' || r.held) return;
+        const want = new URLSearchParams(window.location.search).get('send');
+        if (want !== 'email' && !(want === 'whatsapp' && waOn)) return;
+        setForm((f) => ({ ...f, channel: want }));
+        setSend(true);
+        window.history.replaceState(window.history.state, '', window.location.pathname);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [r?.id]);
 
     const run = async (name: string, fn: () => Promise<void>) => {
         setBusy(name);
@@ -158,7 +170,7 @@ export default function ReportShow({ reportId }: { reportId: string }) {
                 <div className="flex flex-col gap-4">
                     <Card className="p-5">
                         <div className="flex flex-wrap items-center gap-2">
-                            <h2 className="text-[17px] font-semibold"><span className="ltr-iso">{r.report_no}</span></h2>
+                            <h2 className="text-[17px] font-semibold">{r.group_label ? <>{r.group_label} <span className="ltr-iso font-mono text-[14px] font-normal text-ink-3">{r.report_no}</span></> : <span className="ltr-iso">{r.report_no}</span>}</h2>
                             <StatusBadge status={r.status} /><ReleaseBadge r={r} />
                             {r.is_partial ? <Badge tone="warning">{t('lab.reports.partial')}</Badge> : null}
                         </div>
@@ -221,6 +233,7 @@ export default function ReportShow({ reportId }: { reportId: string }) {
                     </Card>
                 </div>
             </div>
+            <div className="no-print mt-4"><ReportList orderId={r.order_id} currentId={r.id} title={t('ui.rep.others')} minCount={2} reloadKey={pdfKey} /></div>
 
             <Sheet
                 open={send} onClose={() => setSend(false)} placement="right" title={t('lab.delivery.send')} description={t('lab.delivery.sendDesc')}

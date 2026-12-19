@@ -21,7 +21,7 @@ final class PermissionCatalog
         'orders' => ['view', 'create', 'update', 'cancel', 'print', 'price_override'],
         'home_collections' => ['view', 'create', 'assign', 'complete'],
         'appointments' => ['view', 'create', 'manage', 'override'],
-        'samples' => ['view', 'collect', 'receive', 'reject', 'print_label', 'transfer', 'receive_transfer'],
+        'samples' => ['view', 'collect', 'receive', 'reject', 'print_label', 'transfer', 'receive_transfer', 'edit_barcode'],
         'results' => ['view', 'enter', 'verify', 'approve', 'amend', 'notify_critical'],
         // imaging departments (radiology, ultrasound, X-ray, ECG ...: departments flagged is_imaging or coded RAD*) use these instead of results.enter/verify/approve/amend
         'imaging' => ['enter', 'verify', 'approve', 'amend'],
@@ -82,6 +82,9 @@ final class PermissionCatalog
     /** Permission groups added after the first release, per feature. Existing companies get them through DefaultRoles::upgradeExisting (never by overwriting a customised role). */
     public const INTRODUCED_SAMPLE_TRANSFER = ['samples.transfer', 'samples.receive_transfer'];
 
+    /** Change the number of an existing tube (Owner and Branch Manager by default). Settings > Sample numbering itself needs settings.update. */
+    public const INTRODUCED_SAMPLE_NUMBERING = ['samples.edit_barcode'];
+
     /** Enter a price at order time for a test that has none (Owner / Branch Manager by default; the Receptionist can be granted it per lab). */
     public const INTRODUCED_PRICING = ['orders.price_override'];
 
@@ -115,7 +118,7 @@ final class PermissionCatalog
      */
     public const INTRODUCED_IMAGING = ['imaging.enter', 'imaging.verify', 'imaging.approve', 'imaging.amend'];
 
-    public const INTRODUCED = [...self::INTRODUCED_DOCTOR_PORTAL, ...self::INTRODUCED_RANGES, ...self::INTRODUCED_SIGNOFF, ...self::INTRODUCED_PRICING, ...self::INTRODUCED_IMAGING, ...self::INTRODUCED_SAMPLE_TRANSFER, ...self::INTRODUCED_AI, ...self::INTRODUCED_APPOINTMENTS, ...self::INTRODUCED_ACCOUNTING, ...self::INTRODUCED_FINANCE, ...self::INTRODUCED_INSURANCE, ...self::INTRODUCED_OPS];
+    public const INTRODUCED = [...self::INTRODUCED_DOCTOR_PORTAL, ...self::INTRODUCED_RANGES, ...self::INTRODUCED_SIGNOFF, ...self::INTRODUCED_PRICING, ...self::INTRODUCED_IMAGING, ...self::INTRODUCED_SAMPLE_TRANSFER, ...self::INTRODUCED_SAMPLE_NUMBERING, ...self::INTRODUCED_AI, ...self::INTRODUCED_APPOINTMENTS, ...self::INTRODUCED_ACCOUNTING, ...self::INTRODUCED_FINANCE, ...self::INTRODUCED_INSURANCE, ...self::INTRODUCED_OPS];
 
     /** Stock roles that did not exist in the first release: DefaultRoles::upgradeExisting creates them for companies that lack them. @var list<string> */
     public const ADDED_ROLES = ['Radiologist', 'Accountant', 'Patient', 'Referring Doctor'];

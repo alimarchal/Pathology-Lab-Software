@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { router } from '@inertiajs/react';
 import { Check } from 'lucide-react';
 import AppLayout from '@/layouts/AppLayout';
-import { Badge, Button, Card, CardHeader, Select, Switch, useToast } from '@/components/ui';
+import { Badge, Button, Select, Switch, useToast } from '@/components/ui';
+import { SaveBar, SettingRow, SettingsSection, SettingsShell } from '@/components/settings';
 import { FormAlert } from '@/components/form';
 import { api, HttpError } from '@/lib/http';
 import { useI18n, type MessageKey } from '@/lib/i18n';
@@ -83,58 +84,48 @@ export default function UrduFontPage({ catalog, sample, default: def, company, m
         }
     };
 
+    const reset = () => { setFont(company.font); setOverride(company.user_override); setShown(mine.effective); };
+
     return (
         <AppLayout title={t('ad.settings.i.urdu_font')}>
-            <div className="mx-auto flex max-w-3xl flex-col gap-6">
-                <p className="text-[14px] text-ink-2">{t('uf.lead')}</p>
+            <SettingsShell title={t('ad.settings.i.urdu_font')} description={t('uf.lead')}>
                 <FormAlert message={error} />
 
-                <Card>
-                    <CardHeader title={t('uf.company')} description={can_company ? t('uf.companyHint') : undefined} />
-                    <div className="flex flex-col gap-5 px-6 pb-6">
-                        {can_company ? (
-                            <>
-                                <fieldset className="flex flex-col gap-2" data-testid="urdu-font-list">
-                                    <legend className="mb-1 text-[13px] font-medium text-ink-2">{t('uf.choose')}</legend>
-                                    {catalog.map((c) => (
-                                        <label key={c.id} className={cn('flex cursor-pointer items-start gap-3 rounded-xl p-3 ring-1 transition has-[:focus-visible]:ring-2', font === c.id ? 'bg-accent-soft ring-[var(--accent)]' : 'bg-surface ring-[var(--border)] hover:bg-hover')}>
-                                            <input type="radio" name="urdu-font" value={c.id} checked={font === c.id} className="mt-1.5 accent-[var(--accent)]" onChange={() => { setFont(c.id); setShown(c.id); }} data-testid={`urdu-font-${c.id}`} />
-                                            <span className="min-w-0 flex-1">
-                                                <span className="flex flex-wrap items-center gap-2 text-[15px] font-medium text-ink">
-                                                    <bdi dir="ltr" className="ltr-iso">{c.label}</bdi>
-                                                    {c.id === def ? <Badge tone="accent">{t('uf.default')}</Badge> : null}
-                                                </span>
-                                                <span className="block text-[12px] text-ink-3">
-                                                    {t(`uf.kind.${c.kind}` as MessageKey)} · {c.pdf_same ? t('uf.pdfSame') : t('uf.pdfSub', { font: c.pdf_label })}
-                                                </span>
+                <SettingsSection title={t('uf.company')} description={can_company ? t('uf.companyHint') : undefined}>
+                    {can_company ? (
+                        <div className="flex flex-col gap-5">
+                            <fieldset className="flex flex-col gap-2" data-testid="urdu-font-list">
+                                <legend className="mb-1 text-[13px] font-medium text-ink-2">{t('uf.choose')}</legend>
+                                {catalog.map((c) => (
+                                    <label key={c.id} className={cn('flex cursor-pointer items-start gap-3 rounded-xl p-3 ring-1 transition has-[:focus-visible]:ring-2', font === c.id ? 'bg-accent-soft ring-[var(--accent)]' : 'bg-surface ring-[var(--border)] hover:bg-hover')}>
+                                        <input type="radio" name="urdu-font" value={c.id} checked={font === c.id} className="mt-1.5 accent-[var(--accent)]" onChange={() => { setFont(c.id); setShown(c.id); }} data-testid={`urdu-font-${c.id}`} />
+                                        <span className="min-w-0 flex-1">
+                                            <span className="flex flex-wrap items-center gap-2 text-[15px] font-medium text-ink">
+                                                <bdi dir="ltr" className="ltr-iso">{c.label}</bdi>
+                                                {c.id === def ? <Badge tone="accent">{t('uf.default')}</Badge> : null}
                                             </span>
-                                            {font === c.id ? <Check className="mt-1 size-4 shrink-0 text-accent" aria-hidden /> : null}
-                                        </label>
-                                    ))}
-                                </fieldset>
-                                <div className="flex items-center justify-between gap-4">
-                                    <div>
-                                        <p className="text-[14px] font-medium text-ink">{t('uf.override')}</p>
-                                        <p className="text-[12px] text-ink-3">{t('uf.overrideHint')}</p>
-                                    </div>
-                                    <Switch checked={override} onChange={setOverride} label={t('uf.override')} />
-                                </div>
-                                <div className="flex flex-wrap gap-2">
-                                    <Button variant="primary" disabled={busy || !dirty} onClick={() => void run(() => api.put('/settings/urdu-font', { font, user_override: override }), mine.choice ?? font)} data-testid="urdu-font-save">{t('uf.save')}</Button>
-                                    <Button disabled={busy || (company.font === def && font === def)} onClick={() => { setFont(def); setShown(def); void run(() => api.put('/settings/urdu-font', { font: null, user_override: override }), mine.choice ?? def); }} data-testid="urdu-font-reset">{t('uf.reset')}</Button>
-                                </div>
-                            </>
-                        ) : (
-                            <p className="text-[14px] text-ink-2" data-testid="urdu-font-company-readonly">
-                                <bdi dir="ltr" className="ltr-iso">{byId(company.font)?.label}</bdi>
-                            </p>
-                        )}
-                    </div>
-                </Card>
+                                            <span className="block text-[12px] text-ink-3">
+                                                {t(`uf.kind.${c.kind}` as MessageKey)} · {c.pdf_same ? t('uf.pdfSame') : t('uf.pdfSub', { font: c.pdf_label })}
+                                            </span>
+                                        </span>
+                                        {font === c.id ? <Check className="mt-1 size-4 shrink-0 text-accent" aria-hidden /> : null}
+                                    </label>
+                                ))}
+                            </fieldset>
+                            <SettingRow title={t('uf.override')} hint={t('uf.overrideHint')} control={<Switch checked={override} onChange={setOverride} label={t('uf.override')} />} />
+                            <div>
+                                <Button disabled={busy || (company.font === def && font === def)} onClick={() => { setFont(def); setShown(def); void run(() => api.put('/settings/urdu-font', { font: null, user_override: override }), mine.choice ?? def); }} data-testid="urdu-font-reset">{t('uf.reset')}</Button>
+                            </div>
+                        </div>
+                    ) : (
+                        <p className="text-[14px] text-ink-2" data-testid="urdu-font-company-readonly">
+                            <bdi dir="ltr" className="ltr-iso">{byId(company.font)?.label}</bdi>
+                        </p>
+                    )}
+                </SettingsSection>
 
-                <Card>
-                    <CardHeader title={t('uf.mine')} description={t('uf.mineHint')} />
-                    <div className="flex flex-col gap-4 px-6 pb-6">
+                <SettingsSection title={t('uf.mine')} description={t('uf.mineHint')}>
+                    <div className="flex flex-col gap-4">
                         {company.user_override ? (
                             <>
                                 <Select
@@ -153,15 +144,13 @@ export default function UrduFontPage({ catalog, sample, default: def, company, m
                             <p className="text-[14px] text-ink-2" data-testid="urdu-font-no-override">{t('uf.noOverride')}</p>
                         )}
                     </div>
-                </Card>
+                </SettingsSection>
 
-                <Card>
-                    <CardHeader title={t('uf.preview')} />
-                    <div className="px-6 pb-6">
-                        <Preview font={shown} sample={sample} />
-                    </div>
-                </Card>
-            </div>
+                <SettingsSection title={t('uf.preview')}>
+                    <Preview font={shown} sample={sample} />
+                </SettingsSection>
+                <SaveBar dirty={dirty && can_company} busy={busy} saveTestId="urdu-font-save" onDiscard={reset} onSave={() => void run(() => api.put('/settings/urdu-font', { font, user_override: override }), mine.choice ?? font)} />
+            </SettingsShell>
         </AppLayout>
     );
 }

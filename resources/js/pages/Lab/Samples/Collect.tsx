@@ -32,6 +32,7 @@ export default function Collect() {
     const confirm = useConfirm();
     const [tab, setTab] = useState<Tab>('tubes');
     const [reasons, setReasons] = useState<RejectionReason[]>([]);
+    const [mode, setMode] = useState('auto');
     const [scanned, setScanned] = useState<Scanned | null>(null);
     const [scanBusy, setScanBusy] = useState(false);
     const list = useFetchList<SampleRow>('/lab/samples', { dataKey: 'samples', defaults: DEFAULTS, initialQuery: INITIAL });
@@ -45,19 +46,19 @@ export default function Collect() {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
     useEffect(() => {
-        api.get<{ rejection_reasons: RejectionReason[] }>('/lab/samples', { per_page: 1 }).then((r) => setReasons(r.rejection_reasons)).catch(() => undefined);
+        api.get<{ rejection_reasons: RejectionReason[]; numbering_mode?: string }>('/lab/samples', { per_page: 1 }).then((r) => { setReasons(r.rejection_reasons); setMode(r.numbering_mode ?? 'auto'); }).catch(() => undefined);
         loadVisits();
     }, [loadVisits]);
 
     const actions = useSampleActions(reasons, () => {
         list.reload();
         setScanned(null);
-    });
+    }, mode);
 
     const scan = async (code: string) => {
         setScanBusy(true);
         try {
-            const r = await api.get<{ data: Scanned }>(`/lab/samples/barcode/${encodeURIComponent(code)}`);
+            const r = await api.get<{ data: Scanned }>('/lab/samples/scan', { barcode: code });
             setScanned(r.data);
         } catch (e) {
             setScanned(null);
@@ -101,12 +102,13 @@ export default function Collect() {
             key: 'actions', header: t('lab.f.actions'), align: 'end', required: true, value: () => '',
             cell: (s) => (
                 <span className="no-print inline-flex gap-1.5">
-                    <Button size="sm" variant="primary" onClick={() => void actions.collect(s)} data-testid={`collect-${s.barcode}`}>{t('lab.sample.collect')}</Button>
+                    <Button size="sm" variant="primary" onClick={() => void actions.collect(s)} data-testid={`collect-${s.barcode}`}>{mode === 'manual' && s.barcode.startsWith('TMP-') ? t('lab.collect.barcode') : t('lab.sample.collect')}</Button>
+                    {mode === 'auto_or_scan' ? <Button size="sm" variant="secondary" onClick={() => actions.collectScanned(s)} data-testid={`scan-collect-${s.barcode}`}>{t('lab.collect.withBarcode')}</Button> : null}
                     <Button size="sm" variant="ghost" onClick={() => actions.reject(s)}>{t('lab.sample.reject')}</Button>
                 </span>
             ),
         },
-    ], [t, actions]);
+    ], [t, actions, mode]);
 
     return (
         <AppLayout title={t('lab.collect.title')} wide>

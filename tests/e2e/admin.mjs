@@ -170,7 +170,7 @@ await step('behaviour: dashboard filters + table view', async () => {
     await page.setViewportSize({ width: 1366, height: 768 });
     await page.goto(`${BASE}/dashboard`);
     await settle();
-    await page.getByLabel('Period').selectOption('7');
+    await page.getByRole('radio', { name: '7 days' }).click();
     await settle();
     record((await page.locator('figure').count()) >= 2, 'dashboard shows charts');
     await page.getByRole('button', { name: 'Show as table' }).first().click();

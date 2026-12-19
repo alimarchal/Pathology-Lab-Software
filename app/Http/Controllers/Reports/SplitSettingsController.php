@@ -27,7 +27,7 @@ class SplitSettingsController extends Controller
         $departments = DB::table('departments')->where('company_id', $companyId)->whereNull('deleted_at')->orderBy('sort_order')->orderBy('name')->get(['id', 'code', 'name']);
 
         return response()->json(['data' => [
-            'modes' => ReportGrouper::MODES, 'company_default' => $companyGeneral, 'effective_default' => $general,
+            'modes' => ReportGrouper::MODES, 'company_default' => $companyGeneral, 'effective_default' => $general, 'built_in_default' => ReportGrouper::DEFAULT_MODE,
             'separate_by_default' => ReportGrouper::SEPARATE_MODALITIES,
             'departments' => $departments->map(fn ($d) => ['id' => $d->id, 'code' => $d->code, 'name' => $d->name, 'company_override' => $companyDept[$d->id] ?? null, 'effective_override' => $dept[$d->id] ?? null])->values(),
         ]]);

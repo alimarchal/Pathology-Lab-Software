@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Copy, ExternalLink, MessageCircle, RefreshCw, Send } from 'lucide-react';
 import AppLayout from '@/layouts/AppLayout';
+import { SettingsShell } from '@/components/settings';
 import { Badge, Button, EmptyState, Input, Select, Skeleton, Tabs, useToast, type Tone } from '@/components/ui';
 import { FormAlert } from '@/components/form';
 import { Section, StickyBar, ToggleRow } from '@/components/admin/kit';
@@ -114,7 +115,7 @@ export default function IntegrationsIndex() {
 
     return (
         <AppLayout title={t('ad.settings.i.integrations')}>
-            <p className="mb-5 max-w-3xl text-[15px] text-ink-2">{t('ig.intro')}</p>
+            <SettingsShell title={t('ad.settings.i.integrations')} description={t('ig.intro')}>
             {error ? <FormAlert message={error} /> : null}
             {!status || !form || !auto ? (error ? null : <Skeleton className="h-64 w-full" />) : (
                 <div className="flex flex-col gap-5">
@@ -133,6 +134,7 @@ export default function IntegrationsIndex() {
                     ) : null}
                 </div>
             )}
+        </SettingsShell>
         </AppLayout>
     );
 }

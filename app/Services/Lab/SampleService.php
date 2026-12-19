@@ -10,8 +10,9 @@ use App\Models\Scopes\BranchScope;
 use App\Models\Scopes\TransferScope;
 use App\Models\User;
 use App\Notifications\SampleRejected;
-use App\Services\NumberSequenceService;
+use App\Support\Lab\SampleNumbering;
 use App\Support\Tenancy\CurrentTenant;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -20,7 +21,7 @@ use InvalidArgumentException;
 /** Tubes: one sample per (sample type, container) of an order, barcode per tube, collect -> receive / reject (with reason, optional re-collect). */
 class SampleService
 {
-    public function __construct(private NumberSequenceService $numbers, private OrderStatusSync $status, private LabNotifier $notifier) {}
+    public function __construct(private SampleNumberer $numbers, private OrderStatusSync $status, private LabNotifier $notifier, private LabAudit $audit) {}
 
     /**
      * Group the order's test lines by sample type + container and create one sample (with barcode) per group.
@@ -32,13 +33,15 @@ class SampleService
     public function createForLines(string $orderId, string $branchId, Collection $lines, ?User $collectedBy = null): Collection
     {
         $samples = collect();
+        // when staff type every barcode, a tube cannot be "collected" before it has one: it waits (with a placeholder) for the collection desk
+        $collectedBy = $this->numbers->mode((string) app(CurrentTenant::class)->companyId(), $branchId) === 'manual' ? null : $collectedBy;
 
         $groups = $lines->filter(fn ($l) => $l->test->sample_type_id !== null)->groupBy(fn ($l) => $l->test->sample_type_id.'|'.($l->test->container_id ?? ''));
         foreach ($groups as $group) {
             $first = $group->first()->test;
             $sample = Sample::create([
                 'order_id' => $orderId, 'branch_id' => $branchId, 'sample_type_id' => $first->sample_type_id, 'container_id' => $first->container_id,
-                'barcode' => $this->numbers->next('sample', $branchId),
+                'barcode' => $this->newBarcode($branchId, $first->sample_type_id),
             ])->refresh();
             DB::table('sample_order_items')->insert($group->map(fn ($l) => [
                 'id' => Str::uuid7()->toString(), 'company_id' => $sample->company_id, 'sample_id' => $sample->id, 'order_item_id' => $l->order_item_id,
@@ -53,16 +56,94 @@ class SampleService
         return $samples;
     }
 
-    public function collect(Sample $sample, User $by): Sample
+    /** Whether the lab numbers tubes itself (auto), only by scan (manual) or both; also tells the order screen not to collect in one step when staff must scan. */
+    public function numberingMode(?string $branchId): string
     {
-        return DB::transaction(function () use ($sample, $by) {
+        return $this->numbers->mode((string) app(CurrentTenant::class)->companyId(), $branchId);
+    }
+
+    private function newBarcode(string $branchId, ?string $sampleTypeId): string
+    {
+        $mode = $this->numberingMode($branchId);
+
+        return $mode === 'manual' ? SampleNumbering::placeholder() : $this->numbers->generate($branchId, $sampleTypeId);
+    }
+
+    /** @param  string|null  $barcode  a scanned or typed tube barcode (modes manual / auto_or_scan); required in manual mode while the tube still has no number */
+    public function collect(Sample $sample, User $by, ?string $barcode = null): Sample
+    {
+        return DB::transaction(function () use ($sample, $by, $barcode) {
             $sample = $this->lock($sample);
             $this->assertHandledHere($sample);
+            $this->assignAtCollection($sample, $barcode, $by);
             $this->guarded(fn () => $sample->markCollected($by));
             $this->moveItems($sample->id, 'pending', 'sample_collected');
 
             return $sample;
         });
+    }
+
+    private function assignAtCollection(Sample $sample, ?string $barcode, User $by): void
+    {
+        $mode = $this->numbering($sample);
+        $barcode = $barcode === null ? null : trim($barcode);
+
+        if ($barcode === null || $barcode === '') {
+            if ($mode === 'manual' && SampleNumbering::isPlaceholder($sample->barcode)) {
+                throw new LabRuleViolation('Scan or type the tube barcode before collecting.', 'barcode_required', 422);
+            }
+
+            return;
+        }
+
+        if ($mode === 'auto') {
+            throw new LabRuleViolation('This lab numbers tubes automatically (Settings > Sample numbering); a scanned barcode is not accepted.', 'barcode_not_allowed', 422);
+        }
+
+        $this->setBarcode($sample, $this->numbers->acceptManual((string) $sample->company_id, $barcode, $sample->id), $by, 'collection');
+    }
+
+    private function numbering(Sample $sample): string
+    {
+        return $this->numbers->mode((string) $sample->company_id, (string) $sample->branch_id);
+    }
+
+    /** Change the number of an existing tube (needs samples.edit_barcode at the controller): validated, audited; the caller reprints the label. */
+    public function changeBarcode(Sample $sample, string $barcode, User $by): Sample
+    {
+        return DB::transaction(function () use ($sample, $barcode, $by) {
+            $sample = $this->lock($sample);
+            $this->assertHandledHere($sample);
+
+            if (in_array($sample->status, ['rejected', 'disposed'], true)) {
+                throw new LabRuleViolation('The number of a rejected tube cannot be changed.', 'sample_state', 409);
+            }
+
+            $this->setBarcode($sample, $this->numbers->acceptManual((string) $sample->company_id, $barcode, $sample->id), $by, 'edit');
+
+            return $sample;
+        });
+    }
+
+    private function setBarcode(Sample $sample, string $code, User $by, string $via): void
+    {
+        $old = (string) $sample->barcode;
+
+        if ($old === $code) {
+            return;
+        }
+
+        try {
+            DB::transaction(fn () => $sample->forceFill(['barcode' => $code])->save()); // savepoint: a unique-index race must not poison the outer transaction
+        } catch (QueryException $e) {
+            if (($e->errorInfo[0] ?? null) === '23505') {
+                throw new LabRuleViolation("The tube barcode {$code} is already in use.", 'barcode_duplicate', 422, ['barcode' => $code]);
+            }
+
+            throw $e;
+        }
+
+        $this->audit->custom((string) $sample->company_id, (string) $sample->branch_id, 'sample_barcode_changed', $sample->getMorphClass(), (string) $sample->id, ['barcode' => $old], ['barcode' => $code, 'via' => $via, 'by' => $by->getKey()]);
     }
 
     /** @param  bool  $viaTransfer  true only from SampleTransferService: the receiving branch's scan of a tube that was sent to it */
@@ -92,7 +173,7 @@ class SampleService
             if ($reason->requires_recollection) {
                 $replacement = Sample::create([
                     'order_id' => $sample->order_id, 'branch_id' => $sample->branch_id, 'sample_type_id' => $sample->sample_type_id, 'container_id' => $sample->container_id,
-                    'barcode' => $this->numbers->next('sample', $sample->branch_id),
+                    'barcode' => $this->newBarcode($sample->branch_id, $sample->sample_type_id),
                 ])->refresh();
                 DB::table('sample_order_items')->insert($itemIds->map(fn ($id) => [
                     'id' => Str::uuid7()->toString(), 'company_id' => $sample->company_id, 'sample_id' => $replacement->id, 'order_item_id' => $id,
