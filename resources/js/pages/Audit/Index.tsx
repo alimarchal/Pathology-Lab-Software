@@ -4,7 +4,7 @@ import AppLayout from '@/layouts/AppLayout';
 import { DiffSheet, type AuditRow } from '@/components/audit/DiffSheet';
 import { ErrorBox, FilterPanel, SkeletonBlock, type ActiveChip } from '@/components/books/kit';
 import { DateField } from '@/components/form';
-import { PrintHeader } from '@/components/print';
+import { PrintFooter, PrintHeader } from '@/components/print';
 import { PrintButton } from '@/components/print/PrintButton';
 import { Badge, Button, Card, EmptyState, Input, Select, type Tone } from '@/components/ui';
 import { api, buildUrl, HttpError } from '@/lib/http';
@@ -173,6 +173,7 @@ export default function AuditIndex({ events, export_max }: { events: string[]; e
                 </div>
             )}
             <DiffSheet row={open} onClose={() => setOpen(null)} />
+        <PrintFooter />
         </AppLayout>
     );
 }

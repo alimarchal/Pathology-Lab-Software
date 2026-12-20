@@ -183,3 +183,69 @@ cut-offs for different purposes, so no single range), WHO 6th-edition semen limi
 Direct fetches (WebFetch and curl through the agent proxy) were refused or did not resolve for: medlineplus.gov, www.ncbi.nlm.nih.gov,
 pmc.ncbi.nlm.nih.gov, ods.od.nih.gov, www.who.int, iris.who.int, www.nhs.uk, www.cdc.gov, europepmc.org, diabetesjournals.org, en.wikipedia.org.
 Only WebSearch worked. To let a pathologist-reviewer or a later pass read the pages themselves, allow those hosts in the session network settings.
+
+
+## Batch A (2026-12-20): chemistry, endocrinology, tumour markers, serology, TDM, vitamins
+
+Data file: `database/seeders/Catalog/sourced_ranges_a.php` (merged with `sourced_ranges.php` and every other `sourced_ranges*.php` by
+`TestCatalogSeeder::loadSourced`; a duplicate source or `TEST.PARAM` key across files throws). Tests: `tests/Feature/Catalog/SourcedRangesATest.php`.
+This pass read the real page text of medlineplus.gov (direct fetch, 2026-12-20), not search snippets. Every row ships `needs_review`,
+`verified_from_primary_source = false`, source type `textbook`, no critical limits.
+
+### Coverage (numeric parameters with a numeric range)
+
+| Department | Numeric params | Before | After | Gain |
+|---|---|---|---|---|
+| Clinical Chemistry (incl. TDM) | 234 | 78 | 90 | +12 |
+| Endocrinology & Hormones | 131 | 3 | 3 | 0 |
+| Immunology & Serology | 43 | 5 | 5 | 0 |
+| Tumor Markers | 29 | 3 | 3 | 0 |
+| Toxicology & Drug Screen | 20 | 1 | 1 | 0 |
+
+"Before" is the state after the 2026-12-19 pass. 18 range rows were added on 14 TEST.PARAM keys.
+
+### Added
+
+| Parameter(s) | Range | Population / unit | Source |
+|---|---|---|---|
+| Lithium (LITH) | 0.5-1.2 | mmol/L, 12 h post-dose, therapeutic target | MedlinePlus Therapeutic drug levels, https://medlineplus.gov/ency/article/003430.htm |
+| Amikacin peak / trough | 20-25 / 5-10 | ug/mL | same |
+| Gentamicin peak / trough | 5-10 / 0.5-2 | ug/mL | same |
+| Phenobarbital, valproic acid, theophylline | 15-40, 50-100, 8-20 | ug/mL | same |
+| Ammonia | 10.7-32 | umol/L, adult | MedlinePlus https://medlineplus.gov/ency/article/003506.htm |
+| Magnesium | 1.7-2.2 | mg/dL, adult | MedlinePlus https://medlineplus.gov/ency/article/003487.htm |
+| Serum iron (FE, IRON) | M 59-158, F 37-145 | ug/dL, adult | MedlinePlus https://medlineplus.gov/ency/article/003488.htm |
+| TIBC (IRON, TIBC) | M 171-505, F 149-492 | ug/dL, adult | MedlinePlus https://medlineplus.gov/ency/article/003489.htm |
+
+Carbamazepine (4-12) and phenytoin (10-20) already carry numbers that equal the same TDM page, so no change.
+
+### Intentionally text-only (reason)
+
+| Group | Reason |
+|---|---|
+| TSH, FT3, FT4, T3, T4, cortisol, ACTH, PTH, gonadotrophins, prolactin, oestradiol, testosterone, insulin, C-peptide, calcitonin, gastrin, EPO, renin | MedlinePlus pages print an interval but name no method and say it varies by lab; immunoassay dependent. Cortisol and TSH pages add population/time caveats (8 am only; pregnancy). |
+| Tumour markers (CEA, AFP, PSA, CA 125/19-9/15-3, others), troponin, BNP, procalcitonin, CK-MB, myoglobin | Assay-specific; CEA/AFP pages print one interval without a method. |
+| ALT, AST, ALP, GGT, LDH, amylase, lipase, CK | Two MedlinePlus pages disagree on ALP (40-129 vs 20-130); no temperature/reagent stated; CK page prints mcg/L, not U/L. |
+| Total protein | MedlinePlus pages disagree: 6.5-8.1 (total protein, SPEP pages) vs 6.0-8.3 (CMP page). |
+| Digoxin | Two MedlinePlus pages disagree: 0.5-1.9 vs 0.8-2.0 ng/mL. |
+| Ferritin (sex intervals), folate, B12, vitamins A/C/E/K/B1/B6, zinc, copper, selenium | Assay-dependent, or the NIH ODS source needed was unreachable. |
+| Immunoglobulins, C3/C4, ceruloplasmin, CRP, RF, ASO, autoantibodies | Method/reagent specific; CRP page mixes mg/dL and mg/L. |
+| Cyclosporine, tacrolimus, sirolimus, everolimus | Target depends on organ, time after transplant and assay; the page says "varies with use". |
+| Flecainide | Page unit is mcg/mL, catalog unit ng/mL; a converted number is not shipped. |
+| Serum protein electrophoresis fractions | Method (agarose vs capillary) not stated. |
+| Glucose (random, GTT, OGTT), HbA1c, eAG | Diagnostic categories/decision limits, not reference intervals (ADA 5.7/6.5 and fasting 126 are quoted on MedlinePlus pages but the catalog has no decision-limit structure). |
+| Blood lead | MedlinePlus adult "under 10 ug/dL" is superseded by the catalog's current 3.5/5 ug/dL values; not touched. |
+| Venous blood gas pH/pCO2/HCO3/BE, anion gap, VLDL, ratios, formulas | No venous-gas or anion-gap interval was reachable on an allowed page; derived items are not shipped. |
+| Newborn bilirubin, paediatric and pregnancy-trimester bands, critical limits | No reachable source gives numbers. |
+
+### Sources (fetch date 2026-12-20)
+
+MedlinePlus Medical Encyclopedia (US National Library of Medicine) articles 003430, 003487, 003488, 003489, 003506; read and rejected as decisive
+sources: 003458, 003464, 003465, 003468, 003470-003473, 003476, 003480, 003482, 003483, 003540, 003503, 003568, 003569, 003570, 003574, 003640,
+003662, 003683-003699 (see reasons above).
+
+### Blocked hosts in this pass
+
+Not resolvable from the session: ods.od.nih.gov (NIH ODS fact sheets), www.ncbi.nlm.nih.gov via WebFetch (Bookshelf pages through curl return a
+reCAPTCHA interstitial), www.nhs.uk via WebFetch. curl got 403 from europepmc.org and diabetesjournals.org. cdc.gov pages tried returned "Page Not
+Found". No attempt was made to bypass any of these. Allow them and re-run to extend the set (B12, folate, zinc, copper, vitamins A/E, venous gas).

@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react';
 import { Head, Link, router } from '@inertiajs/react';
-import { Check, ChevronDown, ChevronRight, CheckCheck, Copy, Eye, FileText, Save, Send, ShieldCheck, Stamp } from 'lucide-react';
+import { Check, ChevronDown, ChevronLeft, ChevronRight, CheckCheck, Copy, Eye, FileText, FileSearch, Save, Send, ShieldCheck, Stamp } from 'lucide-react';
 import AppLayout from '@/layouts/AppLayout';
 import { Badge, Button, Card, Popover, MenuItem, useToast } from '@/components/ui';
-import { PrintButton, PrintHeader } from '@/components/print';
+import { PrintHeader } from '@/components/print';
 import { PriorityBadge, StatusBadge, TatBadge, useLabError } from '@/components/lab/badges';
 import { ResultRow } from '@/components/lab/ResultRow';
 import { PatientBanner } from '@/components/lab/PatientBanner';
@@ -35,12 +35,33 @@ export default function ResultSheet({ sheet }: Props) {
     const [critical, setCritical] = useState<CriticalTarget | null>(null);
     const [amend, setAmend] = useState<AmendTarget | null>(null);
     const [closed, setClosed] = useState<Record<string, boolean>>({});
+    const [activeId, setActiveId] = useState<string>('');
     const [busy, setBusy] = useState<string | null>(null);
     const [banner, setBanner] = useState<string | null>(null);
     const gridRef = useRef<HTMLDivElement>(null);
     const focused = useRef(false);
+    const currentRef = useRef('');
 
     const sections = useMemo(() => sheet.departments.flatMap((d) => d.sections.map((s) => ({ dept: d.department, s }))), [sheet]);
+    const ids = useMemo(() => sections.map(({ s }) => s.order_item_id), [sections]);
+    // the open test: URL hash (survives save/reload), else the first test
+    const current = ids.includes(activeId) ? activeId : (ids[0] ?? '');
+    const currentIdx = Math.max(0, ids.indexOf(current));
+    currentRef.current = current;
+    const select = useCallback((id: string, focusFirst = true) => {
+        setActiveId(id);
+        setClosed((c) => ({ ...c, [id]: false }));
+        if (typeof window !== 'undefined') window.history.replaceState(window.history.state, '', `${window.location.pathname}${window.location.search}#t=${id}`);
+        if (focusFirst) window.setTimeout(() => {
+            const inputs = Array.from(document.querySelectorAll<HTMLInputElement>(`#sec-${id} input[data-grid]`));
+            (inputs.find((i) => i.value === '') ?? inputs[0])?.focus();
+        }, 30);
+    }, []);
+    useEffect(() => {
+        const m = /#t=([\w-]+)/.exec(window.location.hash);
+        if (m?.[1] && ids.includes(m[1])) setActiveId(m[1]);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
     const anyEnter = sections.some(({ s }) => s.can.enter && !s.narrative && !['verified', 'approved'].includes(s.status));
     const anyVerify = sections.some(({ s }) => s.can.verify && s.status === 'resulted');
     const anyApprove = sections.some(({ s }) => s.can.approve && ['resulted', 'verified'].includes(s.status));
@@ -58,7 +79,7 @@ export default function ResultSheet({ sheet }: Props) {
     useEffect(() => () => store.dispose(), [store]);
 
     // saveState / progress re-render the header only (cheap: counters over <= 150 rows)
-    useSyncExternalStore(store.subscribeAgg, () => `${store.saveState}|${store.dirtyCount()}|${store.lastSavedAt?.getTime() ?? 0}`);
+    useSyncExternalStore(store.subscribeAgg, () => `${store.saveState}|${store.dirtyCount()}|${sections.reduce((n, x) => n + store.progress(x.s).filled, 0)}|${store.lastSavedAt?.getTime() ?? 0}`);
 
     const reload = useCallback(() => router.reload({ only: ['sheet'] }), []);
 
@@ -72,7 +93,7 @@ export default function ResultSheet({ sheet }: Props) {
 
     useEffect(() => {
         if (focused.current) return;
-        const inputs = Array.from(gridRef.current?.querySelectorAll<HTMLInputElement>('input[data-grid]') ?? []);
+        const inputs = Array.from(gridRef.current?.querySelectorAll<HTMLInputElement>(`#sec-${current} input[data-grid]`) ?? []);
         if (inputs.length === 0) return;
         focused.current = true;
         (inputs.find((i) => i.value === '') ?? inputs[0])?.focus();
@@ -98,6 +119,24 @@ export default function ResultSheet({ sheet }: Props) {
             }
         } finally {
             setBusy(null);
+        }
+    };
+
+    // proper PDF instead of printing the browser screen: PRELIMINARY draft of the report group that holds the open test
+    const previewPdf = async () => {
+        const tab = window.open('', '_blank');
+        try {
+            if (store.dirtyCount() > 0) await store.save('draft');
+            let group = '';
+            try {
+                const res = await api.get<{ data: Array<{ key: string; item_ids: string[] }> }>(`/orders/${sheet.order.id}/report-groups`);
+                group = res.data.find((g) => g.item_ids.includes(currentRef.current))?.key ?? '';
+            } catch { /* no reports.view: fall back to the whole visit */ }
+            const url = `/orders/${sheet.order.id}/report-preview${group ? `?group=${encodeURIComponent(group)}` : ''}`;
+            if (tab) tab.location.href = url; else window.open(url, '_blank');
+        } catch (e) {
+            tab?.close();
+            toast.error(err(e));
         }
     };
 
@@ -140,7 +179,7 @@ export default function ResultSheet({ sheet }: Props) {
         if (!down && !up) return;
         e.preventDefault();
         if (el.dataset.key) store.resolveOption(el.dataset.key);
-        const all = Array.from(gridRef.current?.querySelectorAll<HTMLInputElement>('input[data-grid]') ?? []);
+        const all = Array.from(el.closest('[data-testid^="section-"]')?.querySelectorAll<HTMLInputElement>('input[data-grid]') ?? []);
         const i = all.indexOf(el as HTMLInputElement);
         const next = all[i + (down ? 1 : -1)];
         if (next) next.focus();
@@ -152,18 +191,21 @@ export default function ResultSheet({ sheet }: Props) {
                 e.preventDefault();
                 void saveDraft();
             }
+            if (e.altKey && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
+                const rtl = document.documentElement.dir === 'rtl';
+                const step = (e.key === 'ArrowRight') !== rtl ? 1 : -1;
+                const next = ids[Math.min(ids.length - 1, Math.max(0, ids.indexOf(currentRef.current) + step))];
+                if (next) { e.preventDefault(); select(next); }
+            }
         };
         window.addEventListener('keydown', onKey);
         return () => window.removeEventListener('keydown', onKey);
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
+    }, [ids, select]);
 
-    const jump = (id: string) => {
-        setClosed((c) => ({ ...c, [id]: false }));
-        window.setTimeout(() => document.getElementById(`sec-${id}`)?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 30);
-    };
 
     const p = sheet.patient;
+    const anyFilled = sections.some(({ s }) => !s.narrative && store.progress(s).filled > 0) || sections.some(({ s }) => s.narrative && s.status !== 'pending');
     const saveLabel = store.saveState === 'saving' ? t('lab.sheet.saving') : store.saveState === 'error' ? t('lab.sheet.saveError') : store.dirtyCount() > 0 ? t('lab.sheet.unsaved', { n: store.dirtyCount() }) : t('lab.sheet.allSaved');
 
     return (
@@ -192,13 +234,17 @@ export default function ResultSheet({ sheet }: Props) {
                                 </div>
                             )}
                         </Popover>
-                        <PrintButton title={t('lab.sheet.title', { order: sheet.order.order_no })} />
+                        {can('reports.print') && anyFilled ? <Button size="sm" icon={<FileSearch className="size-4" aria-hidden />} onClick={() => void previewPdf()} title={t('lab.sheet.previewHint')} data-testid="preview-pdf">{t('lab.sheet.previewPdf')}</Button> : null}
                     </div>
                 </div>
                 {sections.length > 1 ? (
-                    <nav aria-label={t('lab.sheet.jump')} className="mt-2 flex max-md:hidden flex-wrap gap-1.5">
-                        {sections.map(({ s }) => <JumpChip key={s.order_item_id} store={store} s={s} onJump={jump} />)}
-                    </nav>
+                    <div className="relative mt-2 flex min-w-0 items-center gap-1.5" data-testid="test-tabs">
+                        <Button size="sm" variant="ghost" aria-label={t('lab.sheet.prevTest')} disabled={currentIdx === 0} onClick={() => select(ids[currentIdx - 1]!)} icon={<ChevronLeft className="size-4 rtl:rotate-180" aria-hidden />} data-testid="prev-test" />
+                        <div role="tablist" aria-label={t('lab.sheet.jump')} className="relative flex min-w-0 flex-1 gap-1.5 overflow-x-auto pb-0.5">
+                            {sections.map(({ s }) => <TestTab key={s.order_item_id} store={store} s={s} active={s.order_item_id === current} onSelect={select} />)}
+                        </div>
+                        <Button size="sm" variant="ghost" aria-label={t('lab.sheet.nextTest')} disabled={currentIdx >= ids.length - 1} onClick={() => select(ids[currentIdx + 1]!)} icon={<ChevronRight className="size-4 rtl:rotate-180" aria-hidden />} data-testid="next-test" />
+                    </div>
                 ) : null}
                 {sheet.range_review && sheet.range_review.unreviewed > 0 ? <p role="status" className="mt-2 rounded-lg bg-warning-soft px-3 py-1.5 text-[13px] font-medium text-warning" data-testid="range-review-banner">{t('cso.sheet.banner', { n: sheet.range_review.unreviewed })} {sheet.range_review.blocking ? t('cso.sheet.blocking') : t('cso.sheet.printNote')}</p> : null}
                 {openConflicts > 0 ? <p role="status" className="mt-2 rounded-lg bg-warning-soft px-3 py-1.5 text-[13px] font-medium text-warning" data-testid="conflict-banner">{t('an.conflict.N', { n: openConflicts })}</p> : null}
@@ -210,7 +256,7 @@ export default function ResultSheet({ sheet }: Props) {
             <div ref={gridRef} onKeyDown={onKeyDown} className="flex flex-col gap-4" data-testid="sheet-grid">
                 {sections.map(({ dept, s }) => (
                     <SectionCard
-                        key={s.order_item_id} store={store} orderId={sheet.order.id} dept={dept} s={s} open={!closed[s.order_item_id]} busy={busy}
+                        key={s.order_item_id} store={store} orderId={sheet.order.id} dept={dept} s={s} open={!closed[s.order_item_id]} active={s.order_item_id === current} busy={busy}
                         onToggle={() => setClosed((c) => ({ ...c, [s.order_item_id]: !c[s.order_item_id] }))}
                         onCall={(resultId, name) => setCritical({ resultId, name })}
                         onAmend={(resultId, name, value, crit) => setAmend({ resultId, name, value, critical: crit })}
@@ -231,14 +277,24 @@ export default function ResultSheet({ sheet }: Props) {
     );
 }
 
-function JumpChip({ store, s, onJump }: { store: SheetStore; s: SheetSection; onJump: (id: string) => void }) {
-    useSyncExternalStore(store.subscribeAgg, () => store.progress(s).filled);
-    const pr = s.narrative ? null : store.progress(s);
+function TestTab({ store, s, active, onSelect }: { store: SheetStore; s: SheetSection; active: boolean; onSelect: (id: string) => void }) {
+    const { t } = useI18n();
+    useSyncExternalStore(store.subscribeAgg, () => { const p = store.progress(s); return `${p.filled}|${p.abnormal}|${p.critical}`; });
+    const pr = store.progress(s);
+    const done = ['verified', 'approved'].includes(s.status);
+    const state: 'attention' | 'done' | 'entered' | 'progress' | 'none' = pr.critical > 0 ? 'attention' : done ? 'done' : s.status === 'resulted' ? 'entered' : pr.filled > 0 ? 'progress' : 'none';
+    const dot = { attention: 'bg-danger', done: 'bg-success', entered: 'bg-accent-solid', progress: 'bg-warning', none: 'border border-ink-2' }[state];
     return (
-        <button onClick={() => onJump(s.order_item_id)} className="rounded-full bg-active px-3 py-1 text-[13px] font-medium text-ink-2 hover:bg-[var(--border-strong)] hover:text-ink">
-            {s.test.code}
-            {pr ? <span className={cn('ms-1.5 tabular-nums', pr.filled === pr.total ? 'text-success' : 'text-ink-2')}>{pr.filled}/{pr.total}</span> : null}
-            {pr && pr.critical > 0 ? <span className="ms-1 font-bold text-danger">!</span> : null}
+        <button
+            role="tab" aria-selected={active} id={`tab-${s.order_item_id}`} aria-controls={`sec-${s.order_item_id}`} data-testid={`tab-${s.test.code}`}
+            onClick={() => onSelect(s.order_item_id)}
+            className={cn('relative flex shrink-0 items-center gap-2 rounded-full px-3 py-1 text-[13px] font-medium whitespace-nowrap', active ? 'bg-accent-solid text-white' : 'bg-surface-2 text-ink border border-line hover:bg-active')}
+        >
+            <span className={cn('size-2 rounded-full', active ? 'bg-white' : dot)} aria-hidden />
+            <span>{s.test.code}</span>
+            {s.narrative ? null : <span className="tabular-nums">{t('lab.sheet.tabProgress', { a: pr.filled, b: pr.total })}</span>}
+            {pr.abnormal > 0 ? <span className="font-bold text-danger" aria-label={t('lab.sheet.abnormal', { n: pr.abnormal })}>!</span> : null}
+            <span className="sr-only">{t(`lab.status.${s.status}` as 'lab.status.draft')}</span>
         </button>
     );
 }
@@ -249,6 +305,7 @@ interface CardProps {
     dept: string;
     s: SheetSection;
     open: boolean;
+    active: boolean;
     busy: string | null;
     canAmend: boolean;
     onToggle: () => void;
@@ -260,7 +317,7 @@ interface CardProps {
     onApprove: () => void;
 }
 
-function SectionCard({ store, orderId, dept, s, open, busy, canAmend, onToggle, onCall, onAmend, onConfirm, onAllNormal, onVerify, onApprove }: CardProps) {
+function SectionCard({ store, orderId, dept, s, open, active, busy, canAmend, onToggle, onCall, onAmend, onConfirm, onAllNormal, onVerify, onApprove }: CardProps) {
     const { t } = useI18n();
     useSyncExternalStore(store.subscribeAgg, () => {
         const p = store.progress(s);
@@ -283,7 +340,7 @@ function SectionCard({ store, orderId, dept, s, open, busy, canAmend, onToggle, 
     const Chevron = open ? ChevronDown : ChevronRight;
 
     return (
-        <Card id={`sec-${s.order_item_id}`} className="scroll-mt-40 overflow-hidden" data-testid={`section-${s.test.code}`}>
+        <Card id={`sec-${s.order_item_id}`} role="tabpanel" aria-labelledby={`tab-${s.order_item_id}`} className={cn('scroll-mt-40 overflow-hidden', !active && 'hidden print:block')} data-testid={`section-${s.test.code}`}>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
                 <button onClick={onToggle} aria-expanded={open} className="flex min-w-0 flex-1 items-center gap-2 text-start">
                     <Chevron className="size-4 shrink-0 text-ink-3 rtl:rotate-180" aria-hidden />

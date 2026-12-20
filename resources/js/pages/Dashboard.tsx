@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { usePage } from '@inertiajs/react';
 import { ArrowLeftRight, Banknote, Boxes, CalendarCheck, CalendarClock, CalendarX2, ClipboardCheck, ClipboardList, FileCheck2, FlaskConical, Home, Microscope, PhoneCall, Plus, Receipt, Repeat2, RotateCw, ShieldAlert, TestTubes, TrendingUp, UserPlus, Users, Activity, type LucideIcon } from 'lucide-react';
 import AppLayout from '@/layouts/AppLayout';
@@ -10,6 +10,7 @@ import { AttentionTile, QueueCard, QuickAction, SectionHeading, StatCard } from 
 import { usePermission } from '@/lib/permissions';
 import type { SharedProps } from '@/types/shared';
 import { BarList, ChartFrame, DataTable, Legend, TrendChart } from '@/components/admin/charts';
+import { ColumnChart, Donut, Gauge, Sparkline, StackBar, vizColor, type Slice } from '@/components/dashboard/viz';
 import { A } from '@/lib/admin/api';
 import { api } from '@/lib/http';
 import { useMoney } from '@/lib/counter';
@@ -22,12 +23,17 @@ interface Stats {
     range: { from: string; to: string; days: number };
     branch_id: string | null;
     sections: {
-        activity?: { orders?: Kpi; tests?: Kpi; patients?: Kpi; reports?: Kpi; critical?: Kpi; days: Array<{ date: string; orders: number; net: number; collected: number }> };
+        activity?: { orders?: Kpi; tests?: Kpi; patients?: Kpi; reports?: Kpi; critical?: Kpi; days: Array<{ date: string; orders: number; net: number; collected: number; criticals?: number }> };
         revenue?: { net: Kpi; collected: Kpi; discount: Kpi; refunded: Kpi };
         departments?: Array<{ id: string; name: string; ordered: number; approved: number; breaches: number; tat_minutes: number | null; revenue?: number }>;
         tat_minutes?: number | null;
         live?: Partial<Record<'to_verify' | 'to_approve' | 'critical_calls' | 'dues_total' | 'dues_overdue' | 'low_stock' | 'expiring' | 'qc_attention' | 'appointments_today' | 'no_shows_today' | 'home_pending' | 'transfers_incoming' | 'transfers_outgoing' | 'repeat_tests_today', number>>;
         referrers?: Array<{ id: string; name: string; orders: number; revenue: number }>;
+        payment_mix?: Array<{ method: string; count: number; amount: number }>;
+        top_tests?: Array<{ id: string; name: string; count: number; revenue?: number }>;
+        funnel?: Record<'collected' | 'received' | 'resulted' | 'approved' | 'released', number>;
+        tat_median?: { hours: number; lines: number; target_hours: number | null } | null;
+        branch_compare?: Array<{ id: string; name: string; orders?: number; revenue?: number }>;
     };
     can: { operations: boolean; money: boolean };
 }
@@ -95,6 +101,7 @@ export default function Dashboard({ stats: initial, branches, missing_prices, ra
         return () => { alive = false; };
     }, [wantSamples, wantResults, wantRelease, tick]);
 
+    const compactMoney = (v: number) => (v >= 1_000_000 ? `${(v / 1_000_000).toFixed(1)}M` : v >= 1000 ? `${Math.round(v / 100) / 10}k` : String(Math.round(v)));
     const choose = (p: Preset) => {
         setPreset(p);
         const r = rangeFor(p);
@@ -110,7 +117,7 @@ export default function Dashboard({ stats: initial, branches, missing_prices, ra
 
     const filters = (
         <div className="no-print flex w-full min-w-0 flex-wrap items-end gap-3 sm:w-auto">
-            <Segmented<Preset> className="max-w-[calc(100vw-5rem)]" label={t('ad.dash.range')} value={preset} onChange={choose} options={PRESETS.map((p) => ({ value: p, label: presetLabel[p] }))} />
+            <Segmented<Preset> label={t('ad.dash.range')} value={preset} onChange={choose} options={PRESETS.map((p) => ({ value: p, label: presetLabel[p] }))} />
             {preset === 'custom' ? (
                 <>
                     <div className="w-40"><Input label={t('ad.f.from')} type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)} /></div>
@@ -160,22 +167,47 @@ export default function Dashboard({ stats: initial, branches, missing_prices, ra
     // ---- key figures: each opens the list behind the number, for the same dates
     const ordersHref = navHref('orders');
     const dated = (base: string | undefined) => (base ? `${base}?filter[from]=${stats.range.from}&filter[to]=${stats.range.to}` : undefined);
-    const kpis: Array<{ key: string; label: string; icon: LucideIcon; kpi: Kpi; fmt: (v: number) => string; good: 'up' | 'down'; href?: string }> = [];
+    const kpis: Array<{ key: string; label: string; icon: LucideIcon; kpi: Kpi; fmt: (v: number) => string; good: 'up' | 'down'; href?: string; spark?: ReactNode }> = [];
     if (s.revenue) kpis.push({ key: 'net', label: t('ad.dash.net'), icon: TrendingUp, kpi: s.revenue.net, fmt: money, good: 'up', href: navHref('billing') }, { key: 'collected', label: t('ad.dash.collected'), icon: Receipt, kpi: s.revenue.collected, fmt: money, good: 'up', href: navHref('billing') });
     if (s.activity?.orders) kpis.push({ key: 'orders', label: t('ad.dash.orders'), icon: ClipboardList, kpi: s.activity.orders, fmt: num, good: 'up', href: dated(ordersHref) });
     if (s.activity?.tests) kpis.push({ key: 'tests', label: t('ad.dash.tests'), icon: FlaskConical, kpi: s.activity.tests, fmt: num, good: 'up', href: dated(ordersHref) });
     if (s.activity?.patients) kpis.push({ key: 'patients', label: t('ad.dash.patients'), icon: Users, kpi: s.activity.patients, fmt: num, good: 'up', href: navHref('patients') });
-    if (s.activity?.critical) kpis.push({ key: 'critical', label: t('ad.dash.criticals'), icon: Activity, kpi: s.activity.critical, fmt: num, good: 'down', href: approvalsHref });
+    if (s.activity?.critical) kpis.push({ key: 'critical', label: t('ad.dash.criticals'), icon: Activity, kpi: s.activity.critical, fmt: num, good: 'down', href: approvalsHref, spark: days.some((d) => (d.criticals ?? 0) > 0) ? <Sparkline values={days.map((d) => d.criticals ?? 0)} color="var(--danger)" /> : undefined });
 
     const depts = s.departments ?? [];
+    const peakDay = days.reduce<(typeof days)[number] | null>((best, d) => (best === null || d.orders > best.orders ? d : best), null);
+    const byDept = (id: string) => (ordersHref ? `${ordersHref}?filter[department_id]=${id}&filter[from]=${stats.range.from}&filter[to]=${stats.range.to}` : undefined);
+    const deptSlices: Slice[] = depts.filter((d) => d.ordered > 0).map((d, i) => ({ label: d.name, value: d.ordered, color: vizColor(i), href: byDept(d.id) }));
+    const revSlices: Slice[] = depts.filter((d) => (d.revenue ?? 0) > 0).map((d, i) => ({ label: d.name, value: d.revenue ?? 0, color: vizColor(i), href: byDept(d.id) }));
+    const mix = s.payment_mix ?? [];
+    const mixSlices: Slice[] = mix.map((m, i) => ({ label: t(`nd.dash.pay.${m.method}` as never), value: m.amount, color: vizColor(i), href: dated(navHref('billing')) }));
+    const topTests = s.top_tests ?? [];
+    const fn = s.funnel;
+    const funnelKeys = ['collected', 'received', 'resulted', 'approved', 'released'] as const;
+    const funnelHref: Record<(typeof funnelKeys)[number], string | undefined> = { collected: navHref('samples') ? `/samples?filter[from]=${stats.range.from}&filter[to]=${stats.range.to}` : undefined, received: navHref('samples') ? `/samples?filter[from]=${stats.range.from}&filter[to]=${stats.range.to}` : undefined, resulted: resultsHref, approved: approvalsHref, released: navHref('reports') ? `/reports?filter[from]=${stats.range.from}&filter[to]=${stats.range.to}` : undefined };
+    const funnelSlices: Slice[] = fn && funnelKeys.some((k) => fn[k] > 0) ? funnelKeys.map((k, i) => ({ label: t(`nd.dash.fn.${k}` as never), value: fn[k], color: vizColor(i), href: funnelHref[k] })) : [];
+    const branchRows = s.branch_compare ?? [];
+    const branchHasData = branchRows.some((b) => (b.orders ?? 0) > 0 || (b.revenue ?? 0) > 0);
+    const tatMed = s.tat_median ?? null;
+    const hoursText = (h: number) => t('nd.dash.hoursUnit', { n: h.toFixed(1) });
+    const totalApproved = depts.reduce((a, d) => a + d.approved, 0);
+    const totalBreaches = depts.reduce((a, d) => a + d.breaches, 0);
+    const onTime = totalApproved > 0 ? Math.max(0, 100 - (totalBreaches / totalApproved) * 100) : null;
+    const collectRate = s.revenue && s.revenue.net.value > 0 ? Math.min(100, (s.revenue.collected.value / s.revenue.net.value) * 100) : null;
+    const stages: Slice[] = [];
+    if (counts.samples !== null) stages.push({ label: t('nd.dash.stage.receive'), value: counts.samples, color: vizColor(0), href: '/samples?filter[waiting_receive]=1' });
+    if (counts.results !== null) stages.push({ label: t('nd.dash.stage.enter'), value: counts.results, color: vizColor(1), href: '/worklist?filter[stage]=to_enter' });
+    if (live?.to_verify !== undefined) stages.push({ label: t('nd.dash.stage.verify'), value: live.to_verify, color: vizColor(3), href: approvalsHref });
+    if (live?.to_approve !== undefined) stages.push({ label: t('nd.dash.stage.approve'), value: live.to_approve, color: vizColor(2), href: approvalsHref });
+    if (counts.release !== null) stages.push({ label: t('nd.dash.stage.release'), value: counts.release, color: vizColor(4), href: '/reports?filter[held]=1' });
     const hasAnything = queues.length > 0 || attention.length > 0 || kpis.length > 0 || depts.length > 0;
-    const hasCharts = (s.revenue && days.length > 0) || (s.activity?.orders && days.length > 0) || depts.length > 0 || (s.referrers?.length ?? 0) > 0;
+    const hasCharts = mixSlices.length > 0 || topTests.length > 0 || funnelSlices.length > 0 || branchHasData || tatMed !== null || (s.revenue && days.length > 0) || (s.activity?.orders && days.length > 0) || depts.length > 0 || (s.referrers?.length ?? 0) > 0 || stages.length > 0;
 
     return (
         <AppLayout title={t('nav.i.dashboard')} wide>
             <div aria-busy={busy} className="mx-auto flex max-w-[1400px] flex-col gap-8">
-                <div className="flex flex-wrap items-end justify-between gap-4">
-                    <div>
+                <div className="flex min-w-0 flex-wrap items-end justify-between gap-4">
+                    <div className="min-w-0">
                         <h2 className="text-[24px] leading-8 font-semibold tracking-tight text-ink">{t('ad.dash.hello', { name: user?.name?.split(' ')[0] ?? '' })}</h2>
                         <p className="mt-0.5 text-[14px] text-ink-3">{t('ui.dash.periodRange', { from: formatDate(stats.range.from), to: formatDate(stats.range.to) })}</p>
                     </div>
@@ -196,20 +228,114 @@ export default function Dashboard({ stats: initial, branches, missing_prices, ra
                     </section>
                 ) : null}
 
-                {queues.length > 0 ? (
-                    <section aria-labelledby="dash-queues" data-testid="dash-queues">
-                        <SectionHeading id="dash-queues" title={t('ui.dash.queues')} hint={t('ui.dash.queuesHint')} />
-                        <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                            {queues.map((q) => <li key={q.key}><QueueCard testId={`queue-${q.key}`} label={q.label} hint={q.hint} icon={q.icon} href={q.href} count={q.count} capped={q.capped} hot={q.hot} /></li>)}
+                {kpis.length > 0 ? (
+                    <section aria-labelledby="dash-kpis">
+                        <SectionHeading id="dash-kpis" title={t('ui.dash.keyFigures')} hint={t('ui.dash.keyFiguresHint')} />
+                        <ul className="grid grid-cols-2 gap-3 md:grid-cols-3 2xl:grid-cols-6" aria-label={t('ad.dash.kpis')}>
+                            {kpis.map((k) => <li key={k.key}><StatCard label={k.label} icon={k.icon} value={k.fmt(k.kpi.value)} loading={busy} delta={{ value: k.kpi.delta_percent, good: k.good }} href={k.href} spark={k.spark} /></li>)}
                         </ul>
                     </section>
                 ) : null}
 
-                {kpis.length > 0 ? (
-                    <section aria-labelledby="dash-kpis">
-                        <SectionHeading id="dash-kpis" title={t('ui.dash.keyFigures')} hint={t('ui.dash.keyFiguresHint')} />
-                        <ul className="grid grid-cols-2 gap-4 md:grid-cols-3 2xl:grid-cols-6" aria-label={t('ad.dash.kpis')}>
-                            {kpis.map((k) => <li key={k.key}><StatCard label={k.label} icon={k.icon} value={k.fmt(k.kpi.value)} loading={busy} delta={{ value: k.kpi.delta_percent, good: k.good }} href={k.href} /></li>)}
+                {hasCharts ? (
+                    <section aria-labelledby="dash-trends">
+                        <SectionHeading id="dash-trends" title={t('nd.dash.insights')} hint={t('nd.dash.insightsHint')} />
+                        <div className={cn('grid grid-cols-1 gap-4 transition-opacity xl:grid-cols-2 [&>*]:min-w-0', busy && 'opacity-60')} data-testid="dash-charts">
+                            {s.revenue && days.length > 0 ? (
+                                <ChartFrame title={t('ad.dash.revTrend')} subtitle={t('ad.dash.revSub')} href={navHref('billing')}
+                                    legend={<Legend items={[{ label: t('ad.dash.net'), color: 'var(--viz-1)' }, { label: t('ad.dash.collected'), color: 'var(--viz-2)' }]} />}
+                                    table={<DataTable head={[t('ad.f.date'), t('ad.dash.net'), t('ad.dash.collected')]} rows={days.map((d) => [formatDate(d.date), money(d.net), money(d.collected)])} />}>
+                                    <TrendChart name={t('ad.dash.net')} points={days.map((d) => ({ label: label(d.date), value: d.net, compare: d.collected }))} compareLabel={t('ad.dash.collected')} compareColor="var(--viz-2)" format={(v) => (v >= 1000 ? `${Math.round(v / 100) / 10}k` : String(Math.round(v)))} />
+                                </ChartFrame>
+                            ) : null}
+                            {s.activity?.orders && days.length > 0 ? (
+                                <ChartFrame title={t('nd.dash.ordersPerDay')} subtitle={peakDay ? t('nd.dash.ordersPerDaySub', { v: num(peakDay.orders), d: label(peakDay.date) }) : t('ad.dash.orderSub', { n: num(s.activity.orders.value) })} href={dated(ordersHref)}
+                                    table={<DataTable head={[t('ad.f.date'), t('ad.dash.orders')]} rows={days.map((d) => [formatDate(d.date), d.orders])} />}>
+                                    <ColumnChart name={t('ad.dash.orders')} points={days.map((d) => ({ label: label(d.date), value: d.orders }))} format={num} />
+                                </ChartFrame>
+                            ) : null}
+                            {deptSlices.length > 0 ? (
+                                <ChartFrame title={t('nd.dash.deptMix')} subtitle={t('nd.dash.deptMixSub')} href={dated(ordersHref)}
+                                    table={<DataTable head={[t('ad.f.department'), t('ad.dash.ordered'), t('ad.dash.approved'), t('ad.dash.tat'), t('ad.dash.breaches')]} rows={depts.map((d) => [d.name, d.ordered, d.approved, minutes(d.tat_minutes, t), d.breaches])} />}>
+                                    <Donut slices={deptSlices} totalLabel={t('ad.dash.tests')} format={num} />
+                                </ChartFrame>
+                            ) : null}
+                            {revSlices.length > 0 ? (
+                                <ChartFrame title={t('nd.dash.deptRevenue')} subtitle={t('ad.dash.net')} href={dated(ordersHref)}
+                                    table={<DataTable head={[t('ad.f.department'), t('ad.dash.net')]} rows={depts.map((d) => [d.name, money(d.revenue ?? 0)])} />}>
+                                    <Donut slices={revSlices} totalLabel={t('nd.dash.total')} total={compactMoney(revSlices.reduce((a, x) => a + x.value, 0))} format={money} compact={compactMoney} />
+                                </ChartFrame>
+                            ) : null}
+                            {onTime !== null || collectRate !== null ? (
+                                <ChartFrame title={t('nd.dash.onTime')} subtitle={t('nd.dash.onTimeSub')} href={approvalsHref}
+                                    table={<DataTable head={[t('ad.f.department'), t('ad.dash.approved'), t('ad.dash.breaches'), t('ad.dash.tat')]} rows={depts.map((d) => [d.name, d.approved, d.breaches, minutes(d.tat_minutes, t)])} />}>
+                                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                        {onTime !== null ? <div><Gauge value={onTime} label={t('nd.dash.onTime')} note={`${t('nd.dash.onTimeNote', { late: num(totalBreaches), n: num(totalApproved) })}${s.tat_minutes ? ` · ${t('nd.dash.avgTat', { v: minutes(s.tat_minutes, t) })}` : ''}`} /></div> : null}
+                                        {collectRate !== null ? <div><p className="text-center text-[13px] font-medium text-ink-2">{t('nd.dash.collectRate')}</p><Gauge value={collectRate} label={t('nd.dash.collectRate')} note={t('nd.dash.collectRateSub')} good={85} watch={65} /></div> : null}
+                                    </div>
+                                </ChartFrame>
+                            ) : null}
+                            {stages.length > 0 ? (
+                                <ChartFrame title={t('nd.dash.pending')} subtitle={t('nd.dash.pendingSub')}
+                                    table={<DataTable head={[t('nd.dash.pending'), t('ad.dash.orders')]} rows={stages.map((x) => [x.label, x.value])} />}>
+                                    <StackBar segments={stages} format={num} />
+                                </ChartFrame>
+                            ) : null}
+                            {depts.some((d) => d.tat_minutes !== null) ? (
+                                <ChartFrame title={t('ad.dash.tatTitle')} subtitle={s.tat_minutes ? t('ad.dash.tatAvg', { v: minutes(s.tat_minutes, t) }) : undefined} href={approvalsHref}
+                                    table={<DataTable head={[t('ad.f.department'), t('ad.dash.tat'), t('ad.dash.breaches')]} rows={depts.filter((d) => d.tat_minutes !== null).map((d) => [d.name, minutes(d.tat_minutes, t), d.breaches])} />}>
+                                    <BarList color="var(--viz-2)" rows={depts.filter((d) => d.tat_minutes !== null).map((d) => ({ label: d.name, value: d.tat_minutes ?? 0, note: d.breaches > 0 ? t('ad.dash.late', { n: d.breaches }) : undefined }))} format={(v) => minutes(v, t)} />
+                                </ChartFrame>
+                            ) : null}
+                            {mixSlices.length > 0 ? (
+                                <ChartFrame title={t('nd.dash.payMix')} subtitle={t('nd.dash.payMixSub')} href={dated(navHref('billing'))}
+                                    table={<DataTable head={[t('nd.dash.payments'), t('nd.dash.count'), t('ad.dash.collected')]} rows={mix.map((m, i) => [mixSlices[i]?.label ?? m.method, m.count, money(m.amount)])} />}>
+                                    <Donut slices={mixSlices} totalLabel={t('ad.dash.collected')} total={compactMoney(mixSlices.reduce((a, x) => a + x.value, 0))} format={money} compact={compactMoney} />
+                                </ChartFrame>
+                            ) : null}
+                            {topTests.length > 0 ? (
+                                <ChartFrame title={t('nd.dash.topTests')} subtitle={t('nd.dash.topTestsSub')} href={dated(ordersHref)}
+                                    table={<DataTable head={[t('ad.f.name'), t('nd.dash.count'), ...(s.revenue ? [t('ad.dash.net')] : [])]} rows={topTests.map((x) => [x.name, x.count, ...(s.revenue ? [money(x.revenue ?? 0)] : [])])} />}>
+                                    <BarList color="var(--viz-3)" rows={topTests.map((x) => ({ label: x.name, value: x.count, note: x.revenue !== undefined ? money(x.revenue) : undefined }))} format={num} />
+                                </ChartFrame>
+                            ) : null}
+                            {funnelSlices.length > 0 ? (
+                                <ChartFrame title={t('nd.dash.funnel')} subtitle={t('nd.dash.funnelSub')} href={funnelHref.collected}
+                                    table={<DataTable head={[t('nd.dash.fn.stage'), t('nd.dash.count')]} rows={funnelSlices.map((x) => [x.label, x.value])} />}>
+                                    <BarList color="var(--viz-1)" rows={funnelSlices.map((x) => ({ label: x.label, value: x.value }))} format={num} />
+                                </ChartFrame>
+                            ) : null}
+                            {tatMed ? (
+                                <ChartFrame title={t('nd.dash.tatMedian')} subtitle={t('nd.dash.tatMedianSub', { n: num(tatMed.lines) })} href={approvalsHref}
+                                    table={<DataTable head={[t('nd.dash.tatMedian'), ...(tatMed.target_hours !== null ? [t('nd.dash.tatTarget', { v: '' })] : [])]} rows={[[hoursText(tatMed.hours), ...(tatMed.target_hours !== null ? [hoursText(tatMed.target_hours)] : [])]]} />}>
+                                    <p className="text-[34px] leading-10 font-semibold tabular-nums text-ink" role="img" aria-label={`${t('nd.dash.tatMedian')}: ${hoursText(tatMed.hours)}`}>{hoursText(tatMed.hours)}</p>
+                                    {tatMed.target_hours !== null ? <p className="mt-1 text-[13px] text-ink-3">{t('nd.dash.tatTarget', { v: hoursText(tatMed.target_hours) })}</p> : null}
+                                </ChartFrame>
+                            ) : null}
+                            {branchHasData ? (
+                                <ChartFrame title={t('nd.dash.branches')} subtitle={t('nd.dash.branchesSub')} href={dated(ordersHref)}
+                                    table={<DataTable head={[t('nd.dash.branch'), ...(branchRows.some((b) => b.orders !== undefined) ? [t('ad.dash.orders')] : []), ...(branchRows.some((b) => b.revenue !== undefined) ? [t('ad.dash.net')] : [])]} rows={branchRows.map((b) => [b.name, ...(b.orders !== undefined ? [b.orders] : []), ...(b.revenue !== undefined ? [money(b.revenue)] : [])])} />}>
+                                    <div className="grid gap-5">
+                                        {branchRows.some((b) => b.orders !== undefined) ? <div><p className="mb-2 text-[13px] font-medium text-ink-2">{t('ad.dash.orders')}</p><BarList color="var(--viz-3)" rows={branchRows.map((b) => ({ label: b.name, value: b.orders ?? 0 }))} format={num} /></div> : null}
+                                        {branchRows.some((b) => b.revenue !== undefined) ? <div><p className="mb-2 text-[13px] font-medium text-ink-2">{t('ad.dash.net')}</p><BarList color="var(--viz-1)" rows={branchRows.map((b) => ({ label: b.name, value: b.revenue ?? 0 }))} format={money} /></div> : null}
+                                    </div>
+                                </ChartFrame>
+                            ) : null}
+                            {s.referrers && s.referrers.length > 0 ? (
+                                <ChartFrame title={t('ad.dash.referrers')} subtitle={t('ad.dash.refSub')} href={dated(navHref('referrers') ?? ordersHref)}
+                                    table={<DataTable head={[t('ad.f.name'), t('ad.dash.orders'), t('ad.dash.net')]} rows={s.referrers.map((r) => [r.name, r.orders, money(r.revenue)])} />}>
+                                    <BarList rows={s.referrers.map((r) => ({ label: r.name, value: r.revenue, note: t('ad.dash.nOrders', { n: r.orders }) }))} format={money} />
+                                </ChartFrame>
+                            ) : null}
+                        </div>
+                    </section>
+                ) : null}
+
+                {queues.length > 0 ? (
+                    <section aria-labelledby="dash-queues" data-testid="dash-queues">
+                        <SectionHeading id="dash-queues" title={t('ui.dash.queues')} hint={t('ui.dash.queuesHint')} />
+                        <ul className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+                            {queues.map((q) => <li key={q.key}><QueueCard testId={`queue-${q.key}`} label={q.label} hint={q.hint} icon={q.icon} href={q.href} count={q.count} capped={q.capped} hot={q.hot} /></li>)}
                         </ul>
                     </section>
                 ) : null}
@@ -220,45 +346,6 @@ export default function Dashboard({ stats: initial, branches, missing_prices, ra
                         <ul className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-6">
                             {attention.map((a) => <li key={a.key}><AttentionTile label={a.label} value={a.value} icon={a.icon} href={a.href} hot={a.hot} note={a.note} /></li>)}
                         </ul>
-                    </section>
-                ) : null}
-
-                {hasCharts ? (
-                    <section aria-labelledby="dash-trends">
-                        <SectionHeading id="dash-trends" title={t('ui.dash.trends')} />
-                        <div className={cn('grid grid-cols-1 gap-4 transition-opacity xl:grid-cols-2', busy && 'opacity-60')}>
-                            {s.revenue && days.length > 0 ? (
-                                <ChartFrame title={t('ad.dash.revTrend')} subtitle={t('ad.dash.revSub')}
-                                    legend={<Legend items={[{ label: t('ad.dash.net'), color: 'var(--viz-1)' }, { label: t('ad.dash.collected'), color: 'var(--viz-2)' }]} />}
-                                    table={<DataTable head={[t('ad.f.date'), t('ad.dash.net'), t('ad.dash.collected')]} rows={days.map((d) => [formatDate(d.date), money(d.net), money(d.collected)])} />}>
-                                    <TrendChart name={t('ad.dash.net')} points={days.map((d) => ({ label: label(d.date), value: d.net, compare: d.collected }))} compareLabel={t('ad.dash.collected')} compareColor="var(--viz-2)" format={(v) => (v >= 1000 ? `${Math.round(v / 100) / 10}k` : String(Math.round(v)))} />
-                                </ChartFrame>
-                            ) : null}
-                            {s.activity?.orders && days.length > 0 ? (
-                                <ChartFrame title={t('ad.dash.orderTrend')} subtitle={t('ad.dash.orderSub', { n: num(s.activity.orders.value) })}
-                                    table={<DataTable head={[t('ad.f.date'), t('ad.dash.orders')]} rows={days.map((d) => [formatDate(d.date), d.orders])} />}>
-                                    <TrendChart name={t('ad.dash.orders')} color="var(--viz-3)" points={days.map((d) => ({ label: label(d.date), value: d.orders }))} format={(v) => String(Math.round(v))} />
-                                </ChartFrame>
-                            ) : null}
-                            {depts.length > 0 ? (
-                                <ChartFrame title={t('ad.dash.deptLoad')} subtitle={t('ad.dash.deptSub')}
-                                    table={<DataTable head={[t('ad.f.department'), t('ad.dash.ordered'), t('ad.dash.approved'), t('ad.dash.tat'), t('ad.dash.breaches')]} rows={depts.map((d) => [d.name, d.ordered, d.approved, minutes(d.tat_minutes, t), d.breaches])} />}>
-                                    <BarList rows={depts.map((d) => ({ label: d.name, value: d.ordered }))} format={num} />
-                                </ChartFrame>
-                            ) : null}
-                            {depts.some((d) => d.tat_minutes !== null) ? (
-                                <ChartFrame title={t('ad.dash.tatTitle')} subtitle={s.tat_minutes ? t('ad.dash.tatAvg', { v: minutes(s.tat_minutes, t) }) : undefined}
-                                    table={<DataTable head={[t('ad.f.department'), t('ad.dash.tat'), t('ad.dash.breaches')]} rows={depts.filter((d) => d.tat_minutes !== null).map((d) => [d.name, minutes(d.tat_minutes, t), d.breaches])} />}>
-                                    <BarList color="var(--viz-2)" rows={depts.filter((d) => d.tat_minutes !== null).map((d) => ({ label: d.name, value: d.tat_minutes ?? 0, note: d.breaches > 0 ? t('ad.dash.late', { n: d.breaches }) : undefined }))} format={(v) => minutes(v, t)} />
-                                </ChartFrame>
-                            ) : null}
-                            {s.referrers && s.referrers.length > 0 ? (
-                                <ChartFrame title={t('ad.dash.referrers')} subtitle={t('ad.dash.refSub')} className="xl:col-span-2"
-                                    table={<DataTable head={[t('ad.f.name'), t('ad.dash.orders'), t('ad.dash.net')]} rows={s.referrers.map((r) => [r.name, r.orders, money(r.revenue)])} />}>
-                                    <BarList rows={s.referrers.map((r) => ({ label: r.name, value: r.revenue, note: t('ad.dash.nOrders', { n: r.orders }) }))} format={money} />
-                                </ChartFrame>
-                            ) : null}
-                        </div>
                     </section>
                 ) : null}
             </div>

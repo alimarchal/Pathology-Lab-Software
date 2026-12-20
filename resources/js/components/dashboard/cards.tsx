@@ -17,7 +17,7 @@ function CardShell({ href, className, title, children }: { href?: string; classN
 export interface Delta { value: number | null; good: 'up' | 'down' }
 
 /** Key figure with period-over-period change. `value === null` while loading draws a skeleton of the same height, so nothing jumps. */
-export function StatCard({ label, value, icon: Icon, delta, href, loading }: { label: string; value: string | null; icon: LucideIcon; delta?: Delta; href?: string; loading?: boolean }) {
+export function StatCard({ label, value, icon: Icon, delta, href, loading, spark }: { label: string; value: string | null; icon: LucideIcon; delta?: Delta; href?: string; loading?: boolean; spark?: ReactNode }) {
     const { t } = useI18n();
     const d = delta?.value ?? null;
     const dir = d === null || d === 0 ? 0 : d > 0 ? 1 : -1;
@@ -31,12 +31,13 @@ export function StatCard({ label, value, icon: Icon, delta, href, loading }: { l
             </div>
             <div className="mt-2 min-h-8">{loading || value === null ? <Skeleton className="h-7 w-24" /> : <p className="text-[20px] leading-8 font-semibold tracking-tight whitespace-nowrap tabular-nums text-ink sm:text-[26px]">{value}</p>}</div>
             {delta ? (
-                <p className={cn('mt-1 inline-flex items-center gap-1 text-[12px] tabular-nums', positive === null ? 'text-ink-3' : positive ? 'text-success' : 'text-danger')}>
+                <p className={cn('mt-1 inline-flex flex-wrap items-center gap-x-1 text-[12px] tabular-nums', positive === null ? 'text-ink-3' : positive ? 'text-success' : 'text-danger')}>
                     <DeltaIcon className="size-3.5" aria-hidden />
                     {d === null ? t('ad.dash.noPrev') : `${d > 0 ? '+' : ''}${d}%`}
                     {d === null ? null : <span className="text-ink-3">{t('ad.dash.vsPrev')}</span>}
                 </p>
             ) : null}
+            {spark ? <div className="mt-2" aria-hidden>{spark}</div> : null}
             {href ? <ArrowRight className="absolute end-3 bottom-3 size-4 text-ink-3 opacity-0 transition group-hover:opacity-100 group-focus-visible:opacity-100 rtl:rotate-180" aria-hidden /> : null}
         </CardShell>
     );

@@ -20,7 +20,7 @@ use Illuminate\Support\Str;
  *    (condition cleared) or edited any range of that parameter, the parameter's ranges are left alone and counted in ranges_skipped_signed_off;
  *  - replaced ranges are soft-deleted (results keep their FK snapshot), never hard-deleted; is_active / sort_order are never touched; prices are only filled in where unpriced.
  * Prices (Catalog/prices.php, REFERENCE prices derived from public competitor list prices, to be reviewed by the lab): a company price list
- * "Standard (Chughtai-reference)" gets one price_list_items row per priced test, and tests.base_price is set - but ONLY for tests that are still
+ * "Market reference (median of public lab prices)" gets one price_list_items row per priced test, and tests.base_price is set - but ONLY for tests that are still
  * unpriced (base_price = 0) and only for list rows that do not exist yet. A price the lab typed is never overwritten, with or without --refresh.
  * Data-audit resolution (docs/research/data-audit.csv): Catalog/audit_resolution.php removes every number the independent audit rated below 90 % (the row keeps its
  * sex/age window and stores an honest text with source_type = manufacturer_insert_required); Catalog/expansion/retired.php retires / merges / renames tests, packages
@@ -85,7 +85,7 @@ class TestCatalogSeeder extends Seeder
         $this->retired = array_merge_recursive(require __DIR__.'/Catalog/retired.php', require "$x/retired.php");
         $audit = require __DIR__.'/Catalog/audit_resolution.php';
         $this->audit = ['range_text' => $audit['range_text']] + array_map('array_flip', array_diff_key($audit, ['range_text' => 1]));
-        $this->sourced = require __DIR__.'/Catalog/sourced_ranges.php';
+        $this->sourced = $this->loadSourced();
         $masters = array_merge_recursive(require __DIR__.'/Catalog/masters.php', require "$x/masters.php");
         $files = ['hematology', 'chemistry', 'immunology', 'endocrinology', 'tumor_markers', 'microbiology', 'urine_stool', 'histopathology', 'molecular', 'toxicology'];
 
@@ -108,7 +108,6 @@ class TestCatalogSeeder extends Seeder
                 $this->seedPackage($pkg);
             }
             $this->seedUnitConversions([...require __DIR__.'/Catalog/unit_conversions.php', ...require "$x/unit_conversions.php"]);
-            $this->seedPrices(require __DIR__.'/Catalog/prices.php');
             // repeat-test warning windows (addendum 26): only fills tests whose window was never set, so the lab's own values survive
             if (! $dryRun) {
                 RepeatWindows::applyDefaults($companyId);
@@ -122,6 +121,8 @@ class TestCatalogSeeder extends Seeder
                 }
             }
             $this->stats += (new NarrativeTemplateSeeder)->seedCompany($companyId, $refresh, $dryRun);
+            // prices last: the imaging / narrative tests only exist once the narrative seeder has run
+            $this->seedPrices(require __DIR__.'/Catalog/prices.php');
             // data-audit resolution: tests / packages the audit removed or merged (never deletes a code that existing data still references)
             if ($refresh) {
                 $this->retireTests();
@@ -521,6 +522,31 @@ class TestCatalogSeeder extends Seeder
         return array_values($desired);
     }
 
+    /**
+     * Merges every Catalog/sourced_ranges*.php (one file per research batch). A source key or a "TEST.PARAM" key defined twice is a data error.
+     *
+     * @return array{sources: array<string,array>, ranges: array<string,array>}
+     */
+    private function loadSourced(): array
+    {
+        $files = glob(__DIR__.'/Catalog/sourced_ranges*.php') ?: [];
+        sort($files);
+        $out = ['sources' => [], 'ranges' => []];
+        foreach ($files as $file) {
+            $d = require $file;
+            foreach (['sources', 'ranges'] as $part) {
+                foreach ($d[$part] ?? [] as $k => $v) {
+                    if (isset($out[$part][$k])) {
+                        throw new \RuntimeException("duplicate $part key $k in ".basename($file));
+                    }
+                    $out[$part][$k] = $v;
+                }
+            }
+        }
+
+        return $out;
+    }
+
     /** SI/conventional pairs: only for analytes whose live parameter really uses the conventional unit (units + conversions stay in the DB, offline) */
     private function seedUnitConversions(array $rows): void
     {
@@ -609,7 +635,13 @@ class TestCatalogSeeder extends Seeder
 
     public const TEXT_PAEDIATRIC = ReferenceRangeSelector::NO_PAEDIATRIC_TEXT;
 
-    public const PRICE_LIST_NAME = 'Standard (Chughtai-reference)';
+    public const PRICE_LIST_NAME = 'Market reference (median of public lab prices)';
+
+    /** name used before the list was made neutral: an existing install's list is renamed in place, never duplicated */
+    public const LEGACY_PRICE_LIST_NAME = 'Standard (Chughtai-reference)';
+
+    /** describes the seeded list wherever it is shown: starting points, not a tariff */
+    public const PRICE_NOTE = 'Reference only, review before charging';
 
     /**
      * @param  array<string,int|float>  $prices  test code => PKR
@@ -617,6 +649,15 @@ class TestCatalogSeeder extends Seeder
     private function seedPrices(array $prices): void
     {
         $listId = DB::table('price_lists')->where('company_id', $this->companyId)->whereRaw('lower(name) = ?', [mb_strtolower(self::PRICE_LIST_NAME)])->whereNull('deleted_at')->value('id');
+        if (! $listId) {
+            // upgrade path: an install seeded before the rename keeps its list (and every price the lab edited); only the name changes
+            $legacyId = DB::table('price_lists')->where('company_id', $this->companyId)->whereRaw('lower(name) = ?', [mb_strtolower(self::LEGACY_PRICE_LIST_NAME)])->whereNull('deleted_at')->value('id');
+            if ($legacyId) {
+                DB::table('price_lists')->where('id', $legacyId)->update(['name' => self::PRICE_LIST_NAME, 'updated_at' => now()]);
+                $listId = $legacyId;
+                $this->bump('price_list_renamed');
+            }
+        }
         if (! $listId) {
             // the walk-in default list is unique per company: take it only if the lab has none yet
             $hasDefault = DB::table('price_lists')->where('company_id', $this->companyId)->where('is_default', true)->whereNull('deleted_at')->exists();
@@ -627,7 +668,8 @@ class TestCatalogSeeder extends Seeder
         $listed = array_flip(DB::table('price_list_items')->where('price_list_id', $listId)->whereNotNull('test_id')->pluck('test_id')->all());
 
         foreach ($prices as $code => $price) {
-            $testId = $this->cache['test|'.mb_strtolower((string) $code)] ?? null;
+            $testId = $this->cache['test|'.mb_strtolower((string) $code)]
+                ?? DB::table('tests')->where('company_id', $this->companyId)->whereRaw('lower(code) = ?', [mb_strtolower((string) $code)])->whereNull('deleted_at')->value('id');
             if ($testId === null) {
                 $this->bump('prices_unknown_test');
 

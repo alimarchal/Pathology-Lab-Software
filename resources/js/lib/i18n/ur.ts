@@ -23,6 +23,7 @@ import { opsUr } from '@/lib/i18n/ops.ur';
 import { csoUr } from '@/lib/i18n/cso.ur';
 import { uxUr } from '@/lib/i18n/ux.ur';
 import { uiUr } from '@/lib/i18n/ui.ur';
+import { ndUr } from '@/lib/i18n/nd.ur';
 import { setUr } from '@/lib/i18n/set.ur';
 import { householdUr } from '@/lib/i18n/household';
 import { labUr } from '@/lib/i18n/lab.ur';
@@ -166,6 +167,11 @@ export const ur: Record<MessageKey, string> = {
     'print.filters': 'فلٹرز',
     'print.noFilters': 'کوئی نہیں',
     'print.generated': '{user} نے {date} کو تیار کیا',
+    'print.printedBy': 'پرنٹ: {when}، بذریعہ {user}',
+    'print.pageNote': 'صفحہ نمبر ہر شیٹ کے نیچے درج ہیں',
+    'print.sig.prepared': 'تیار کردہ',
+    'print.sig.checked': 'جانچ پڑتال',
+    'print.sig.authorized': 'منظور کنندہ کے دستخط',
     'async.placeholder': 'تلاش کے لیے لکھیں…',
     'async.minChars': 'کم از کم {n} حروف لکھیں',
     'async.none': 'کوئی مماثلت نہیں',
@@ -208,6 +214,7 @@ export const ur: Record<MessageKey, string> = {
     ...csoUr,
     ...uxUr,
     ...uiUr,
+    ...ndUr,
     ...integrationsUr,
     ...accUr,
     ...finUr,

@@ -91,11 +91,11 @@ Last updated 2026-12-18. For the owner's decisions. Each "Done" below was re-che
 6. ~~MIS report library~~ done; field-check figures with an accountant.
 7. **Patient and phlebotomist mobile apps** on the existing API.
 8. **Smart report glossary review** by a clinician. (Patient feedback and insurance claims are done.)
-9. **Legal:** terms text reviewed by a lawyer (the `LICENSE` file exists, proprietary); decision on the competitor-derived reference prices (the seeder creates a price list named "Standard (Chughtai-reference)" from `database/seeders/Catalog/prices.php`; the research files under `docs/pricing` stay out of the client release).
+9. **Legal:** terms text reviewed by a lawyer (the `LICENSE` file exists, proprietary); decision on the competitor-derived reference prices (the seeder creates a price list named "Market reference (median of public lab prices)" from `database/seeders/Catalog/prices.php` (783 prices, almost all from a single public lab list, and the terms of some labs limit use of their list to reference); the owner decides whether client releases include `prices.php`; `docs/pricing` and `docs/_private` stay out of the client release).
 10. **Operations drills:** run `lab:backup:verify` and a full `lab:restore` on the real server and, if used, against a real S3 bucket; run `lab:upgrade` once on a copy of a real installation. Tested here only with local disks and scratch databases.
 
 ## F. Known honest gaps in data
 
 - Only about 152 numeric reference ranges are seeded; the other analytes print without H/L flags until a lab imports sourced ranges.
-- 888 of 1,170 seeded tests are unpriced on a fresh install; the lab sets or imports prices.
+- 387 of 1,170 seeded tests are unpriced on a fresh install (761 lab: 299, 341 imaging: 50, 68 narrative: 38) plus all 69 packages; the 783 seeded prices are reference only (review before charging) and the lab sets or imports the rest.
 - Urdu strings for newer screens are machine-translated and need a native check.

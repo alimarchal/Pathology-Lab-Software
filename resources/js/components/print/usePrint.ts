@@ -14,6 +14,8 @@ export interface PrintOptions {
      * Default false = print the whole page (use `.no-print` to exclude parts).
      */
     scoped?: boolean;
+    /** "Printed on ... by ..." text for the page-foot margin box (left), next to "Page X of Y". */
+    footer?: string;
 }
 
 export function resolveOrientation(o: Orientation, columns = 0): 'portrait' | 'landscape' {
@@ -21,7 +23,7 @@ export function resolveOrientation(o: Orientation, columns = 0): 'portrait' | 'l
 }
 
 /**
- * Browser printing with a guaranteed A4 page box: sets `@page { size: A4 <orientation>; margin: 12mm }` for the duration of the print and
+ * Browser printing with a guaranteed A4 page box: sets `@page { size: A4 <orientation>; margin: 12mm 10mm 16mm }` for the duration of the print and
  * removes it afterwards. The stylesheet is created through the CSSOM (adoptedStyleSheets), so it works under a strict CSP.
  * Margins are >= 10 mm; header/footer margin boxes ("Page X of Y") live in app.css.
  */
@@ -48,7 +50,8 @@ export function usePrint(): { print: (opts?: PrintOptions) => void; printing: bo
             cleanup();
             const orientation = resolveOrientation(opts.orientation ?? 'auto', opts.columns);
             const s = new CSSStyleSheet();
-            s.replaceSync(`@page { size: A4 ${orientation}; margin: 12mm; }`);
+            const foot = opts.footer ? ` @bottom-left { content: ${JSON.stringify(opts.footer)}; font: 8pt -apple-system, 'Segoe UI', Arial, sans-serif; color: #000; }` : '';
+            s.replaceSync(`@page { size: A4 ${orientation}; margin: 12mm 10mm 16mm;${foot} }`);
             document.adoptedStyleSheets = [...document.adoptedStyleSheets, s];
             sheet.current = s;
             const previous = document.title;

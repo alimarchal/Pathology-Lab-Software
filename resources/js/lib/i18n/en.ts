@@ -23,6 +23,7 @@ import { opsEn } from '@/lib/i18n/ops.en';
 import { csoEn } from '@/lib/i18n/cso.en';
 import { uxEn } from '@/lib/i18n/ux.en';
 import { uiEn } from '@/lib/i18n/ui.en';
+import { ndEn } from '@/lib/i18n/nd.en';
 import { setEn } from '@/lib/i18n/set.en';
 import { householdEn } from '@/lib/i18n/household';
 import { labEn } from '@/lib/i18n/lab.en';
@@ -174,6 +175,11 @@ export const en = {
     'print.filters': 'Filters',
     'print.noFilters': 'none',
     'print.generated': 'Generated {date} by {user}',
+    'print.printedBy': 'Printed on {when} by {user}',
+    'print.pageNote': 'Page numbers are shown at the foot of each sheet',
+    'print.sig.prepared': 'Prepared by',
+    'print.sig.checked': 'Checked by',
+    'print.sig.authorized': 'Authorized signature',
 
     'async.placeholder': 'Type to search…',
     'async.minChars': 'Type at least {n} characters',
@@ -218,6 +224,7 @@ export const en = {
     ...csoEn,
     ...uxEn,
     ...uiEn,
+    ...ndEn,
     ...integrationsEn,
     ...accEn,
     ...finEn,

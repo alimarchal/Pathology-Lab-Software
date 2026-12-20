@@ -3,7 +3,7 @@ import { Link, router } from '@inertiajs/react';
 import { Copy, Pencil, RotateCcw, Send, Trash2 } from 'lucide-react';
 import { Amount, BooksPage, ErrorBox, SkeletonBlock, StatusPill } from '@/components/books/kit';
 import { DateField, FormAlert, useApiForm, useConfirm } from '@/components/form';
-import { PrintHeader } from '@/components/print';
+import { PrintFooter, PrintHeader } from '@/components/print';
 import { PrintButton } from '@/components/print/PrintButton';
 import { Badge, Button, Card, CardHeader, Sheet, Textarea, useToast } from '@/components/ui';
 import { ACC, cents, fromCents, today, useApi, useBooksCan, useBranches, type JournalEntry } from '@/lib/accounting';
@@ -86,13 +86,13 @@ export default function JournalShow({ entryId }: { entryId: string }) {
                 <Card>
                     <CardHeader title={t('acc.journal.lines')} />
                     <div className="relative overflow-x-auto">
-                        <table className="print-table w-full min-w-[560px] text-[14px]" data-testid="entry-lines">
+                        <table className="print-table w-full min-w-[560px] text-[14px] print:min-w-0" data-testid="entry-lines">
                             <caption className="sr-only">{t('acc.journal.lines')}</caption>
                             <thead>
                                 <tr className="border-y border-line text-[12px] tracking-wide text-ink-3 uppercase">
                                     <th scope="col" className="w-10 px-5 py-2.5 text-start font-semibold">#</th>
                                     <th scope="col" className="px-3 py-2.5 text-start font-semibold">{t('acc.col.account')}</th>
-                                    <th scope="col" className="px-3 py-2.5 text-start font-semibold max-md:hidden">{t('acc.col.description')}</th>
+                                    <th scope="col" className="px-3 py-2.5 text-start font-semibold max-md:hidden print:!table-cell">{t('acc.col.description')}</th>
                                     <th scope="col" className="num px-3 py-2.5 text-end font-semibold">{t('acc.col.debit')}</th>
                                     <th scope="col" className="num px-5 py-2.5 text-end font-semibold">{t('acc.col.credit')}</th>
                                 </tr>
@@ -104,7 +104,7 @@ export default function JournalShow({ entryId }: { entryId: string }) {
                                         <td className="px-3 py-2.5">
                                             {l.account ? <Link href={`/books/ledger?account=${l.account.id}`} className="hover:text-accent print:text-black"><bdi dir="ltr" className="font-mono text-[13px] text-ink-3">{l.account.code}</bdi> {l.account.name}</Link> : '-'}
                                         </td>
-                                        <td className="px-3 py-2.5 text-ink-2 max-md:hidden">{l.description}</td>
+                                        <td className="px-3 py-2.5 text-ink-2 max-md:hidden print:!table-cell">{l.description}</td>
                                         <td className="num px-3 py-2.5 text-end">{cents(l.debit) ? <Amount value={l.debit} /> : null}</td>
                                         <td className="num px-5 py-2.5 text-end">{cents(l.credit) ? <Amount value={l.credit} /> : null}</td>
                                     </tr>
@@ -141,6 +141,7 @@ export default function JournalShow({ entryId }: { entryId: string }) {
                 </Card>
             </div>
             {reversing ? <ReverseSheet entry={e} onClose={() => setReversing(false)} onDone={(id) => { setReversing(false); toast.success(t('acc.journal.reversed')); router.visit(`/books/journal/${id}`); }} /> : null}
+            <PrintFooter />
         </BooksPage>
     );
 }

@@ -47,10 +47,23 @@ class RangeProvenanceTest extends AdminTestCase
         $this->assertSame(['manufacturer_insert_required'], (clone $ferr)->whereNull('r.low')->whereNull('r.high')->pluck('r.source_type')->unique()->all());
         $this->assertSame(['who'], (clone $ferr)->whereNotNull('r.low')->pluck('r.source_type')->unique()->all());
 
+        // method-dependent analytes: text-only manufacturer-insert rows, OR a typical interval that only ships as a needs_review textbook row
+        // (>=2 agreeing public sources) carrying the method note; never verified
         foreach (['PSA', 'TROPI', 'TSH', 'AFP'] as $code) {
-            $t = DB::table('reference_ranges as r')->join('test_parameters as p', 'p.id', '=', 'r.parameter_id')->join('tests as t', 't.id', '=', 'p.test_id')
-                ->where('r.company_id', $c)->where('t.code', $code)->whereNull('r.deleted_at')->pluck('r.source_type')->unique()->all();
-            $this->assertSame(['manufacturer_insert_required'], $t, $code);
+            $rows = DB::table('reference_ranges as r')->join('test_parameters as p', 'p.id', '=', 'r.parameter_id')->join('tests as t', 't.id', '=', 'p.test_id')
+                ->where('r.company_id', $c)->where('t.code', $code)->whereNull('r.deleted_at')->get(['r.source_type', 'r.low', 'r.high', 'r.condition', 'r.citation', 'r.verified_from_primary_source']);
+            $this->assertNotEmpty($rows, $code);
+            foreach ($rows as $r) {
+                $this->assertFalse((bool) $r->verified_from_primary_source, $code);
+                if ($r->low === null && $r->high === null) {
+                    $this->assertSame('manufacturer_insert_required', $r->source_type, $code);
+                } else {
+                    $this->assertSame('textbook', $r->source_type, $code);
+                    $this->assertSame('needs_review', $r->condition, $code);
+                    $this->assertMatchesRegularExpression('/varies by (method|manufacturer)/i', (string) $r->citation, "$code lacks the method note");
+                    $this->assertStringContainsString('https://', (string) $r->citation, $code);
+                }
+            }
         }
 
         // creatinine: the adult numbers stay `unverified` (compiled references); the paediatric bands the data audit rated below 90 % are text-only manufacturer-insert rows

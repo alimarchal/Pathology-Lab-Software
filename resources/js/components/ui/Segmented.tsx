@@ -12,7 +12,7 @@ export function Segmented<V extends string>({ value, onChange, options, label, c
         if (next) onChange(next.value);
     };
     return (
-        <div role="radiogroup" aria-label={label} className={cn('inline-flex max-w-full overflow-x-auto rounded-[10px] bg-active p-0.5', className)}>
+        <div role="radiogroup" aria-label={label} className={cn('inline-flex min-w-0 max-w-full flex-wrap gap-0.5 rounded-[10px] bg-active p-0.5', className)}>
             {options.map((o, i) => {
                 const on = o.value === value;
                 return (

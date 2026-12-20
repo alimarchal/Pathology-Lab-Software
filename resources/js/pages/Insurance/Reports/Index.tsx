@@ -1,6 +1,7 @@
-import { Download, Printer } from 'lucide-react';
+import { Download } from 'lucide-react';
 import AppLayout from '@/layouts/AppLayout';
-import { Button, Input } from '@/components/ui';
+import { Input } from '@/components/ui';
+import { PrintButton, PrintFooter, PrintHeader } from '@/components/print';
 import { FilterPanel, Money, Rows, Section, type Col } from '@/components/insurance/kit';
 import { useI18n, type MessageKey } from '@/lib/i18n';
 
@@ -57,8 +58,9 @@ export default function ReportsIndex({ filters, status, rejections, aging, turna
     const active = ['from', 'to', 'as_of'].filter((k) => filters[k]).length;
 
     return (
-        <AppLayout title={t('ins.rep.title')} wide actions={<Button variant="ghost" icon={<Printer className="size-4" aria-hidden />} aria-label={t('ins.print')} onClick={() => window.print()}><span className="hidden sm:inline">{t('ins.print')}</span></Button>}>
-            <p className="mb-4 max-w-3xl text-[15px] text-ink-2">{t('ins.rep.lead')}</p>
+        <AppLayout title={t('ins.rep.title')} wide actions={<PrintButton title={t('ins.rep.title')} columns={6} />}>
+            <PrintHeader title={t('ins.rep.title')} filters={[{ label: t('ins.from'), value: filters.from || '-' }, { label: t('ins.to'), value: filters.to || '-' }, { label: t('ins.rep.asOf'), value: filters.as_of || '-' }]} />
+            <p className="no-print mb-4 max-w-3xl text-[15px] text-ink-2">{t('ins.rep.lead')}</p>
             <FilterPanel url="/insurance/reports" values={filters} active={active}>
                 {(set, v) => (<>
                     <Input type="date" label={t('ins.from')} value={v.from ?? ''} onChange={(e) => set('from', e.target.value)} />
@@ -71,6 +73,7 @@ export default function ReportsIndex({ filters, status, rejections, aging, turna
             <Section title={t('ins.dash.aging')} action={csv('aging')}>{aging.length === 0 ? <p className="text-[14px] text-ink-3">{t('ins.rep.none')}</p> : <Rows cols={ac} rows={aging} rowKey={(r) => r.insurer_id} label={t('ins.dash.aging')} />}</Section>
             <Section title={t('ins.rep.rejections')} action={csv('rejections')}>{rejections.length === 0 ? <p className="text-[14px] text-ink-3">{t('ins.rep.none')}</p> : <Rows cols={rc} rows={rejections} rowKey={(r) => r.code} label={t('ins.rep.rejections')} />}</Section>
             <Section title={t('ins.rep.turnaround')} action={csv('turnaround')}>{turnaround.length === 0 ? <p className="text-[14px] text-ink-3">{t('ins.rep.none')}</p> : <Rows cols={tc} rows={turnaround} rowKey={(r) => r.insurer} label={t('ins.rep.turnaround')} />}</Section>
+            <PrintFooter />
         </AppLayout>
     );
 }

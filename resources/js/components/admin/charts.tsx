@@ -1,11 +1,13 @@
 import { useId, useMemo, useRef, useState, type ReactNode } from 'react';
-import { AlertOctagon, AlertTriangle, Table2, BarChart3 } from 'lucide-react';
+import { Link } from '@inertiajs/react';
+import { AlertOctagon, AlertTriangle, ArrowUpRight, Table2, BarChart3 } from 'lucide-react';
 import { Button } from '@/components/ui';
 import { useI18n } from '@/lib/i18n';
 import { cn } from '@/lib/cn';
+import { useBoxWidth } from '@/components/dashboard/viz';
 
 /** Card around a chart: title, optional legend, "Show as table" toggle (a table view is part of the accessibility contract). */
-export function ChartFrame({ title, subtitle, legend, table, children, className }: { title: string; subtitle?: string; legend?: ReactNode; table: ReactNode; children: ReactNode; className?: string }) {
+export function ChartFrame({ title, subtitle, legend, table, children, className, href }: { title: string; subtitle?: string; legend?: ReactNode; table: ReactNode; children: ReactNode; className?: string; href?: string }) {
     const { t } = useI18n();
     const [asTable, setAsTable] = useState(false);
     const id = useId();
@@ -18,6 +20,7 @@ export function ChartFrame({ title, subtitle, legend, table, children, className
                 </div>
                 <div className="no-print flex items-center gap-2">
                     {legend}
+                    {href ? <Link href={href} aria-label={`${t('nd.dash.openList')}: ${title}`} title={t('nd.dash.openList')} className="grid size-8 place-items-center rounded-lg text-ink-3 hover:bg-hover hover:text-ink"><ArrowUpRight className="size-4 rtl:-scale-x-100" aria-hidden /></Link> : null}
                     <Button size="sm" variant="ghost" aria-pressed={asTable} icon={asTable ? <BarChart3 className="size-4" aria-hidden /> : <Table2 className="size-4" aria-hidden />} onClick={() => setAsTable((v) => !v)}>{asTable ? t('ad.chart.showChart') : t('ad.chart.showTable')}</Button>
                 </div>
             </figcaption>
@@ -61,7 +64,7 @@ interface Pt { label: string; value: number; compare?: number }
 export function TrendChart({ points, format, color = 'var(--viz-1)', compareColor, compareLabel, name, height = 220 }: { points: Pt[]; format: (v: number) => string; color?: string; compareColor?: string; compareLabel?: string; name: string; height?: number }) {
     const [hover, setHover] = useState<number | null>(null);
     const ref = useRef<SVGSVGElement>(null);
-    const W = 640;
+    const [box, W] = useBoxWidth();
     const pad = { l: 8, r: 8, t: 18, b: 24 };
     const vals = points.flatMap((p) => [p.value, p.compare ?? 0]);
     const max = niceMax(Math.max(...vals, 0));
@@ -70,7 +73,7 @@ export function TrendChart({ points, format, color = 'var(--viz-1)', compareColo
     const line = (get: (p: Pt) => number | undefined) => points.map((p, i) => { const v = get(p); return v === undefined ? null : `${x(i).toFixed(1)},${y(v).toFixed(1)}`; }).filter(Boolean).join(' ');
     const area = `${pad.l},${height - pad.b} ${line((p) => p.value)} ${x(points.length - 1).toFixed(1)},${height - pad.b}`;
     const ticks = [0, 0.5, 1].map((f) => f * max);
-    const labelEvery = Math.max(1, Math.ceil(points.length / 6));
+    const labelEvery = Math.max(1, Math.ceil(points.length / Math.max(2, Math.floor(W / 90))));
     const onMove = (clientX: number) => {
         const r = ref.current?.getBoundingClientRect();
         if (!r || points.length === 0) return;
@@ -79,7 +82,7 @@ export function TrendChart({ points, format, color = 'var(--viz-1)', compareColo
     };
     const h = hover !== null ? points[hover] : null;
     return (
-        <div className="relative">
+        <div ref={box} className="relative min-w-0">
             <svg ref={ref} viewBox={`0 0 ${W} ${height}`} className="block h-auto w-full" role="img" aria-label={`${name}: ${points.map((p) => `${p.label} ${format(p.value)}`).slice(-7).join(', ')}`} tabIndex={0}
                 onMouseMove={(e) => onMove(e.clientX)} onMouseLeave={() => setHover(null)} onFocus={() => setHover((v) => v ?? points.length - 1)} onBlur={() => setHover(null)}
                 onKeyDown={(e) => { if (e.key === 'ArrowLeft') { e.preventDefault(); setHover((v) => Math.max(0, (v ?? points.length) - 1)); } if (e.key === 'ArrowRight') { e.preventDefault(); setHover((v) => Math.min(points.length - 1, (v ?? -1) + 1)); } }}>

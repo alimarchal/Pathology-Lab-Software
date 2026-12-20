@@ -53,7 +53,7 @@ class DashboardService
             $days = [];
             for ($d = $from; $d->lte($to); $d = $d->addDay()) {
                 $r = $byDay->get($d->toDateString());
-                $days[] = ['date' => $d->toDateString(), 'orders' => (int) ($r->orders ?? 0), 'net' => (float) ($r->net ?? 0), 'collected' => (float) ($r->collected ?? 0)];
+                $days[] = ['date' => $d->toDateString(), 'orders' => (int) ($r->orders ?? 0), 'net' => (float) ($r->net ?? 0), 'collected' => (float) ($r->collected ?? 0), 'criticals' => (int) ($r->criticals ?? 0)];
             }
 
             $out['sections']['activity'] = [
@@ -151,6 +151,54 @@ class DashboardService
                 ->where('o.ordered_at', '>=', $from)->where('o.ordered_at', '<', $to->addDay())->groupBy('r.id', 'r.name')->orderByRaw('sum(oi.net_price) desc')->limit(5)
                 ->selectRaw('r.id, r.name, count(distinct o.id) as orders, sum(oi.net_price) as revenue')->get()
                 ->map(fn ($r) => ['id' => $r->id, 'name' => $r->name, 'orders' => (int) $r->orders, 'revenue' => (float) $r->revenue])->values()->all();
+        }
+
+        // 5) added series: each is ONE aggregated, tenant-scoped statement, included only for the permission that feeds it
+        $fromTs = $from->toDateString();
+        $toExcl = $to->addDay()->toDateString();
+        if ($seesMoney) {
+            // payments by method: posted only (voids never count), refunds netted off per payment
+            $mix = DB::table('payments as p')->forCompany($company)->whereIn('p.branch_id', $branchIds)->where('p.status', 'posted')->where('p.received_at', '>=', $fromTs)->where('p.received_at', '<', $toExcl)
+                ->leftJoinSub(DB::table('refunds')->forCompany($company)->groupBy('payment_id')->selectRaw('payment_id, sum(amount) as refunded'), 'rf', 'rf.payment_id', '=', 'p.id')
+                ->groupBy('p.method')->selectRaw('p.method, count(*) as n, sum(p.amount - coalesce(rf.refunded, 0)) as amount')->get();
+            $out['sections']['payment_mix'] = $mix->map(fn ($r) => ['method' => $r->method, 'count' => (int) $r->n, 'amount' => (float) $r->amount])->filter(fn ($r) => $r['amount'] > 0)->sortByDesc('amount')->values()->all();
+        }
+        if ($seesOps) {
+            // top tests: by lines ordered, revenue only for finance viewers
+            $top = DB::table('order_items as oi')->join('orders as o', fn ($j) => $j->on('o.id', '=', 'oi.order_id')->on('o.company_id', '=', 'oi.company_id'))->join('tests as t', fn ($j) => $j->on('t.id', '=', 'oi.test_id')->on('t.company_id', '=', 'oi.company_id'))
+                ->where('o.company_id', $company)->whereIn('o.branch_id', $branchIds)->where('o.status', '<>', 'cancelled')->where('oi.status', '<>', 'cancelled')->where('oi.item_type', 'test')
+                ->where('o.ordered_at', '>=', $fromTs)->where('o.ordered_at', '<', $toExcl)->groupBy('t.id', 't.name')->orderByRaw('count(*) desc, sum(oi.net_price) desc')->limit(5)
+                ->selectRaw('t.id, t.name, count(*) as n, sum(oi.net_price) as revenue')->get();
+            $out['sections']['top_tests'] = $top->map(fn ($r) => ['id' => $r->id, 'name' => $r->name, 'count' => (int) $r->n] + ($seesMoney ? ['revenue' => (float) $r->revenue] : []))->values()->all();
+
+            // sample funnel: distinct stage events inside the period (collected/received tubes, resulted/approved lines, final reports)
+            $b = '{'.implode(',', $branchIds).'}';
+            $f = DB::selectOne(
+                "select (select count(*) from samples s where s.company_id = :c1 and s.branch_id = any(:b1::uuid[]) and s.collected_at >= :f1 and s.collected_at < :t1) as collected,
+                        (select count(*) from samples s where s.company_id = :c2 and s.branch_id = any(:b2::uuid[]) and s.received_at >= :f2 and s.received_at < :t2) as received,
+                        (select count(distinct r.order_item_id) from results r join order_items oi on oi.id = r.order_item_id and oi.company_id = r.company_id join orders o on o.id = oi.order_id and o.company_id = oi.company_id where r.company_id = :c3 and o.branch_id = any(:b3::uuid[]) and r.entered_at >= :f3 and r.entered_at < :t3) as resulted,
+                        (select count(distinct r.order_item_id) from results r join order_items oi on oi.id = r.order_item_id and oi.company_id = r.company_id join orders o on o.id = oi.order_id and o.company_id = oi.company_id where r.company_id = :c4 and o.branch_id = any(:b4::uuid[]) and r.approved_at >= :f4 and r.approved_at < :t4) as approved,
+                        (select count(*) from reports rp join orders o on o.id = rp.order_id and o.company_id = rp.company_id where rp.company_id = :c5 and o.branch_id = any(:b5::uuid[]) and rp.status = 'final' and rp.signed_at >= :f5 and rp.signed_at < :t5) as released",
+                collect(range(1, 5))->flatMap(fn ($n) => ["c{$n}" => $company, "b{$n}" => $b, "f{$n}" => $fromTs, "t{$n}" => $toExcl])->all(),
+            );
+            $out['sections']['funnel'] = ['collected' => (int) ($f->collected ?? 0), 'received' => (int) ($f->received ?? 0), 'resulted' => (int) ($f->resulted ?? 0), 'approved' => (int) ($f->approved ?? 0), 'released' => (int) ($f->released ?? 0)];
+        }
+        if ($can('results.view')) {
+            // median hours from order to approval for lines approved in the period (no configured lab target exists, so the median stands alone)
+            $med = DB::selectOne(
+                'select percentile_cont(0.5) within group (order by extract(epoch from (a.approved_at - o.ordered_at)) / 3600.0) as median_h, count(*) as n
+                 from (select r.order_item_id, r.company_id, max(r.approved_at) as approved_at from results r where r.company_id = :c and r.approved_at >= :f and r.approved_at < :t group by r.order_item_id, r.company_id) a
+                 join order_items oi on oi.id = a.order_item_id and oi.company_id = a.company_id join orders o on o.id = oi.order_id and o.company_id = oi.company_id where o.branch_id = any(:b::uuid[])',
+                ['c' => $company, 'f' => $fromTs, 't' => $toExcl, 'b' => '{'.implode(',', $branchIds).'}'],
+            );
+            $out['sections']['tat_median'] = ($med->n ?? 0) > 0 ? ['hours' => round((float) $med->median_h, 1), 'lines' => (int) $med->n, 'target_hours' => null] : null;
+        }
+        if (count($branches) > 1 && ($seesOps || $seesMoney)) {
+            // branch comparison across every branch this person may see (ignores the single-branch filter on purpose)
+            $cmp = DB::table('branches as br')->leftJoin('daily_branch_stats as s', fn ($j) => $j->on('s.branch_id', '=', 'br.id')->on('s.company_id', '=', 'br.company_id')->whereBetween('s.stat_date', [$from->toDateString(), $to->toDateString()]))
+                ->where('br.company_id', $company)->whereIn('br.id', $branches)->groupBy('br.id', 'br.name')->orderBy('br.name')
+                ->selectRaw('br.id, br.name, coalesce(sum(s.orders_count - s.orders_cancelled), 0) as orders, coalesce(sum(s.net_amount), 0) as net')->get();
+            $out['sections']['branch_compare'] = $cmp->map(fn ($r) => ['id' => $r->id, 'name' => $r->name] + ($seesOps ? ['orders' => (int) $r->orders] : []) + ($seesMoney ? ['revenue' => (float) $r->net] : []))->values()->all();
         }
 
         $out['can'] = ['operations' => $seesOps, 'money' => $seesMoney];

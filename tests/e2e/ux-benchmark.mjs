@@ -205,11 +205,12 @@ await step('result sheet: banner, one primary, not performed', async () => {
     await page.getByTestId('patient-banner').waitFor();
     const banner = await page.getByTestId('patient-banner').innerText();
     record(banner.includes('Imran Sheikh') && banner.includes(S.dadMrn) && /4.?Apr.?1985/.test(banner), 'banner shows name + MRN + date of birth (two identifiers)', banner.replace(/\s+/g, ' ').slice(0, 120));
-    const primaries = await page.evaluate(() => [...document.querySelectorAll('[data-testid=sheet-bar] button')].filter((b) => /bg-accent-solid/.test(b.className)).length);
+    const primaries = await page.evaluate(() => [...document.querySelectorAll('[data-testid=sheet-bar] button')].filter((b) => !b.closest('[data-testid=test-tabs]') && /bg-accent-solid/.test(b.className)).length);
     record(primaries === 1, 'exactly one primary action in the sheet bar', String(primaries));
     await settle();
     const url = psql(`select count(*) from result_skips`);
     record(url === '0', 'nothing switched off yet');
+    await page.getByTestId('tab-URE').click();
     const target = page.getByTestId('section-URE').locator('tr[data-testid^="row-"]').nth(3);
     const rowId = await target.getAttribute('data-testid');
     const code = rowId.replace('row-', '');

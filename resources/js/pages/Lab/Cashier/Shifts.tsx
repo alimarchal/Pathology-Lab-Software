@@ -6,7 +6,7 @@ import { DataList, useInertiaList, type DataListColumn, type FilterDef } from '@
 import { BillingTabs } from '@/components/counter/CounterBits';
 import { CloseShiftSheet, OpenShiftSheet } from '@/components/counter/ShiftBits';
 import { Badge, Button, Card } from '@/components/ui';
-import { PrintButton, PrintHeader } from '@/components/print';
+import { PrintButton, PrintFooter, PrintHeader } from '@/components/print';
 import { api } from '@/lib/http';
 import { Can } from '@/lib/permissions';
 import { useI18n } from '@/lib/i18n';
@@ -107,6 +107,7 @@ export default function Shifts({ shifts, current }: { shifts: Paginated<ShiftRow
             </div>
             <OpenShiftSheet open={openSheet} onClose={() => setOpenSheet(false)} onOpened={reload} />
             {current ? <CloseShiftSheet shift={current} open={closeSheet} onClose={() => setCloseSheet(false)} onClosed={(s) => { setDetail(s); setDetailRow(null); reload(); }} /> : null}
+        <PrintFooter />
         </AppLayout>
     );
 }

@@ -4,7 +4,7 @@ import { ArrowLeft, BarChart3, Download, RefreshCw } from 'lucide-react';
 import AppLayout from '@/layouts/AppLayout';
 import { Amount, ErrorBox, FilterPanel, SkeletonBlock, type ActiveChip } from '@/components/books/kit';
 import { DateField } from '@/components/form';
-import { PrintHeader } from '@/components/print';
+import { PrintFooter, PrintHeader } from '@/components/print';
 import { PrintButton } from '@/components/print/PrintButton';
 import { Badge, Button, Card, EmptyState, Select, type Tone } from '@/components/ui';
 import { api, buildUrl, HttpError } from '@/lib/http';
@@ -166,7 +166,7 @@ export default function MisReport({ report, branches, departments, screen_rows, 
 
     return (
         <AppLayout title={title} wide>
-            <div className="mb-4 flex flex-col gap-1">
+            <div className="mb-4 flex flex-col gap-1 print:hidden">
                 <Link href="/mis" className="no-print focus-ring inline-flex w-fit items-center gap-1 rounded-md text-[13px] text-ink-2 hover:text-ink" data-testid="mis-back">
                     <ArrowLeft className="size-3.5 rtl:rotate-180" aria-hidden />{t('mis.title')}
                 </Link>
@@ -253,6 +253,7 @@ export default function MisReport({ report, branches, departments, screen_rows, 
                     {res.truncated ? <p className="rounded-xl bg-warning/10 px-3 py-2 text-[13px] text-ink" role="status" data-testid="mis-truncated">{t('mis.truncated', { n: screen_rows })}</p> : null}
                 </div>
             )}
+            <PrintFooter />
         </AppLayout>
     );
 }

@@ -161,6 +161,7 @@ class SourcedRangesTest extends AdminTestCase
 
         $this->assertSame($before, DB::table('reference_ranges')->where('company_id', $c)->whereNull('deleted_at')->count());
         $this->assertSame(0, DB::table('reference_ranges')->where('company_id', $c)->whereNull('deleted_at')->where('citation', 'like', '%Looked up%')->whereNotIn('source_type', ['textbook', 'who'])->count());
-        $this->assertSame(29, DB::table('reference_ranges')->where('company_id', $c)->whereNull('deleted_at')->where('citation', 'like', '%Looked up%')->count());
+        $own = array_column($this->data()['sources'], 'citation');
+        $this->assertSame(29, DB::table('reference_ranges')->where('company_id', $c)->whereNull('deleted_at')->whereIn('citation', $own)->count());
     }
 }

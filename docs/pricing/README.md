@@ -1,70 +1,58 @@
-# Competitor price research (PKR)
+# Market reference prices (PKR)
 
-> **REFERENCE PRICES ONLY - REVIEW BEFORE USE.** The `our_price_pkr` values are derived from Chughtai's public list prices (a single list price in almost every case, not a market median), matched by hand with `high`/`medium` confidence. They are a starting point so a new lab does not begin with an empty tariff. Every lab must review and adjust them (cost, margin, city, taxes) before charging patients. Nothing here is a recommendation or an official tariff of any laboratory.
+> **REFERENCE PRICES ONLY - REVIEW BEFORE CHARGING.** The prices in `database/seeders/Catalog/prices.php` are a starting point so a new lab does not begin with an empty tariff. Each is the **median** of the public list prices of the labs that list a matching test (in practice almost always one lab). Every lab must review them (cost, margin, city, taxes) before charging patients. Nothing here is a recommendation or an official tariff of any laboratory. Competitor names never appear in patient-facing screens or in the seeded data.
 
-Fetched on **2026-12-17**. Raw downloads: `/tmp/scaf/pricing-raw/` (not committed). Parser scripts: `/tmp/scaf/pricing-scripts/` (`parse_idc.py`, `dump_catalog.php`, `build.py`).
+> **Legal caveat.** The terms of some of the source sites limit use of their price lists to "reference" (for example Chughtai publishes `Content-Signal: search=yes, ai-train=no, use=reference`). Nothing was bypassed and nothing is used for AI training, but whether a *client release* may include prices derived from them is a decision for the owner/lawyer. `database/seeders/Catalog/prices.php` and `prices_sources.php` ship with the app; `docs/_private/**` (raw captures, mapping, scripts) is git-ignored and does not ship. If the owner decides not to ship them, delete `prices.php` (the seeder then creates an empty list) or replace it with the lab's own tariff via `lab:import-prices`.
 
-## Files
-- `competitor-prices.csv` - every public price captured (source, source_test_name, price_pkr, source_url, fetched_on). 46 IDC rows (packages + Lp(a)) and 2,406 Chughtai rows (every priced entry of Chughtai's public test directory, source test code in the name; includes imaging, vaccines, outsourced and home-care items, only the lab tests are mapped).
-- `price-mapping.csv` - one row per catalog test/package (516 rows = 494 tests + 22 packages, re-dumped from `database/seeders/Catalog/*.php` on 2026-12-17) with matched IDC / Chughtai price, `match_confidence`, the Chughtai test code(s) and notes in `match_method`, and the proposed `our_price_pkr`.
+## Sources and access result (fetched 2026-12-17, extended 2026-12-20)
+| Source | Result | Rows |
+|---|---|---|
+| Chughtai Lab (chughtailab.com) | robots.txt: `User-agent: *`, empty Disallow (allowed); `Content-Signal: search=yes, ai-train=no, use=reference`. Public Test List reads one static file (`/wp-content/uploads/tests-data.json`, 2,452 entries, plain PKR rates, no login). Re-used the 2026-12-17 capture (no new requests needed); it includes imaging. | 2,406 priced entries |
+| IDC (idc.net.pk) | robots.txt (Yoast): `User-agent: *`, empty Disallow (allowed). Reachable now (earlier 403 not repeated). Test directory and the 113 `/service/` pages carry **no prices** (6 sampled, 1 s apart, no PKR figures); only health packages and Lp(a) have prices (captured earlier). No more IDC prices exist on public pages. | 46 rows (packages + Lp(a)) |
+| Excel Labs, Dr Essa, Citilab, AKU, Shaukat Khanum and other Pakistani labs | **Not reachable**: the session network proxy allows only idc.net.pk, chughtailab.com and common hosts; connections to the other lab hosts were refused (HTTP 403 from the proxy). Not bypassed. Recorded as **blocked**; they can be added later from a machine that may reach them. | 0 |
+| Drlogy | Software/marketplace for India; no PKR prices. | 0 |
 
-## Sources and access result
-| Source | Result |
-|---|---|
-| Chughtai Lab (chughtailab.com) | Now reachable. robots.txt: `User-agent: *` Disallow empty (allowed), `Content-Signal: search=yes, ai-train=no, use=reference` (price comparison for the owner is reference use; nothing here is used for AI training). The public **Test List** (`/tests/`) is a JS page that loads one static file, `/wp-content/uploads/tests-data.json` (name, code, rate PKR, permalink for 2,452 entries). That single file was read instead of crawling 2,450 test pages. About 16 requests in total, sequential, 1 s apart. Prices are plain PKR list rates; no login. |
-| IDC (idc.net.pk) | Unchanged: public test list has no prices; only health packages and Lp(a) priced (46 rows). |
-| Drlogy | Software/marketplace for India; no PKR prices. |
+So the "median of competitors" is, for 782 of 783 prices, a single lab (Chughtai). Only Lp(a) has two labs (IDC and Chughtai).
 
 ## Method
-1. Chughtai test list parsed with python3 `-I` (data treated as untrusted; names HTML-unescaped).
-2. Matching is hand-curated (not fuzzy auto-accept): candidate generation by token overlap against names and synonyms, then each pair reviewed. Mapping table is in `/tmp/scaf/pricing-scripts/build2.py` (our code -> Chughtai code(s), confidence, note).
-3. Confidence: `high` = same analyte, specimen and scope; `medium` = same analyte but scope/method/specimen not fully stated, or panel content may differ (reason in `match_method`); `low` = different method (e.g. our rapid card vs their lab immunoassay) or different package contents. Nothing is guessed; no match = blank. Rows that Chughtai only offers as a different specimen, a sum of two tests, or a combined IgM/IgG pair are left blank.
-4. **Pricing rule (unchanged):** `our_price_pkr` = MEDIAN of the available competitor list prices (one value per competitor; several Chughtai entries for the same test are first reduced to their median) rounded to the nearest 10, **only for `high` or `medium`**; blank otherwise. Only Lp(a) has two competitors (IDC 2,400 and Chughtai 2,300/2,000 -> 2,280). All other proposed prices are therefore a single Chughtai list price, not a true median.
+1. Parsed with python3 `-I` (all downloaded data treated as untrusted; names HTML-unescaped).
+2. Matching is hand-curated, not auto-accepted. A token-overlap candidate generator proposes pairs; each pair is judged by hand. Imaging was matched by reading Chughtai's CT/MRI/MRA/USG/X-ray/Doppler/fluoroscopy/neurophysiology entries side by side with our names.
+3. Confidence: `high` = same analyte/study, specimen and scope; `medium` = same analyte/study but scope, views, method or specimen not fully stated, or the lab only lists the send-out/outsourced version (reason in `match_method`); `low` = different method or different package contents. Only `high` and `medium` receive a price; `low` and no match stay blank. No "similar test" guessing, no percentage markups, no extrapolation.
+4. CT and MRI: our names state no contrast, so they are matched at `medium` to the lab's plain (non-contrast) rate; contrast-only entries were used only where no plain rate exists and are noted.
+5. **Price rule:** one value per lab (several entries of one lab for the same test are first reduced to their median); price = **median** of those values, rounded to the nearest 10 PKR. The median is used instead of the mean so one outlier lab cannot distort the price; the mean is stored beside it in the private mapping (`mean_pkr`) for comparison. A match from only one lab is flagged `single source` (count 1 in `prices_sources.php`).
 
-## Coverage (Chughtai job)
-"Chughtai price" = a Chughtai price attached to the row (including low); "priced" = rows with a proposed `our_price_pkr` (high/medium).
+## Coverage (priced = high/medium match with a price)
+| Kind | Seeded tests | Priced before | Priced after | High | Medium | Still unpriced |
+|---|---|---|---|---|---|---|
+| Laboratory | 761 | 252 | **462** | 350 | 112 | 299 |
+| Imaging (USG, X-ray, CT, MRI/MRA, Doppler, fluoroscopy, mammography, DEXA, ECG, echo, EEG, EMG/NCS, audiometry) | 341 | 0 | **291** | 159 | 132 | 50 |
+| Narrative (histopathology, cytology, molecular, microbiology reports) | 68 | 30 | **30** | 10 | 20 | 38 |
+| **Tests total** | **1,170** | **282** | **783** | 519 | 264 | **387** |
+| Packages | 69 | 0 | 0 | 0 | 0 | 69 |
 
-| Department | Catalog rows | With Chughtai price | High | Medium | Priced (our_price_pkr) | Low only (no price) | Unmatched |
-|---|---|---|---|---|---|---|---|
-| chemistry | 114 | 81 | 68 | 13 | 81 | 0 | 33 |
-| endocrinology | 58 | 38 | 36 | 2 | 38 | 0 | 20 |
-| hematology | 57 | 33 | 27 | 6 | 33 | 0 | 24 |
-| histopathology | 25 | 12 | 5 | 7 | 12 | 0 | 13 |
-| immunology | 95 | 49 | 28 | 15 | 43 | 6 | 46 |
-| microbiology | 29 | 16 | 6 | 10 | 16 | 0 | 13 |
-| molecular | 38 | 21 | 16 | 5 | 21 | 0 | 17 |
-| toxicology | 17 | 7 | 3 | 4 | 7 | 0 | 10 |
-| tumor_markers | 21 | 8 | 7 | 1 | 8 | 0 | 13 |
-| urine_stool | 40 | 24 | 17 | 7 | 24 | 0 | 16 |
-| packages | 22 | 4 | 0 | 0 | 0 | 7 | 15 |
-| **Total** | **516** | **293** | **213** | **70** | **283** | **13** | **220** |
+Single-source prices: 782 of 783 (Chughtai only); two-lab median: 1 (Lp(a)). Packages stay unpriced: package contents differ between labs, so every package match is `low`. Unpriced imaging is mostly nuclear medicine/PET (not listed by either lab), special views, obstetric add-ons and procedures without an equivalent public entry; unpriced lab tests are mostly panels whose content differs, add-on variants and niche send-out tests.
 
-The unmatched rows are mostly niche or send-out tests Chughtai does not list, our add-on variants (pregnancy trimester ranges, 24-hour urine panels, pre-analytic variants), and most packages (Chughtai packages differ from ours in content).
+## Files (private, git-ignored, in `docs/_private/`)
+- `competitor-prices.csv` - every public price captured (2,406 Chughtai + 46 IDC rows).
+- `price-mapping.csv` - one row per seeded test and package (1,170 + 22): matched lab prices, `labs_matched`, `match_confidence`, `match_method` (lab test code and notes), `mean_pkr`, `single_source`, `our_price_pkr`.
+- `raw/` - raw captures (Chughtai `tests-data.json`, IDC service sitemap); `scripts/` - `map_imaging.py`, `map_lab2.py` (hand-curated matches), `candidates.py`, `build_prices.py` (regenerates `prices.php`, `prices_sources.php` and the mapping).
 
 ## Caveats
-- Competitor prices change frequently; IDC shows promotional ("discounted") prices on many pages. Re-check before use.
-- Check each competitor's terms of use before using their prices commercially. Chughtai's robots file reserves AI-training rights.
-- IDC packages and our packages differ in content; package matches are `low` and deliberately have no proposed price.
-- Panel vs single-test prices differ; collection / home-sampling fees and urgent surcharges are not captured.
-- Single-test prices now come from one competitor only (Chughtai); a second source (own costing, other labs' published lists) would make the median meaningful.
-- Chughtai list rates may include their processing/handling policy and differ between Lahore and other cities; outsourced tests (marked AKU/outsource in `match_method`) carry referral margins.
+- Competitor prices change often; re-check before use. IDC shows promotional prices on some pages.
+- Prices are list prices without collection/home-sampling fees, urgent surcharges or taxes; they differ by city and panel vs single test.
+- Chughtai outsourced/send-out items carry referral margins; imaging rates are for the plain study unless noted.
+- Median of one lab is just that lab's price. A second and third lab (blocked in this session) would make the median meaningful.
+- The database has no note column on price lists, so the "reference only, review before charging" flag lives in `TestCatalogSeeder::PRICE_NOTE`, this document and the README; UI that lists the seeded price list can show that constant.
 
 ## How the prices reach the software
-- `database/seeders/Catalog/prices.php` - test code => PKR, generated from the rows of `price-mapping.csv` that have `our_price_pkr` (283 tests; packages have no proposed price).
-- `php artisan lab:seed-catalog {company|all}` (also run by `DemoSeeder`) creates the company price list **"Standard (Chughtai-reference)"**, adds one `price_list_items` row per priced test and sets `tests.base_price` where it is still 0. It becomes the company's default list only when the company has none.
+- `database/seeders/Catalog/prices.php` - test code => PKR (783 tests). `database/seeders/Catalog/prices_sources.php` - test code => number of labs behind the price (1 = single source, 2 = median of two). Neither names a competitor. Both are generated by `docs/_private/scripts/build_prices.py`.
+- `php artisan lab:seed-catalog {company|all}` (also run by `DemoSeeder`) creates the company price list **"Market reference (median of public lab prices)"** (`TestCatalogSeeder::PRICE_LIST_NAME`; description constant `PRICE_NOTE` = "Reference only, review before charging"), adds one `price_list_items` row per priced test and sets `tests.base_price` where it is still 0. It becomes the company's default list only when the company has none.
+- **Upgrade path:** an install seeded earlier has a list named "Standard (Chughtai-reference)"; on the next seed (with or without `--refresh`) that list is renamed in place to the new name (same id, same items, same default flag) - no second list, no duplicated items, no price the lab edited is touched.
 - Idempotent. `--refresh` only fills what is missing or unpriced; a `base_price` or price-list row the lab has edited is never overwritten, and lab-added rows are never deleted.
 - Client's own tariff: `php artisan lab:import-prices {company} {file.csv} [--list="Name"] [--set-base] [--dry-run]`. CSV header `code,price` (test or package code, PKR, thousands separators allowed). Unknown codes and bad rows are reported and skipped; existing rows of that list are updated (an explicit import is an instruction, unlike the seeder). Without `--list` the company's default list is used (created if none).
 
 ### Regenerating prices.php
-```bash
-python3 -I - <<'PY'
-import csv
-rows = [(r['our_code'], r['our_price_pkr']) for r in csv.DictReader(open('docs/pricing/price-mapping.csv')) if r['our_price_pkr'].strip()]
-body = ''.join(f"    '{c}' => {int(float(p))},\n" for c, p in sorted(rows))
-hdr = open('database/seeders/Catalog/prices.php').read().split('return [')[0]
-open('database/seeders/Catalog/prices.php', 'w').write(hdr + 'return [\n' + body + '];\n')
-PY
-```
+`python3 -I docs/_private/scripts/build_prices.py` (needs the private raw files; not available in a client checkout). It rewrites `prices.php`, `prices_sources.php` and `docs/_private/price-mapping.csv`.
 
 ## Where the raw files went
 

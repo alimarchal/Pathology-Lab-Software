@@ -108,9 +108,11 @@ Demo login (created by `DemoSeeder`, which refuses to run outside the `local` an
 |---|---|---|
 | `owner@demo-lab.test` | `demo-password-123` | Owner of "Demo Lab" |
 
-Only this one account is seeded. Create other staff at Access > Users. For a 10-branch, many-role scenario on a throw-away database: `php artisan db:seed --class=Database\\Seeders\\MultiBranchScenarioSeeder` (prints its accounts and password). To see the platform console, create a platform administrator as shown in [docs/guides/going-live.md](docs/guides/going-live.md).
+| `superadmin@lab.test` | `super-admin-demo-123` | Platform super admin (no company; Platform console, audited "Enter company"). Asked to change the password at first login |
 
-A fresh demo seed contains 1,170 tests (761 laboratory, 341 imaging, 68 narrative), 1,745 parameters, 1,313 reference-range rows, 69 packages, 57 narrative templates and 447 machine models. Only 282 tests carry a reference price; the rest show on the Missing prices screen by design.
+`migrate:fresh --seed` prints both logins at the end. To use your own super admin instead of the demo one, set `SEED_SUPERADMIN_EMAIL`, `SEED_SUPERADMIN_PASSWORD` (min 12 chars) and optionally `SEED_SUPERADMIN_NAME` in `.env` before seeding. In production there is no default: with the keys empty no super admin is created; run `php artisan lab:superadmin` (prompts for e-mail and password, idempotent, never prints the password). Only these two accounts are seeded. Create other staff at Access > Users. For a 10-branch, many-role scenario on a throw-away database: `php artisan db:seed --class=Database\\Seeders\\MultiBranchScenarioSeeder` (prints its accounts and password). To see the platform console, create a platform administrator as shown in [docs/guides/going-live.md](docs/guides/going-live.md).
+
+A fresh demo seed contains 1,170 tests (761 laboratory, 341 imaging, 68 narrative), 1,745 parameters, 1,313 reference-range rows, 69 packages, 57 narrative templates and 447 machine models. 783 of the 1,170 tests carry a reference price (462 laboratory, 291 imaging, 30 narrative; no package has one); the other 387 tests and all packages show on the Missing prices screen by design.
 
 ## Testing
 
@@ -173,7 +175,7 @@ Everything is indexed in [docs/README.md](docs/README.md). Setup guides: [going 
 Be explicit about what is and is not established:
 
 - **Clinical content needs a pathologist.** Reference ranges, units, critical limits, turnaround times, interpretation text and every report and imaging template are seeded as `needs_review`. Nothing is marked verified until a person declares it. Only a subset of ranges is seeded (132 of 720 numeric parameters have a numeric range on a fresh seed; the rest are text placeholders such as "per manufacturer insert"); each lab imports its own sourced ranges ([docs/reference-ranges.md](docs/reference-ranges.md)). Sign-off checklist: [docs/catalog-review-checklist.md](docs/catalog-review-checklist.md).
-- **Reference prices are placeholders.** The 282 seeded prices were derived from a competitor's public list prices ([docs/pricing/README.md](docs/pricing/README.md)); labs must review and replace them before charging patients.
+- **Reference prices are placeholders.** The 783 seeded prices were derived from public lab list prices (median of the labs that list the test, in practice mostly one lab) ([docs/pricing/README.md](docs/pricing/README.md)); labs must review and replace them before charging patients.
 - **Analyzers are untested on hardware.** The listener, serial bridge, file-drop reader and mapping are covered by automated tests with synthetic messages. None of the 447 library entries was tested against a real instrument, and vendor links are unchecked. Results are push only: no worklist download or host query, no DICOM.
 - **Docker files are untested.** `Dockerfile` and `docker-compose.yml` have not been built or run by the maintainers.
 - **AI is decision support only.** It has not been clinically validated; providers were exercised with faked responses, not live accounts. A doctor must accept any text before it can print, and the warning cannot be removed.

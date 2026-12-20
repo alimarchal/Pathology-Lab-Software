@@ -75,7 +75,12 @@ class DataAuditResolutionTest extends TestCase
     /** "TEST.PARAM" keys that carry web-sourced numeric ranges (Catalog/sourced_ranges.php): covered by SourcedRangesTest, not by the audit CSV */
     private static function sourcedParams(): array
     {
-        return array_keys((require database_path('seeders/Catalog/sourced_ranges.php'))['ranges']);
+        $keys = [];
+        foreach (glob(database_path('seeders/Catalog/sourced_ranges*.php')) as $file) {
+            $keys = array_merge($keys, array_keys((require $file)['ranges']));
+        }
+
+        return $keys;
     }
 
     private static function isSourcedParam(string $rowKey): bool
@@ -142,10 +147,12 @@ class DataAuditResolutionTest extends TestCase
             $criticalDropped++;
         }
 
-        $this->assertGreaterThan(250, $dropped);
-        $this->assertGreaterThan(400, $assay);
+        // sourced batches A-E replace audit drop_number rows with cited needs_review numbers (skipped above), so fewer drop rows remain: 209 after batch E, was >230
+        $this->assertGreaterThan(200, $dropped);
+        // same reason as above: 321 needs_assay_specific_text rows remain after batch E (was >330)
+        $this->assertGreaterThan(310, $assay);
         $this->assertSame(177, $criticalDropped);
-        $this->assertGreaterThan(600, $kept);
+        $this->assertGreaterThan(580, $kept);
     }
 
     public function test_numbers_that_survive_are_only_those_the_audit_rated_at_least_90_percent(): void
@@ -164,7 +171,7 @@ class DataAuditResolutionTest extends TestCase
                 continue;
             }
             // a web-sourced range replaces the audit row of its parameter and is checked by SourcedRangesTest
-            if (self::isSourcedParam($key) && str_contains((string) $r->citation, 'Looked up')) {
+            if (self::isSourcedParam($key) && stripos((string) $r->citation, 'looked up') !== false) {
                 continue;
             }
             if (! isset($keep[$key])) {

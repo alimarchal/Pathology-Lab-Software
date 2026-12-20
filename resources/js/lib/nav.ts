@@ -125,19 +125,36 @@ export function crumbsFor(
 
 /** Sibling screens that belong to a sidebar entry although their address is not under it (tabs inside the same area). */
 const ALSO_ACTIVE: Record<string, ReadonlyArray<string>> = {
-    results: ['/results'],
-    accounting: ['/books'],
-    samples: ['/samples'],
+    mis: ['/mis'],
+    results: ['/results', '/worklist'],
+    approvals: ['/approvals'],
+    analyzer: ['/lab/analyzer'],
+    accounting: ['/books', '/accounting'],
+    samples: ['/samples', '/lab/samples'],
+    ai: ['/ai'],
     coupons: ['/billing/discounts'],
     commissions: ['/billing/payouts'],
     billing: ['/billing/approvals'],
+    money: ['/finance'],
     appointments: ['/appointments'],
+    inventory: ['/inventory'],
+    qc: ['/qc'],
+    insurance: ['/insurance'],
+    // every screen reachable from the Settings hub keeps Settings lit, including create / edit / show pages under it
+    settings: ['/settings', '/access', '/audit', '/branding', '/feedback', '/masters', '/instruments', '/catalog', '/account', '/integrations', '/admin'],
 };
 
-/** Longest matching entry wins, so `/orders/create` lights New order and `/orders/123` lights Orders, never both. */
-export function isNavActive(item: { key: string; href: string }, all: ReadonlyArray<{ key: string; href: string }>, path: string): boolean {
+/** Longest matching entry wins, so `/orders/create` lights New order and `/orders/123` lights Orders, never both. Sub-pages (create, edit, show) keep their parent lit by route pattern. */
+export function isNavActive(item: { key: string; href: string }, all: ReadonlyArray<{ key: string; href: string }>, path: string, hubHrefs: ReadonlyArray<string> = []): boolean {
     const hits = (href: string) => path === href || path.startsWith(`${href}/`);
-    const extra = (ALSO_ACTIVE[item.key] ?? []).some(hits);
-    if (!hits(item.href) && !extra) return false;
-    return !all.some((o) => o.key !== item.key && o.href.length > item.href.length && hits(o.href));
+    const patterns = item.key === 'settings' ? [...(ALSO_ACTIVE.settings ?? []), ...hubHrefs] : ALSO_ACTIVE[item.key] ?? [];
+    const own = hits(item.href) || patterns.some(hits);
+    if (!own) return false;
+    // another entry that matches the path with a longer href (or a longer pattern) is the better answer
+    const best = (it: { key: string; href: string }): number => {
+        const ps = it.key === 'settings' ? [...(ALSO_ACTIVE.settings ?? []), ...hubHrefs] : ALSO_ACTIVE[it.key] ?? [];
+        return Math.max(hits(it.href) ? it.href.length : 0, ...ps.filter(hits).map((p) => p.length));
+    };
+    const mine = best(item);
+    return !all.some((o) => o.key !== item.key && best(o) > mine);
 }

@@ -37,8 +37,8 @@ export function Rows<T>({ cols, rows, rowKey, onOpen, label }: { cols: ReadonlyA
     const open = (r: T) => (onOpen ? () => onOpen(r) : undefined);
     return (
         <>
-            <div className="hidden md:block">
-                <table className="w-full table-fixed border-separate border-spacing-0 text-[13px]" aria-label={label}>
+            <div className="hidden md:block print:block">
+                <table className="print-table w-full table-fixed border-separate border-spacing-0 text-[13px] print:table-auto print:border-collapse" aria-label={label}>
                     <thead>
                         <tr>
                             {cols.map((c) => (
@@ -57,7 +57,7 @@ export function Rows<T>({ cols, rows, rowKey, onOpen, label }: { cols: ReadonlyA
                     </tbody>
                 </table>
             </div>
-            <ul className="divide-y divide-line md:hidden" aria-label={label}>
+            <ul className="divide-y divide-line md:hidden print:hidden" aria-label={label}>
                 {rows.map((r) => (
                     <li key={rowKey(r)} className="py-3" onClick={open(r)}>
                         <div className="mb-1.5 text-[15px] font-semibold text-ink">{primary.cell(r)}</div>
@@ -145,7 +145,7 @@ export function Stat({ label, value, hint, tone }: { label: string; value: React
 
 export function Section({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
     return (
-        <section className="mb-6 rounded-2xl bg-surface p-4 shadow-sm sm:p-5">
+        <section className="mb-6 rounded-2xl bg-surface p-4 shadow-sm sm:p-5 print:mb-4 print:break-inside-avoid print:rounded-none print:p-0 print:shadow-none">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-[17px] font-semibold text-ink">{title}</h2>
                 {action}
