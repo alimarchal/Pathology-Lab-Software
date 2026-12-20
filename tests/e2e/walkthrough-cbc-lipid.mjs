@@ -286,6 +286,16 @@ async function patientFlow(P) {
     await T().waitForTimeout(500);
     await T().evaluate(() => { document.querySelector('[data-testid=section-LIPID]')?.scrollIntoView({ block: 'start' }); window.scrollBy(0, -190); });
     await shot(T(), '09b-technician-lipid-entry');
+    // untouched defaults stay draft until the section is confirmed: confirm each test tab, then submit
+    for (const code of ['LIPID', 'CBC']) {
+        await T().getByTestId(`tab-${code}`).click();
+        const btn = T().getByTestId(`confirm-${code}`);
+        if (await btn.count()) {
+            await btn.click();
+            await T().getByText(/confirmed/i).first().waitFor({ timeout: 8000 }).catch(() => undefined);
+            await T().waitForTimeout(1500);
+        }
+    }
     await T().getByTestId('submit-results').click();
     await T().waitForTimeout(2000);
     const rs = psql(`select string_agg(distinct r.status, ',') from results r join order_items oi on oi.id=r.order_item_id where oi.order_id='${st.order}'`);
@@ -358,7 +368,9 @@ try {
     await patientFlow({ key: 'B', folder: 'patientB-card', method: 'card', name: 'Bilal Ahmed', sex: 'male', age: 41, phone: '0301-7654321', cnic: '82101-7654321-9', address: 'Street 4, Upper Adda, Muzaffarabad', expectHousehold: true });
     // close the receptionist shift: opening 1000 + cash 3600 = 4600 counted, card is not in the drawer
     const shift = psql(`select id from cashier_shifts where status='open' limit 1`);
-    const close = await call(R(), 'POST', `/lab/shifts/${shift}/close`, { counted_cash: 4600 });
+    const closer = psql(`select u.email from cashier_shifts s join users u on u.id=s.user_id where s.id='${shift}'`);
+    const closePage = Object.values(personas).find((_, i) => PERSONAS[Object.keys(PERSONAS)[i]][0] === closer)?.page ?? R();
+    const close = await call(closePage, 'POST', `/lab/shifts/${shift}/close`, { counted_cash: 4600 });
     record([200, 201].includes(close.status), 'shift closes with counted cash 4600', `${close.status} ${JSON.stringify(close.json).slice(0, 200)}`);
     dir = join(OUT, 'patientB-card');
     await R().goto(`${BASE}/billing/shifts`);
