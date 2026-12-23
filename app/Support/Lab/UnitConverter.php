@@ -64,6 +64,36 @@ final class UnitConverter
         return null;
     }
 
+    /**
+     * An earlier result as it may stand beside a newer one that is in $target. Same unit (or no unit stored): untouched. Another unit with a defined
+     * conversion: converted. Another unit without one: no number to compare or plot, and the text carries its own unit ("180 mg/dL"), so two units are never
+     * read as one scale.
+     *
+     * @param  object  $row  {value_numeric, value_text, unit, ...}
+     */
+    public function alongside(string $companyId, ?string $analyteCode, object $row, ?string $target, ?int $decimals = null): object
+    {
+        $from = trim((string) ($row->unit ?? ''));
+        if ($row->value_numeric === null || $from === '' || mb_strtolower($from) === mb_strtolower(trim((string) $target))) {
+            return $row;
+        }
+
+        $out = clone $row;
+        $v = $this->convertBetween($companyId, (string) $analyteCode, $from, $target, (float) $row->value_numeric);
+        if ($v === null) {
+            $out->value_numeric = null;
+            $out->value_text = ($row->value_text ?? (string) (float) $row->value_numeric).' '.$from;
+
+            return $out;
+        }
+
+        $out->value_numeric = round($v, max(2, (int) $decimals));
+        $out->value_text = (string) $out->value_numeric;
+        $out->unit = $target;
+
+        return $out;
+    }
+
     /** Convert a SI value back to the conventional unit (e.g. an analyzer or user typing mmol/L). */
     public function toConventional(object $row, float $si): float
     {

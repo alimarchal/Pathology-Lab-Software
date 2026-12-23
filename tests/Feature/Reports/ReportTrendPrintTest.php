@@ -84,6 +84,49 @@ class ReportTrendPrintTest extends TestCase
         $this->assertStringContainsString('(A4)', (string) shell_exec('pdfinfo '.escapeshellarg($this->tmp($pdf))));
     }
 
+    /** An analyzer or a unit change once reported Hb in g/L (or in a unit nobody defined): it must never stand beside g/dL as a bare number. */
+    public function test_earlier_values_in_another_unit_are_converted_or_labelled_never_mixed(): void
+    {
+        $this->enableTrend();
+        $this->history(['11.0', '120', '7.4']);
+        $cid = $this->lab['company']->id;
+        $this->asSystem(function () use ($cid) {
+            $gdl = DB::table('units')->where('company_id', $cid)->where('code', 'g/dL')->value('id');
+            $gl = $this->ins('units', ['company_id' => $cid, 'code' => 'g/L', 'name' => 'g/L']);
+            $this->ins('unit_conversions', ['company_id' => $cid, 'analyte_code' => 'HB', 'conventional_unit_id' => $gdl, 'si_unit_id' => $gl, 'factor' => 10, 'offset_value' => 0]);
+            DB::table('results')->where('company_id', $cid)->where('value_text', '120')->update(['unit_snapshot' => 'g/L']);
+            DB::table('results')->where('company_id', $cid)->where('value_text', '7.4')->update(['unit_snapshot' => 'odd']);
+        });
+        $x = $this->visit($this->lab, $this->patient, ['hb' => '12.5', 'radiology' => null]);
+        $previous = $this->asSystem(fn () => DB::table('results')->where('company_id', $cid)->where('value_text', '120')->value('id'));
+        $this->asSystem(fn () => DB::table('results')->where('company_id', $cid)->where('value_text', '12.5')->update(['previous_result_id' => $previous]));
+
+        $data = $this->inLab($this->lab, fn () => app(ReportDataBuilder::class)->build($x['order']));
+        $row = $this->findRow($data, 'HB');
+
+        $this->assertSame('12', $row['prev']['value'], '120 g/L is 12 g/dL');
+        $this->assertSame([11.0, 12.0, null], array_map(fn ($h) => $h['numeric'] === null ? null : (float) $h['numeric'], $row['history']), 'the undefined unit is not plotted');
+        $this->assertSame('7.4 odd', $row['history'][2]['value']);
+    }
+
+    /** @return array<string, mixed>|null the first parameter row with this code, wherever the section sits in the report data */
+    private function findRow(mixed $data, string $code): ?array
+    {
+        if (! is_array($data)) {
+            return null;
+        }
+        if (($data['type'] ?? null) === 'param' && mb_strtoupper((string) ($data['code'] ?? '')) === $code) {
+            return $data;
+        }
+        foreach ($data as $v) {
+            if (($hit = $this->findRow($v, $code)) !== null) {
+                return $hit;
+            }
+        }
+
+        return null;
+    }
+
     public function test_without_show_trend_the_report_has_no_history_column_and_no_history_query(): void
     {
         $this->history(['9.0', '10.0']);

@@ -104,7 +104,7 @@ class ReportDataBuilder
         $results = $itemIds === [] ? [] : DB::select(
             'SELECT r.id, r.order_item_id, r.value_text, r.value_numeric, r.unit_snapshot, r.flag, r.ref_low, r.ref_high, r.ref_text, r.remarks, r.approved_at, r.approved_by, r.verified_by,
                     tp.id AS parameter_id, tp.code AS parameter_code, r.reference_range_id, tp.parent_id, tp.name AS parameter_name, tp.decimals, tp.sort_order AS param_sort, tp.is_reportable,
-                    rm.name AS range_method, pr.value_text AS prev_text, pr.value_numeric AS prev_numeric, COALESCE(pr.approved_at, pr.entered_at) AS prev_at
+                    rm.name AS range_method, pr.value_text AS prev_text, pr.value_numeric AS prev_numeric, pr.unit_snapshot AS prev_unit, COALESCE(pr.approved_at, pr.entered_at) AS prev_at
              FROM results r
              JOIN test_parameters tp ON tp.company_id = r.company_id AND tp.id = r.parameter_id
              LEFT JOIN reference_ranges rr ON rr.company_id = r.company_id AND rr.id = r.reference_range_id
@@ -368,17 +368,16 @@ class ReportDataBuilder
             }
 
             [$word, $class] = self::FLAGS[$r->flag] ?? ['', ''];
-            $prev = $r->prev_text !== null || $r->prev_numeric !== null
-                ? ['value' => (string) ($r->prev_text ?? $this->num($r->prev_numeric, $r->decimals)), 'date' => CarbonImmutable::parse($r->prev_at)->setTimezone($tz)->format('d-M-y')]
+            // earlier values in the unit this row is printed in (they may have been reported in another one)
+            $p = $this->units->alongside($this->cid, $r->parameter_code, (object) ['value_text' => $r->prev_text, 'value_numeric' => $r->prev_numeric, 'unit' => $r->prev_unit], $r->unit_snapshot, $r->decimals);
+            $prev = $p->value_text !== null || $p->value_numeric !== null
+                ? ['value' => (string) ($p->value_text ?? $this->num($p->value_numeric, $r->decimals)), 'date' => CarbonImmutable::parse($r->prev_at)->setTimezone($tz)->format('d-M-y')]
                 : null;
 
             $hist = [];
 
             foreach (array_reverse($history[$r->parameter_id] ?? []) as $h) { // oldest -> newest, as a trend reads
-                if ($conv !== null && $h->value_numeric !== null) {
-                    $d = $this->units->display($siCompany, $r->parameter_code, $conv['from'], $h->value_numeric, 'si');
-                    $h = (object) ['value_text' => null, 'value_numeric' => $d['value'], 'flag' => $h->flag, 'at' => $h->at];
-                }
+                $h = $this->units->alongside($this->cid, $r->parameter_code, $h, $r->unit_snapshot, $r->decimals);
 
                 $hist[] = [
                     'value' => (string) ($h->value_text ?? $this->num($h->value_numeric, $r->decimals)), 'numeric' => $h->value_numeric === null ? null : (float) $h->value_numeric,
