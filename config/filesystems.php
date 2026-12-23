@@ -6,7 +6,7 @@
 | prefixes. Each disk can still be forced independently with LAB_PRIVATE_DISK / LAB_PHI_DISK / LAB_PUBLIC_ASSETS_DISK (= local | s3).
 */
 $mode = env('FILESYSTEM_DISK', 'local') === 's3' ? 's3' : 'local';
-$driverOf = fn (string $env) => env($env, $mode) === 's3' ? 's3' : 'local';
+$driverOf = fn (string $env) => (env($env) ?: $mode) === 's3' ? 's3' : 'local'; // an empty line in .env means "follow FILESYSTEM_DISK"
 
 $s3 = fn (string $prefix, string $visibility) => array_filter([
     'driver' => 's3',
