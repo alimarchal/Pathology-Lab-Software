@@ -37,7 +37,7 @@ return [
     ],
 
     'api' => [
-        'token_ttl_minutes' => (int) env('LAB_API_TOKEN_TTL_MINUTES', 60 * 24 * 30),
+        'token_ttl_minutes' => (int) (env('LAB_API_TOKEN_TTL_MINUTES') ?: 60 * 24 * 30), // an empty line in .env means the default, not "expired at once"
         'default_rate_limit' => (int) env('LAB_API_RATE_LIMIT', 120),   // requests / minute / token
         'max_rate_limit' => (int) env('LAB_API_MAX_RATE_LIMIT', 1200),
         'login_rate_limit' => (int) env('LAB_API_LOGIN_RATE_LIMIT', 10), // attempts / minute / IP+login

@@ -41,7 +41,7 @@ Bell polls `/lab/notifications/unread-count` every ~25 s (paused when tab hidden
 English default, Urdu via account menu (`localStorage.locale`, sets `lang`/`dir`). Add keys to `lib/i18n/en.ts` and `ur.ts` (tsc enforces). Use logical Tailwind classes (`ms-/me-/ps-/pe-/start-/end-/text-start`), `rtl:` for icons, `.ltr-iso` for MRNs/numbers.
 
 ## Backend needs (not done, no backend edits allowed)
-1. Server-rendered error pages: in `bootstrap/app.php` `withExceptions`, render `Inertia::render('Errors/Error', ['status'=>$code])` for 403/404/419/500/503 on non-JSON web requests (client fallback exists).
+1. Done: server-rendered error pages for 403/404 (and 500/503 when debug is off) on directly opened pages, `App\Support\Http\ErrorPage`.
 2. Search endpoints for referrers and tests (`/lab/referrers/search`, `/lab/tests/search`, shape `{data:[{id,name}]}`) for async filters.
 3. Optional saved-views endpoint (`GET/POST/DELETE /ui/views`) - see `serverViewStore`.
 4. Real account pages (`/account/password`, `/account/two-factor` Inertia components) - user menu links already point there.

@@ -24,6 +24,11 @@
         <env name="BROADCAST_CONNECTION" value="null"/>
         <env name="CACHE_STORE" value="array"/>
         <!-- Connection defaults, NOT forced: DB_PORT=5433 DB_DATABASE=other php artisan test overrides them (see README, "Running the tests"). -->
+        <!-- Fixed here so a developer's own .env cannot change what the tests see. -->
+        <env name="LAB_HSTS" value="false"/>
+        <env name="LAB_CSP_MODE" value=""/>
+        <env name="LAB_CSP_REPORT_URI" value="/csp-report"/>
+        <env name="INERTIA_SSR_ENABLED" value="false"/>
         <env name="DB_CONNECTION" value="pgsql" force="true"/>
         <env name="DB_HOST" value="127.0.0.1"/>
         <env name="DB_PORT" value="5432"/>
