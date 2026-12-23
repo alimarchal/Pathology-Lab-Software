@@ -242,7 +242,7 @@ class InvoiceLayout
     {
         $pt = $d['patient'] ?? [];
         $ageSex = trim(implode(' / ', array_filter([$pt['age'] ?? '', $pt['sex'] ?? ''])));
-        $a4 = $format === 'a4';
+        $a4 = $format === 'a4' || ($d['look']['orientation'] ?? 'portrait') === 'landscape';   // one row of facts fits a landscape A5 too
         $td = 'background:'.$p['tint'].';border:0.2mm solid '.$p['line'].';padding:2mm 2.5mm;vertical-align:top;';
         $cell = fn (string $label, string $val, string $w = '', int $span = 1) => '<td '.($span > 1 ? 'colspan="'.$span.'" ' : '').'style="'.$td.($w !== '' ? 'width:'.$w.';' : '').'"><span class="lbl">'.$label.'</span><br><b>'.($val === '' ? '-' : $val).'</b></td>';
         $patient = '<td style="'.$td.($a4 ? 'width:34%;' : 'width:50%;').'"><span class="lbl">Patient</span><br><b style="font-size:'.($a4 ? '11pt' : '10pt').';">'.Text::e($pt['name'] ?? '').'</b><br><span class="mute" style="font-size:0.92em;">'.(str_starts_with(strtoupper((string) ($pt['mrn'] ?? '')), 'MRN') ? '' : 'MRN ').Text::e($pt['mrn'] ?? '-').($ageSex !== '' ? ' &middot; '.Text::e($ageSex) : '').(! empty($pt['phone']) ? '<br>'.Text::e($pt['phone']) : '').'</span></td>';
