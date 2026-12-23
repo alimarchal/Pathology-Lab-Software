@@ -188,7 +188,7 @@ export default function PatientShow({ patient, timeline, family: initialFamily }
                                     <ol className="flex flex-col divide-y divide-line" data-testid="timeline">
                                         {timeline.slice(0, allHistory ? undefined : HISTORY_FIRST).map((e) => {
                                             const Icon = ICON[e.type];
-                                            const href = HREF[e.type](e.id);
+                                            const href = e.type === 'invoice' && !can('invoices.view') ? null : HREF[e.type](e.id);
                                             const row = (
                                                 <>
                                                     <Icon className="size-4 shrink-0 text-ink-3" aria-hidden />
@@ -239,10 +239,13 @@ export default function PatientShow({ patient, timeline, family: initialFamily }
                                         <ul className="mt-2 divide-y divide-line">
                                             {summary.open_invoices.map((i) => (
                                                 <li key={i.id}>
-                                                    <Link href={`/billing/invoices/${i.id}`} className="-mx-2 flex items-center justify-between gap-2 rounded-lg px-2 py-2 text-[14px] hover:bg-hover">
+                                                    {can('invoices.view') ? <Link href={`/billing/invoices/${i.id}`} className="-mx-2 flex items-center justify-between gap-2 rounded-lg px-2 py-2 text-[14px] hover:bg-hover">
                                                         <span className="ltr-iso">{i.invoice_no}</span>
                                                         <span className="tabular-nums text-danger">{money(i.balance)}</span>
-                                                    </Link>
+                                                    </Link> : <div className="-mx-2 flex items-center justify-between gap-2 rounded-lg px-2 py-2 text-[14px]">
+                                                        <span className="ltr-iso">{i.invoice_no}</span>
+                                                        <span className="tabular-nums text-danger">{money(i.balance)}</span>
+                                                    </div>}
                                                 </li>
                                             ))}
                                         </ul>

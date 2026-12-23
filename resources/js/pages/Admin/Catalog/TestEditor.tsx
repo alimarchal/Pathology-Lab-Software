@@ -43,8 +43,8 @@ export default function TestEditor({ testId, can: pageCan }: { testId: string; c
     const [formError, setFormError] = useState<string | null>(null);
     const [saving, setSaving] = useState(false);
     const [open, setOpen] = useState<string | null>(null);
-    const lists = useLookup('price-lists');
-    const items = useLookup('items');
+    const lists = useLookup(can('price_lists.view') ? 'price-lists' : null);
+    const items = useLookup(can('items.view') ? 'items' : null);
 
     const load = useCallback(async () => {
         try {

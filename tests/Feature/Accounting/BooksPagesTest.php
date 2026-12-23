@@ -97,6 +97,14 @@ class BooksPagesTest extends TestCase
         $m->get('/books/periods/integrity')->assertForbidden();
     }
 
+    /** The journal form has a department dropdown: whoever writes entries reads the names, without the right to the department master. */
+    public function test_the_accountant_reads_department_names_for_the_journal_form_only(): void
+    {
+        $this->pageAs($this->lab['accountant'])->getJson('/admin/api/lookups/departments')->assertOk();
+        $this->pageAs($this->lab['accountant'])->getJson('/admin/api/lookups/containers')->assertForbidden();
+        $this->pageAs($this->lab['reception'])->getJson('/admin/api/lookups/departments')->assertForbidden();
+    }
+
     public function test_the_menu_has_one_books_entry_without_duplicates_and_only_for_those_who_may(): void
     {
         $this->pageAs($this->lab['accountant'])->get('/dashboard')->assertInertia(function (Assert $p) {

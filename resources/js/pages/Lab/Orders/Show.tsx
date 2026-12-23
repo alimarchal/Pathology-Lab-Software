@@ -127,7 +127,7 @@ export default function OrderShow({ order, items, samples, invoice }: { order: O
                 <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                     {order.patient ? (
                         <>
-                            <Link href={`/patients/${order.patient.id}`} className="text-[14px] font-medium text-accent hover:underline">{order.patient.name}</Link>
+                            {can('patients.view') ? <Link href={`/patients/${order.patient.id}`} className="text-[14px] font-medium text-accent hover:underline">{order.patient.name}</Link> : <span className="text-[14px] font-medium text-ink">{order.patient.name}</span>}
                             <span><span className="ltr-iso">{order.patient.mrn}</span>{order.patient.sex ? ` · ${t(`patient.${order.patient.sex}` as 'patient.male')}` : ''}{order.patient.dob ? <> · {ageLabel(order.patient.dob)} · {t('ux.banner.dob')} {formatDate(order.patient.dob)}</> : null}</span>
                         </>
                     ) : null}
@@ -231,7 +231,7 @@ export default function OrderShow({ order, items, samples, invoice }: { order: O
                     {invoice ? (
                         <section className="p-5" data-testid="invoice-card">
                             <SectionTitle action={<StatusBadge group="invoice" status={invoice.status} />}>
-                                <Link href={`/billing/invoices/${invoice.id}`} className="ltr-iso hover:underline">{invoice.invoice_no}</Link>
+                                {can('invoices.view') ? <Link href={`/billing/invoices/${invoice.id}`} className="ltr-iso hover:underline">{invoice.invoice_no}</Link> : <span className="ltr-iso">{invoice.invoice_no}</span>}
                             </SectionTitle>
                             <dl className="flex flex-col gap-1.5 text-[14px]">
                                 {Number(invoice.discount_total) > 0 ? (

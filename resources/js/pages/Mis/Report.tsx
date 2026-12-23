@@ -78,7 +78,7 @@ function text(c: Column, x: Cell | undefined, t: T): string {
         case 'date': return formatDate(String(x));
         case 'datetime': return formatDate(String(x), true);
         case 'minutes': return minutes(Number(x), t);
-        case 'status': return t(`mis.st.${String(x)}` as MessageKey);
+        case 'status': return ['', '—', '-'].includes(String(x)) ? '-' : t(`mis.st.${String(x)}` as MessageKey);
         default: return String(x);
     }
 }
