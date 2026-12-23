@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Bookmark, Trash2 } from 'lucide-react';
-import { Button, Popover, useToast } from '@/components/ui';
+import { Button, IconButton, Popover, useToast } from '@/components/ui';
 import { useI18n } from '@/lib/i18n';
 import type { SavedView } from '@/components/datalist/views';
 
@@ -24,9 +24,7 @@ export function ViewsMenu({ views, onApply, onSave, onRemove, canSave }: Props) 
             align="end"
             panelClassName="w-72 p-3"
             trigger={(p) => (
-                <Button {...p} icon={<Bookmark className="size-4" aria-hidden />} title={t('views.title')}>
-                    <span className="max-lg:sr-only">{t('views.title')}</span>
-                </Button>
+                <IconButton {...p} label={t('views.title')} icon={<Bookmark className="size-4" aria-hidden />} className="size-9 bg-surface text-ink shadow-sm" />
             )}
         >
             {({ close }) => (

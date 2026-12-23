@@ -1,5 +1,5 @@
 import { Columns3 } from 'lucide-react';
-import { Button, Checkbox, Popover } from '@/components/ui';
+import { Button, IconButton, Checkbox, Popover } from '@/components/ui';
 import { useI18n } from '@/lib/i18n';
 import type { DataListColumn } from '@/components/datalist/types';
 
@@ -18,9 +18,7 @@ export function ColumnChooser<T>({ columns, hidden, onToggle, onReset }: Props<T
             align="end"
             panelClassName="w-64 p-3"
             trigger={(p) => (
-                <Button {...p} icon={<Columns3 className="size-4" aria-hidden />} title={t('columns.title')}>
-                    <span className="max-lg:sr-only">{t('columns.title')}</span>
-                </Button>
+                <IconButton {...p} label={t('columns.title')} icon={<Columns3 className="size-4" aria-hidden />} className="size-9 bg-surface text-ink shadow-sm" />
             )}
         >
             <div className="flex flex-col gap-2">

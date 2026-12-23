@@ -3,7 +3,8 @@ import { ArrowDown, ArrowUp, ChevronsUpDown } from 'lucide-react';
 import { Skeleton } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { useI18n } from '@/lib/i18n';
-import type { DataListColumn } from '@/components/datalist/types';
+import { RowActions } from '@/components/datalist/RowActions';
+import type { DataListColumn, RowAction } from '@/components/datalist/types';
 import type { Density } from '@/components/datalist/prefs';
 
 const SHOW: Record<NonNullable<DataListColumn<unknown>['show']>, string> = { always: '', lg: 'max-lg:hidden', xl: 'max-xl:hidden' };
@@ -16,6 +17,7 @@ interface Props<T> {
     sort: string | null;
     onSort: (sortKey: string) => void;
     onActivate?: (row: T) => void;
+    rowActions?: (row: T) => RowAction[];
     density: Density;
     loading: boolean;
     condensed: boolean;
@@ -24,7 +26,7 @@ interface Props<T> {
 }
 
 /** Desktop / tablet table: sticky header inside a scroll region, sortable headers, roving-tabindex keyboard navigation. */
-export function DataTable<T>({ title, columns, rows, rowKey, sort, onSort, onActivate, density, loading, condensed }: Props<T>) {
+export function DataTable<T>({ title, columns, rows, rowKey, sort, onSort, onActivate, rowActions, density, loading, condensed }: Props<T>) {
     const { t } = useI18n();
     const [focusIdx, setFocusIdx] = useState(0);
     const body = useRef<HTMLTableSectionElement>(null);
@@ -101,6 +103,7 @@ export function DataTable<T>({ title, columns, rows, rowKey, sort, onSort, onAct
                                 </th>
                             );
                         })}
+                        {rowActions ? <th scope="col" className="glass sticky top-0 z-10 w-12 border-b border-line pe-4"><span className="sr-only">{t('list.rowActions')}</span></th> : null}
                     </tr>
                 </thead>
                 <tbody ref={body} className={cn(loading && rows.length > 0 && 'opacity-60 transition-opacity')}>
@@ -138,6 +141,11 @@ export function DataTable<T>({ title, columns, rows, rowKey, sort, onSort, onAct
                                           {c.cell(row)}
                                       </td>
                                   ))}
+                                  {rowActions ? (
+                                      <td className="border-b border-line pe-4 text-end group-hover:bg-hover" onClick={(e) => e.stopPropagation()}>
+                                          <RowActions actions={rowActions(row)} />
+                                      </td>
+                                  ) : null}
                               </tr>
                           ))}
                 </tbody>

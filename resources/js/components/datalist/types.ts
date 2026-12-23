@@ -81,3 +81,17 @@ export interface DataListColumn<T> {
     /** Relative width weight for the server PDF (0.3 .. 10). */
     printWidth?: number;
 }
+
+/** One entry of a row's "..." menu. */
+export interface RowAction {
+    key: string;
+    label: string;
+    icon?: ReactNode;
+    /** Inertia link ... */
+    href?: string;
+    /** ... or a handler. */
+    onClick?: () => void;
+    danger?: boolean;
+    hidden?: boolean;
+    disabled?: boolean;
+}

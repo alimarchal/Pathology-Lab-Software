@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { router } from '@inertiajs/react';
 import { AlertCircle, ListFilter, Rows3, Rows4, SearchX, Search, X } from 'lucide-react';
-import { Button, Card, EmptyState, Sheet } from '@/components/ui';
+import { Button, Card, EmptyState, IconButton, Sheet, Tabs } from '@/components/ui';
 import { PrintButton } from '@/components/print/PrintButton';
 import type { TablePdfRequest } from '@/components/print/usePrint';
 import type { AsyncOption } from '@/components/form/AsyncSelect';
@@ -18,7 +18,7 @@ import { useColumnPrefs, useDensity, useLabelCache } from '@/components/datalist
 import { describeFilters } from '@/components/datalist/queryString';
 import { ViewsMenu } from '@/components/datalist/ViewsMenu';
 import { useSavedViews, type SavedViewStore } from '@/components/datalist/views';
-import type { DataListColumn, FilterDef, ListController } from '@/components/datalist/types';
+import type { DataListColumn, FilterDef, ListController, RowAction } from '@/components/datalist/types';
 
 export interface DataListProps<T> {
     /** Stable id: namespaces localStorage (saved views, column choice, labels). e.g. "orders". */
@@ -34,9 +34,13 @@ export interface DataListProps<T> {
     /** Key of a `text` filter shown as an always-visible quick search box (not hidden in the panel). */
     searchKey?: string;
     searchPlaceholder?: string;
+    /** Key of a `select` filter also shown as an always-visible segmented choice (All | Active | ...). Use it for the ONE filter people switch all day. */
+    quickKey?: string;
     /** Row navigation: Inertia visit (also used by the phone card). */
     rowHref?: (row: T) => string;
     onRowClick?: (row: T) => void;
+    /** "..." menu per row (edit, print, delete). Hide entries the user may not use with `hidden`. */
+    rowActions?: (row: T) => RowAction[];
     error?: string | null;
     /** Extra toolbar buttons (Export, New ...). */
     toolbar?: ReactNode;
@@ -58,7 +62,7 @@ export interface DataListProps<T> {
  *  - printing: PrintButton (browser A4 + server PDF) and a print-only table with repeating headers
  */
 export function DataList<T>({
-    id, title, list, columns, rows, meta, rowKey, filters = [], searchKey, searchPlaceholder, rowHref, onRowClick, error, toolbar,
+    id, title, list, columns, rows, meta, rowKey, filters = [], searchKey, searchPlaceholder, quickKey, rowHref, onRowClick, rowActions, error, toolbar,
     emptyTitle, emptyDescription, emptyAction, viewStore, noServerPdf,
 }: DataListProps<T>) {
     const { t } = useI18n();
@@ -72,9 +76,11 @@ export function DataList<T>({
     const cache = useLabelCache(id);
     const savedViews = useSavedViews(id, viewStore);
 
-    const defs = useMemo(() => filters.filter((f) => f.key !== searchKey), [filters, searchKey]);
+    const quick = useMemo(() => { const f = filters.find((x) => x.key === quickKey); return f?.type === 'select' ? f : undefined; }, [filters, quickKey]);
+    const defs = useMemo(() => filters.filter((f) => f.key !== searchKey && f.key !== quick?.key), [filters, searchKey, quick]);
     const active = useMemo(() => describeFilters(list.query, filters, cache.get, t('common.yes')), [list.query, filters, cache, t]);
-    const panelActive = active.filter((a) => !(searchKey && a.keys.length === 1 && a.keys[0] === searchKey));
+    // the search box and the segmented choice already show their value, so they get no chip and no count
+    const panelActive = active.filter((a) => !(a.keys.length === 1 && (a.keys[0] === searchKey || (quick && a.keys[0] === quick.key && quick.options.some((o) => o.value === list.query.filters[quick.key])))));
     const phone = viewport === 'phone';
 
     // keep the draft in sync with the applied query whenever the panel opens or the URL changes under us
@@ -162,7 +168,7 @@ export function DataList<T>({
             <div className="no-print flex flex-col gap-3 px-4 py-4 sm:px-6">
                 <div className="flex flex-wrap items-center gap-2">
                     {searchKey ? (
-                        <div className="relative min-w-0 flex-1 basis-56 sm:max-w-sm">
+                        <div className="relative min-w-0 flex-1 basis-56 sm:max-w-md">
                             <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-ink-3" aria-hidden />
                             <input
                                 type="search"
@@ -170,28 +176,28 @@ export function DataList<T>({
                                 onChange={(e) => setQ(e.target.value)}
                                 placeholder={searchPlaceholder ?? t('list.search')}
                                 aria-label={searchPlaceholder ?? t('list.search')}
-                                className="h-9 w-full rounded-[10px] bg-surface ps-9 pe-3 text-sm text-ink shadow-[0_0_0_1px_var(--border-strong)] placeholder:text-ink-3 focus:shadow-[0_0_0_1px_var(--accent),var(--ring)]"
+                                className="h-9 w-full rounded-[10px] bg-active ps-9 pe-3 text-sm text-ink placeholder:text-ink-3 focus:shadow-[0_0_0_1px_var(--accent),var(--ring)]"
                             />
                         </div>
                     ) : null}
-                    <div className="flex flex-1 flex-wrap items-center justify-end gap-2">
-                        {defs.length > 0 ? (
-                            <Button
-                                onClick={() => setOpen((o) => !o)}
-                                aria-expanded={open}
-                                aria-controls={phone ? undefined : panelId}
-                                icon={<ListFilter className="size-4" aria-hidden />}
-                                variant={panelActive.length > 0 ? 'primary' : 'secondary'}
-                                data-testid="filters-toggle"
-                            >
-                                {t('filters.button')}
-                                {panelActive.length > 0 ? (
-                                    <span className="ms-0.5 grid min-w-5 place-items-center rounded-full bg-white/25 px-1.5 text-[11px] leading-5 font-semibold" data-testid="filters-count">
-                                        {panelActive.length}
-                                    </span>
-                                ) : null}
-                            </Button>
-                        ) : null}
+                    {defs.length > 0 ? (
+                        <Button
+                            onClick={() => setOpen((o) => !o)}
+                            aria-expanded={open}
+                            aria-controls={phone ? undefined : panelId}
+                            icon={<ListFilter className="size-4" aria-hidden />}
+                            variant={panelActive.length > 0 ? 'primary' : 'secondary'}
+                            data-testid="filters-toggle"
+                        >
+                            {t('filters.button')}
+                            {panelActive.length > 0 ? (
+                                <span className="ms-0.5 grid min-w-5 place-items-center rounded-full bg-white/25 px-1.5 text-[11px] leading-5 font-semibold" data-testid="filters-count">
+                                    {panelActive.length}
+                                </span>
+                            ) : null}
+                        </Button>
+                    ) : null}
+                    <div className="ms-auto flex items-center gap-2">
                         <ViewsMenu
                             views={savedViews.views}
                             canSave
@@ -200,17 +206,34 @@ export function DataList<T>({
                             onRemove={savedViews.remove}
                         />
                         <ColumnChooser columns={columns} hidden={cols.hidden} onToggle={cols.toggle} onReset={cols.reset} />
-                        <Button
-                            onClick={() => setDensity(density === 'compact' ? 'comfortable' : 'compact')}
-                            aria-pressed={density === 'compact'}
-                            aria-label={t('list.density')}
-                            title={t('list.density')}
-                            icon={density === 'compact' ? <Rows4 className="size-4" aria-hidden /> : <Rows3 className="size-4" aria-hidden />}
-                        />
-                        <PrintButton scoped title={title} columns={cols.visible.length} serverPdf={noServerPdf ? undefined : printSpec} iconOnly={phone} />
+                        {phone ? null : (
+                            <IconButton
+                                onClick={() => setDensity(density === 'compact' ? 'comfortable' : 'compact')}
+                                aria-pressed={density === 'compact'}
+                                label={t('list.density')}
+                                icon={density === 'compact' ? <Rows4 className="size-4" aria-hidden /> : <Rows3 className="size-4" aria-hidden />}
+                                className="size-9 bg-surface text-ink shadow-sm"
+                            />
+                        )}
+                        <PrintButton scoped title={title} columns={cols.visible.length} serverPdf={noServerPdf ? undefined : printSpec} iconOnly />
                         {toolbar}
                     </div>
                 </div>
+
+                {quick ? (
+                    <div data-testid="quick-filter">
+                        <Tabs
+                            items={[{ key: '', label: t('list.all') }, ...quick.options.map((o) => ({ key: o.value, label: o.label }))]}
+                            value={list.query.filters[quick.key] ?? ''}
+                            onChange={(value) => {
+                                const next = { ...list.query.filters };
+                                if (value === '') delete next[quick.key];
+                                else next[quick.key] = value;
+                                list.setFilters(next);
+                            }}
+                        />
+                    </div>
+                ) : null}
 
                 {defs.length > 0 && !phone ? (
                     <section id={panelId} hidden={!open} aria-label={t('filters.panel')} className="rounded-xl bg-surface-2 p-4 ring-1 ring-line" data-testid="filters-panel">
@@ -218,9 +241,9 @@ export function DataList<T>({
                     </section>
                 ) : null}
 
-                {active.length > 0 ? (
+                {panelActive.length > 0 ? (
                     <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t('filters.active')} data-testid="chips">
-                        {active.map((a) => (
+                        {panelActive.map((a) => (
                             <span key={a.keys.join('|')} className="inline-flex max-w-full items-center gap-1 rounded-full bg-accent-soft py-1 ps-3 pe-1 text-[12px] font-medium text-accent">
                                 <span className="truncate">{a.label}: {a.value}</span>
                                 <button
@@ -262,7 +285,7 @@ export function DataList<T>({
                         action={active.length > 0 ? <Button onClick={() => list.clearFilters()}>{t('filters.clear')}</Button> : emptyAction}
                     />
                 ) : phone ? (
-                    <DataCards title={title} columns={cols.visible} rows={rows} rowKey={rowKey} rowHref={rowHref} onActivate={activate} loading={list.loading} />
+                    <DataCards title={title} columns={cols.visible} rows={rows} rowKey={rowKey} rowHref={rowHref} onActivate={activate} rowActions={rowActions} loading={list.loading} />
                 ) : (
                     <DataTable
                         title={title}
@@ -272,6 +295,7 @@ export function DataList<T>({
                         sort={list.query.sort}
                         onSort={onSort}
                         onActivate={activate}
+                        rowActions={rowActions}
                         density={density}
                         loading={list.loading}
                         condensed={viewport === 'tablet'}

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { FileDown, Printer } from 'lucide-react';
-import { Button, MenuItem, Popover, useToast } from '@/components/ui';
+import { Button, IconButton, MenuItem, Popover, useToast } from '@/components/ui';
 import { usePermission } from '@/lib/permissions';
 import { useI18n } from '@/lib/i18n';
 import { usePrint, useServerPdf, type Orientation, type TablePdfRequest } from '@/components/print/usePrint';
@@ -14,7 +14,7 @@ interface Props {
     serverPdf?: () => TablePdfRequest;
     /** Print only the DataList print area, hiding the rest of the page (DataList sets this). */
     scoped?: boolean;
-    /** Compact icon-only trigger (toolbars on phones). */
+    /** Compact icon-only trigger (list toolbars). */
     iconOnly?: boolean;
 }
 
@@ -37,9 +37,11 @@ export function PrintButton({ title, columns, serverPdf, iconOnly, scoped }: Pro
             align="end"
             panelClassName="w-60"
             className="no-print"
-            trigger={(p) => (
-                <Button {...p} icon={<Printer className="size-4" aria-hidden />} aria-label={iconOnly ? t('print.button') : undefined} title={t('print.button')}>
-                    {iconOnly ? null : <span className="max-sm:sr-only">{t('print.button')}</span>}
+            trigger={(p) => iconOnly ? (
+                <IconButton {...p} label={t('print.button')} icon={<Printer className="size-4" aria-hidden />} className="size-9 bg-surface text-ink shadow-sm" />
+            ) : (
+                <Button {...p} icon={<Printer className="size-4" aria-hidden />} title={t('print.button')}>
+                    <span className="max-sm:sr-only">{t('print.button')}</span>
                 </Button>
             )}
         >
