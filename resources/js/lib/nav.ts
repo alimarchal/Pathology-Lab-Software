@@ -1,10 +1,12 @@
 import {
-    Boxes, Building2, CalendarCheck, CircleDot, Cpu, Gauge, ListTree, Paintbrush, Sparkles, CreditCard, FileText, FlaskConical, KeyRound, LayoutDashboard, ListChecks, Microscope, Settings, ShieldCheck, TestTubes, Users,
+    Printer, SlidersHorizontal, Stamp, History, Tags,
+    Boxes, Building2, CalendarCheck, CircleDot, Cpu, Gauge, ListTree, Paintbrush, Sparkles, CreditCard, FileText, FlaskConical, LayoutDashboard, ListChecks, Microscope, Settings, ShieldCheck, TestTubes, Users,
     BookOpen, Landmark, Scale, BookText, CalendarRange, FileBarChart, PackagePlus, Truck, Bell, Wallet, Percent, TicketPercent, CalendarX2, ClipboardCheck, Plus, HandCoins,
     ShieldPlus, Building2 as InsurerIcon, ClipboardList, FileStack, Send as SendIcon, Banknote, BarChart3,
     type LucideIcon,
 } from 'lucide-react';
 import type { MessageKey } from '@/lib/i18n';
+import type { NavItem } from '@/types/shared';
 
 /** Icons are a UI concern; the server only sends keys. Unknown keys fall back to a dot. */
 const ICONS: Record<string, LucideIcon> = {
@@ -19,10 +21,17 @@ const ICONS: Record<string, LucideIcon> = {
     billing: CreditCard,
     inventory: Boxes,
     catalog: FlaskConical,
-    settings: Settings,
-    'access.users': ShieldCheck,
-    'access.roles': KeyRound,
-    'access.branches': Building2,
+    settings: SlidersHorizontal,
+    's.general': Settings,
+    's.users': Users,
+    's.roles': ShieldCheck,
+    's.branches': Building2,
+    's.tests': FlaskConical,
+    's.price_lists': Tags,
+    's.results': Stamp,
+    's.printing': Printer,
+    's.branding': Paintbrush,
+    's.audit': History,
     portal: FileText,
     qc: Gauge,
     masters: ListTree,
@@ -61,10 +70,10 @@ export function navIcon(key: string): LucideIcon {
 }
 
 /** Display order of server groups. Unknown groups are appended in server order. */
-export const GROUP_ORDER: ReadonlyArray<string> = ['overview', 'front_desk', 'lab', 'money', 'insurance', 'books', 'store', 'settings', 'portal'];
+export const GROUP_ORDER: ReadonlyArray<string> = ['overview', 'front_desk', 'lab', 'money', 'insurance', 'store', 'settings', 'portal'];
 
 const GROUP_LABELS: Record<string, MessageKey> = {
-    overview: 'nav.group.overview', front_desk: 'nav.group.front_desk', lab: 'nav.group.lab', money: 'nav.group.money', insurance: 'ins.nav.group', books: 'nav.group.books', store: 'nav.group.store',
+    overview: 'nav.group.overview', front_desk: 'nav.group.front_desk', lab: 'nav.group.lab', money: 'nav.group.money', insurance: 'ins.nav.group', store: 'nav.group.store',
     settings: 'nav.group.settings', portal: 'nav.group.portal',
 };
 
@@ -78,7 +87,8 @@ const KEY_LABELS: Record<string, MessageKey> = {
     day_close: 'nav.i.day_close', commissions: 'nav.i.commissions', coupons: 'nav.i.coupons', money: 'fin.title', inventory: 'nav.i.inventory', purchase_orders: 'nav.i.purchase_orders',
     suppliers: 'nav.i.suppliers', qc: 'nav.i.qc', dashboard: 'nav.i.dashboard', ai: 'nav.i.ai', notifications: 'nav.i.notifications', settings: 'nav.i.settings', portal: 'nav.i.portal',
     insurance: 'ins.nav.dashboard', insurers: 'ins.nav.insurers', preauths: 'ins.nav.preauths', claims: 'ins.nav.claims', submissions: 'ins.sub.title', remittances: 'ins.nav.remittances', insurance_reports: 'ins.nav.reports',
-    accounting: 'nav.i.books', 'books.journal': 'acc.nav.journal', 'books.ledger': 'acc.nav.ledger', 'books.reports': 'acc.nav.reports', 'books.accounts': 'acc.nav.accounts', 'books.periods': 'acc.nav.periods', 'books.banks': 'acc.nav.banks',
+    's.general': 'nav.s.general', 's.users': 'nav.s.users', 's.roles': 'nav.s.roles', 's.branches': 'nav.s.branches', 's.tests': 'nav.s.tests', 's.price_lists': 'nav.s.price_lists', 's.results': 'nav.s.results', 's.printing': 'nav.s.printing', 's.branding': 'nav.s.branding', 's.audit': 'nav.s.audit',
+    mis: 'nav.i.mis', accounting: 'nav.i.books', 'books.journal': 'acc.nav.journal', 'books.ledger': 'acc.nav.ledger', 'books.reports': 'acc.nav.reports', 'books.accounts': 'acc.nav.accounts', 'books.periods': 'acc.nav.periods', 'books.banks': 'acc.nav.banks',
 };
 
 /** Translated label for a server nav key, falling back to the server's own (English) label. */
@@ -91,36 +101,59 @@ export interface Crumb {
     href?: string;
 }
 
+type NavProps = { items: ReadonlyArray<NavItem>; hub?: ReadonlyArray<{ key: string; items: ReadonlyArray<{ key: string; href: string }> }> };
+
 /**
- * Breadcrumb for the current page, derived from the server nav (never hand-written per page): Settings pages read `Settings / <card>`, accounting
- * pages `Accounting / <screen>`. Other groups show none (the sidebar already says where you are). Detail pages append their own title.
+ * `Group > Screen > Page`, always derived from the server menu (never hand-written per page). A settings page without its own menu
+ * entry reads `Settings & admin > All settings > <card>`.
  */
-export function crumbsFor(
-    path: string,
-    nav: { items: ReadonlyArray<{ key: string; href: string; group: string }>; hub?: ReadonlyArray<{ key: string; items: ReadonlyArray<{ key: string; href: string }> }> } | null | undefined,
-    t: (key: MessageKey) => string,
-    title: string,
-): Crumb[] {
-    if (!nav) return [];
+export function crumbsFor(path: string, nav: NavProps | null | undefined, t: (key: MessageKey) => string, title: string): Crumb[] {
+    const item = nav ? activeNavItem(nav.items, path) : null;
     const on = (href: string) => path === href || path.startsWith(`${href}/`);
-    const settings = nav.items.find((i) => i.key === 'settings');
-    const hubHit = (nav.hub ?? [])
-        .flatMap((g) => g.items.map((i) => ({ ...i, group: g.key })))
-        .filter((i) => on(i.href))
-        .sort((a, b) => b.href.length - a.href.length)[0];
-    if (hubHit && settings) {
-        const label = t(`ad.settings.i.${hubHit.key}` as MessageKey);
-        const out: Crumb[] = [{ label: t('nav.i.settings'), href: settings.href }, { label, href: path === hubHit.href ? undefined : hubHit.href }];
-        if (path !== hubHit.href && title && title !== label) out.push({ label: title });
-        return out;
+    const card = (nav?.hub ?? []).flatMap((g) => g.items).filter((i) => on(i.href)).sort((a, b) => b.href.length - a.href.length)[0];
+    const out: Crumb[] = [];
+    const add = (label: string, href?: string) => {
+        if (label && out[out.length - 1]?.label !== label) out.push({ label, href });
+    };
+    const screen = (i: NavItem) => {
+        const g = groupLabelKey(i.group);
+        const k = navLabelKey(i.key);
+        if (g) add(t(g));
+        add(k ? t(k) : i.label, i.href);
+    };
+    if (item && (!card || item.href.length >= card.href.length)) screen(item);
+    else if (card) {
+        const settings = nav?.items.find((i) => i.key === 'settings');
+        if (settings) screen(settings);
+        add(t(`ad.settings.i.${card.key}` as MessageKey), card.href);
     }
-    const books = nav.items.find((i) => i.group === 'books' && on(i.href));
-    if (books) {
-        const out: Crumb[] = [{ label: t('nav.i.books'), href: path === books.href ? undefined : books.href }];
-        if (path !== books.href && title) out.push({ label: title });
-        return out.length > 1 ? out : [];
-    }
-    return [];
+    add(title);
+    return out;
+}
+
+export interface NavGroup {
+    key: string;
+    items: NavItem[];
+}
+
+/** Server items in group order. */
+export function groupNav(items: ReadonlyArray<NavItem>): NavGroup[] {
+    const keys = [...new Set(items.map((i) => i.group))];
+    const ordered = [...GROUP_ORDER.filter((g) => keys.includes(g)), ...keys.filter((g) => !GROUP_ORDER.includes(g))];
+    return ordered.map((key) => ({ key, items: items.filter((i) => i.group === key) }));
+}
+
+export function activeNavItem(items: ReadonlyArray<NavItem>, url: string): NavItem | null {
+    const path = url.split('?')[0] ?? url;
+    return items.find((i) => isNavActive(i, items, path)) ?? null;
+}
+
+const GROUP_ICONS: Record<string, LucideIcon> = {
+    overview: LayoutDashboard, front_desk: ListChecks, lab: Microscope, money: CreditCard, insurance: ShieldPlus, store: Boxes, settings: Settings, portal: FileText,
+};
+
+export function groupIcon(g: NavGroup): LucideIcon {
+    return GROUP_ICONS[g.key] ?? navIcon(g.items[0]?.key ?? '');
 }
 
 /** Sibling screens that belong to a sidebar entry although their address is not under it (tabs inside the same area). */

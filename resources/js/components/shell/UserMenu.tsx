@@ -1,21 +1,13 @@
 import { useState } from 'react';
 import { router, usePage } from '@inertiajs/react';
-import { Bookmark, Globe, LogOut, Moon, Settings2, Sun } from 'lucide-react';
-import { Button, Input, MenuItem, Popover, Sheet, useToast } from '@/components/ui';
+import { Bookmark, ChevronsUpDown, Globe, LogOut, Moon, Settings2, Sun } from 'lucide-react';
+import { Avatar, Button, Input, MenuItem, Popover, Sheet, useToast } from '@/components/ui';
 import { saveView } from '@/lib/preferences';
 import { useI18n } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme';
 import { cn } from '@/lib/cn';
 import { clearRecentPatients } from '@/lib/recentPatients';
 import type { SharedProps } from '@/types/shared';
-
-const initials = (name: string): string =>
-    name
-        .split(/\s+/)
-        .filter(Boolean)
-        .slice(0, 2)
-        .map((w) => w[0]?.toUpperCase() ?? '')
-        .join('');
 
 /** Account menu: My settings (password, two-factor, notifications... live there), language, theme, save this view, sign out. */
 export function UserMenu({ rail }: { rail: boolean }) {
@@ -34,20 +26,21 @@ export function UserMenu({ rail }: { rail: boolean }) {
             label={t('user.menu')}
             role="menu"
             placement="top"
-            className="block"
-            panelClassName="w-64 min-w-full"
+            className={rail ? undefined : 'block w-full'}
+            panelClassName="w-64"
             trigger={(p) => (
                 <button {...p} className={cn('flex w-full items-center gap-2.5 rounded-xl px-2 py-2 transition hover:bg-hover', rail && 'justify-center')}>
-                    <span className="grid size-8 shrink-0 place-items-center rounded-full bg-active text-xs font-semibold text-ink-2">{initials(auth.user.name)}</span>
+                    <Avatar name={auth.user.name} />
                     {rail ? (
                         <span className="sr-only">{t('user.menu')}</span>
                     ) : (
-                        <span className="min-w-0 text-start">
+                        <span className="min-w-0 flex-1 text-start">
                             <span className="block truncate text-[13px] font-medium text-ink">{auth.user.name}</span>
                             <span className="block truncate text-[11px] text-ink-3">{role}</span>
                             <span className="sr-only">{t('user.menu')}</span>
                         </span>
                     )}
+                    {rail ? null : <ChevronsUpDown className="size-4 shrink-0 text-ink-3" aria-hidden />}
                 </button>
             )}
         >

@@ -1,3 +1,4 @@
+import { shellEn } from '@/lib/i18n/shell.en';
 import { accEn } from '@/lib/i18n/acc.en';
 import { finEn } from '@/lib/i18n/fin.en';
 import { integrationsEn } from '@/lib/i18n/integrations.en';
@@ -221,6 +222,7 @@ export const en = {
     ...urdufontEn,
     ...insEn,
     ...setEn,
+    ...shellEn,
 } as const;
 
 export type MessageKey = keyof typeof en;

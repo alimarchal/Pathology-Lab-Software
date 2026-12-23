@@ -1,158 +1,70 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Link, usePage } from '@inertiajs/react';
-import { ChevronDown } from 'lucide-react';
+import { useEffect, useRef } from 'react';
 import { BranchSwitcher } from '@/components/shell/BranchSwitcher';
+import { NavMain } from '@/components/shell/NavMain';
+import { useSidebar } from '@/components/shell/SidebarContext';
 import { UserMenu } from '@/components/shell/UserMenu';
-import { GROUP_ORDER, groupLabelKey, isNavActive, navIcon, navLabelKey } from '@/lib/nav';
-import { useI18n } from '@/lib/i18n';
+import { Sheet } from '@/components/ui';
 import { cn } from '@/lib/cn';
-import type { NavItem, SharedProps } from '@/types/shared';
+import { useI18n } from '@/lib/i18n';
 
-function groupItems(items: ReadonlyArray<NavItem>): Array<{ group: string; items: NavItem[] }> {
-    const map = new Map<string, NavItem[]>();
-    for (const it of items) map.set(it.group, [...(map.get(it.group) ?? []), it]);
-    const known = GROUP_ORDER.filter((g) => map.has(g));
-    const extra = [...map.keys()].filter((g) => !GROUP_ORDER.includes(g));
-    return [...known, ...extra].map((group) => ({ group, items: map.get(group) ?? [] }));
-}
+const SCROLL_KEY = 'lab.sidebar.scroll';
 
-type Manual = Record<string, boolean>;
+/** Lab name + branch switcher / scrollable groups / account. Shared by the desktop sidebar and the phone drawer. */
+function SidebarBody({ collapsed = false, onNavigate }: { collapsed?: boolean; onNavigate?: () => void }) {
+    const scroller = useRef<HTMLDivElement>(null);
 
-const storageKey = (userId: string | number | undefined) => `lab.nav.groups.${userId ?? 'anon'}`;
-
-function readManual(key: string): Manual {
-    try {
-        const raw = typeof window === 'undefined' ? null : window.localStorage.getItem(key);
-        const parsed: unknown = raw ? JSON.parse(raw) : null;
-        if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
-        return Object.fromEntries(Object.entries(parsed).filter((e): e is [string, boolean] => typeof e[1] === 'boolean'));
-    } catch {
-        return {};
-    }
-}
-
-/**
- * Which groups are open: the one holding the current page by default, otherwise what this person last chose (kept per user in localStorage).
- * Landing on a page inside a group they had collapsed opens it again, so the current page is never hidden.
- */
-function useGroupState(userId: string | number | undefined, currentGroup: string | null) {
-    const key = storageKey(userId);
-    const [manual, setManual] = useState<Manual>(() => readManual(key));
-
+    // every page mounts its own layout: keep the menu where the person left it
     useEffect(() => {
-        setManual(readManual(key));
-    }, [key]);
-
-    useEffect(() => {
-        if (currentGroup === null) return;
-        setManual((m) => {
-            if (m[currentGroup] !== false) return m;
-            const { [currentGroup]: _dropped, ...rest } = m;
-            try { window.localStorage.setItem(key, JSON.stringify(rest)); } catch { /* storage unavailable: the choice just is not remembered */ }
-            return rest;
-        });
-    }, [currentGroup, key]);
-
-    const isOpen = useCallback((group: string) => manual[group] ?? group === currentGroup, [manual, currentGroup]);
-    const toggle = useCallback((group: string) => {
-        setManual((m) => {
-            const next = { ...m, [group]: !(m[group] ?? group === currentGroup) };
-            try { window.localStorage.setItem(key, JSON.stringify(next)); } catch { /* not remembered */ }
-            window.dispatchEvent(new CustomEvent('lab:pref', { detail: { sidebar: next } }));
-            return next;
-        });
-    }, [currentGroup, key]);
-
-    return { isOpen, toggle };
-}
-
-/** Sidebar content: built ONLY from the server-shared `nav.items` (already filtered by effective permissions). */
-export function SidebarContent({ rail, onNavigate }: { rail: boolean; onNavigate?: () => void }) {
-    const { t } = useI18n();
-    const { url, props } = usePage<SharedProps>();
-    const items = props.nav?.items ?? [];
-    const landing = props.nav?.landing.href ?? '/';
-    const path = url.split('?')[0] ?? url;
-    const groups = groupItems(items);
-    const currentGroup = groups.find((g) => g.items.some((n) => isNavActive(n, items, path)))?.group ?? null;
-    const { isOpen, toggle } = useGroupState(props.auth?.user.id, currentGroup);
+        const el = scroller.current;
+        if (!el) return;
+        try { el.scrollTop = Number(sessionStorage.getItem(SCROLL_KEY) ?? 0); } catch { /* storage unavailable */ }
+        const active = el.querySelector<HTMLElement>('[aria-current="page"]');
+        if (active) {
+            const a = active.getBoundingClientRect();
+            const box = el.getBoundingClientRect();
+            if (a.top < box.top || a.bottom > box.bottom) active.scrollIntoView({ block: 'center' });
+        }
+        const save = () => {
+            try { sessionStorage.setItem(SCROLL_KEY, String(el.scrollTop)); } catch { /* storage unavailable */ }
+        };
+        el.addEventListener('scroll', save, { passive: true });
+        return () => el.removeEventListener('scroll', save);
+    }, [collapsed]);
 
     return (
+        <div className="flex h-full min-h-0 flex-col">
+            <div className={cn('shrink-0 pb-2', collapsed ? 'flex justify-center' : 'px-2')}><BranchSwitcher rail={collapsed} /></div>
+            <div ref={scroller} className={cn('scrollbar-none min-h-0 flex-1 overflow-y-auto py-2', !collapsed && 'px-2')}>
+                <NavMain collapsed={collapsed} onNavigate={onNavigate} />
+            </div>
+            <div className={cn('shrink-0 border-t border-line pt-2', collapsed ? 'flex justify-center' : 'px-2')}><UserMenu rail={collapsed} /></div>
+        </div>
+    );
+}
+
+export function AppSidebar() {
+    const sidebar = useSidebar();
+    const { t } = useI18n();
+
+    if (sidebar.viewport === 'phone') {
+        return (
+            <Sheet open={sidebar.openMobile} onClose={() => sidebar.setOpenMobile(false)} placement="start" title={t('shell.menu')}>
+                <div className="-mx-3 h-[calc(100dvh-6.5rem)]" data-testid="sidebar"><SidebarBody onNavigate={() => sidebar.setOpenMobile(false)} /></div>
+            </Sheet>
+        );
+    }
+
+    const collapsed = sidebar.state === 'collapsed';
+    return (
         <>
-            <Link href={landing} onClick={onNavigate} className={cn('flex items-center gap-2.5 px-2 pb-4', rail && 'justify-center')} title={props.app.name}>
-                <span className="grid size-8 shrink-0 place-items-center rounded-[9px] bg-accent-solid text-sm font-semibold text-white">P</span>
-                <span className={rail ? 'sr-only' : 'truncate text-[15px] font-semibold tracking-tight text-ink'}>{props.app.name}</span>
-            </Link>
-
-            <BranchSwitcher rail={rail} />
-
-            <nav className="flex flex-1 flex-col gap-0.5 overflow-auto" aria-label={t('nav.main')} data-testid="sidebar">
-                {groups.map(({ group, items: groupItemsList }, gi) => {
-                    const single = groupItemsList.length === 1;   // one entry (Books, Settings...) is a plain link, no group header
-                    const gk = single ? null : groupLabelKey(group);
-                    const collapsible = gk !== null && !rail;
-                    const open = !collapsible || isOpen(group);
-                    const waiting = groupItemsList.reduce((sum, n) => sum + (n.badge ?? 0), 0);
-                    return (
-                        <div key={group} className={cn('flex flex-col gap-0.5', gi > 0 && 'mt-2')} data-nav-group={group}>
-                            {gk && !rail ? (
-                                <button
-                                    type="button"
-                                    onClick={() => toggle(group)}
-                                    aria-expanded={open}
-                                    aria-controls={`nav-group-${group}`}
-                                    data-nav-toggle={group}
-                                    className="flex h-7 w-full items-center gap-1 rounded-md px-2.5 text-start text-[11px] font-semibold tracking-wide text-ink-3 uppercase transition hover:text-ink"
-                                >
-                                    <span className="min-w-0 flex-1 truncate">{t(gk)}</span>
-                                    {!open && waiting > 0 ? <span className="size-2 shrink-0 rounded-full bg-danger-solid" data-testid={`nav-group-dot-${group}`}><span className="sr-only">{t('nav.transfers.badge', { n: waiting })}</span></span> : null}
-                                    <ChevronDown className={cn('size-3.5 shrink-0 transition-transform', !open && '-rotate-90 rtl:rotate-90')} aria-hidden />
-                                </button>
-                            ) : null}
-                            {gk && rail ? <div className="mx-3 mb-1 h-px bg-line" role="presentation" /> : null}
-                            <div id={`nav-group-${group}`} hidden={!open} className={open ? 'flex flex-col gap-0.5' : 'hidden'}>
-                            {groupItemsList.map((n) => {
-                                const Icon = navIcon(n.key);
-                                const lk = navLabelKey(n.key);
-                                const label = lk ? t(lk) : n.label;
-                                const active = isNavActive(n, items, path);
-                                const badge = n.badge ?? 0;
-                                return (
-                                    <Link
-                                        key={n.key}
-                                        href={n.href}
-                                        data-nav-key={n.key}
-                                        onClick={onNavigate}
-                                        title={label}
-                                        aria-label={rail ? (badge > 0 ? `${label}, ${t('nav.transfers.badge', { n: badge })}` : label) : undefined}
-                                        aria-current={active ? 'page' : undefined}
-                                        className={cn(
-                                            'flex h-9 items-center gap-3 rounded-lg px-2.5 text-[14px] font-medium transition',
-                                            rail && 'justify-center',
-                                            active ? 'bg-accent-soft text-accent' : 'text-ink-2 hover:bg-hover hover:text-ink',
-                                        )}
-                                    >
-                                        <span className="relative shrink-0">
-                                            <Icon className="size-[18px]" strokeWidth={active ? 2.2 : 1.9} aria-hidden />
-                                            {rail && badge > 0 ? <span className="absolute -top-1 -end-1.5 size-2.5 rounded-full bg-danger-solid ring-2 ring-[var(--sidebar)]" aria-hidden /> : null}
-                                        </span>
-                                        {rail ? null : <span className="min-w-0 flex-1 truncate">{label}</span>}
-                                        {!rail && badge > 0 ? (
-                                            <span className="grid min-w-5 place-items-center rounded-full bg-danger-solid px-1.5 text-[11px] leading-5 font-semibold text-white tabular-nums" data-testid={`nav-badge-${n.key}`}>
-                                                <span aria-hidden>{badge > 99 ? '99+' : badge}</span>
-                                                <span className="sr-only">{t('nav.transfers.badge', { n: badge })}</span>
-                                            </span>
-                                        ) : null}
-                                    </Link>
-                                );
-                            })}
-                            </div>
-                        </div>
-                    );
-                })}
-            </nav>
-
-            <UserMenu rail={rail} />
+            {sidebar.floating ? <button type="button" aria-label={t('shell.sidebar.collapse')} className="no-print fixed inset-0 z-30 cursor-default" onClick={() => sidebar.setState('collapsed')} /> : null}
+            <aside
+                className={cn('no-print fixed inset-y-0 start-0 z-40 flex flex-col py-3 transition-[width] duration-200', collapsed ? 'w-16 px-2' : 'w-64 px-1', sidebar.floating && 'glass rounded-e-[20px] shadow-[var(--shadow-lg)]')}
+                data-testid="sidebar"
+                data-state={sidebar.state}
+            >
+                <SidebarBody collapsed={collapsed} />
+            </aside>
         </>
     );
 }

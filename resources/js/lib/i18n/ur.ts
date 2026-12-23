@@ -1,3 +1,4 @@
+import { shellUr } from '@/lib/i18n/shell.ur';
 import { accUr } from '@/lib/i18n/acc.ur';
 import { finUr } from '@/lib/i18n/fin.ur';
 import { integrationsUr } from '@/lib/i18n/integrations.ur';
@@ -211,4 +212,5 @@ export const ur: Record<MessageKey, string> = {
     ...urdufontUr,
     ...insUr,
     ...setUr,
+    ...shellUr,
 };

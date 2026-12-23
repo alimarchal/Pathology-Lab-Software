@@ -39,12 +39,12 @@ class NavBuilder
 
     /**
      * Sidebar groups in display order: at most seven top-level entries for any default role (a lab without Insurance sees at most seven even as owner).
-     * A group with ONE entry (Books, Settings) is shown as a plain link; the rest are collapsible. `portal` is the patient's own app.
-     * Settings is ONE entry that opens the hub page (cards), so rarely used screens never crowd the sidebar.
+     * Groups are collapsible and only the current one is open. `portal` is the patient's own app.
+     * Settings lists the screens an owner opens most (users, roles, branches, approval, printing...); "All settings" opens the hub with every one.
      *
      * @var list<string>
      */
-    public const GROUPS = ['overview', 'front_desk', 'lab', 'money', 'insurance', 'books', 'store', 'settings', 'portal'];
+    public const GROUPS = ['overview', 'front_desk', 'lab', 'money', 'insurance', 'store', 'settings', 'portal'];
 
     /**
      * Menu: key, label, route name (resolved to href when it exists), permission (`a|b` = any of), group. `unless` skips an entry when an
@@ -79,6 +79,9 @@ class NavBuilder
         ['key' => 'commissions', 'label' => 'Commissions', 'route' => 'billing.commissions', 'permission' => 'commissions.view', 'group' => 'money'],
         ['key' => 'coupons', 'label' => 'Coupons and discounts', 'route' => 'billing.coupons', 'permission' => 'coupons.view', 'group' => 'money'],
 
+        // ONE entry: Journal, Ledger, Financial reports, Chart of accounts, Periods and Banks are tabs inside Books
+        ['key' => 'accounting', 'label' => 'Books', 'route' => 'books.overview', 'permission' => 'accounting.view', 'group' => 'money'],
+
         // Insurance & Claims: optional, its permissions exist only while the lab has switched the module on, so a lab without it never sees this group
         ['key' => 'insurance', 'label' => 'Insurance', 'route' => 'insurance.dashboard', 'permission' => 'claims.create|claims.submit|claims.post_remittance|insurance.reports', 'group' => 'insurance'],
         ['key' => 'insurers', 'label' => 'Insurers and panels', 'route' => 'insurance.insurers', 'permission' => 'insurance.view', 'group' => 'insurance'],
@@ -88,15 +91,22 @@ class NavBuilder
         ['key' => 'remittances', 'label' => 'Remittances', 'route' => 'insurance.remittances', 'permission' => 'claims.create|claims.submit|claims.post_remittance|insurance.reports', 'group' => 'insurance'],
         ['key' => 'insurance_reports', 'label' => 'Insurance reports', 'route' => 'insurance.reports', 'permission' => 'insurance.reports', 'group' => 'insurance'],
 
-        // ONE entry: Journal, Ledger, Financial reports, Chart of accounts, Periods and Banks are tabs inside Books
-        ['key' => 'accounting', 'label' => 'Books', 'route' => 'books.overview', 'permission' => 'accounting.view', 'group' => 'books'],
-
         ['key' => 'inventory', 'label' => 'Inventory', 'route' => 'inventory', 'permission' => 'items.view|stock.view', 'group' => 'store'],
         ['key' => 'purchase_orders', 'label' => 'Purchase orders', 'route' => 'inventory.purchase-orders', 'permission' => 'purchase_orders.view', 'group' => 'store'],
         ['key' => 'suppliers', 'label' => 'Suppliers', 'route' => 'inventory.suppliers', 'permission' => 'suppliers.view', 'group' => 'store'],
         ['key' => 'qc', 'label' => 'Quality control', 'route' => 'qc', 'permission' => 'qc.view', 'group' => 'store'],
 
         ['key' => 'settings', 'label' => 'Settings', 'route' => 'settings', 'permission' => '', 'group' => 'settings'],
+        ['key' => 's.general', 'label' => 'General settings', 'route' => 'settings.general.show', 'permission' => 'settings.update', 'group' => 'settings'],
+        ['key' => 's.users', 'label' => 'Users', 'route' => 'access.users.index', 'permission' => 'users.view', 'group' => 'settings'],
+        ['key' => 's.roles', 'label' => 'Roles & permissions', 'route' => 'access.roles.index', 'permission' => 'roles.view', 'group' => 'settings'],
+        ['key' => 's.branches', 'label' => 'Branches', 'route' => 'access.branches.index', 'permission' => 'branches.view', 'group' => 'settings'],
+        ['key' => 's.tests', 'label' => 'Tests & ranges', 'route' => 'catalog', 'permission' => 'tests.update', 'group' => 'settings'],
+        ['key' => 's.price_lists', 'label' => 'Price lists', 'route' => 'catalog.price-lists', 'permission' => 'price_lists.manage', 'group' => 'settings'],
+        ['key' => 's.results', 'label' => 'Approval & signatures', 'route' => 'settings.results.show', 'permission' => 'settings.update|workflow.manage|reports.sign', 'group' => 'settings'],
+        ['key' => 's.printing', 'label' => 'Printing', 'route' => 'settings.printing.show', 'permission' => 'settings.update', 'group' => 'settings'],
+        ['key' => 's.branding', 'label' => 'Report design', 'route' => 'branding', 'permission' => 'branding.view|signatures.manage|reports.sign', 'group' => 'settings'],
+        ['key' => 's.audit', 'label' => 'Audit log', 'route' => 'audit.index', 'permission' => 'audit.view', 'group' => 'settings'],
 
         ['key' => 'portal', 'label' => 'My reports', 'route' => 'portal.home', 'permission' => 'portal.view_own', 'group' => 'portal'],
     ];
