@@ -23,6 +23,7 @@ wrote it (2026-12-18); earlier waves were built over the preceding days and are 
 - **Earlier results in another unit** are converted to the current unit, or printed with their own unit when no conversion is defined, on the report's previous column, the trend chart and the delta check. Reports issued before this change are not altered.
 - Times written by the application were off by the server's own time zone when PostgreSQL did not run in UTC. New rows are correct; existing rows are not changed.
 - The switches for "ready to verify", "ready to approve" and "approval requested" notifications now work.
+- `FILESYSTEM_DISK=s3` was ignored while `LAB_PHI_DISK_DRIVER`, `LAB_PRIVATE_DISK_DRIVER` and `LAB_PUBLIC_ASSETS_DISK_DRIVER` stood empty in `.env`, as they do in `.env.example`: files stayed on the server. **Before upgrading such an install**, either copy the existing files to the bucket (`docs/guides/storage-s3.md`) or set those three lines to `local`.
 - An empty token lifetime in `.env` no longer makes API tokens expire at once.
 
 ## [3.0.0] - 2026-12-19
