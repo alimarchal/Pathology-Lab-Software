@@ -119,7 +119,8 @@ const state = {};
 await step('login + seed', async () => {
     psql('truncate patients, cashier_shifts restart identity cascade');
     const cid = psql("select company_id from users where email='owner@demo-lab.test'");
-    const main = psql(`select id from branches where company_id='${cid}' order by created_at limit 1`);
+    // the branch the owner works in: the orders below are made there (the demo lab has several branches)
+    const main = psql("select default_branch_id from users where email='owner@demo-lab.test'");
     const mkBranch = (code, name) => {
         if (psql(`select count(*) from branches where company_id='${cid}' and code='${code}'`) === '0') {
             psql(`insert into branches (id,company_id,code,name,is_main,is_active,numbering_prefix,address,city,phone,created_at,updated_at) values (gen_random_uuid(),'${cid}','${code}','${name}',false,true,'${code}','Plot 9, Industrial Road','Lahore','042-35001122',now(),now())`);

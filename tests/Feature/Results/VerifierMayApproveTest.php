@@ -166,4 +166,12 @@ class VerifierMayApproveTest extends TestCase
         $this->as($this->lab['owner'])->putJson('/settings/approval', ['verifier_can_approve' => 'perhaps'])->assertStatus(422);
         $this->assertFalse(app(CurrentTenant::class)->runAs($this->lab['company']->id, null, fn () => (bool) LabSettings::get('results.verifier_can_approve')));
     }
+
+    /** The screen offers Approve only where the server would accept it, so the sheet says whether verification comes first. */
+    public function test_the_sheet_says_that_verification_comes_first(): void
+    {
+        $order = $this->as($this->lab['reception'])->postJson('/lab/orders', ['patient_id' => $this->patient($this->lab, [])->id, 'items' => [['type' => 'test', 'id' => $this->lab['hb']->id]]])->assertCreated()->json('data.order.id');
+        $section = $this->as($this->lab['path'])->getJson("/lab/orders/{$order}/results")->assertOk()->json('sheet.departments.0.sections.0');
+        $this->assertTrue($section['verify_first']);
+    }
 }

@@ -88,6 +88,8 @@ export interface SheetSection {
     status: string;
     tat_due_at: string | null;
     can: { enter: boolean; verify: boolean; approve: boolean };
+    /** this department approves only verified results */
+    verify_first: boolean;
     narrative: boolean;
     rows: SheetRow[];
     images?: SheetImageRef[];
@@ -191,6 +193,8 @@ export interface HomeVisit {
 export interface ReportRow {
     id: string;
     report_no: string;
+    /** which part of the visit this report covers (one per report group) */
+    group_label?: string | null;
     order_id: string;
     order_no: string;
     version: number;

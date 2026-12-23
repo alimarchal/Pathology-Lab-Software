@@ -26,7 +26,7 @@ export function BranchSwitcher({ rail }: { rail: boolean }) {
             <span className="grid size-9 shrink-0 place-items-center rounded-[10px] bg-gradient-to-br from-[#0a84ff] to-[#5e5ce6] text-white shadow-sm"><FlaskConical className="size-5" aria-hidden /></span>
             {rail ? null : (
                 <span className="grid min-w-0 flex-1 text-start leading-tight">
-                    <span dir="auto" className="truncate text-[14px] font-semibold text-ink">{lab}</span>
+                    <span dir="auto" className="truncate text-[14px] font-semibold text-ink">{lab}</span>{' '}
                     <span dir="auto" className="truncate text-[12px] text-ink-3">{label}</span>
                 </span>
             )}
@@ -65,8 +65,9 @@ export function BranchSwitcher({ rail }: { rail: boolean }) {
             className={rail ? undefined : 'block w-full'}
             panelClassName="w-64 min-w-full"
             trigger={(p) => (
-                <button {...p} disabled={busy} title={label} aria-label={`${lab}, ${label}. ${t('branch.switch')}`} data-testid="branch-switcher" className={cn(shell, 'transition hover:bg-hover disabled:opacity-60')}>
+                <button {...p} disabled={busy} title={label} data-testid="branch-switcher" className={cn(shell, 'transition hover:bg-hover disabled:opacity-60')}>
                     {body}
+                    <span className="sr-only">{rail ? `${lab} ${label} ` : ' '}{t('branch.switch')}</span>
                     {rail ? null : <ChevronsUpDown className="size-3.5 shrink-0 text-ink-3" aria-hidden />}
                 </button>
             )}

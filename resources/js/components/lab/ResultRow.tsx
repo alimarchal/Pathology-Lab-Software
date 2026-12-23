@@ -40,33 +40,31 @@ export const ResultRow = memo(function ResultRow({ store, section, row, canAmend
     return (
         <Fragment>
         <tr className={cn('group border-t border-line align-middle even:bg-[color-mix(in_srgb,var(--text-3)_5%,transparent)]', s.critical && 'bg-danger-soft even:bg-danger-soft')} data-testid={`row-${row.code ?? row.parameter_id}`}>
-            <td className="px-3 py-2 text-[14px] leading-snug">
+            <td className="py-1 ps-4 pe-2 text-[14px] leading-snug">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                     <span className="font-medium text-ink">{row.name}</span>
                     {row.is_calculated ? <span className="rounded bg-active px-1.5 text-[11px] font-medium text-ink-2">{t('lab.calculated')}</span> : null}
                     {analyzer ? (
                         <span className="inline-flex items-center gap-1 rounded bg-accent-soft px-1.5 text-[11px] font-medium text-accent" data-testid="source-badge" title={row.result?.instrument ? t('an.source.from', { name: row.result.instrument }) : undefined}><Bot className="size-3" aria-hidden />{t(sourceKey[s.source as 'analyzer'])}{row.result?.instrument ? <span className="max-w-[9ch] truncate font-normal text-ink-2">{row.result.instrument}</span> : null}</span>
                     ) : null}
-                    {row.reference?.unreviewed ? <span className="rounded bg-warning-soft px-1.5 text-[11px] font-medium text-warning" title={t('cso.sheet.marker')} data-testid="range-unreviewed">{t('cso.sheet.marker')}</span> : null}
-                    {row.reference?.needed ? <span className="rounded bg-warning-soft px-1.5 text-[11px] font-medium text-warning" title={t('rng.neededHint')} data-testid="range-needed">{t('rng.needed')}</span> : null}
                     {s.isDefault ? <span className="rounded bg-warning-soft px-1.5 text-[11px] font-medium text-warning">{t('lab.defaultConfirm')}</span> : null}
                     {s.status === 'draft' && !s.isDefault && !s.dirty ? <span className="text-[11px] text-ink-3">{t('lab.status.draft')}</span> : null}
+                    {editable && section.can.enter && !analyzer && !['verified', 'approved', 'amended'].includes(s.status ?? '') ? <NotPerformedButton orderId={orderId} itemId={section.order_item_id} row={row} /> : null}
                 </div>
-                <div className="text-[12px] text-ink-3 md:hidden">{[ref, row.unit].filter(Boolean).join(' ')}</div>
-                {editable && section.can.enter && !analyzer && !['verified', 'approved', 'amended'].includes(s.status ?? '') ? <NotPerformedButton orderId={orderId} itemId={section.order_item_id} row={row} /> : null}
+                <div className="text-[12px] text-ink-3 md:hidden"><span className="ltr-iso">{[ref, row.unit].filter(Boolean).join(' · ')}</span> <RangeNotes row={row} /></div>
             </td>
-            <td className="px-2 py-2">
+            <td className="px-2 py-1">
                 {editable ? (
                     <input
-                        data-grid="" data-key={key} value={s.value} autoComplete="off" spellCheck={false} placeholder={placeholder} aria-label={`${row.name}${row.unit ? ` (${row.unit})` : ''}`}
+                        data-grid="" dir="auto" data-key={key} value={s.value} autoComplete="off" spellCheck={false} placeholder={placeholder} aria-label={`${row.name}${row.unit ? ` (${row.unit})` : ''}`}
                         onChange={(e) => store.setValue(key, e.target.value)}
                         onBlur={() => store.resolveOption(key)}
                         onFocus={(e) => e.currentTarget.select()}
-                        className={cn(controlClass, 'h-9 text-[15px] tabular-nums', abnormal && 'font-semibold', s.critical && 'shadow-[0_0_0_2px_var(--danger)]', s.isDefault && 'text-ink-3 italic')}
+                        className={cn(controlClass, 'h-8! pointer-coarse:h-10! text-[15px] tabular-nums rtl:text-right', abnormal && 'font-semibold', s.critical && 'shadow-[0_0_0_2px_var(--danger)]', s.isDefault && 'text-ink-3 italic')}
                     />
                 ) : (
-                    <div className="flex items-center gap-1.5 px-3 py-1.5 text-[15px] font-medium tabular-nums">
-                        <span className={cn(abnormal && 'font-bold')}>{s.value || '–'}</span>
+                    <div className="flex items-center gap-1.5 px-3 py-1 text-[15px] font-medium tabular-nums">
+                        <span className={cn('ltr-iso', abnormal && 'font-bold')}>{s.value || '–'}</span>
                         {canAmend && s.resultId && ['verified', 'approved', 'amended'].includes(s.status ?? '') ? (
                             <button onClick={() => onAmend(s.resultId as string, row.name, s.value, s.critical)} className="rounded p-1 text-ink-3 hover:bg-hover hover:text-ink" aria-label={t('lab.amend.open', { name: row.name })} title={t('lab.amend.title')}>
                                 <Pencil className="size-3.5" aria-hidden />
@@ -75,10 +73,12 @@ export const ResultRow = memo(function ResultRow({ store, section, row, canAmend
                     </div>
                 )}
             </td>
-            <td className="px-2 py-2 text-[13px]">
+            <td className="px-2 py-1 text-[13px] leading-snug text-ink-2 [overflow-wrap:anywhere] max-md:hidden"><span className="ltr-iso">{(row.unit ?? '').replace(/\//g, '/\u200B')}</span></td>
+            <td className="px-2 py-1 text-[13px] leading-snug text-ink-2 max-md:hidden"><span className="ltr-iso">{ref}</span> <RangeNotes row={row} /></td>
+            <td className="px-2 py-1 text-[13px]">
                 <div className="flex flex-wrap items-center gap-1.5">
                     <FlagWord flag={s.flag} borderline={s.borderline} />
-                    {s.deltaFlag ? <span className="rounded bg-warning-soft px-1 text-[11px] font-semibold text-warning" title={t('lab.delta.title')}>Δ{s.deltaPercent !== null ? ` ${s.deltaPercent > 0 ? '+' : ''}${Math.round(s.deltaPercent)}%` : ''}</span> : null}
+                    {s.deltaFlag ? <span className="rounded bg-warning-soft px-1 text-[11px] font-semibold text-warning ltr-iso" title={t('lab.delta.title')}>Δ{s.deltaPercent !== null ? ` ${s.deltaPercent > 0 ? '+' : ''}${Math.round(s.deltaPercent)}%` : ''}</span> : null}
                     {s.critical && s.resultId && !s.called ? (
                         <button onClick={() => onCall(s.resultId as string, row.name)} className="inline-flex items-center gap-1 rounded-md bg-danger-solid px-1.5 py-0.5 text-[11px] font-semibold text-white" data-testid="critical-call-btn">
                             <PhoneCall className="size-3" aria-hidden />{t('lab.critical.call')}
@@ -88,22 +88,20 @@ export const ResultRow = memo(function ResultRow({ store, section, row, canAmend
                     ) : null}
                 </div>
             </td>
-            <td className="px-2 py-2 text-[13px] leading-snug text-ink-2 [overflow-wrap:anywhere] max-md:hidden">{(row.unit ?? '').replace(/\//g, '/\u200B')}</td>
-            <td className="px-2 py-2 text-[13px] leading-snug text-ink-2 max-md:hidden">{ref}</td>
-            <td className="px-2 py-2 text-[13px] text-ink-2 max-md:hidden">
+            <td className="px-2 py-1 text-[13px] text-ink-2 max-md:hidden">
                 {row.previous?.value ? (
                     <Popover
                         label={t('lab.previous.title')}
                         align="end"
                         trigger={(p) => (
                             <button {...p} className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 tabular-nums hover:bg-hover" aria-label={t('lab.previous.open', { name: row.name })}>
-                                <History className="size-3 text-ink-3" aria-hidden />{row.previous?.value}
+                                <History className="size-3 text-ink-3" aria-hidden /><span className="ltr-iso">{row.previous?.value}</span>
                             </button>
                         )}
                         panelClassName="w-64 p-3 text-[13px]"
                     >
                         <p className="font-semibold text-ink">{row.name}</p>
-                        <p className="mt-1 text-ink-2">{t('lab.previous.value')}: <b className="tabular-nums">{row.previous.value}</b> {row.unit}</p>
+                        <p className="mt-1 text-ink-2">{t('lab.previous.value')}: <span className="ltr-iso"><b className="tabular-nums">{row.previous.value}</b> {row.unit}</span></p>
                         <p className="text-ink-3">{row.previous.released_at ? formatDate(row.previous.released_at) : ''}</p>
                         <p className="mt-1"><FlagWord flag={row.previous.flag} /></p>
                         {s.deltaPercent !== null ? <p className="mt-1 text-ink-2">{t('lab.previous.delta')}: <b>{s.deltaPercent > 0 ? '+' : ''}{Math.round(s.deltaPercent * 10) / 10}%</b></p> : null}
@@ -117,6 +115,17 @@ export const ResultRow = memo(function ResultRow({ store, section, row, canAmend
         </Fragment>
     );
 });
+
+/** Marks on the reference range: no numeric range for this patient (word), range not clinically reviewed (sign; the line above the sheet explains it). */
+function RangeNotes({ row }: { row: SheetRow }) {
+    const { t } = useI18n();
+    return (
+        <>
+            {row.reference?.needed ? <span className="rounded bg-warning-soft px-1.5 text-[11px] font-medium whitespace-nowrap text-warning" title={t('rng.neededHint')} data-testid="range-needed">{t('rng.needed')}</span> : null}
+            {row.reference?.unreviewed ? <span role="img" aria-label={t('cso.sheet.marker')} title={t('cso.sheet.marker')} className="inline-block align-[-2px] text-warning" data-testid="range-unreviewed"><TriangleAlert className="size-3.5" aria-hidden /></span> : null}
+        </>
+    );
+}
 
 /** Typed value and analyzer value side by side with source badges; one keystroke (M / A) or click chooses, the choice is audited. */
 function ConflictRow({ conflict, name, unit }: { conflict: SheetConflict; name: string; unit: string }) {
@@ -153,11 +162,11 @@ function ConflictRow({ conflict, name, unit }: { conflict: SheetConflict; name: 
                     <p className="flex items-center gap-1.5 text-[13px] font-semibold text-ink"><TriangleAlert className="size-4 text-warning" aria-hidden />{t('an.conflict.title')}</p>
                     <div className="flex items-center gap-2 rounded-lg bg-surface px-3 py-1.5" data-testid="conflict-manual">
                         <span className="rounded bg-active px-1.5 text-[11px] font-semibold text-ink-2">{t('an.conflict.manual')}</span>
-                        <b className="tabular-nums text-[15px]">{conflict.manual_value ?? '–'}</b><span className="text-[12px] text-ink-3">{unit}</span>
+                        <b className="ltr-iso tabular-nums text-[15px]">{conflict.manual_value ?? '–'}</b><span className="ltr-iso text-[12px] text-ink-3">{unit}</span>
                     </div>
                     <div className="flex items-center gap-2 rounded-lg bg-surface px-3 py-1.5" data-testid="conflict-machine">
                         <span className="inline-flex items-center gap-1 rounded bg-accent-soft px-1.5 text-[11px] font-semibold text-accent"><Bot className="size-3" aria-hidden />{t('an.conflict.machine')}</span>
-                        <b className="tabular-nums text-[15px]">{conflict.machine_value}</b><span className="text-[12px] text-ink-3">{conflict.machine_unit ?? unit}</span>
+                        <b className="ltr-iso tabular-nums text-[15px]">{conflict.machine_value}</b><span className="ltr-iso text-[12px] text-ink-3">{conflict.machine_unit ?? unit}</span>
                         <span className="text-[12px] text-ink-3">{[conflict.instrument, conflict.run_id ? t('an.conflict.run', { run: conflict.run_id }) : null].filter(Boolean).join(' · ')}</span>
                     </div>
                     {conflict.can_resolve ? (

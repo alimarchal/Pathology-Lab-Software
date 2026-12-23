@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react';
-import { Head, Link, router } from '@inertiajs/react';
-import { Check, ChevronDown, ChevronRight, CheckCheck, Copy, Eye, FileText, Save, Send, ShieldCheck, Stamp } from 'lucide-react';
+import { router } from '@inertiajs/react';
+import { Check, ChevronDown, ChevronRight, CheckCheck, ClipboardList, Copy, FileText, History, PhoneCall, Save, Send, ShieldCheck, Stamp, TriangleAlert } from 'lucide-react';
 import AppLayout from '@/layouts/AppLayout';
-import { Badge, Button, Card, Popover, MenuItem, useToast } from '@/components/ui';
+import { Badge, Button, Card, LinkButton, useToast } from '@/components/ui';
+import { RowActions } from '@/components/datalist/RowActions';
 import { PrintButton, PrintHeader } from '@/components/print';
 import { PriorityBadge, StatusBadge, TatBadge, useLabError } from '@/components/lab/badges';
 import { ResultRow } from '@/components/lab/ResultRow';
@@ -16,12 +17,15 @@ import { useI18n } from '@/lib/i18n';
 import { api, HttpError } from '@/lib/http';
 import { formatDate } from '@/lib/format';
 import { cn } from '@/lib/cn';
-import { SheetStore } from '@/lib/lab/sheetStore';
+import { rowKey, SheetStore } from '@/lib/lab/sheetStore';
 import type { Sheet, SheetSection } from '@/lib/lab/types';
 
 interface Props {
     sheet: Sheet;
 }
+
+/** The server refuses to approve an unverified result where verification is required, so the button is not offered. */
+const approvable = (s: SheetSection) => s.can.approve && (s.status === 'verified' || (s.status === 'resulted' && !s.verify_first));
 
 export default function ResultSheet({ sheet }: Props) {
     const { t } = useI18n();
@@ -43,9 +47,7 @@ export default function ResultSheet({ sheet }: Props) {
     const sections = useMemo(() => sheet.departments.flatMap((d) => d.sections.map((s) => ({ dept: d.department, s }))), [sheet]);
     const anyEnter = sections.some(({ s }) => s.can.enter && !s.narrative && !['verified', 'approved'].includes(s.status));
     const anyVerify = sections.some(({ s }) => s.can.verify && s.status === 'resulted');
-    const anyApprove = sections.some(({ s }) => s.can.approve && ['resulted', 'verified'].includes(s.status));
-    // ONE primary action per screen: the next step for this person (enter -> verify -> approve); the others stay secondary
-    const primary: 'submit' | 'verify' | 'approve' | null = anyEnter && can('results.enter') ? 'submit' : anyVerify ? 'verify' : anyApprove ? 'approve' : null;
+    const anyApprove = sections.some(({ s }) => approvable(s));
     const openConflicts = sections.reduce((n, { s }) => n + s.rows.filter((r) => r.conflict).length, 0);
 
     // fresh server data (after verify/approve/prefill) merges into the store; unsaved typing survives
@@ -58,7 +60,15 @@ export default function ResultSheet({ sheet }: Props) {
     useEffect(() => () => store.dispose(), [store]);
 
     // saveState / progress re-render the header only (cheap: counters over <= 150 rows)
-    useSyncExternalStore(store.subscribeAgg, () => `${store.saveState}|${store.dirtyCount()}|${store.lastSavedAt?.getTime() ?? 0}`);
+    useSyncExternalStore(store.subscribeAgg, () => `${store.saveState}|${store.dirtyCount()}|${store.lastSavedAt?.getTime() ?? 0}|${store.pendingCriticalIds().length}`);
+
+    // ONE primary action per screen: the next step for this person (enter -> verify -> approve); the others stay secondary.
+    // Once everything is handed over, a person who may verify or approve no longer needs Save / Submit in the way; typing brings them back.
+    const mayEnter = anyEnter && can('results.enter');
+    const toSubmit = sections.some(({ s }) => s.can.enter && !s.narrative && (['pending', 'sample_collected', 'in_progress'].includes(s.status) || store.unsubmitted(s)));
+    const showEntry = toSubmit || !(anyVerify || anyApprove);
+    const primary: 'submit' | 'verify' | 'approve' | null = mayEnter && toSubmit ? 'submit' : anyVerify ? 'verify' : anyApprove ? 'approve' : mayEnter ? 'submit' : null;
+    const uncalled = store.pendingCriticalIds();
 
     const reload = useCallback(() => router.reload({ only: ['sheet'] }), []);
 
@@ -89,7 +99,11 @@ export default function ResultSheet({ sheet }: Props) {
         try {
             await fn();
         } catch (e) {
-            const msg = err(e);
+            // the server names the refused parameter: say which row it is and go there
+            const pid = e instanceof HttpError ? e.context?.parameter_id : undefined;
+            const at = typeof pid === 'string' ? sections.flatMap(({ s }) => s.rows.map((r) => ({ key: rowKey(s.order_item_id, r.parameter_id), row: r }))).find((x) => x.row.parameter_id === pid) : undefined;
+            const msg = at ? `${at.row.name}: ${err(e)}` : err(e);
+            if (at) gridRef.current?.querySelector<HTMLInputElement>(`input[data-key="${at.key}"]`)?.focus();
             setBanner(msg);
             toast.error(msg);
             if (e instanceof HttpError && e.reason === 'critical_call_required') {
@@ -167,50 +181,53 @@ export default function ResultSheet({ sheet }: Props) {
     const saveLabel = store.saveState === 'saving' ? t('lab.sheet.saving') : store.saveState === 'error' ? t('lab.sheet.saveError') : store.dirtyCount() > 0 ? t('lab.sheet.unsaved', { n: store.dirtyCount() }) : t('lab.sheet.allSaved');
 
     return (
-        <AppLayout title={t('lab.sheet.title', { order: sheet.order.order_no })} wide>
-            <Head title={`${sheet.order.order_no} · ${p.name}`} />
+        <AppLayout title={t('lab.sheet.title', { order: sheet.order.order_no })} subtitle={formatDate(sheet.order.ordered_at, true)}>
             <PrintHeader title={`${t('lab.sheet.title', { order: sheet.order.order_no })} - ${p.name} (${p.mrn})`} />
 
-            <div className="no-print sticky top-14 z-10 -mx-4 -mt-6 mb-4 border-b border-line bg-surface px-4 py-2.5 shadow-sm sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8" data-testid="sheet-bar">
+            <div className="no-print sticky top-14 z-10 mb-4 flex flex-col gap-2 rounded-2xl bg-surface px-4 py-2.5 max-md:gap-1.5 max-md:px-3 max-md:py-2 shadow-[var(--shadow-md)]" data-testid="sheet-bar">
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                    <div className="min-w-0">
-                        <PatientBanner name={p.name} mrn={p.mrn} dob={p.dob} sex={p.sex} age={p.age} note={p.is_pregnant ? t('lab.sheet.pregnant') : null}>
-                            <PriorityBadge priority={sheet.order.priority} />
-                        </PatientBanner>
-                        <div className="mt-0.5 text-[13px] text-ink-3"><span className="ltr-iso">{sheet.order.order_no}</span> · {formatDate(sheet.order.ordered_at, true)} · <span aria-live="polite" data-testid="save-state">{saveLabel}</span></div>
-                    </div>
+                    <PatientBanner name={p.name} mrn={p.mrn} dob={p.dob} sex={p.sex} age={p.age} note={p.is_pregnant ? t('lab.sheet.pregnant') : null}>
+                        <PriorityBadge priority={sheet.order.priority} />
+                    </PatientBanner>
                     <div className="ms-auto flex flex-wrap items-center gap-2">
-                        {anyEnter ? <Button size="sm" icon={<Save className="size-4" aria-hidden />} loading={busy === 'draft'} onClick={() => void saveDraft()} data-testid="save-draft">{t('lab.sheet.saveDraft')}</Button> : null}
-                        {anyEnter && can('results.enter') ? <Button id="sheet-submit" size="sm" variant={primary === 'submit' ? 'primary' : 'secondary'} icon={<Send className="size-4" aria-hidden />} loading={busy === 'submit'} onClick={() => void submit()} data-testid="submit-results">{t('lab.sheet.submit')}</Button> : null}
+                        {anyEnter ? <span aria-live="polite" data-testid="save-state" className={cn('text-[12px]', store.saveState === 'error' ? 'font-semibold text-danger' : 'text-ink-3 max-md:sr-only')}>{saveLabel}</span> : null}
+                        {anyEnter && showEntry ? <Button size="sm" icon={<Save className="size-4" aria-hidden />} loading={busy === 'draft'} onClick={() => void saveDraft()} data-testid="save-draft">{t('lab.sheet.saveDraft')}</Button> : null}
+                        {mayEnter && showEntry ? <Button id="sheet-submit" size="sm" variant={primary === 'submit' ? 'primary' : 'secondary'} icon={<Send className="size-4" aria-hidden />} loading={busy === 'submit'} onClick={() => void submit()} data-testid="submit-results">{t('lab.sheet.submit')}</Button> : null}
                         {anyVerify ? <Button size="sm" variant={primary === 'verify' ? 'primary' : 'secondary'} icon={<ShieldCheck className="size-4" aria-hidden />} loading={busy === 'verify'} onClick={() => void workflow('verify')} data-testid="verify-all">{t('lab.sheet.verify')}</Button> : null}
                         {anyApprove ? <Button size="sm" variant={primary === 'approve' ? 'primary' : 'secondary'} icon={<Stamp className="size-4" aria-hidden />} loading={busy === 'approve'} onClick={() => void workflow('approve')} data-testid="approve-all">{t('lab.sheet.approve')}</Button> : null}
-                        <Popover label={t('lab.sheet.more')} align="end" role="menu" trigger={(tp) => <Button size="sm" {...tp}>{t('lab.sheet.more')}<ChevronDown className="size-4" aria-hidden /></Button>}>
-                            {({ close }) => (
-                                <div className="w-56 p-1">
-                                    <MenuItem onClick={() => { close(); window.open(`/orders/${sheet.order.id}/report-preview`, '_blank', 'noopener'); }}>{t('lab.sheet.preview')}</MenuItem>
-                                    <MenuItem onClick={() => { close(); router.visit(`/lab/results?filter[order_id]=${sheet.order.id}`); }}>{t('lab.sheet.history')}</MenuItem>
-                                </div>
-                            )}
-                        </Popover>
-                        <PrintButton title={t('lab.sheet.title', { order: sheet.order.order_no })} />
+                        <span className="max-md:hidden"><PrintButton title={t('lab.sheet.title', { order: sheet.order.order_no })} iconOnly /></span>
+                        <RowActions
+                            label={t('lab.sheet.more')}
+                            actions={[
+                                { key: 'preview', label: t('lab.sheet.preview'), icon: <FileText className="size-4 text-ink-3" aria-hidden />, hidden: !can('reports.print'), onClick: () => window.open(`/orders/${sheet.order.id}/report-preview`, '_blank', 'noopener') },
+                                { key: 'order', label: t('lab.openOrder'), icon: <ClipboardList className="size-4 text-ink-3" aria-hidden />, hidden: !can('orders.view'), href: `/orders/${sheet.order.id}` },
+                                { key: 'history', label: t('lab.sheet.history'), icon: <History className="size-4 text-ink-3" aria-hidden />, href: `/lab/results?filter[order_no]=${encodeURIComponent(sheet.order.order_no)}` },
+                            ]}
+                        />
                     </div>
                 </div>
                 {sections.length > 1 ? (
-                    <nav aria-label={t('lab.sheet.jump')} className="mt-2 flex max-md:hidden flex-wrap gap-1.5">
+                    <nav aria-label={t('lab.sheet.jump')} className="flex max-md:hidden flex-wrap gap-1.5">
                         {sections.map(({ s }) => <JumpChip key={s.order_item_id} store={store} s={s} onJump={jump} />)}
                     </nav>
                 ) : null}
-                {sheet.range_review && sheet.range_review.unreviewed > 0 ? <p role="status" className="mt-2 rounded-lg bg-warning-soft px-3 py-1.5 text-[13px] font-medium text-warning" data-testid="range-review-banner">{t('cso.sheet.banner', { n: sheet.range_review.unreviewed })} {sheet.range_review.blocking ? t('cso.sheet.blocking') : t('cso.sheet.printNote')}</p> : null}
-                {openConflicts > 0 ? <p role="status" className="mt-2 rounded-lg bg-warning-soft px-3 py-1.5 text-[13px] font-medium text-warning" data-testid="conflict-banner">{t('an.conflict.N', { n: openConflicts })}</p> : null}
-                {banner ? <p role="alert" className="mt-2 rounded-lg bg-danger-soft px-3 py-1.5 text-[13px] font-medium text-danger" data-testid="sheet-banner">{banner}</p> : null}
+                {uncalled.length > 0 ? (
+                    <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg bg-danger-soft px-3 py-1.5 text-[13px] font-semibold text-danger" data-testid="critical-pending">
+                        <PhoneCall className="size-4 shrink-0" aria-hidden /><span>{t('lab.queue.criticalBanner', { n: uncalled.length })}</span>
+                        {uncalled[0] ? <button type="button" onClick={() => setCritical({ resultId: uncalled[0] as string, name: t('lab.critical.pending') })} className="rounded underline underline-offset-2">{t('lab.critical.call')}</button> : null}
+                    </div>
+                ) : null}
+                {openConflicts > 0 ? <p role="status" className="rounded-lg bg-warning-soft px-3 py-1.5 text-[13px] font-medium text-warning" data-testid="conflict-banner">{t('an.conflict.N', { n: openConflicts })}</p> : null}
+                {banner ? <p role="alert" className="rounded-lg bg-danger-soft px-3 py-1.5 text-[13px] font-medium text-danger" data-testid="sheet-banner">{banner}</p> : null}
             </div>
+            {sheet.range_review && sheet.range_review.unreviewed > 0 ? <p role="status" className="no-print mb-4 flex items-center gap-2 px-1 text-[13px] text-warning" data-testid="range-review-banner"><TriangleAlert className="size-4 shrink-0" aria-hidden /><span>{t('cso.sheet.banner', { n: sheet.range_review.unreviewed })} {sheet.range_review.blocking ? t('cso.sheet.blocking') : t('cso.sheet.printNote')}</span></p> : null}
 
             {sheet.order_images && sheet.order_images.length > 0 ? <div className="mb-4 overflow-hidden rounded-2xl border border-line"><ImageStrip images={sheet.order_images} canEdit={can('results.enter') || can('results.verify')} testId="order-images" /></div> : null}
 
             <div ref={gridRef} onKeyDown={onKeyDown} className="flex flex-col gap-4" data-testid="sheet-grid">
                 {sections.map(({ dept, s }) => (
                     <SectionCard
-                        key={s.order_item_id} store={store} orderId={sheet.order.id} dept={dept} s={s} open={!closed[s.order_item_id]} busy={busy}
+                        key={s.order_item_id} store={store} orderId={sheet.order.id} dept={dept} s={s} open={!closed[s.order_item_id]} busy={busy} single={sections.length === 1}
                         onToggle={() => setClosed((c) => ({ ...c, [s.order_item_id]: !c[s.order_item_id] }))}
                         onCall={(resultId, name) => setCritical({ resultId, name })}
                         onAmend={(resultId, name, value, crit) => setAmend({ resultId, name, value, critical: crit })}
@@ -250,6 +267,8 @@ interface CardProps {
     s: SheetSection;
     open: boolean;
     busy: string | null;
+    /** the only test on the sheet: verify / approve live in the bar above, not twice */
+    single: boolean;
     canAmend: boolean;
     onToggle: () => void;
     onCall: (id: string, name: string) => void;
@@ -260,7 +279,7 @@ interface CardProps {
     onApprove: () => void;
 }
 
-function SectionCard({ store, orderId, dept, s, open, busy, canAmend, onToggle, onCall, onAmend, onConfirm, onAllNormal, onVerify, onApprove }: CardProps) {
+function SectionCard({ store, orderId, dept, s, open, busy, single, canAmend, onToggle, onCall, onAmend, onConfirm, onAllNormal, onVerify, onApprove }: CardProps) {
     const { t } = useI18n();
     useSyncExternalStore(store.subscribeAgg, () => {
         const p = store.progress(s);
@@ -268,6 +287,7 @@ function SectionCard({ store, orderId, dept, s, open, busy, canAmend, onToggle, 
     });
     const pr = store.progress(s);
     const hasDefaults = s.rows.some((r) => r.kind === 'parameter' && r.default_value !== null && r.default_value !== undefined) || pr.unconfirmed > 0;
+    const editing = s.can.enter && !['verified', 'approved'].includes(s.status);
     const hasPrevious = s.rows.some((r) => r.previous?.value);
     // parameters switched off for this patient leave the grid (and their heading, when nothing under it is left); they are listed under it with Undo
     const off = s.rows.filter((r) => r.kind === 'parameter' && r.not_performed);
@@ -284,30 +304,35 @@ function SectionCard({ store, orderId, dept, s, open, busy, canAmend, onToggle, 
 
     return (
         <Card id={`sec-${s.order_item_id}`} className="scroll-mt-40 overflow-hidden" data-testid={`section-${s.test.code}`}>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
-                <button onClick={onToggle} aria-expanded={open} className="flex min-w-0 flex-1 items-center gap-2 text-start">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5">
+                <button onClick={onToggle} aria-expanded={open} className="flex min-w-0 flex-1 basis-72 items-center gap-2 text-start">
                     <Chevron className="size-4 shrink-0 text-ink-3 rtl:rotate-180" aria-hidden />
-                    <span className="min-w-0">
-                        <span className="block text-[16px] font-semibold text-ink sm:truncate">{s.test.name}</span>
-                        <span className="block text-[12px] text-ink-3 sm:truncate">{dept}{s.test.method ? ` · ${s.test.method}` : ''}</span>
+                    <span className="flex min-w-0 flex-1 items-baseline gap-x-2 max-md:flex-wrap">
+                        <span className="text-[15px] font-semibold text-ink">{s.test.name}</span>
+                        <span className="min-w-0 truncate text-[12px] text-ink-3">{dept}{s.test.method ? ` · ${s.test.method}` : ''}</span>
                     </span>
                 </button>
                 <div className="flex flex-wrap items-center gap-2">
-                    <StatusBadge status={s.status} />
-                    <TatBadge due={s.tat_due_at} done={s.status === 'approved'} />
-                    {!s.narrative ? <Badge tone={pr.filled === pr.total ? 'success' : 'neutral'}>{t('lab.sheet.progress', { a: pr.filled, b: pr.total })}</Badge> : null}
-                    {pr.abnormal > 0 ? <Badge tone="warning">{t('lab.sheet.abnormal', { n: pr.abnormal })}</Badge> : null}
                     {pr.critical > 0 ? <Badge tone="danger" dot>{t('lab.sheet.criticalN', { n: pr.critical })}</Badge> : null}
+                    {pr.abnormal > 0 ? <Badge tone="warning">{t('lab.sheet.abnormal', { n: pr.abnormal })}</Badge> : null}
+                    {s.tat_due_at && s.status !== 'approved' ? <TatBadge due={s.tat_due_at} /> : null}
+                    <StatusBadge status={s.status} />
+                    {!s.narrative ? <span className={cn('text-[12px] tabular-nums', pr.filled === pr.total ? 'text-ink-3' : 'font-medium text-ink-2')}>{t('lab.sheet.progress', { a: pr.filled, b: pr.total })}</span> : null}
                 </div>
                 {s.narrative ? (
-                    <Link href={`/lab/narrative/${s.order_item_id}`} className="inline-flex h-8 items-center gap-1.5 rounded-[10px] bg-accent-solid px-3 text-[13px] font-medium text-white"><FileText className="size-4" aria-hidden />{t('lab.sheet.openReport')}</Link>
+                    <LinkButton href={`/lab/narrative/${s.order_item_id}`} size="sm" icon={<FileText className="size-4" aria-hidden />}>{t('lab.sheet.openReport')}</LinkButton>
                 ) : (
-                    <div className="no-print flex flex-wrap items-center gap-1.5">
-                        {s.can.enter && hasDefaults ? <Button size="sm" icon={<CheckCheck className="size-4" aria-hidden />} loading={busy === 'normal'} onClick={onAllNormal} data-testid={`all-normal-${s.test.code}`}>{t('lab.sheet.allNormalBtn')}</Button> : null}
+                    <div className="no-print flex items-center gap-1.5">
                         {s.can.enter && pr.unconfirmed > 0 ? <Button size="sm" icon={<Check className="size-4" aria-hidden />} loading={busy === 'confirm'} onClick={onConfirm} data-testid={`confirm-${s.test.code}`}>{t('lab.sheet.confirmSection', { n: pr.unconfirmed })}</Button> : null}
-                        {s.can.enter && hasPrevious ? <Button size="sm" icon={<Copy className="size-4" aria-hidden />} onClick={() => store.copyPrevious(s.order_item_id)} data-testid={`copy-prev-${s.test.code}`}>{t('lab.sheet.copyPrevious')}</Button> : null}
-                        {s.can.verify && ['resulted'].includes(s.status) ? <Button size="sm" icon={<Eye className="size-4" aria-hidden />} loading={busy === 'verify'} onClick={onVerify}>{t('lab.sheet.verifyTest')}</Button> : null}
-                        {s.can.approve && ['resulted', 'verified'].includes(s.status) ? <Button size="sm" loading={busy === 'approve'} onClick={onApprove}>{t('lab.sheet.approveTest')}</Button> : null}
+                        <RowActions
+                            label={`${t('lab.sheet.more')}: ${s.test.name}`}
+                            actions={[
+                                { key: 'normal', label: t('lab.sheet.allNormalBtn'), icon: <CheckCheck className="size-4 text-ink-3" aria-hidden />, hidden: !(editing && hasDefaults), disabled: busy !== null, onClick: onAllNormal },
+                                { key: 'copy', label: t('lab.sheet.copyPrevious'), icon: <Copy className="size-4 text-ink-3" aria-hidden />, hidden: !(editing && hasPrevious), onClick: () => store.copyPrevious(s.order_item_id) },
+                                { key: 'verify', label: t('lab.sheet.verifyTest'), icon: <ShieldCheck className="size-4 text-ink-3" aria-hidden />, hidden: single || !s.can.verify || s.status !== 'resulted', disabled: busy !== null, onClick: onVerify },
+                                { key: 'approve', label: t('lab.sheet.approveTest'), icon: <Stamp className="size-4 text-ink-3" aria-hidden />, hidden: single || !approvable(s), disabled: busy !== null, onClick: onApprove },
+                            ]}
+                        />
                     </div>
                 )}
             </div>
@@ -315,23 +340,23 @@ function SectionCard({ store, orderId, dept, s, open, busy, canAmend, onToggle, 
                 <table className="w-full table-fixed border-collapse text-start">
                     <caption className="sr-only">{s.test.name}</caption>
                     <colgroup>
-                        <col className="w-[44%] md:w-[30%]" /><col className="w-[34%] md:w-[18%]" /><col className="w-[22%] md:w-[14%]" />
-                        <col className="max-md:hidden md:w-[11%]" /><col className="max-md:hidden md:w-[16%]" /><col className="max-md:hidden md:w-[11%]" />
+                        <col className="w-[44%] md:w-[30%]" /><col className="w-[32%] md:w-[16%]" /><col className="max-md:hidden md:w-[10%]" />
+                        <col className="max-md:hidden md:w-[17%]" /><col className="w-[24%] md:w-[16%]" /><col className="max-md:hidden md:w-[11%]" />
                     </colgroup>
                     <thead>
-                        <tr className="border-y border-line bg-surface-2 text-[12px] font-semibold tracking-wide text-ink-2 uppercase">
-                            <th scope="col" className="px-3 py-1.5 text-start">{t('lab.col.parameter')}</th>
-                            <th scope="col" className="px-2 py-1.5 text-start">{t('lab.col.result')}</th>
-                            <th scope="col" className="px-2 py-1.5 text-start">{t('lab.col.flag')}</th>
+                        <tr className="border-y border-line text-[12px] font-medium text-ink-3">
+                            <th scope="col" className="py-1.5 ps-4 pe-2 text-start">{t('lab.col.parameter')}</th>
+                            <th scope="col" className="py-1.5 ps-5 pe-2 text-start">{t('lab.col.result')}</th>
                             <th scope="col" className="px-2 py-1.5 text-start max-md:hidden">{t('lab.col.unit')}</th>
                             <th scope="col" className="px-2 py-1.5 text-start max-md:hidden">{t('lab.col.reference')}</th>
+                            <th scope="col" className="px-2 py-1.5 text-start">{t('lab.col.flag')}</th>
                             <th scope="col" className="px-2 py-1.5 text-start max-md:hidden">{t('lab.col.previous')}</th>
                         </tr>
                     </thead>
                     <tbody>
                         {shown.map((row) =>
                             row.kind === 'heading' ? (
-                                <tr key={row.parameter_id} className="border-t border-line bg-surface-2"><th colSpan={6} scope="colgroup" className="px-3 py-2 text-start text-[13px] font-semibold text-ink-2">{row.name}</th></tr>
+                                <tr key={row.parameter_id} className="border-t border-line bg-surface-2"><th colSpan={6} scope="colgroup" className="px-4 py-1.5 text-start text-[12px] font-semibold text-ink-2">{row.name}</th></tr>
                             ) : (
                                 <ResultRow key={row.parameter_id} store={store} section={s} row={row} canAmend={canAmend} orderId={orderId} onCall={onCall} onAmend={onAmend} />
                             ),

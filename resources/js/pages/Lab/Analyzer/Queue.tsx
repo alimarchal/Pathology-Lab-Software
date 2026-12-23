@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { router } from '@inertiajs/react';
+import { Ban } from 'lucide-react';
 import AppLayout from '@/layouts/AppLayout';
 import { AnalyzerTabs } from '@/components/lab/AnalyzerTabs';
 import { DataList, useInertiaList, type DataListColumn, type FilterDef } from '@/components/datalist';
 import { AsyncSelect, endpointLoader, useConfirm, type AsyncOption } from '@/components/form';
-import { Badge, Button, Sheet, Tabs, useToast } from '@/components/ui';
+import { Badge, Button, Sheet, useToast } from '@/components/ui';
 import { OrderPicker, type OrderChoice } from '@/components/lab/OrderPicker';
 import { StatusBadge, useLabError } from '@/components/lab/badges';
 import { usePermission } from '@/lib/permissions';
@@ -31,8 +32,6 @@ interface Item {
 
 const ONLY = ['items'];
 const DEFAULTS = { sort: 'created_at' };
-const TABS = ['pending', 'accepted', 'rejected', 'all'] as const;
-type Tab = (typeof TABS)[number];
 const paramLoader = endpointLoader<{ id: string; name: string; code: string; test: string }>('/lab/analyzer/parameters', (p) => ({ value: p.id, label: p.name, description: `${p.test} · ${p.code}` }));
 
 /** Machine values that need a person: accept (optionally remembering the code mapping) or reject with a reason. */
@@ -49,19 +48,11 @@ export default function AnalyzerQueue({ items }: { items: Paginated<Item> }) {
     const [line, setLine] = useState<OrderChoice | null>(null);
     const [busy, setBusy] = useState(false);
     const needsLine = target !== null && target.sample_id === null;
-    const tab: Tab = (TABS as readonly string[]).includes(list.query.filters.status ?? '') ? (list.query.filters.status as Tab) : 'all';
 
     useEffect(() => {
         if (window.location.search === '') list.setFilters({ status: 'pending' });
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
-
-    const setTab = (v: Tab) => {
-        const next = { ...list.query.filters };
-        if (v === 'all') delete next.status;
-        else next.status = v;
-        list.setFilters(next);
-    };
 
     const accept = async () => {
         if (!target) return;
@@ -98,6 +89,7 @@ export default function AnalyzerQueue({ items }: { items: Paginated<Item> }) {
 
     const filters = useMemo<FilterDef[]>(() => [
         { key: 'analyzer_code', type: 'text', label: t('lab.analyzer.code') },
+        { key: 'status', type: 'select', label: t('lab.f.status'), options: (['pending', 'accepted', 'rejected'] as const).map((v) => ({ value: v, label: t(`lab.analyzer.tab.${v}`) })) },
         { key: 'reason', type: 'select', label: t('lab.analyzer.reason'), options: [{ value: '', label: t('lab.f.any') }, ...['awaiting_review', 'unmapped_code', 'unmatched_sample', 'flagged', 'out_of_range', 'delta_fail', 'duplicate', 'invalid_value'].map((r) => ({ value: r, label: t(`lab.analyzer.r.${r}` as 'lab.analyzer.r.flagged') }))] },
         { key: 'date', type: 'dateRange', label: t('lab.f.created'), fromKey: 'from', toKey: 'to' },
     ], [t]);
@@ -112,22 +104,23 @@ export default function AnalyzerQueue({ items }: { items: Paginated<Item> }) {
         { key: 'status', header: t('lab.f.status'), cell: (i) => <StatusBadge status={i.status} />, value: (i) => i.status },
         { key: 'at', header: t('lab.f.created'), show: 'xl', sortKey: 'created_at', cell: (i) => formatDate(i.created_at, true), value: (i) => formatDate(i.created_at, true) },
         {
-            key: 'actions', header: t('lab.f.actions'), align: 'end', required: true, value: () => '',
+            key: 'actions', header: t('lab.f.nextStep'), align: 'end', required: true, value: () => '',
             cell: (i) => i.status === 'pending' && can('analyzer.review') ? (
-                <span className="no-print inline-flex gap-1.5">
-                    <Button size="sm" variant="primary" onClick={() => { setTarget(i); setParam(null); setLine(null); }}>{t('lab.analyzer.accept')}</Button>
-                    <Button size="sm" variant="ghost" onClick={() => void reject(i)}>{t('lab.analyzer.reject')}</Button>
-                </span>
+                <span className="no-print"><Button size="sm" onClick={() => { setTarget(i); setParam(null); setLine(null); }}>{t('lab.analyzer.accept')}</Button></span>
             ) : null,
         },
         // eslint-disable-next-line react-hooks/exhaustive-deps
     ], [t, can]);
 
     return (
-        <AppLayout title={t('nav.i.analyzer')} wide>
+        <AppLayout title={t('nav.i.analyzer')}>
             <AnalyzerTabs />
-            <div className="mb-4"><Tabs items={TABS.map((v) => ({ key: v, label: t(`lab.analyzer.tab.${v}` as 'lab.analyzer.tab.all') }))} value={tab} onChange={setTab} /></div>
-            <DataList<Item> id="analyzer-queue" title={t('lab.analyzer.title')} list={list} rows={items.data} meta={items} rowKey={(i) => i.id} filters={filters} columns={columns} emptyTitle={t('lab.analyzer.empty')} />
+            <DataList<Item>
+                id="analyzer-queue" title={t('lab.analyzer.title')} list={list} rows={items.data} meta={items} rowKey={(i) => i.id}
+                searchKey="analyzer_code" searchPlaceholder={t('lab.analyzer.code')} quickKey="status"
+                rowActions={(i) => [{ key: 'reject', label: t('lab.analyzer.reject'), icon: <Ban className="size-4" aria-hidden />, danger: true, onClick: () => void reject(i), hidden: i.status !== 'pending' || !can('analyzer.review') }]}
+                filters={filters} columns={columns} emptyTitle={t('lab.analyzer.empty')}
+            />
             <Sheet
                 open={target !== null} onClose={() => setTarget(null)} placement="center" title={t('lab.analyzer.acceptTitle')} description={target ? `${target.analyzer_code} = ${target.value_text ?? ''} ${target.unit ?? ''}` : undefined}
                 footer={<><Button onClick={() => setTarget(null)}>{t('common.cancel')}</Button><Button variant="primary" loading={busy} onClick={() => void accept()}>{t('lab.analyzer.accept')}</Button></>}

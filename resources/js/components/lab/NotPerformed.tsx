@@ -40,8 +40,8 @@ export function NotPerformedButton({ orderId, itemId, row }: { orderId: string; 
             label={t('ux.np.title')}
             align="start"
             trigger={(p) => (
-                <button {...p} className="no-print inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[12px] text-ink-2 opacity-0 transition hover:bg-hover hover:text-ink focus-visible:opacity-100 group-focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100" aria-label={`${t('ux.np.action')}: ${row.name}`} data-testid={`np-open-${row.code ?? row.parameter_id}`}>
-                    <Ban className="size-3" aria-hidden />{t('ux.np.action')}
+                <button {...p} className="no-print inline-flex items-center gap-1 rounded-md p-0.5 text-ink-2 opacity-0 transition hover:bg-hover hover:text-ink focus-visible:opacity-100 group-focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100" title={t('ux.np.action')} aria-label={`${t('ux.np.action')}: ${row.name}`} data-testid={`np-open-${row.code ?? row.parameter_id}`}>
+                    <Ban className="size-3.5" aria-hidden />
                 </button>
             )}
             panelClassName="w-72 p-3"

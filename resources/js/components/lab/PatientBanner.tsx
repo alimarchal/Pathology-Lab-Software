@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react';
-import { UserRound } from 'lucide-react';
 import { useI18n } from '@/lib/i18n';
 import { formatDate } from '@/lib/format';
 import { ageLabel } from '@/lib/counter';
@@ -24,10 +23,9 @@ export function PatientBanner({ name, mrn, dob, sex, age, note, children }: Prop
     const { t } = useI18n();
     const sexKey = sex === 'male' || sex === 'female' ? sex : sex ? 'other' : null;
     return (
-        <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1" role="group" aria-label={t('ux.banner.label')} data-testid="patient-banner" title={t('ux.banner.check')}>
-            <span className="grid size-9 shrink-0 place-items-center rounded-full bg-accent-soft text-accent" aria-hidden><UserRound className="size-[18px]" /></span>
-            <span className="min-w-0 truncate text-[17px] font-semibold text-ink" data-testid="banner-name">{name}</span>
-            <dl className="flex flex-wrap items-center gap-x-4 gap-y-0.5 text-[13px] text-ink-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 max-md:gap-x-2.5 max-md:gap-y-0.5" role="group" aria-label={t('ux.banner.label')} data-testid="patient-banner" title={t('ux.banner.check')}>
+            <span className="min-w-0 truncate text-[16px] font-semibold text-ink" data-testid="banner-name">{name}</span>
+            <dl className="flex flex-wrap items-center gap-x-4 gap-y-0.5 text-[13px] text-ink-2 max-md:gap-x-2.5 max-md:text-[12px]">
                 <div className="flex items-baseline gap-1.5" data-testid="banner-mrn"><dt className="text-ink-3">{t('ux.banner.mrn')}</dt><dd className="ltr-iso font-medium text-ink">{mrn ?? '-'}</dd></div>
                 <div className="flex items-baseline gap-1.5" data-testid="banner-dob">
                     <dt className="text-ink-3">{t('ux.banner.dob')}</dt>
@@ -36,7 +34,7 @@ export function PatientBanner({ name, mrn, dob, sex, age, note, children }: Prop
                 {sexKey ? <div className="flex items-baseline gap-1.5"><dd>{t(`lab.sex.${sexKey}` as 'lab.sex.male')}</dd></div> : null}
             </dl>
             {children}
-            {note ? <span className="text-[13px] text-warning">{note}</span> : null}
+            {note ? <span className="text-[13px] font-semibold text-warning">{note}</span> : null}
         </div>
     );
 }

@@ -120,12 +120,12 @@ const sweep = async (label, w, h, { doAxe = true, doShot = true } = {}) => {
 await step('login + seed', async () => {
     psql('truncate patients restart identity cascade'); // own throwaway dev DB: start every run from a clean slate
     const cid = psql("select company_id from users where email='owner@demo-lab.test'");
-    const bid = psql(`select id from branches where company_id='${cid}' limit 1`);
-    if (psql("select count(*) from users where email='pathologist@demo-lab.test'") === '0') {
+    const bid = psql("select default_branch_id from users where email='owner@demo-lab.test'");
+    if (psql("select count(*) from users where email='radiologist@demo-lab.test'") === '0') {
         const uid = psql('select gen_random_uuid()');
-        psql(`insert into users (id,name,email,email_verified_at,password,company_id,default_branch_id,is_active,account_type,created_at,updated_at) select '${uid}','Dr Second','pathologist@demo-lab.test',now(),password,company_id,default_branch_id,true,account_type,now(),now() from users where email='owner@demo-lab.test'`);
+        psql(`insert into users (id,name,email,email_verified_at,password,company_id,default_branch_id,is_active,account_type,created_at,updated_at) select '${uid}','Dr Second','radiologist@demo-lab.test',now(),password,company_id,default_branch_id,true,account_type,now(),now() from users where email='owner@demo-lab.test'`);
         psql(`insert into branch_user (company_id,user_id,branch_id) values ('${cid}','${uid}','${bid}')`);
-        psql(`insert into model_has_roles (role_id,model_type,model_id,company_id) select id,'App\\Models\\User','${uid}','${cid}' from roles where name='Pathologist' and company_id='${cid}'`);
+        psql(`insert into model_has_roles (role_id,model_type,model_id,company_id) select id,'App\\Models\\User','${uid}','${cid}' from roles where name='Radiologist' and company_id='${cid}'`);
     }
     await login(page, 'owner@demo-lab.test');
     state.cid = cid;
@@ -194,15 +194,15 @@ await step('second user approves and the PDF prints the confirmed text', async (
     context = await newCtx();
     page = await context.newPage();
     wire(page);
-    await login(page, 'pathologist@demo-lab.test');
+    await login(page, 'radiologist@demo-lab.test');
     await page.goto(`${BASE}/lab/narrative/${state.item}`);
     await page.getByTestId('narr-verify').waitFor();
     await settle();
-    await shot('05-pathologist-before-verify');
+    await shot('05-radiologist-before-verify');
     await page.getByTestId('narr-verify').click();
     await page.getByTestId('narr-approve').waitFor();
     await settle();
-    await shot('06-pathologist-before-approve');
+    await shot('06-radiologist-before-approve');
     await page.getByTestId('narr-approve').click();
     await page.waitForFunction(() => !document.querySelector('[data-testid=narr-approve]'), null, { timeout: 10000 }).catch(() => {});
     await settle();

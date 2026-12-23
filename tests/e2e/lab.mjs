@@ -43,7 +43,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // ---------------- seed (SQL): imaging template + test, pathologist user ----------------
 const seed = () => {
     const cid = psql("select company_id from users where email='owner@demo-lab.test'");
-    const bid = psql(`select id from branches where company_id='${cid}' limit 1`);
+    const bid = psql("select default_branch_id from users where email='owner@demo-lab.test'");
     const dept = psql(`select id from departments where company_id='${cid}' and code='RAD'`);
     if (psql("select count(*) from narrative_templates where code='USG-ABD'") === '0') {
         const tid = psql('select gen_random_uuid()');
@@ -52,11 +52,14 @@ const seed = () => {
         secs.forEach(([k, title, text, type], i) => psql(`insert into narrative_template_sections (id,company_id,template_id,key,title,default_text,field_type,unit,sort_order,created_at,updated_at) values (gen_random_uuid(),'${cid}','${tid}','${k}','${title}',${text ? `'${text}'` : 'null'},'${type}',${type === 'measurement' ? "'mm'" : 'null'},${i},now(),now())`));
         psql(`insert into tests (id,company_id,department_id,code,name,short_name,tat_hours,base_price,sort_order,is_active,kind,narrative_template_id,created_at,updated_at) values (gen_random_uuid(),'${cid}','${dept}','USG-ABD','Ultrasound Abdomen','USG Abd',4,1800,1,true,'imaging','${tid}',now(),now())`);
     }
-    if (psql("select count(*) from users where email='path@demo-lab.test'") === '0') {
-        const uid = psql('select gen_random_uuid()');
-        psql(`insert into users (id,name,email,email_verified_at,password,company_id,default_branch_id,is_active,account_type,created_at,updated_at) select '${uid}','Dr. Sana Pathologist','path@demo-lab.test',now(),password,company_id,default_branch_id,true,account_type,now(),now() from users where email='owner@demo-lab.test'`);
-        psql(`insert into branch_user (company_id,user_id,branch_id) values ('${cid}','${uid}','${bid}')`);
-        psql(`insert into model_has_roles (role_id,model_type,model_id,company_id) select id,'App\\Models\\User','${uid}','${cid}' from roles where name='Pathologist' and company_id='${cid}'`);
+    // the pathologist signs laboratory results, the radiologist signs imaging reports
+    for (const [email, name, role] of [['path@demo-lab.test', 'Dr. Sana Pathologist', 'Pathologist'], ['radio@demo-lab.test', 'Dr. Omar Radiologist', 'Radiologist']]) {
+        if (psql(`select count(*) from users where email='${email}'`) === '0') {
+            const uid = psql('select gen_random_uuid()');
+            psql(`insert into users (id,name,email,email_verified_at,password,company_id,default_branch_id,is_active,account_type,created_at,updated_at) select '${uid}','${name}','${email}',now(),password,company_id,default_branch_id,true,account_type,now(),now() from users where email='owner@demo-lab.test'`);
+            psql(`insert into branch_user (company_id,user_id,branch_id) values ('${cid}','${uid}','${bid}')`);
+            psql(`insert into model_has_roles (role_id,model_type,model_id,company_id) select id,'App\\Models\\User','${uid}','${cid}' from roles where name='${role}' and company_id='${cid}'`);
+        }
     }
     // roles were attached with SQL: drop Spatie's cached permission map so they apply (file cache survives migrate:fresh)
     execFileSync('php', ['artisan', 'permission:cache-reset'], { cwd: ROOT, env: { ...process.env, DB_DATABASE: DB_URL.split('/').pop() } });
@@ -261,6 +264,7 @@ await step('result sheet: keyboard entry', async () => {
         const inputs = [...document.querySelectorAll('input[data-grid]')].filter((i) => i.value !== '');
         const target = inputs[Math.floor(inputs.length / 2)];
         target.focus();
+        const original = target.value;
         const times = [];
         const raf = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
         for (let n = 0; n < 25; n++) {
@@ -271,6 +275,9 @@ await step('result sheet: keyboard entry', async () => {
             await raf();
             times.push(performance.now() - t0);
         }
+        // put the real value back: the row may only accept its listed options
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(target, original);
+        target.dispatchEvent(new Event('input', { bubbles: true }));
         times.sort((a, b) => a - b);
         return { median: times[12], p95: times[23], max: times[24] };
     });
@@ -284,9 +291,11 @@ await step('result sheet: sections, defaults, submit', async () => {
         // "All normal" lives in the section's "..." menu
         const more = page.getByTestId(`section-${code}`).getByTestId('row-actions');
         if (await more.count()) {
+            await more.first().scrollIntoViewIfNeeded();
+            await page.waitForTimeout(500); // a scroll closes the menu
             await more.first().click();
             const b = page.getByRole('menuitem', { name: 'All normal' });
-            if (await b.count()) { await b.click(); await page.waitForTimeout(700); } else await page.keyboard.press('Escape');
+            if (await b.count()) { await Promise.all([page.waitForResponse((r) => r.url().endsWith('/all-normal')), b.click()]); await settle(); await page.waitForTimeout(500); } else await page.keyboard.press('Escape');
         }
         const c = page.getByTestId(`confirm-${code}`);
         if (await c.count()) { await c.click(); await page.waitForTimeout(700); }
@@ -351,6 +360,9 @@ await step('narrative report', async () => {
     await page.getByTestId('narr-image-input').setInputFiles({ name: 'scan.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==', 'base64') });
     await page.waitForTimeout(1200);
     record((await page.getByTestId('narr-images').locator('img').count()) >= 1, 'narrative image uploaded and shown');
+    // proposed normal wording must be confirmed before the report can be handed over
+    const all = page.getByTestId('narr-confirm-all');
+    if (await all.count()) { await all.click(); await page.waitForTimeout(900); }
     await page.getByTestId('narr-submit').click();
     await page.waitForTimeout(900);
     await shot('narrative-submitted-1440');
@@ -386,6 +398,8 @@ await step('approval queue', async () => {
     record(/approved/.test(st), 'second user verified and approved the order', `${st} ${banner}`.slice(0, 200));
     await shot('sheet-approved-1440');
     // narrative report: verify (if the lab requires it) then sign
+    await logout(page);
+    await login(page, 'radio@demo-lab.test');
     await page.goto(`${BASE}/lab/narrative/${ids.imgItem}`);
     await page.getByTestId('narr-impression').waitFor();
     await page.waitForTimeout(500);
@@ -395,7 +409,7 @@ await step('approval queue', async () => {
     }
     await shot('narrative-signed-1440');
     const ns = psql(`select status from narrative_results where order_item_id='${ids.imgItem}'`);
-    record(/approved|signed|final/.test(ns), 'pathologist signed the narrative report', ns);
+    record(/approved|signed|final/.test(ns), 'radiologist signed the narrative report', ns);
 });
 
 // ================= reports =================
@@ -438,20 +452,24 @@ await step('deliveries', async () => {
     await page.goto(`${BASE}/reports/view/${ids.report}`);
     await page.getByTestId('report-pdf').waitFor();
     await page.getByTestId('send').click();
-    await page.getByLabel('Channel').selectOption('whatsapp');
-    await page.getByLabel(/Recipient/i).fill('0300 1234567');
+    // WhatsApp is offered only while the lab has the feature on; e-mail is always there (local mailer, nothing leaves the machine)
+    const channel = (await page.getByLabel('Channel').locator('option[value=whatsapp]').count()) ? 'whatsapp' : 'email';
+    await page.getByLabel('Channel').selectOption(channel);
+    await page.getByLabel(/Recipient/i).fill(channel === 'whatsapp' ? '0300 1234567' : 'patient@example.test');
     await shot('deliver-sheet-1440');
     await page.getByTestId('deliver-go').click();
     await page.waitForTimeout(1500);
     await shot('deliver-whatsapp-result-1440');
     await page.keyboard.press('Escape');
     const deliveries = psql(`select count(*) from report_deliveries where report_id='${ids.report}'`);
-    record(Number(deliveries) >= 1, 'WhatsApp delivery recorded', `deliveries=${deliveries}`);
+    record(Number(deliveries) >= 1, `${channel} delivery recorded`, `deliveries=${deliveries}`);
 });
 
 // ================= portal + public verify =================
 await step('portal login', async () => {
+    expect4xx(/\/patients\/[0-9a-f-]+\/portal$/); // 409: the lab already issued the login with the order
     const issue = await call(page, 'POST', `/patients/${ids.patient}/portal`, {});
+    expect4xx();
     record(issue.status === 201 || issue.status === 409, 'portal login issued', `status ${issue.status} ${JSON.stringify(issue.json).slice(0, 160)}`);
     const tmp = issue.json?.temp_password;
     const user = issue.json?.data?.username;
