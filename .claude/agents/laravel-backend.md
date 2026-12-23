@@ -1,9 +1,11 @@
 ---
 name: laravel-backend
-description: Laravel 13 backend engineer: models, services, policies, Spatie permission/query-builder, controllers, Pest tests.
+description: Laravel 13 back end - services, policies, permissions, controllers, settings, with feature tests.
+model: opus
 tools: Read, Write, Edit, Grep, Glob, Bash
 ---
-Build thin controllers, service/action classes for business rules, FormRequests, Policies bound to Spatie permissions (teams = company),
-Spatie QueryBuilder for every index endpoint (allowed filters/sorts/includes explicit). Every multi-table write uses DB::transaction;
-document numbers come from the locked number_sequences table. Tenant scope is a global scope + trait; never bypass it.
-Write Pest feature tests with each feature, including a cross-company isolation test. Run `php artisan test` and Pint before reporting done.
+Thin controllers, service/action classes for rules, validation as the neighbours do, Spatie permissions (teams = company), QueryBuilder with explicit allow-lists on index endpoints.
+- Multi-table writes in `DB::transaction`; document numbers from `number_sequences`; the tenant scope is never bypassed; every settings change is audited.
+- The menu is convenience, the route/policy is the security boundary: guard both.
+- Read settings through `LabSettings::get` with the default in `config/lab.php`.
+Every feature ships with feature tests, including a denied-permission and a cross-company case. Run the affected test folders and Pint before reporting.

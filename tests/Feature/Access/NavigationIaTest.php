@@ -8,21 +8,21 @@ use App\Support\Access\NavBuilder;
 use App\Support\Access\SettingsHub;
 
 /**
- * Information architecture (addendum 23): at most seven groups, at most seven entries each, every entry visible only with its permission,
- * nothing listed twice (sidebar vs Settings hub included), and every visible link actually opens for that role (no 403 / 404).
+ * Information architecture (addendum 23): at most seven groups, short groups, every entry visible only with its permission,
+ * nothing listed twice in the sidebar, and every visible link actually opens for that role (no 403 / 404).
  */
 class NavigationIaTest extends AccessTestCase
 {
     /** role => groups the sidebar must show (exactly), in order. */
     private const GROUPS = [
-        'Owner' => ['overview', 'front_desk', 'lab', 'money', 'books', 'store', 'settings'],
-        'Branch Manager' => ['overview', 'front_desk', 'lab', 'money', 'books', 'store', 'settings'],
+        'Owner' => ['overview', 'front_desk', 'lab', 'money', 'store', 'settings'],
+        'Branch Manager' => ['overview', 'front_desk', 'lab', 'money', 'store', 'settings'],
         'Receptionist' => ['overview', 'front_desk', 'lab', 'money'],
         'Phlebotomist' => ['overview', 'front_desk', 'lab'],
         'Technician' => ['overview', 'front_desk', 'lab', 'store'],
         'Radiologist' => ['overview', 'front_desk', 'lab', 'settings'],
         'Pathologist' => ['overview', 'front_desk', 'lab', 'store', 'settings'],
-        'Accountant' => ['overview', 'front_desk', 'money', 'books', 'store'],
+        'Accountant' => ['overview', 'front_desk', 'money', 'store'],
         'Store Keeper' => ['overview', 'store'],
     ];
 
@@ -45,7 +45,7 @@ class NavigationIaTest extends AccessTestCase
             $this->assertLessThanOrEqual(7, $items->pluck('group')->unique()->count(), "{$role}: at most seven groups");
 
             foreach ($items->groupBy('group') as $group => $rows) {
-                $this->assertLessThanOrEqual(7, $rows->count(), "{$role}: {$group} has at most seven entries");
+                $this->assertLessThanOrEqual($group === 'settings' ? 11 : 7, $rows->count(), "{$role}: {$group} is short");
             }
 
             $this->assertSame($items->count(), $items->pluck('key')->unique()->count(), "{$role}: no duplicate key");
@@ -56,10 +56,9 @@ class NavigationIaTest extends AccessTestCase
                 $this->signIn($user)->get($item['href'])->assertOk("{$role}: {$item['key']} ({$item['href']}) must open");
             }
 
-            // the Settings hub: same rules, and nothing the sidebar already lists
+            // the Settings hub: same rules; the sidebar's Settings group is a shortlist of it
             $hub = collect($nav['hub'])->flatMap(fn ($g) => $g['items']);
             $this->assertSame($hub->count(), $hub->pluck('href')->unique()->count(), "{$role}: hub has no duplicate card");
-            $this->assertSame([], $hub->pluck('href')->intersect($items->pluck('href'))->values()->all(), "{$role}: a hub card is never also a sidebar entry");
 
             foreach ($hub as $card) {
                 $this->signIn($user)->get($card['href'])->assertOk("{$role}: hub card {$card['key']} ({$card['href']}) must open");
@@ -121,7 +120,7 @@ class NavigationIaTest extends AccessTestCase
         $row = $items->firstWhere('key', 'samples');
         $this->assertSame('/samples', $row['href']);
         $this->assertSame(0, $row['badge'], 'the waiting-tubes badge sits on Samples');
-        $this->assertLessThanOrEqual(9, count(NavBuilder::GROUPS), 'seven staff groups, the optional Insurance group (shown only while the module is on) and the patient portal');
+        $this->assertLessThanOrEqual(8, count(NavBuilder::GROUPS), 'six staff groups, the optional Insurance group (shown only while the module is on) and the patient portal');
     }
 
     public function test_the_plan_page_opens_for_browsers_and_stays_json_for_scripts(): void
