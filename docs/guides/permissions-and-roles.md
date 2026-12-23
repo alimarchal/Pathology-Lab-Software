@@ -13,6 +13,7 @@ Each company gets its own copy of these ten roles when it is created (Spatie Per
 | Receptionist | New order | patients, orders and billing at the counter, appointments, take payments, apply discounts up to their limit, open and close their own shift, deliver reports. No price entry, no money in / out by default |
 | Phlebotomist | Sample collection | collect samples, print labels, home collections, send sample transfers |
 | Technician | Worklist | receive / reject samples, enter results, analyzer review, QC, stock issue, imaging entry |
+| Verifier | Worklist | enter and verify results; cannot approve, unless the lab turns on "Whoever verifies may also approve" (Settings > Approval & signatures, off by default) |
 | Pathologist | Approval queue | verify, approve, amend results; sign reports; critical-value calls; narrative templates; AI request and review |
 | Radiologist | Approval queue | imaging only: `imaging.enter`, `imaging.verify`, `imaging.approve`, `imaging.amend`; sign imaging reports; AI |
 | Accountant | Day close | invoices, refunds, discounts approval, commissions, accounting, Money in / out |

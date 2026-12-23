@@ -4,6 +4,27 @@ All notable changes to this project are written here. The format follows [Keep a
 versions follow [Semantic Versioning](https://semver.org/). The only date this file claims is the date of the work session that
 wrote it (2026-12-18); earlier waves were built over the preceding days and are not dated individually here (see `git log`).
 
+## [Unreleased]
+
+### Added
+
+- **Verifier role and approval switch.** A person who verifies may also approve when the lab turns on "Whoever verifies may also approve" (Settings > Approval & signatures, off by default). Approving one's own entries is a separate switch.
+- **Paper choices for invoices and receipts.** A4, A5, thermal 80 mm or 58 mm, portrait or landscape, colour or black and white (Settings > Printing). The lab report layout is unchanged.
+- **Complete demo lab.** `migrate:fresh --seed` creates a login for every role and three months of activity made through the application's own services.
+
+### Changed
+
+- **Every screen follows one simple style:** left menu by area, plain lists with quick filters, one main action per page, less used actions behind "...". Settings are grouped on one page.
+- The orders list filters by one status at a time.
+- Links to a patient or an invoice are shown only to people who may open them.
+
+### Fixed
+
+- **Earlier results in another unit** are converted to the current unit, or printed with their own unit when no conversion is defined, on the report's previous column, the trend chart and the delta check. Reports issued before this change are not altered.
+- Times written by the application were off by the server's own time zone when PostgreSQL did not run in UTC. New rows are correct; existing rows are not changed.
+- The switches for "ready to verify", "ready to approve" and "approval requested" notifications now work.
+- An empty token lifetime in `.env` no longer makes API tokens expire at once.
+
 ## [3.0.0] - 2026-12-19
 
 First numbered release of the Pathology Lab ERP / LIS (supersedes the 1.0.0-rc.1 candidate; version 3 is the owner's chosen number).

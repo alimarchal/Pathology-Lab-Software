@@ -56,7 +56,7 @@ export function DataTable<T>({ title, columns, rows, rowKey, sort, onSort, onAct
         }
     };
 
-    const pad = condensed ? 'px-3' : 'px-4';
+    const pad = condensed ? 'px-2.5 2xl:px-3' : 'px-2.5 xl:px-3 2xl:px-4';
     const rowH = density === 'compact' ? 'h-8 text-[12px]' : condensed ? 'h-10 text-[13px]' : 'h-11 text-[13px]';
     const dir = sort?.startsWith('-') ? 'desc' : 'asc';
     const sortName = sort?.replace(/^-/, '') ?? null;
@@ -81,7 +81,7 @@ export function DataTable<T>({ title, columns, rows, rowKey, sort, onSort, onAct
                                     scope="col"
                                     aria-sort={sorted ? (dir === 'asc' ? 'ascending' : 'descending') : c.sortKey ? 'none' : undefined}
                                     className={cn(
-                                        'glass sticky top-0 z-10 border-b border-line py-2.5 text-xs font-medium tracking-wide whitespace-nowrap text-ink-3 first:ps-4 last:pe-4 sm:first:ps-6 sm:last:pe-6',
+                                        'glass sticky top-0 z-10 border-b border-line py-2.5 text-xs font-medium tracking-wide whitespace-nowrap text-ink-3 first:ps-4 last:pe-4 xl:first:ps-6 xl:last:pe-6',
                                         pad,
                                         c.align === 'end' ? 'text-end' : 'text-start',
                                         SHOW[c.show ?? 'always'],
@@ -131,7 +131,7 @@ export function DataTable<T>({ title, columns, rows, rowKey, sort, onSort, onAct
                                       <td
                                           key={c.key}
                                           className={cn(
-                                              'border-b border-line text-ink group-hover:bg-hover first:ps-4 last:pe-4 sm:first:ps-6 sm:last:pe-6',
+                                              'border-b border-line text-ink group-hover:bg-hover first:ps-4 last:pe-4 xl:first:ps-6 xl:last:pe-6',
                                               pad,
                                               rowH,
                                               c.align === 'end' && 'text-end whitespace-nowrap tabular-nums',

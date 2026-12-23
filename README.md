@@ -102,13 +102,32 @@ php artisan serve                     # http://localhost:8000
 php artisan queue:work                # optional locally; needed for WhatsApp, AI and reminders
 ```
 
-Demo login (created by `DemoSeeder`, which refuses to run outside the `local` and `testing` environments):
+### Demo logins
 
-| Email | Password | Role |
-|---|---|---|
-| `owner@demo-lab.test` | `demo-password-123` | Owner of "Demo Lab" |
+`php artisan migrate:fresh --seed` takes one to three minutes. It builds "Demo Lab" with three branches (`MAIN`, `JHR` Johar Town Branch, `DHA` DHA Collection Centre) and three months of invented work: 40 patients, about 100 orders, reports, payments, stock, insurance claims and balanced books. It refuses to run outside the `local` and `testing` environments. If it is interrupted, run it again from the start.
 
-Only this one account is seeded. Create other staff at Access > Users. For a 10-branch, many-role scenario on a throw-away database: `php artisan db:seed --class=Database\\Seeders\\MultiBranchScenarioSeeder` (prints its accounts and password). To see the platform console, create a platform administrator as shown in [docs/guides/going-live.md](docs/guides/going-live.md).
+Every login uses the password `demo-password-123`.
+
+| Role | E-mail | Sign in at | What to try |
+|---|---|---|---|
+| Owner | `owner@demo-lab.test` | `/login` | Dashboard, all three branches, roles and settings |
+| Branch Manager | `manager@demo-lab.test` | `/login` | Approvals: a discount and a waiver are waiting; day close; cancelled orders |
+| Receptionist (MAIN, DHA) | `reception@demo-lab.test` | `/login` | New order, take a payment, today's appointments, open cash shift |
+| Receptionist (JHR only) | `reception2@demo-lab.test` | `/login` | Same counter, limited to the second branch |
+| Phlebotomist | `phlebotomist@demo-lab.test` | `/login` | Samples waiting for collection, a rejected tube to collect again, home visits |
+| Technician (MAIN) | `technician@demo-lab.test` | `/login` | Receive tubes and the transfers from DHA, finish a draft sheet, QC charts |
+| Technician (JHR only) | `technician2@demo-lab.test` | `/login` | Worklist of the second branch |
+| Verifier | `verifier@demo-lab.test` | `/login` | Verify entered results; approving is not offered |
+| Pathologist | `pathologist@demo-lab.test` | `/login` | Approval queue, log the call for a critical value, release a report, own signature |
+| Radiologist | `radiologist@demo-lab.test` | `/login` | Ultrasound waiting for verification, X-ray waiting for approval |
+| Accountant | `accountant@demo-lab.test` | `/login` | Ledger and reports, expenses, insurance claims at every stage, commissions |
+| Store Keeper | `store@demo-lab.test` | `/login` | Low stock, a batch about to expire, purchase orders to receive |
+| Patient | `patient@demo-lab.test` | `/portal/login` | Own reports over several visits |
+| Referring Doctor | `doctor@demo-lab.test` | `/doctor/login` | Reports of referred patients |
+
+Set `APP_URL` to the address you really open: the QR codes and links printed on reports use it.
+
+For a 10-branch, many-role scenario on a throw-away database: `php artisan db:seed --class=Database\\Seeders\\MultiBranchScenarioSeeder` (prints its accounts and password). To see the platform console, create a platform administrator as shown in [docs/guides/going-live.md](docs/guides/going-live.md).
 
 A fresh demo seed contains 1,170 tests (761 laboratory, 341 imaging, 68 narrative), 1,745 parameters, 1,313 reference-range rows, 69 packages, 57 narrative templates and 447 machine models. Only 282 tests carry a reference price; the rest show on the Missing prices screen by design.
 
