@@ -122,7 +122,11 @@ class BackOfficeTest extends AdminTestCase
         $this->assertEquals(4, DB::table('stock_batches')->where('id', $b)->value('quantity_on_hand'));
         $stock = $this->as($o)->getJson($this->api('inventory/stock?filter[search]=RGT'))->assertOk();
         $this->assertSame('low', $stock->json('data.0.status'));
+        $this->as($o)->getJson($this->api('inventory/stock?filter[search]=RGT&filter[state]=low'))->assertOk()->assertJsonCount(1, 'data');
+        $this->as($o)->getJson($this->api('inventory/batches?filter[state]=quarantined'))->assertOk()->assertJsonCount(0, 'data');
         $this->as($o)->postJson($this->api("inventory/batches/{$b}/quarantine"), ['on' => true])->assertOk();
+        $this->as($o)->getJson($this->api('inventory/batches?filter[state]=quarantined'))->assertOk()->assertJsonPath('data.0.id', $b);
+        $this->as($o)->getJson($this->api('inventory/batches?filter[state]=usable'))->assertOk()->assertJsonMissing(['id' => $b]);
         $this->as($o)->postJson($this->api("inventory/batches/{$b}/adjust"), ['type' => 'issue', 'quantity' => 1])->assertStatus(422);
         $alerts = $this->as($o)->getJson($this->api('inventory/alerts'))->assertOk();
         $this->assertNotEmpty($alerts->json());

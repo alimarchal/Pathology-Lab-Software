@@ -1,7 +1,7 @@
 /** "Add machine" wizard, connection flow and connection card (machine library). Merged into en.ts. */
 export const machinesEn = {
     'mc.add': 'Add machine',
-    'mc.addHint': 'Pick the analyzer from the list: the protocol, port and code mapping are filled in for you.',
+
     'mc.title': 'Add a machine',
     'mc.step.pick': '1. Choose machine',
     'mc.step.details': '2. Details',
@@ -89,4 +89,17 @@ export const machinesEn = {
     'mc.picturesOnly': 'Pictures only',
     'mc.noOutput': 'No result output',
     'mc.flowOf': 'Step {n} of {total}',
+    'mc.inv.low': 'Low or out of stock',
+    'mc.inv.expiring': 'Expire within {n} days',
+    'mc.inv.expired': 'Expired',
+    'mc.inv.use': 'Use or adjust',
+    'mc.ins.manual': 'Add without the library',
+    'mc.ins.lastSeen': 'Last message {at}',
+    'mc.ins.calDue': 'Calibration due {date}',
+    'mc.ins.codes': 'Test codes',
+    'mc.ins.key': 'Access key',
+    'mc.br.colours': 'Colours',
+    'mc.br.paper': 'Paper & layout',
+    'mc.br.active': 'Use this letterhead',
+    'mc.qc.last': 'Last run',
 } as const;

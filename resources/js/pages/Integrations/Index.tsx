@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Copy, ExternalLink, MessageCircle, RefreshCw, Send } from 'lucide-react';
 import AppLayout from '@/layouts/AppLayout';
-import { Badge, Button, EmptyState, Input, Select, Skeleton, Tabs, useToast, type Tone } from '@/components/ui';
+import { Badge, Button, Card, EmptyState, Input, Select, SettingRow, SettingsGroup, Skeleton, Switch, Table, Tabs, controlClass, useToast, type Column, type Tone } from '@/components/ui';
 import { FormAlert } from '@/components/form';
-import { Section, StickyBar, ToggleRow } from '@/components/admin/kit';
+import { StickyBar } from '@/components/admin/kit';
+import { cn } from '@/lib/cn';
 import { api, HttpError } from '@/lib/http';
 import { formatDate } from '@/lib/format';
 import { useI18n, type MessageKey } from '@/lib/i18n';
@@ -114,12 +115,11 @@ export default function IntegrationsIndex() {
 
     return (
         <AppLayout title={t('ad.settings.i.integrations')}>
-            <p className="mb-5 max-w-3xl text-[15px] text-ink-2">{t('ig.intro')}</p>
             {error ? <FormAlert message={error} /> : null}
             {!status || !form || !auto ? (error ? null : <Skeleton className="h-64 w-full" />) : (
                 <div className="flex flex-col gap-5">
                     <StatusBanner status={status} />
-                    <div className="no-print"><Tabs items={tabs} value={tab} onChange={setTab} /></div>
+                    <div className="no-print min-w-0 max-w-full [&_[role=tab]]:shrink-0 [&_[role=tab]]:whitespace-nowrap"><Tabs items={tabs} value={tab} onChange={setTab} /></div>
                     {!canEdit ? <p className="text-[13px] text-ink-3">{t('ig.readOnly')}</p> : null}
                     {tab === 'connection' ? <ConnectionTab status={status} form={form} setForm={setForm} canEdit={canEdit} busy={busy} onCheck={check} errors={errors} /> : null}
                     {tab === 'auto' ? <AutoTab status={status} auto={auto} setAuto={setAuto} canEdit={canEdit} /> : null}
@@ -145,10 +145,10 @@ function StatusBanner({ status }: { status: Status }) {
     const Icon = tone === 'warn' ? AlertTriangle : CheckCircle2;
     return (
         <div className="flex flex-col gap-3" data-testid="ig-banner">
-            <div className={`flex items-start gap-3 rounded-2xl p-4 ${tone === 'warn' ? 'bg-warning-soft' : tone === 'ok' ? 'bg-success-soft' : 'bg-accent-soft'}`}>
-                <Icon className={`mt-0.5 size-5 shrink-0 ${tone === 'warn' ? 'text-warning' : tone === 'ok' ? 'text-success' : 'text-accent'}`} aria-hidden />
+            <div className={`flex items-start gap-3 rounded-2xl px-4 py-3 ${tone === 'warn' ? 'bg-warning-soft' : tone === 'ok' ? 'bg-success-soft' : 'bg-accent-soft'}`}>
+                <Icon className={`mt-0.5 size-4 shrink-0 ${tone === 'warn' ? 'text-warning' : tone === 'ok' ? 'text-success' : 'text-accent'}`} aria-hidden />
                 <div className="min-w-0">
-                    <p className="text-[15px] font-semibold text-ink" data-testid="ig-status">{connected ? t('ig.status.connected') : t('ig.status.notConnected')}</p>
+                    <p className="text-[14px] font-semibold text-ink" data-testid="ig-status">{connected ? t('ig.status.connected') : t('ig.status.notConnected')}</p>
                     <p className="text-[13px] text-ink-2">{connected ? (verified ? t('ig.status.connectedHint') : t('ig.status.unverified')) : t('ig.status.notConnectedHint')}</p>
                     {status.missing.length > 0 ? <p className="mt-1 text-[13px] font-medium text-ink"><bdi>{t('ig.env.missingLine', { list: status.missing.join(', ') })}</bdi></p> : null}
                 </div>
@@ -174,54 +174,55 @@ function ConnectionTab({ status, form, setForm, canEdit, busy, onCheck, errors }
     };
     const usage = status.settings.effective_cap > 0 ? t('ig.usage', { sent: status.settings.sent_today, cap: status.settings.effective_cap }) : t('ig.usageUnlimited', { sent: status.settings.sent_today });
     return (
-        <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
-            <Section title={t('ig.env.title')} hint={t('ig.env.hint')} action={canEdit ? <Button size="sm" icon={<RefreshCw className="size-4" aria-hidden />} loading={busy === 'check'} onClick={onCheck} data-testid="ig-check">{busy === 'check' ? t('ig.checking') : t('ig.check')}</Button> : undefined}>
-                <ul className="divide-y divide-[var(--border)]">
-                    {status.env.map((e) => (
-                        <li key={e.name} className="flex items-center justify-between gap-3 py-2.5">
-                            <code className="text-[13px] text-ink" dir="ltr">{e.name}</code>
-                            <Badge tone={e.set ? 'success' : 'danger'} dot>{e.set ? t('ig.env.set') : t('ig.env.missing')}</Badge>
-                        </li>
-                    ))}
-                </ul>
-                <p className="mt-3 text-[13px] text-ink-3">{status.last_check_at ? t('ig.lastCheck', { when: formatDate(status.last_check_at, true) }) : t('ig.neverChecked')}</p>
-                {status.phone?.display ? <p className="mt-1 text-[13px] text-ink-2"><bdi>{status.phone.display}</bdi> · {status.phone.verified_name} · {status.phone.quality}</p> : null}
-            </Section>
+        <div className="flex max-w-3xl flex-col gap-6">
+            <SettingsGroup title={t('ig.options.title')} footer={<span data-testid="ig-usage">{usage}{status.opt_outs > 0 ? ` · ${t('ig.optOuts', { n: status.opt_outs })}` : ''}</span>}>
+                <SettingRow inline label={t('ig.options.enabled')} help={t('ig.options.enabledHint')}><Switch checked={form.enabled} disabled={!canEdit} onChange={(v) => setForm({ ...form, enabled: v })} label={t('ig.options.enabled')} /></SettingRow>
+                <SettingRow label={t('ig.options.language')}>
+                    <select aria-label={t('ig.options.language')} className={controlClass} value={form.default_language} disabled={!canEdit} onChange={(e) => setForm({ ...form, default_language: e.target.value as 'en' | 'ur' })}><option value="en">{t('ig.lang.en')}</option><option value="ur">{t('ig.lang.ur')}</option></select>
+                </SettingRow>
+                <SettingRow label={t('ig.options.cap')} help={t('ig.options.capHint', { n: status.settings.effective_cap })} error={errors.daily_cap}>
+                    <input aria-label={t('ig.options.cap')} className={controlClass} type="number" min={0} inputMode="numeric" value={form.daily_cap} disabled={!canEdit} onChange={(e) => setForm({ ...form, daily_cap: e.target.value })} />
+                </SettingRow>
+                <SettingRow label={t('ig.options.phoneId')} help={t('ig.options.phoneIdHint')} error={errors.phone_number_id}>
+                    <input aria-label={t('ig.options.phoneId')} className={controlClass} dir="ltr" value={form.phone_number_id} disabled={!canEdit} onChange={(e) => setForm({ ...form, phone_number_id: e.target.value })} />
+                </SettingRow>
+            </SettingsGroup>
 
-            <Section title={t('ig.webhook.title')} hint={t('ig.webhook.hint')}>
-                <div className="flex items-end gap-2">
-                    <div className="min-w-0 flex-1"><Input label={t('ig.webhook.url')} value={status.webhook.url} readOnly dir="ltr" onFocus={(e) => e.currentTarget.select()} /></div>
-                    <Button icon={<Copy className="size-4" aria-hidden />} onClick={() => void copy(status.webhook.url)}>{t('ig.copy')}</Button>
-                </div>
-                {!status.webhook.https ? <p className="mt-2 text-[13px] text-warning">{t('ig.webhook.https')}</p> : null}
-            </Section>
+            {canEdit ? <TestSend status={status} /> : null}
 
-            <Section title={t('ig.checks.title')}>
-                {status.checks.length === 0 ? <p className="text-[13px] text-ink-3">{t('ig.checks.none')}</p> : (
-                    <ul className="flex flex-col gap-2.5" data-testid="ig-checks">
+            <SettingsGroup
+                title={t('ig.checks.title')}
+                actions={canEdit ? <Button size="sm" icon={<RefreshCw className="size-4" aria-hidden />} loading={busy === 'check'} onClick={onCheck} data-testid="ig-check">{busy === 'check' ? t('ig.checking') : t('ig.check')}</Button> : undefined}
+                footer={<>{status.last_check_at ? t('ig.lastCheck', { when: formatDate(status.last_check_at, true) }) : t('ig.neverChecked')}{status.phone?.display ? <> · <bdi>{status.phone.display}</bdi> · {status.phone.verified_name} · {status.phone.quality}</> : null}</>}
+            >
+                {status.checks.length === 0 ? <p className="px-4 py-3 text-[14px] text-ink-3 sm:px-5">{t('ig.checks.none')}</p> : (
+                    <ul className="divide-y divide-line" data-testid="ig-checks">
                         {status.checks.map((c) => (
-                            <li key={c.key} className="flex items-start gap-3">
-                                <span className="mt-0.5 w-20 shrink-0"><Badge tone={STATE_TONE[c.state]}>{t(`ig.state.${c.state}` as MessageKey)}</Badge></span>
-                                <span className="min-w-0 text-[13px]"><span className="font-medium text-ink">{c.label}</span><span className="block text-ink-2 [overflow-wrap:anywhere]">{c.detail}</span>{c.fix ? <span className="block text-ink-3">{t('ig.fix', { fix: c.fix })}</span> : null}</span>
+                            <li key={c.key} className="flex items-start gap-3 px-4 py-3 text-[13px] sm:px-5">
+                                <span className="min-w-0 flex-1"><span className="block text-[14px] font-medium text-ink">{c.label}</span><span className="block text-ink-2 [overflow-wrap:anywhere]">{c.detail}</span>{c.fix ? <span className="block text-ink-3">{t('ig.fix', { fix: c.fix })}</span> : null}</span>
+                                <Badge tone={STATE_TONE[c.state]}>{t(`ig.state.${c.state}` as MessageKey)}</Badge>
                             </li>
                         ))}
                     </ul>
                 )}
-            </Section>
+            </SettingsGroup>
 
-            <div className="flex flex-col gap-5">
-                <Section title={t('ig.options.title')}>
-                    <div className="flex flex-col gap-4">
-                        <ToggleRow label={t('ig.options.enabled')} hint={t('ig.options.enabledHint')} checked={form.enabled} disabled={!canEdit} onChange={(v) => setForm({ ...form, enabled: v })} />
-                        <Select label={t('ig.options.language')} value={form.default_language} disabled={!canEdit} onChange={(e) => setForm({ ...form, default_language: e.target.value as 'en' | 'ur' })} options={[{ value: 'en', label: t('ig.lang.en') }, { value: 'ur', label: t('ig.lang.ur') }]} />
-                        <Input label={t('ig.options.cap')} type="number" min={0} inputMode="numeric" value={form.daily_cap} disabled={!canEdit} error={errors.daily_cap} hint={t('ig.options.capHint', { n: status.settings.effective_cap })} onChange={(e) => setForm({ ...form, daily_cap: e.target.value })} />
-                        <Input label={t('ig.options.phoneId')} value={form.phone_number_id} disabled={!canEdit} error={errors.phone_number_id} hint={t('ig.options.phoneIdHint')} dir="ltr" onChange={(e) => setForm({ ...form, phone_number_id: e.target.value })} />
-                        <p className="text-[13px] text-ink-2" data-testid="ig-usage">{usage}</p>
-                        {status.opt_outs > 0 ? <p className="text-[13px] text-ink-3">{t('ig.optOuts', { n: status.opt_outs })}</p> : null}
-                    </div>
-                </Section>
-                {canEdit ? <TestSend status={status} /> : null}
-            </div>
+            <details open={status.missing.length > 0 || undefined}>
+                <summary className="cursor-pointer px-1 text-[14px] font-medium text-accent">{t('ig.connDetails')}</summary>
+                <div className="mt-3">
+                    <SettingsGroup description={t('ig.env.hint')}>
+                        <SettingRow label={t('ig.webhook.url')} help={status.webhook.https ? t('ig.webhook.hint') : <span className="text-warning">{t('ig.webhook.https')}</span>} stacked>
+                            <div className="flex gap-2"><input aria-label={t('ig.webhook.url')} className={controlClass} value={status.webhook.url} readOnly dir="ltr" onFocus={(e) => e.currentTarget.select()} /><Button className="h-10" icon={<Copy className="size-4" aria-hidden />} onClick={() => void copy(status.webhook.url)}>{t('ig.copy')}</Button></div>
+                        </SettingRow>
+                        {status.env.map((e) => (
+                            <div key={e.name} className="flex items-center justify-between gap-3 px-4 py-2.5 sm:px-5">
+                                <code className="text-[13px] break-all text-ink" dir="ltr">{e.name}</code>
+                                <Badge tone={e.set ? 'success' : 'danger'} dot>{e.set ? t('ig.env.set') : t('ig.env.missing')}</Badge>
+                            </div>
+                        ))}
+                    </SettingsGroup>
+                </div>
+            </details>
         </div>
     );
 }
@@ -251,14 +252,14 @@ function TestSend({ status }: { status: Status }) {
         }
     };
     return (
-        <Section title={t('ig.test.title')} hint={t('ig.test.hint')}>
-            <div className="flex flex-col gap-4">
+        <SettingsGroup title={t('ig.test.title')}>
+            <div className="flex flex-col gap-4 px-4 py-4 sm:px-5">
                 <Input label={t('ig.test.to')} hint={t('ig.test.toHint')} value={to} inputMode="tel" dir="ltr" onChange={(e) => setTo(e.target.value)} error={err ?? undefined} data-testid="ig-test-to" />
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <Select label={t('ig.test.message')} value={purpose} onChange={(e) => setPurpose(e.target.value)} options={purposes.map((p) => ({ value: p.purpose, label: t(`ig.purpose.${p.purpose}` as MessageKey) }))} />
                     <Select label={t('ig.test.language')} value={locale} onChange={(e) => setLocale(e.target.value as 'en' | 'ur')} options={[{ value: 'en', label: t('ig.lang.en') }, { value: 'ur', label: t('ig.lang.ur') }]} />
                 </div>
-                <div><Button variant="primary" icon={<Send className="size-4 rtl:-scale-x-100" aria-hidden />} loading={busy} disabled={to.trim() === ''} onClick={() => void go()} data-testid="ig-test-send">{t('ig.test.send')}</Button></div>
+                <div><Button icon={<Send className="size-4 rtl:-scale-x-100" aria-hidden />} loading={busy} disabled={to.trim() === ''} onClick={() => void go()} data-testid="ig-test-send">{t('ig.test.send')}</Button></div>
                 {wa ? (
                     <div className="rounded-xl bg-active p-3 text-[13px]">
                         <p className="mb-2 text-ink-2">{t('ig.test.fallback')}</p>
@@ -266,24 +267,27 @@ function TestSend({ status }: { status: Status }) {
                     </div>
                 ) : null}
             </div>
-        </Section>
+        </SettingsGroup>
     );
 }
 
-function RuleEditor({ rule, onChange, allowInherit, disabled, showCopy }: { rule: Rule | null; onChange: (r: Rule | null) => void; allowInherit: boolean; disabled: boolean; showCopy: boolean }) {
+function RuleRow({ label, rule, onChange, allowInherit, disabled }: { label: string; rule: Rule | null; onChange: (r: Rule | null) => void; allowInherit: boolean; disabled: boolean }) {
     const { t } = useI18n();
-    const value = rule ? rule.mode : 'inherit';
     return (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Select
-                label={t('ig.auto.mode')} value={value} disabled={disabled}
+        <div className="grid grid-cols-1 items-center gap-2 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_14rem_10rem] sm:gap-3 sm:px-5">
+            <p className="text-[14px] font-medium text-ink">{label}</p>
+            <select
+                aria-label={`${label}: ${t('ig.auto.mode')}`} className={controlClass} value={rule ? rule.mode : 'inherit'} disabled={disabled}
                 onChange={(e) => (e.target.value === 'inherit' ? onChange(null) : onChange({ mode: e.target.value as Mode, content: rule?.content ?? 'pdf', copy_referrer: rule?.copy_referrer ?? false }))}
-                options={[...(allowInherit ? [{ value: 'inherit', label: t('ig.auto.mode.inherit') }] : []), ...MODES.map((m) => ({ value: m, label: t(`ig.auto.mode.${m}` as MessageKey) }))]}
-            />
+            >
+                {allowInherit ? <option value="inherit">{t('ig.auto.mode.inherit')}</option> : null}
+                {MODES.map((m) => <option key={m} value={m}>{t(`ig.auto.mode.${m}` as MessageKey)}</option>)}
+            </select>
             {rule && rule.mode !== 'off' ? (
-                <Select label={t('ig.auto.content')} value={rule.content} disabled={disabled} onChange={(e) => onChange({ ...rule, content: e.target.value as Content })} options={[{ value: 'pdf', label: t('ig.auto.content.pdf') }, { value: 'link', label: t('ig.auto.content.link') }]} />
-            ) : null}
-            {showCopy && rule && rule.mode !== 'off' ? <div className="sm:col-span-2"><ToggleRow label={t('ig.auto.copy')} hint={t('ig.auto.copyHint')} checked={rule.copy_referrer} disabled={disabled} onChange={(v) => onChange({ ...rule, copy_referrer: v })} /></div> : null}
+                <select aria-label={`${label}: ${t('ig.auto.content')}`} className={controlClass} value={rule.content} disabled={disabled} onChange={(e) => onChange({ ...rule, content: e.target.value as Content })}>
+                    <option value="pdf">{t('ig.auto.content.pdf')}</option><option value="link">{t('ig.auto.content.link')}</option>
+                </select>
+            ) : <span className="max-sm:hidden" />}
         </div>
     );
 }
@@ -292,25 +296,17 @@ function AutoTab({ status, auto, setAuto, canEdit }: { status: Status; auto: Sta
     const { t } = useI18n();
     const setList = (key: 'branches' | 'departments', id: string, rule: Rule | null) => setAuto({ ...auto, [key]: auto[key].map((x) => (x.id === id ? { ...x, rule } : x)) });
     const list = (key: 'branches' | 'departments', title: string) => auto[key].length === 0 ? null : (
-        <Section title={title} hint={t('ig.auto.overrideHint')}>
-            <ul className="flex flex-col divide-y divide-[var(--border)]">
-                {auto[key].map((x) => (
-                    <li key={x.id} className="grid grid-cols-1 gap-3 py-3 lg:grid-cols-[minmax(10rem,14rem)_1fr]">
-                        <p className="pt-2 text-sm font-medium text-ink">{x.name}</p>
-                        <RuleEditor rule={x.rule} onChange={(r) => setList(key, x.id, r)} allowInherit disabled={!canEdit} showCopy={false} />
-                    </li>
-                ))}
-            </ul>
-        </Section>
+        <SettingsGroup title={title} description={t('ig.auto.overrideHint')}>
+            {auto[key].map((x) => <RuleRow key={x.id} label={x.name} rule={x.rule} onChange={(r) => setList(key, x.id, r)} allowInherit disabled={!canEdit} />)}
+        </SettingsGroup>
     );
     return (
-        <div className="flex flex-col gap-5" data-testid="ig-auto">
-            <Section title={t('ig.auto.title')} hint={t('ig.auto.intro')}>
-                {!status.cloud_active ? <p role="status" className="mb-4 rounded-xl bg-warning-soft px-4 py-3 text-[13px] text-ink">{t('ig.auto.notConnected')}</p> : null}
-                <h3 className="mb-2 text-[13px] font-semibold tracking-wide text-ink-3 uppercase">{t('ig.auto.company')}</h3>
-                <RuleEditor rule={auto.company} onChange={(r) => r && setAuto({ ...auto, company: r })} allowInherit={false} disabled={!canEdit} showCopy />
-                <p className="mt-4 max-w-3xl text-[13px] text-ink-3">{t('ig.auto.rules')}</p>
-            </Section>
+        <div className="flex max-w-4xl flex-col gap-6" data-testid="ig-auto">
+            {!status.cloud_active ? <p role="status" className="rounded-xl bg-warning-soft px-4 py-3 text-[13px] text-ink">{t('ig.auto.notConnected')}</p> : null}
+            <SettingsGroup title={t('ig.auto.title')} footer={t('ig.auto.rules')}>
+                <RuleRow label={t('ig.auto.company')} rule={auto.company} onChange={(r) => r && setAuto({ ...auto, company: r })} allowInherit={false} disabled={!canEdit} />
+                {auto.company.mode !== 'off' ? <SettingRow inline label={t('ig.auto.copy')} help={t('ig.auto.copyHint')}><Switch checked={auto.company.copy_referrer} disabled={!canEdit} onChange={(v) => setAuto({ ...auto, company: { ...auto.company, copy_referrer: v } })} label={t('ig.auto.copy')} /></SettingRow> : null}
+            </SettingsGroup>
             {list('branches', t('ig.auto.branches'))}
             {list('departments', t('ig.auto.departments'))}
         </div>
@@ -323,14 +319,14 @@ function TemplatesTab({ status, form, setForm, canEdit, errors }: { status: Stat
     const set = (p: string, k: 'name' | 'en' | 'ur', v: string) => setForm({ ...form, templates: { ...form.templates, [p]: { ...form.templates[p]!, [k]: v } } });
     const badge = (s: string | null) => (s === null ? <span className="text-[13px] text-ink-3">{t('ig.tpl.notChecked')}</span> : <Badge tone={TPL_TONE[s] ?? 'neutral'}>{t(`ig.status.${s}` as MessageKey)}</Badge>);
     return (
-        <Section title={t('ig.tpl.title')} hint={t('ig.tpl.hint')}>
-            <ul className="flex flex-col divide-y divide-[var(--border)]" data-testid="ig-templates">
+        <SettingsGroup description={t('ig.tpl.hint')}>
+            <ul className="divide-y divide-line" data-testid="ig-templates">
                 {status.templates.map((x) => {
                     const f = form.templates[x.purpose]!;
                     return (
-                        <li key={x.purpose} className="py-4">
+                        <li key={x.purpose} className="px-4 py-4 sm:px-5">
                             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                                <h3 className="text-[15px] font-semibold text-ink">{t(`ig.purpose.${x.purpose}` as MessageKey)}</h3>
+                                <h2 className="text-[14px] font-semibold text-ink">{t(`ig.purpose.${x.purpose}` as MessageKey)}</h2>
                                 <div className="flex flex-wrap items-center gap-2 text-[13px] text-ink-3">{t('ig.tpl.status')}: <span className="inline-flex items-center gap-1">EN {badge(x.status_en)}</span><span className="inline-flex items-center gap-1">UR {badge(x.status_ur)}</span></div>
                             </div>
                             <div className="grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
@@ -351,7 +347,7 @@ function TemplatesTab({ status, form, setForm, canEdit, errors }: { status: Stat
                     );
                 })}
             </ul>
-        </Section>
+        </SettingsGroup>
     );
 }
 
@@ -377,38 +373,36 @@ function MessagesTab({ canRetry }: { canRetry: boolean }) {
         }
     };
     const statuses = ['queued', 'sent', 'delivered', 'read', 'failed', 'blocked', 'received'];
+    const columns: Column<Msg>[] = [
+        { key: 'when', header: t('ig.log.when'), cell: (m) => <span className="whitespace-nowrap text-ink-2">{formatDate(m.created_at, true)}</span> },
+        { key: 'to', header: t('ig.log.to'), cell: (m) => <bdi dir="ltr" className="whitespace-nowrap">{m.recipient}</bdi> },
+        { key: 'what', header: t('ig.log.what'), cell: (m) => <>{t(`ig.purpose.${m.purpose}` as MessageKey)}{m.direction === 'in' ? <span className="ms-2 text-ink-3">{t('ig.log.in')}</span> : null}</> },
+        { key: 'status', header: t('ig.log.status'), cell: (m) => <Badge tone={MSG_TONE[m.status] ?? 'neutral'}>{t(`ig.msg.${m.status}` as MessageKey)}</Badge> },
+        {
+            key: 'detail', header: t('ig.log.detail'), cell: (m) => (
+                <span className="flex flex-wrap items-center gap-2 whitespace-normal text-ink-2 [overflow-wrap:anywhere]">
+                    {m.error ?? (m.attempts > 1 ? t('ig.log.attempts', { n: m.attempts }) : '')}
+                    {canRetry && m.status === 'failed' && m.direction === 'out' ? <Button size="sm" onClick={() => void retry(m.id)}>{t('ig.log.retry')}</Button> : null}
+                </span>
+            ),
+        },
+    ];
     return (
-        <Section title={t('ig.log.title')} action={<div className="w-48"><Select label={t('ig.log.status')} value={st} onChange={(e) => { setSt(e.target.value); setPage(1); }} options={[{ value: '', label: t('ig.log.all') }, ...statuses.map((s) => ({ value: s, label: t(`ig.msg.${s}` as MessageKey) }))]} /></div>}>
+        <Card className="overflow-hidden">
+            <div className="border-b border-line px-4 py-3 sm:px-5">
+                <select aria-label={t('ig.log.status')} className={cn(controlClass, '!h-9 !w-auto')} value={st} onChange={(e) => { setSt(e.target.value); setPage(1); }}>
+                    <option value="">{t('ig.log.all')}</option>
+                    {statuses.map((s) => <option key={s} value={s}>{t(`ig.msg.${s}` as MessageKey)}</option>)}
+                </select>
+            </div>
             <FormAlert message={err} />
-            {!rows ? <Skeleton className="h-40 w-full" /> : rows.length === 0 ? (
-                <EmptyState icon={MessageCircle} title={t('ig.log.empty')} description={t('ig.log.emptyHint')} />
-            ) : (
-                <>
-                    <div className="overflow-x-auto" role="region" aria-label={t('ig.log.title')} tabIndex={0}>
-                        <table className="w-full min-w-[40rem] text-[13px]">
-                            <thead><tr className="text-start text-xs text-ink-3">{['when', 'to', 'what', 'status', 'detail'].map((c) => <th key={c} scope="col" className="px-3 py-2 text-start font-medium">{t(`ig.log.${c}` as MessageKey)}</th>)}</tr></thead>
-                            <tbody>
-                                {rows.map((m) => (
-                                    <tr key={m.id} className="border-t border-[var(--border)]">
-                                        <td className="px-3 py-2.5 whitespace-nowrap text-ink-2">{formatDate(m.created_at, true)}</td>
-                                        <td className="px-3 py-2.5 whitespace-nowrap" dir="ltr"><bdi>{m.recipient}</bdi></td>
-                                        <td className="px-3 py-2.5 text-ink">{t(`ig.purpose.${m.purpose}` as MessageKey)}<span className="ms-2 text-ink-3">{m.direction === 'in' ? t('ig.log.in') : ''}</span></td>
-                                        <td className="px-3 py-2.5"><Badge tone={MSG_TONE[m.status] ?? 'neutral'}>{t(`ig.msg.${m.status}` as MessageKey)}</Badge></td>
-                                        <td className="px-3 py-2.5 text-ink-2 [overflow-wrap:anywhere]">
-                                            {m.error ?? (m.attempts > 1 ? t('ig.log.attempts', { n: m.attempts }) : '')}
-                                            {canRetry && m.status === 'failed' && m.direction === 'out' ? <Button size="sm" className="ms-2" onClick={() => void retry(m.id)}>{t('ig.log.retry')}</Button> : null}
-                                        </td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
-                    <div className="mt-3 flex items-center justify-between gap-2 text-[13px] text-ink-3">
-                        <span>{t('ig.log.page', { p: meta.current_page, n: meta.last_page })}</span>
-                        <span className="flex gap-2"><Button size="sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>{t('ig.log.prev')}</Button><Button size="sm" disabled={page >= meta.last_page} onClick={() => setPage(page + 1)}>{t('ig.log.next')}</Button></span>
-                    </div>
-                </>
-            )}
-        </Section>
+            {!rows ? (err ? null : <Skeleton className="m-4 h-40" />) : rows.length === 0 ? <EmptyState icon={MessageCircle} title={t('ig.log.empty')} description={t('ig.log.emptyHint')} /> : <Table columns={columns} rows={rows} rowKey={(m) => m.id} caption={t('ig.log.title')} />}
+            {meta.last_page > 1 ? (
+                <div className="flex items-center justify-between gap-2 border-t border-line px-4 py-3 text-[13px] text-ink-3 sm:px-5">
+                    <span>{t('ig.log.page', { p: meta.current_page, n: meta.last_page })}</span>
+                    <span className="flex gap-2"><Button size="sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>{t('ig.log.prev')}</Button><Button size="sm" disabled={page >= meta.last_page} onClick={() => setPage(page + 1)}>{t('ig.log.next')}</Button></span>
+                </div>
+            ) : null}
+        </Card>
     );
 }

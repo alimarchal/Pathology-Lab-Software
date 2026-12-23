@@ -6,8 +6,8 @@ import { Button } from '@/components/ui';
 import { useI18n } from '@/lib/i18n';
 import type { SharedProps } from '@/types/shared';
 
-/** Small shell for the platform console: one nav entry, the signed-in admin and sign out. No tenant sidebar, no branch switcher. */
-export default function PlatformLayout({ title, children }: { title: string; children: ReactNode }) {
+/** Small shell for the platform console: two nav entries, the signed-in admin and sign out. Prints the page's only h1, like AppLayout. No tenant sidebar, no branch switcher. */
+export default function PlatformLayout({ title, subtitle, actions, narrow, children }: { title: string; subtitle?: ReactNode; actions?: ReactNode; narrow?: boolean; children: ReactNode }) {
     const { props, url } = usePage<SharedProps>();
     const { t } = useI18n();
     return (
@@ -27,10 +27,19 @@ export default function PlatformLayout({ title, children }: { title: string; chi
                 </nav>
                 <div className="flex-1" />
                 <span className="hidden text-[13px] text-ink-2 sm:inline">{props.auth?.user.email}</span>
-                <Button size="sm" icon={<LogOut className="size-4" aria-hidden />} onClick={() => router.post('/logout')} data-testid="platform-logout"><span className="max-[420px]:sr-only">{t('qa.pf.signOut')}</span></Button>
+                <Button size="sm" variant="ghost" icon={<LogOut className="size-4" aria-hidden />} onClick={() => router.post('/logout')} data-testid="platform-logout"><span className="max-[420px]:sr-only">{t('qa.pf.signOut')}</span></Button>
             </header>
             <main id="main" tabIndex={-1} className="mx-auto max-w-[1280px] px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
-                {children}
+                <div className={narrow ? 'max-w-3xl' : undefined}>
+                    <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
+                        <div className="min-w-0">
+                            <h1 className="text-[22px] leading-8 font-semibold tracking-tight text-ink">{title}</h1>
+                            {subtitle ? <p className="mt-0.5 text-[14px] text-ink-3">{subtitle}</p> : null}
+                        </div>
+                        {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
+                    </div>
+                    {children}
+                </div>
             </main>
         </div>
     );

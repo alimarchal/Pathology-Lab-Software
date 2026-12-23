@@ -30,6 +30,7 @@ class ReferenceRange extends Model
             'critical_high' => 'decimal:6',
             'effective_from' => 'date',
             'effective_to' => 'date',
+            'reviewed_at' => 'datetime',
             'created_at' => 'datetime',
             'updated_at' => 'datetime',
             'deleted_at' => 'datetime',

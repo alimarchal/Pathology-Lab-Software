@@ -3,7 +3,7 @@ import { router } from '@inertiajs/react';
 import { Download, FileCheck2, FileUp } from 'lucide-react';
 import AppLayout from '@/layouts/AppLayout';
 import { FormAlert } from '@/components/form';
-import { Badge, Button, useToast, type Tone } from '@/components/ui';
+import { Badge, Button, SettingRow, SettingsGroup, buttonClass, useToast, type Tone } from '@/components/ui';
 import { CatalogNav } from '@/components/admin/CatalogNav';
 import { A, type Envelope } from '@/lib/admin/api';
 import { api, HttpError } from '@/lib/http';
@@ -75,64 +75,42 @@ export default function RangeImport({ coverage: initial }: { coverage: Coverage 
     const canApply = result !== null && result.dry_run && result.ok && writable > 0;
 
     return (
-        <AppLayout title={t('rng.title')} wide>
+        <AppLayout title={t('rng.title')} subtitle={t('rng.intro')}>
             <CatalogNav />
-            <p className="mb-4 max-w-3xl text-[14px] text-ink-2">{t('rng.intro')}</p>
-
-            <section className="mb-4 rounded-2xl bg-surface p-5 shadow-sm" aria-labelledby="rng-cov" data-testid="rng-coverage">
-                <h2 id="rng-cov" className="text-[16px] font-semibold text-ink">{t('rng.coverage')}</h2>
-                <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-2">
-                    <p className="text-[28px] font-semibold tabular-nums text-ink"><span className="ltr-iso">{coverage.percent}%</span></p>
-                    <div className="min-w-0 flex-1 basis-64">
-                        <div className="h-2 overflow-hidden rounded-full bg-active" role="img" aria-label={`${coverage.percent}%`}><div className="h-full rounded-full bg-accent" style={{ width: `${Math.min(100, coverage.percent)}%` }} /></div>
-                        <p className="mt-1.5 text-[13px] text-ink-2">{t('rng.coverageOf', { with: coverage.with_range, total: coverage.parameters })}</p>
-                        <p className="text-[13px] text-ink-3">{t('rng.openBands', { n: coverage.open_bands })}</p>
-                    </div>
+            <SettingsGroup>
+                <div className="flex flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3.5 sm:px-5" data-testid="rng-coverage">
+                    <h2 className="text-[14px] font-medium text-ink">{t('rng.coverage')}</h2>
+                    <div className="h-2 min-w-32 flex-1 overflow-hidden rounded-full bg-active" role="img" aria-label={`${coverage.percent}%`}><div className="h-full rounded-full bg-accent" style={{ width: `${Math.min(100, coverage.percent)}%` }} /></div>
+                    <p className="text-[13px] text-ink-2"><span className="ltr-iso font-semibold tabular-nums text-ink">{coverage.percent}%</span> · {t('rng.coverageOf', { with: coverage.with_range, total: coverage.parameters })}</p>
                 </div>
-            </section>
-
-            <div className="grid gap-4 lg:grid-cols-2">
-                <section className="rounded-2xl bg-surface p-5 shadow-sm" aria-labelledby="rng-s1">
-                    <h2 id="rng-s1" className="text-[16px] font-semibold text-ink">{t('rng.step1')}</h2>
-                    <div className="mt-3 flex flex-col gap-3">
-                        <div>
-                            <a href={`${A}/catalog/ranges/template`} download className="inline-flex h-10 items-center gap-2 rounded-full bg-accent px-4 text-[14px] font-medium text-white hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent" data-testid="rng-template"><Download className="size-4" aria-hidden />{t('rng.template')}</a>
-                            <p className="mt-1.5 text-[13px] text-ink-3">{t('rng.templateHint')}</p>
-                        </div>
-                        <div>
-                            <a href={`${A}/catalog/ranges/export`} download className="inline-flex h-10 items-center gap-2 rounded-full bg-surface px-4 text-[14px] font-medium text-accent shadow-[0_0_0_1px_var(--border-strong)] hover:bg-hover focus-visible:outline-2 focus-visible:outline-accent" data-testid="rng-export"><Download className="size-4" aria-hidden />{t('rng.export')}</a>
-                            <p className="mt-1.5 text-[13px] text-ink-3">{t('rng.exportHint')}</p>
-                        </div>
+                <SettingRow label={t('rng.step1')} help={t('rng.templateHint')}>
+                    <div className="flex flex-wrap gap-2 sm:justify-end">
+                        <a href={`${A}/catalog/ranges/template`} download className={buttonClass('secondary')} data-testid="rng-template"><Download className="size-4" aria-hidden />{t('rng.template')}</a>
+                        <a href={`${A}/catalog/ranges/export`} download title={t('rng.exportHint')} className={buttonClass('ghost')} data-testid="rng-export">{t('rng.export')}</a>
                     </div>
-                </section>
-
-                <section className="rounded-2xl bg-surface p-5 shadow-sm" aria-labelledby="rng-s2">
-                    <h2 id="rng-s2" className="text-[16px] font-semibold text-ink">{t('rng.step2')}</h2>
-                    <div className="mt-3 flex flex-col gap-3">
-                        <label className="flex flex-col gap-1.5 text-[13px] font-medium text-ink-2">
-                            {t('rng.file')}
-                            <input ref={file} type="file" accept=".csv,text/csv,text/plain" data-testid="rng-file" onChange={(e) => { setPicked(e.target.files?.[0]?.name ?? ''); setResult(null); setError(null); }} className="block w-full rounded-[10px] bg-surface p-2 text-sm text-ink shadow-[0_0_0_1px_var(--border-strong)] file:me-3 file:rounded-lg file:border-0 file:bg-active file:px-3 file:py-1.5 file:text-sm" />
-                        </label>
-                        <p className="text-[13px] text-ink-3">{t('rng.fileHint')}</p>
-                        <div><Button variant="primary" icon={<FileCheck2 className="size-4" aria-hidden />} disabled={!picked} loading={busy && !canApply} onClick={() => void run(true)} data-testid="rng-check">{t('rng.check')}</Button></div>
+                </SettingRow>
+                <SettingRow label={t('rng.step2')} help={t('rng.fileHint')} stacked>
+                    <div className="flex flex-wrap items-center gap-3">
+                        <input ref={file} type="file" aria-label={t('rng.file')} accept=".csv,text/csv,text/plain" data-testid="rng-file" onChange={(e) => { setPicked(e.target.files?.[0]?.name ?? ''); setResult(null); setError(null); }} className="block min-w-0 flex-1 basis-56 rounded-[10px] bg-surface p-1.5 text-sm text-ink shadow-[0_0_0_1px_var(--border-strong)] file:me-3 file:rounded-lg file:border-0 file:bg-active file:px-3 file:py-1 file:text-sm" />
+                        <Button variant={canApply ? 'secondary' : 'primary'} icon={<FileCheck2 className="size-4" aria-hidden />} disabled={!picked} loading={busy && !canApply} onClick={() => void run(true)} data-testid="rng-check">{t('rng.check')}</Button>
                     </div>
-                </section>
-            </div>
+                </SettingRow>
+            </SettingsGroup>
 
             {error ? <div className="mt-4"><FormAlert message={error} /></div> : null}
 
             {result ? (
                 <section className="mt-4 rounded-2xl bg-surface p-5 shadow-sm" aria-labelledby="rng-res" data-testid="rng-result">
-                    <h2 id="rng-res" className="text-[16px] font-semibold text-ink">{result.dry_run ? (result.ok ? t('rng.result.ok') : t('rng.result.bad')) : result.ok ? t('rng.result.done') : t('rng.result.bad')}</h2>
-                    <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-2 text-[13px] sm:grid-cols-4 xl:grid-cols-7">
-                        {([['rows', result.summary.rows], ['created', result.summary.created], ['replaced', result.summary.replaced], ['unchanged', result.summary.unchanged], ['blank', result.summary.skipped_blank], ['errors', result.summary.errors], ['warnings', result.summary.warnings]] as const).map(([k, n]) => (
-                            <div key={k}><dt className="text-ink-3">{t(`rng.sum.${k}` as 'rng.sum.rows')}</dt><dd className={`text-[18px] font-semibold tabular-nums ${k === 'errors' && n > 0 ? 'text-danger' : 'text-ink'}`}>{n}</dd></div>
+                    <h2 id="rng-res" className="text-[15px] font-semibold text-ink">{result.dry_run ? (result.ok ? t('rng.result.ok') : t('rng.result.bad')) : result.ok ? t('rng.result.done') : t('rng.result.bad')}</h2>
+                    <dl className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-[13px]">
+                        {([['rows', result.summary.rows], ['created', result.summary.created], ['replaced', result.summary.replaced], ['unchanged', result.summary.unchanged], ['blank', result.summary.skipped_blank], ['errors', result.summary.errors], ['warnings', result.summary.warnings]] as const).filter(([k, n]) => n > 0 || k === 'rows' || k === 'errors').map(([k, n]) => (
+                            <div key={k} className="flex items-baseline gap-1.5"><dt className="text-ink-3">{t(`rng.sum.${k}` as 'rng.sum.rows')}</dt><dd className={`font-semibold tabular-nums ${k === 'errors' && n > 0 ? 'text-danger' : 'text-ink'}`}>{n}</dd></div>
                         ))}
                     </dl>
 
                     {result.rows.length ? (
                         <div className="mt-4">
-                            <h3 className="mb-2 text-[14px] font-semibold text-ink">{t('rng.preview')}</h3>
+                            
                             <table className="w-full table-fixed border-collapse text-start text-[13px]">
                                 <thead>
                                     <tr className="text-ink-3">

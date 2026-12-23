@@ -230,7 +230,7 @@ for (const r of ROLES) {
         const ctx = await ctxFor(w, h);
         const p = await login(ctx, 'owner@demo-lab.test', `/matrix${w}`);
         const userId = psql("select id from users where email='nav.reception@demo-lab.test'");
-        await goto(p, `${BASE}/access/users/${userId}`);
+        await goto(p, `${BASE}/access/users/${userId}?tab=permissions`);
         await settle(p);
         await p.getByTestId('perm-search').fill('coupon');
         await p.waitForTimeout(400);

@@ -93,6 +93,12 @@ export const analyzerEn = {
     'an.msg.pictures': 'Pictures',
     'an.msg.picturesN': '{n} stored, {r} rejected',
     'an.msg.open': 'Details',
+    'an.msg.s.received': 'Received',
+    'an.msg.s.processed': 'Processed',
+    'an.msg.s.partial': 'Partly in review',
+    'an.msg.s.failed': 'Failed',
+    'an.msg.s.duplicate': 'Duplicate',
+    'an.msg.s.discarded': 'Not applied',
     // queue picker
     'an.pick.title': 'Which order does this value belong to?',
     'an.pick.search': 'Order number or sample barcode',

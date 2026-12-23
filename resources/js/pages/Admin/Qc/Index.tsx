@@ -3,7 +3,7 @@ import { AlertOctagon, AlertTriangle, CheckCircle2, Gauge, Plus } from 'lucide-r
 import AppLayout from '@/layouts/AppLayout';
 import { DataList, useFetchList, type DataListColumn, type FilterDef } from '@/components/datalist';
 import { FormAlert } from '@/components/form';
-import { Badge, Button, Select, Sheet, Skeleton, Tabs, Textarea, EmptyState, Input, useToast, type Tone } from '@/components/ui';
+import { Badge, Button, Card, Select, Sheet, Skeleton, Table, Tabs, Textarea, EmptyState, Input, controlClass, useToast, type Tone } from '@/components/ui';
 import { ChartFrame, DataTable, LeveyJennings, type LjPoint } from '@/components/admin/charts';
 import { MasterList } from '@/components/admin/MasterList';
 import { A, trimNumber, useLookup } from '@/lib/admin/api';
@@ -37,7 +37,7 @@ export default function QcIndex() {
     const [tick, setTick] = useState(0);
     const bump = () => setTick((n) => n + 1);
     return (
-        <AppLayout title={t('nav.i.qc')} wide actions={can('qc.run') ? <Button variant="primary" icon={<Plus className="size-4" aria-hidden />} onClick={() => setRecord(true)} data-testid="qc-record">{t('ad.qc.record')}</Button> : undefined}>
+        <AppLayout title={t('nav.i.qc')} actions={can('qc.run') ? <Button variant="primary" icon={<Plus className="size-4" aria-hidden />} onClick={() => setRecord(true)} data-testid="qc-record">{t('ad.qc.record')}</Button> : undefined}>
             <div className="no-print mb-4"><Tabs items={[{ key: 'overview', label: t('ad.qc.overview') }, { key: 'runs', label: t('ad.qc.runs') }, { key: 'materials', label: t('ad.qc.materials') }]} value={tab} onChange={setTab} /></div>
             {tab === 'overview' ? <Overview key={tick} /> : tab === 'runs' ? <Runs key={tick} onChange={bump} /> : <MaterialsTab />}
             {record ? <RecordRun onClose={() => setRecord(false)} onSaved={() => { setRecord(false); bump(); }} /> : null}
@@ -80,42 +80,44 @@ function Overview() {
     if (!mats) return <Skeleton className="h-48 w-full" />;
     if (mats.length === 0) return <EmptyState icon={Gauge} title={t('ad.qc.emptyTitle')} description={t('ad.qc.emptyHint')} />;
     const material = mats.find((m) => m.id === sel);
+    const pick = `${controlClass} !h-9 !w-auto max-w-full`;
     const tg = targets.find((x) => x.parameter_id === param);
     return (
         <div className="flex flex-col gap-5">
-            <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3" aria-label={t('ad.qc.materials')}>
-                {mats.map((m) => (
-                    <li key={m.id}>
-                        <button type="button" aria-pressed={m.id === sel} onClick={() => setSel(m.id)} className={`w-full rounded-2xl p-4 text-start shadow-sm transition ${m.id === sel ? 'bg-surface ring-2 ring-[var(--accent)]' : 'bg-surface hover:bg-hover'}`}>
-                            <span className="flex items-start justify-between gap-2"><span className="min-w-0"><span className="block truncate text-[15px] font-semibold text-ink">{m.name}</span><span className="block text-[13px] text-ink-2">{t('ad.f.lot')} {m.lot_no}{m.level !== null ? ` · ${t('ad.f.level')} ${m.level}` : ''}</span></span><QcStatus status={m.last_status} /></span>
-                            <span className="mt-2 block text-[13px] text-ink-2">{t('ad.qc.runs30', { n: m.runs_30d })}{m.last_run_at ? ` · ${formatDate(m.last_run_at, true)}` : ''}</span>
-                            {m.needs_review ? <span className="mt-1 block text-[13px] font-medium text-warning">{t('ad.qc.needsReview')}</span> : null}
-                        </button>
-                    </li>
-                ))}
-            </ul>
             {material ? (
                 <ChartFrame
                     title={t('ad.qc.lj')}
                     subtitle={`${material.name} · ${tg?.parameter ?? ''}${tg?.instrument ? ` · ${tg.instrument}` : ''}`}
                     table={chart ? <DataTable head={[t('ad.f.date'), t('ad.qc.value'), 'z', t('ad.status'), t('ad.qc.rule')]} rows={chart.points.map((p) => [formatDate(p.at, true), trimNumber(p.value), p.z.toFixed(2), t(`ad.qc.st.${p.status}` as MessageKey), p.rule ? p.rule.replace('_', '-') : ''])} /> : null}
                 >
-                    <div className="no-print mb-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:max-w-xl">
-                        <Select label={t('ad.f.parameter')} value={param} onChange={(e) => setParam(e.target.value)} options={targets.length ? targets.map((x) => ({ value: x.parameter_id, label: `${x.parameter}${x.instrument ? ` (${x.instrument})` : ''}` })) : [{ value: '', label: t('ad.qc.noTargets') }]} />
-                        <Select label={t('ad.qc.window')} value={days} onChange={(e) => setDays(e.target.value)} options={['14', '30', '60', '90'].map((d) => ({ value: d, label: t('ad.qc.days', { n: d }) }))} />
+                    <div className="no-print mb-3 flex flex-wrap gap-2">
+                        {mats.length > 1 ? <select aria-label={t('ad.qc.material')} className={pick} value={material.id} onChange={(e) => setSel(e.target.value)}>{mats.map((m) => <option key={m.id} value={m.id}>{m.name} · {m.lot_no}</option>)}</select> : null}
+                        <select aria-label={t('ad.f.parameter')} className={pick} value={param} onChange={(e) => setParam(e.target.value)}>
+                            {targets.length ? targets.map((x) => <option key={x.id} value={x.parameter_id}>{x.parameter}{x.instrument ? ` (${x.instrument})` : ''}</option>) : <option value="">–</option>}
+                        </select>
+                        <select aria-label={t('ad.qc.window')} className={pick} value={days} onChange={(e) => setDays(e.target.value)}>{['14', '30', '60', '90'].map((d) => <option key={d} value={d}>{t('ad.qc.days', { n: d })}</option>)}</select>
                     </div>
                     {busy && !chart ? <Skeleton className="h-64 w-full" /> : chart && chart.points.length > 0 ? (
                         <>
-                            <LeveyJennings points={chart.points} mean={chart.mean} sd={chart.sd} dateLabel={(iso) => formatDate(iso)} />
-                            <dl className="mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
-                                {([['n', String(chart.stats.n)], ['ad.qc.obsMean', trimNumber(chart.stats.mean)], ['SD', trimNumber(chart.stats.sd)], ['CV %', trimNumber(chart.stats.cv_percent)]] as const).map(([k, v]) => (
-                                    <div key={k} className="rounded-xl bg-active px-3 py-2"><dt className="text-[12px] text-ink-2">{k.startsWith('ad.') ? t(k as MessageKey) : k}</dt><dd className="text-[16px] font-semibold tabular-nums text-ink">{v}</dd></div>
+                            <div className="mx-auto max-w-4xl"><LeveyJennings points={chart.points} mean={chart.mean} sd={chart.sd} dateLabel={(iso) => formatDate(iso)} /></div>
+                            <dl className="mt-3 flex flex-wrap gap-x-6 gap-y-1 border-t border-line pt-3 text-[13px]">
+                                {([['n', String(chart.stats.n)], [t('ad.qc.obsMean'), trimNumber(chart.stats.mean)], ['SD', trimNumber(chart.stats.sd)], ['CV %', trimNumber(chart.stats.cv_percent)]] as const).map(([k, v]) => (
+                                    <div key={k} className="flex items-baseline gap-1.5"><dt className="text-ink-3">{k}</dt><dd className="font-semibold tabular-nums text-ink">{v}</dd></div>
                                 ))}
                             </dl>
                         </>
                     ) : <p className="py-8 text-center text-sm text-ink-3">{targets.length ? t('ad.qc.noPoints') : t('ad.qc.noTargets')}</p>}
                 </ChartFrame>
             ) : null}
+            <Card className="overflow-hidden">
+                <Table<Summary> caption={t('ad.qc.materials')} rows={mats} rowKey={(m) => m.id} onRowClick={(m) => setSel(m.id)} columns={[
+                    { key: 'name', header: t('ad.qc.material'), cell: (m) => <button type="button" aria-pressed={m.id === sel} className={m.id === sel ? 'font-semibold whitespace-nowrap text-accent' : 'font-medium whitespace-nowrap'}>{m.name}</button> },
+                    { key: 'lot', header: t('ad.f.lot'), cell: (m) => <span className="ltr-iso whitespace-nowrap">{m.lot_no}</span> },
+                    { key: 'level', header: t('ad.f.level'), align: 'right', cell: (m) => m.level ?? '' },
+                    { key: 'last', header: t('mc.qc.last'), cell: (m) => <span className="whitespace-nowrap">{m.last_run_at ? formatDate(m.last_run_at, true) : ''}</span> },
+                    { key: 'st', header: t('ad.status'), cell: (m) => <span className="flex flex-wrap items-center gap-x-2 gap-y-1"><QcStatus status={m.last_status} />{m.needs_review ? <span className="text-warning">{t('ad.qc.needsReview')}</span> : null}</span> },
+                ]} />
+            </Card>
         </div>
     );
 }
@@ -145,7 +147,7 @@ function Runs({ onChange }: { onChange: () => void }) {
     ];
     return (
         <>
-            <DataList<Run> id="qc-runs" title={t('ad.qc.runs')} list={list} rows={list.rows} meta={list.meta} error={list.error?.message ?? null} rowKey={(r) => r.id} filters={filters} columns={columns}
+            <DataList<Run> id="qc-runs" title={t('ad.qc.runs')} list={list} rows={list.rows} meta={list.meta} error={list.error?.message ?? null} rowKey={(r) => r.id} filters={filters} quickKey="status" columns={columns}
                 onRowClick={(r) => setOpen(r.id)} emptyTitle={t('ad.qc.emptyRuns')} />
             {open ? <RunSheet id={open} onClose={() => setOpen(null)} onReviewed={() => { list.reload(); onChange(); }} /> : null}
         </>
@@ -170,9 +172,9 @@ function RunSheet({ id, onClose, onReviewed }: { id: string; onClose: () => void
             {!run ? <Skeleton className="h-32 w-full" /> : (
                 <div className="flex flex-col gap-4">
                     <div className="flex flex-wrap items-center gap-2"><QcStatus status={run.status} />{run.instrument ? <span className="text-sm text-ink-2">{run.instrument}</span> : null}</div>
-                    <ul className="flex flex-col gap-2">
+                    <ul className="divide-y divide-line border-y border-line">
                         {run.results.map((r) => (
-                            <li key={r.code + r.parameter} className="rounded-xl bg-active px-3 py-2 text-sm">
+                            <li key={r.code + r.parameter} className="py-2.5 text-[13px]">
                                 <div className="flex flex-wrap items-center justify-between gap-2"><span className="font-medium text-ink">{r.parameter}</span><QcStatus status={r.status} /></div>
                                 <div className="mt-0.5 tabular-nums text-ink-2">{trimNumber(r.value)} · {t('ad.qc.mean')} {trimNumber(r.mean)} · SD {trimNumber(r.sd)} · z {Number(r.z).toFixed(2)}{r.rule ? ` · ${r.rule.replace('_', '-')}` : ''}</div>
                             </li>

@@ -6,7 +6,6 @@ export const uxUr: Record<keyof typeof uxEn, string> = {
     'ux.step.tests': 'ٹیسٹ',
     'ux.step.pay': 'ادائیگی',
     'ux.step.of': 'مرحلہ {n} از 3',
-    'ux.tests.locked': 'پہلے مریض چنیں، پھر ٹیسٹ شامل کریں۔',
     'ux.recent.title': 'حالیہ مریض',
     'ux.recent.hint': 'فون نمبر، ایم آر این، شناختی کارڈ یا نام لکھیں۔ جو مریض آپ کھولیں گے وہ یہاں نظر آئیں گے۔',
     'ux.recent.clear': 'فہرست صاف کریں',

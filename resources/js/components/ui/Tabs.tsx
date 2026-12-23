@@ -25,7 +25,7 @@ export function Tabs<K extends string>({ items, value, onChange }: TabsProps<K>)
                         aria-selected={active}
                         onClick={() => onChange(t.key)}
                         className={cn(
-                            'h-7 rounded-lg px-3 text-[13px] font-medium transition',
+                            'h-7 shrink-0 whitespace-nowrap rounded-lg px-3 text-[13px] font-medium transition',
                             active ? 'bg-surface text-ink shadow-sm' : 'text-ink-2 hover:text-ink',
                         )}
                     >

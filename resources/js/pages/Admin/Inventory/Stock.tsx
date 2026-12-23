@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, CalendarClock, PackagePlus } from 'lucide-react';
+import { usePage } from '@inertiajs/react';
+import { AlertTriangle, CalendarClock, CalendarX2, PackagePlus } from 'lucide-react';
 import AppLayout from '@/layouts/AppLayout';
 import { DataList, useFetchList, type DataListColumn, type FilterDef } from '@/components/datalist';
 import { AsyncSelect, FormAlert, useApiForm } from '@/components/form';
-import { Badge, Button, Card, Input, Sheet, Tabs, useToast } from '@/components/ui';
+import { Badge, Button, Input, Sheet, Stat, useToast } from '@/components/ui';
 import { InventoryNav } from '@/components/admin/InventoryNav';
 import { MasterList } from '@/components/admin/MasterList';
 import { A, adminItemLoader, trimNumber, type Envelope } from '@/lib/admin/api';
@@ -14,47 +15,53 @@ import { usePermission } from '@/lib/permissions';
 import { formatDate } from '@/lib/format';
 
 interface StockRow { id: string; sku: string; name: string; category: string | null; uom: string; reorder_level: string; on_hand: string; nearest_expiry: string | null; status: 'out' | 'low' | 'expiring' | 'ok'; supplier: string | null }
-interface Alerts { low_count: number; expiring_count: number; expired_count: number; warning_days: number; low: Array<{ id: string; name: string; on_hand: string; reorder_level: string; uom: string }>; expiring: Array<{ id: string; name: string; batch_no: string; expiry_date: string; expired: boolean }> }
+interface Alerts { low_count: number; expiring_count: number; expired_count: number; warning_days: number }
 
 const TONE = { out: 'danger', low: 'warning', expiring: 'warning', ok: 'success' } as const;
 
-export default function Stock({ tab: initialTab }: { tab?: 'suppliers' }) {
+/** Stock on hand, the item list (`?view=items`) and suppliers (own address): one screen, one list at a time. */
+export default function Stock({ tab }: { tab?: 'suppliers' }) {
     const { t } = useI18n();
     const { can } = usePermission();
-    const [tab, setTab] = useState<'stock' | 'items'>('stock');
-    const suppliersView = initialTab === 'suppliers' && can('suppliers.view');
+    const { url } = usePage();
+    const wantItems = new URLSearchParams(url.split('?')[1] ?? '').get('view') === 'items';
+    const slug = tab === 'suppliers' && can('suppliers.view') ? 'suppliers' : can('items.view') && (wantItems || !can('stock.view')) ? 'items' : null;
+    const spec = useMemo(() => (slug ? masterSpec(slug, t) : null), [slug, t]);
+    if (!spec) return <StockPage />;
+    return (
+        <MasterList
+            key={spec.slug}
+            spec={spec}
+            page={({ action, list }) => (
+                <AppLayout title={slug === 'suppliers' ? t('nav.i.suppliers') : t('ad.m.items')} actions={action}>
+                    <InventoryNav />
+                    {list}
+                </AppLayout>
+            )}
+        />
+    );
+}
+
+function StockPage() {
+    const { t } = useI18n();
+    const { can } = usePermission();
     const [alerts, setAlerts] = useState<Alerts | null>(null);
     const [opening, setOpening] = useState(false);
-    useEffect(() => { if (can('stock.view')) void api.get<{ data: Alerts }>(`${A}/inventory/alerts`).then((r) => setAlerts(r.data)).catch(() => undefined); }, [can]);
-    const items = useMemo(() => masterSpec('items', t)!, [t]);
-    const suppliers = useMemo(() => masterSpec('suppliers', t)!, [t]);
-    const tabs = [
-        ...(can('stock.view') ? [{ key: 'stock' as const, label: t('ad.inv.stock') }] : []),
-        ...(can('items.view') ? [{ key: 'items' as const, label: t('ad.m.items') }] : []),
-    ];
-    const current = tabs.some((x) => x.key === tab) ? tab : (tabs[0]?.key ?? 'stock');
+    const [tick, setTick] = useState(0);
+    useEffect(() => { if (can('stock.view')) void api.get<{ data: Alerts }>(`${A}/inventory/alerts`).then((r) => setAlerts(r.data)).catch(() => undefined); }, [can, tick]);
+    const icon = 'size-4';
     return (
-        <AppLayout title={suppliersView ? t('nav.i.suppliers') : t('nav.i.inventory')} wide actions={can('stock.adjust') ? <Button variant="primary" icon={<PackagePlus className="size-4" aria-hidden />} onClick={() => setOpening(true)} data-testid="opening-new">{t('ad.inv.opening')}</Button> : undefined}>
+        <AppLayout title={t('nav.i.inventory')} actions={can('stock.adjust') ? <Button variant="primary" icon={<PackagePlus className={icon} aria-hidden />} onClick={() => setOpening(true)} data-testid="opening-new">{t('ad.inv.opening')}</Button> : undefined}>
             <InventoryNav />
-            {alerts && (alerts.low_count > 0 || alerts.expiring_count > 0 || alerts.expired_count > 0) ? (
-                <div className="mb-5 grid grid-cols-1 gap-4 lg:grid-cols-2" data-testid="stock-alerts">
-                    {alerts.low_count > 0 ? (
-                        <Card className="p-4">
-                            <h2 className="mb-2 flex items-center gap-2 text-[15px] font-semibold text-ink"><AlertTriangle className="size-4 text-warning" aria-hidden />{t('ad.inv.lowTitle', { n: alerts.low_count })}</h2>
-                            <ul className="flex flex-col gap-1 text-sm">{alerts.low.slice(0, 5).map((l) => <li key={l.id} className="flex justify-between gap-3"><span className="truncate">{l.name}</span><span className="tabular-nums text-ink-2">{trimNumber(l.on_hand)} / {trimNumber(l.reorder_level)} {l.uom}</span></li>)}</ul>
-                        </Card>
-                    ) : null}
-                    {alerts.expiring_count + alerts.expired_count > 0 ? (
-                        <Card className="p-4">
-                            <h2 className="mb-2 flex items-center gap-2 text-[15px] font-semibold text-ink"><CalendarClock className="size-4 text-warning" aria-hidden />{t('ad.inv.expTitle', { n: alerts.expiring_count + alerts.expired_count, days: alerts.warning_days })}</h2>
-                            <ul className="flex flex-col gap-1 text-sm">{alerts.expiring.slice(0, 5).map((l) => <li key={l.id} className="flex justify-between gap-3"><span className="truncate">{l.name} <span className="ltr-iso text-ink-3">{l.batch_no}</span></span><span className={l.expired ? 'font-medium text-danger' : 'text-ink-2'}>{formatDate(l.expiry_date)}{l.expired ? ` · ${t('ad.inv.expired')}` : ''}</span></li>)}</ul>
-                        </Card>
-                    ) : null}
+            {alerts && alerts.low_count + alerts.expiring_count + alerts.expired_count > 0 ? (
+                <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-3" data-testid="stock-alerts">
+                    <Stat label={t('mc.inv.low')} value={alerts.low_count} href="/inventory?filter[state]=low" tone="warning" icon={<AlertTriangle className={icon} aria-hidden />} />
+                    <Stat label={t('mc.inv.expiring', { n: alerts.warning_days })} value={alerts.expiring_count} href="/inventory/batches?filter[state]=expiring" tone="warning" icon={<CalendarClock className={icon} aria-hidden />} />
+                    <Stat label={t('mc.inv.expired')} value={alerts.expired_count} href="/inventory/batches?filter[state]=expired" tone="danger" icon={<CalendarX2 className={icon} aria-hidden />} />
                 </div>
             ) : null}
-            {!suppliersView && tabs.length > 1 ? <div className="no-print mb-4"><Tabs items={tabs} value={current} onChange={setTab} /></div> : null}
-            {suppliersView ? <MasterList spec={suppliers} /> : current === 'stock' ? <StockList /> : <MasterList spec={items} />}
-            {opening ? <OpeningSheet onClose={() => setOpening(false)} /> : null}
+            <StockList key={tick} />
+            {opening ? <OpeningSheet onClose={() => setOpening(false)} onSaved={() => { setOpening(false); setTick((n) => n + 1); }} /> : null}
         </AppLayout>
     );
 }
@@ -62,25 +69,25 @@ export default function Stock({ tab: initialTab }: { tab?: 'suppliers' }) {
 function StockList() {
     const { t } = useI18n();
     const defaults = useMemo(() => ({ sort: 'name' }), []);
-    const list = useFetchList<StockRow>(`${A}/inventory/stock`, { defaults, syncUrl: false });
+    const list = useFetchList<StockRow>(`${A}/inventory/stock`, { defaults });
     const filters: FilterDef[] = [
+        { key: 'state', type: 'select', label: t('ad.status'), options: [{ value: 'low', label: t('mc.inv.low') }, { value: 'expiring', label: t('ad.inv.st.expiring') }] },
         { key: 'category', type: 'select', label: t('ad.f.category'), options: ['reagent', 'consumable', 'kit', 'calibrator', 'control', 'general'].map((k) => ({ value: k, label: t(`ad.icat.${k}` as MessageKey) })) },
-        { key: 'low', type: 'boolean', label: t('ad.inv.onlyLow') },
-        { key: 'expiring', type: 'boolean', label: t('ad.inv.onlyExpiring') },
+        { key: 'low', type: 'boolean', label: t('ad.inv.onlyLow') }, // the dashboard tile links here with filter[low]=1
     ];
     const columns: DataListColumn<StockRow>[] = [
-        { key: 'sku', header: t('ad.f.sku'), sortKey: 'sku', required: true, card: 'subtitle', cell: (r) => <span className="ltr-iso font-medium">{r.sku}</span>, value: (r) => r.sku },
-        { key: 'name', header: t('ad.f.name'), sortKey: 'name', required: true, card: 'title', cell: (r) => r.name, value: (r) => r.name },
+        { key: 'name', header: t('ad.f.name'), sortKey: 'name', required: true, card: 'title', cell: (r) => <span className="font-medium">{r.name}</span>, value: (r) => r.name },
+        { key: 'sku', header: t('ad.f.sku'), sortKey: 'sku', required: true, card: 'subtitle', cell: (r) => <span className="ltr-iso">{r.sku}</span>, value: (r) => r.sku },
         { key: 'on', header: t('ad.inv.onHand'), sortKey: 'on_hand', align: 'end', required: true, cell: (r) => <span className="tabular-nums">{trimNumber(r.on_hand)} {r.uom}</span>, value: (r) => trimNumber(r.on_hand) },
         { key: 're', header: t('ad.f.reorderLevel'), align: 'end', show: 'lg', cell: (r) => <span className="tabular-nums">{trimNumber(r.reorder_level)}</span>, value: (r) => trimNumber(r.reorder_level) },
         { key: 'exp', header: t('ad.inv.nearestExpiry'), sortKey: 'nearest_expiry', show: 'lg', cell: (r) => (r.nearest_expiry ? formatDate(r.nearest_expiry) : ''), value: (r) => r.nearest_expiry ?? '' },
         { key: 'sup', header: t('ad.f.supplier'), show: 'xl', cell: (r) => r.supplier ?? '', value: (r) => r.supplier ?? '' },
         { key: 'st', header: t('ad.status'), card: 'badge', cell: (r) => <Badge tone={TONE[r.status]}>{t(`ad.inv.st.${r.status}` as MessageKey)}</Badge>, value: (r) => r.status },
     ];
-    return <DataList<StockRow> id="inv-stock" title={t('ad.inv.stock')} list={list} rows={list.rows} meta={list.meta} error={list.error?.message ?? null} rowKey={(r) => r.id} filters={filters} columns={columns} searchKey="search" emptyTitle={t('ad.inv.empty')} emptyDescription={t('ad.inv.emptyHint')} />;
+    return <DataList<StockRow> id="inv-stock" title={t('ad.inv.stock')} list={list} rows={list.rows} meta={list.meta} error={list.error?.message ?? null} rowKey={(r) => r.id} filters={filters} quickKey="state" columns={columns} searchKey="search" emptyTitle={t('ad.inv.empty')} emptyDescription={t('ad.inv.emptyHint')} />;
 }
 
-function OpeningSheet({ onClose }: { onClose: () => void }) {
+function OpeningSheet({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
     const { t } = useI18n();
     const toast = useToast();
     const form = useApiForm<Record<string, unknown>>({ item_id: null, batch_no: '', expiry_date: '', quantity: '', unit_cost: '' });
@@ -89,7 +96,7 @@ function OpeningSheet({ onClose }: { onClose: () => void }) {
         try {
             await form.submit<Envelope<unknown>>('POST', `${A}/inventory/opening`, { item_id: item?.value, expiry_date: form.data.expiry_date || null, quantity: Number(form.data.quantity), unit_cost: form.data.unit_cost === '' ? 0 : Number(form.data.unit_cost) });
             toast.success(t('ad.inv.openingDone'));
-            onClose();
+            onSaved();
         } catch { /* in form */ }
     };
     return (

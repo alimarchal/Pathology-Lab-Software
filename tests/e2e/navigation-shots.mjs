@@ -127,9 +127,9 @@ await clean('dashboard front-desk cards', async () => {
     }
     await en.goto(`${BASE}/dashboard`);
     await en.waitForLoadState('networkidle');
-    const tile = async (label) => (await en.locator('section[aria-labelledby=dash-today] li', { hasText: label }).first().innerText()).replace(/\s+/g, ' ');
-    record(/Appointments today\s*3/.test(await tile('Appointments today')), 'dashboard shows 3 appointments today');
-    record(/No-shows today\s*1/.test(await tile('No-shows today')), 'dashboard shows 1 no-show');
+    const text = async (id, label) => (await en.getByTestId(id).locator('a', { hasText: label }).first().innerText()).replace(/\s+/g, ' ');
+    record(/Appointments today\s*3/.test(await text('dash-tiles', 'Appointments today')), 'dashboard shows 3 appointments today');
+    record(/No-shows today: 1/.test(await text('dash-attention', 'No-shows today')), 'the attention line shows 1 no-show');
     await en.screenshot({ path: join(OUT, 'ia-dashboard-cards-en.png') });
     await axe(en, 'dashboard with front-desk cards');
     psql(`delete from appointments where appointment_no like 'AP-IA-%'`);
@@ -138,7 +138,7 @@ await clean('dashboard front-desk cards', async () => {
 await clean('notifications and plan pages', async () => {
     await en.goto(`${BASE}/lab/notifications`);
     await en.waitForLoadState('networkidle');
-    record((await en.locator('header h1').innerText()) === 'Notifications', 'Notifications page opens');
+    record((await en.locator('main h1').first().innerText()) === 'Notifications', 'Notifications page opens');
     await en.screenshot({ path: join(OUT, 'ia-notifications-en.png') });
     await axe(en, 'notifications');
     await en.goto(`${BASE}/access/plan`);

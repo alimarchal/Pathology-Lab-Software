@@ -24,7 +24,7 @@ export default function PurchaseOrders() {
     const { can } = usePermission();
     const money = useMoney();
     const defaults = useMemo(() => ({ sort: '-ordered_at' }), []);
-    const list = useFetchList<Po>(`${A}/inventory/purchase-orders`, { defaults, syncUrl: false });
+    const list = useFetchList<Po>(`${A}/inventory/purchase-orders`, { defaults });
     const suppliers = useLookup('suppliers');
     const [open, setOpen] = useState<string | 'new' | null>(null);
     const filters: FilterDef[] = [
@@ -43,11 +43,10 @@ export default function PurchaseOrders() {
         { key: 'st', header: t('ad.status'), sortKey: 'status', card: 'badge', cell: (r) => <Badge tone={TONE[r.status] ?? 'neutral'}>{t(`ad.po.st.${r.status}` as MessageKey)}</Badge>, value: (r) => r.status },
     ];
     return (
-        <AppLayout title={t('nav.i.purchase_orders')} wide>
+        <AppLayout title={t('nav.i.purchase_orders')} actions={can('purchase_orders.create') ? <Button variant="primary" icon={<Plus className="size-4" aria-hidden />} onClick={() => setOpen('new')} data-testid="po-new">{t('ad.new', { what: t('ad.n.po') })}</Button> : undefined}>
             <InventoryNav />
-            <DataList<Po> id="inv-po" title={t('ad.inv.po')} list={list} rows={list.rows} meta={list.meta} error={list.error?.message ?? null} rowKey={(r) => r.id} filters={filters} columns={columns} searchKey="po_no" onRowClick={(r) => setOpen(r.id)}
-                emptyTitle={t('ad.po.empty')} emptyDescription={t('ad.po.emptyHint')}
-                toolbar={can('purchase_orders.create') ? <Button variant="primary" icon={<Plus className="size-4" aria-hidden />} onClick={() => setOpen('new')} data-testid="po-new">{t('ad.new', { what: t('ad.n.po') })}</Button> : null} />
+            <DataList<Po> id="inv-po" title={t('ad.inv.po')} list={list} rows={list.rows} meta={list.meta} error={list.error?.message ?? null} rowKey={(r) => r.id} filters={filters} quickKey="status" columns={columns} searchKey="po_no" onRowClick={(r) => setOpen(r.id)}
+                emptyTitle={t('ad.po.empty')} emptyDescription={t('ad.po.emptyHint')} />
             {open ? <PoSheet key={open} id={open === 'new' ? null : open} onClose={() => setOpen(null)} onChanged={() => list.reload()} /> : null}
         </AppLayout>
     );
@@ -125,7 +124,7 @@ function PoSheet({ id, onClose, onChanged }: { id: string | null; onClose: () =>
                         <p className="text-[13px] text-ink-3">{t('ad.po.receiveHint')}</p>
                         <Input label={t('ad.po.invoiceNo')} value={invoice} onChange={(e) => setInvoice(e.target.value)} />
                         {po.lines.map((l, i) => (
-                            <div key={l.id} className="rounded-xl bg-surface-2 p-3">
+                            <div key={l.id} className="border-t border-line pt-3">
                                 <p className="mb-2 text-sm font-medium">{l.item} <span className="font-normal text-ink-3">· {t('ad.po.outstanding', { n: trimNumber(Number(l.qty_ordered) - Number(l.qty_received ?? 0)), uom: l.uom ?? '' })}</span></p>
                                 <div className="grid grid-cols-3 gap-2">
                                     <Input label={t('ad.inv.quantity')} type="number" step="any" min="0" value={receiving[l.id!]?.qty ?? ''} error={errors[`lines.${i}.qty`]} onChange={(e) => setReceiving({ ...receiving, [l.id!]: { ...receiving[l.id!]!, qty: e.target.value } })} />
@@ -137,27 +136,48 @@ function PoSheet({ id, onClose, onChanged }: { id: string | null; onClose: () =>
                     </>
                 ) : (
                     <>
-                        <Select label={t('ad.f.supplier')} required value={supplier} disabled={!draft} error={errors.supplier_id} onChange={(e) => setSupplier(e.target.value)} options={[{ value: '', label: t('ad.choose') }, ...suppliers.rows.map((s) => ({ value: s.id, label: s.name }))]} />
-                        <Input label={t('ad.po.expected')} type="date" value={expected} disabled={!draft} error={errors.expected_at} onChange={(e) => setExpected(e.target.value)} />
+                        {po && !draft ? (
+                            <>
+                        <dl className="grid grid-cols-2 gap-3 text-[13px]">
+                            <div><dt className="text-ink-3">{t('ad.f.supplier')}</dt><dd className="font-medium text-ink">{po.supplier}</dd></div>
+                            <div><dt className="text-ink-3">{t('ad.po.expected')}</dt><dd className="text-ink">{po.expected_at ? formatDate(po.expected_at) : '–'}</dd></div>
+                        </dl>
+                        <ul className="divide-y divide-line border-y border-line text-[13px]">
+                            {po.lines.map((l) => (
+                                <li key={l.id} className="flex items-start justify-between gap-3 py-2.5">
+                                    <span className="min-w-0"><span className="block font-medium text-ink">{l.item}</span><span className="text-ink-3">{t('ad.po.receivedOf', { got: trimNumber(l.qty_received ?? 0), of: trimNumber(l.qty_ordered) })} {l.uom ?? ''} · {t('ad.po.unitCost')} {money(l.unit_cost || 0)}</span></span>
+                                    <span className="shrink-0 tabular-nums">{money(Number(l.qty_ordered) * Number(l.unit_cost || 0))}</span>
+                                </li>
+                            ))}
+                        </ul>
+                        <p className="text-end text-sm font-semibold">{t('ad.po.total')}: {money(total)}</p>
+                        {po.notes ? <p className="text-[13px] text-ink-2">{po.notes}</p> : null}
+                            </>
+                        ) : id && !po ? <p className="text-[13px] text-ink-3">{t('common.loading')}</p> : (
+                            <>
+                        <Select label={t('ad.f.supplier')} required value={supplier} error={errors.supplier_id} onChange={(e) => setSupplier(e.target.value)} options={[{ value: '', label: t('ad.choose') }, ...suppliers.rows.map((s) => ({ value: s.id, label: s.name }))]} />
+                        <Input label={t('ad.po.expected')} type="date" value={expected} error={errors.expected_at} onChange={(e) => setExpected(e.target.value)} />
                         <div>
                             <h3 className="mb-2 text-[14px] font-semibold text-ink">{t('ad.po.lines')}</h3>
                             {errors.lines ? <p role="alert" className="mb-2 text-xs text-danger">{errors.lines}</p> : null}
                             <ul className="flex flex-col gap-3">
                                 {lines.map((l, i) => (
-                                    <li key={i} className="rounded-xl bg-surface-2 p-3">
-                                        {draft ? <AsyncSelect label={t('ad.test.item')} value={l.item_id ? { value: l.item_id, label: l.item } : null} loader={adminItemLoader} minChars={1} error={errors[`lines.${i}.item_id`]} onChange={(o) => setLines(lines.map((x, k) => (k === i ? { ...x, item_id: o?.value ?? '', item: o?.label ?? '' } : x)))} /> : <p className="text-sm font-medium">{l.item}</p>}
+                                    <li key={i} className="border-t border-line pt-3">
+                                        <AsyncSelect label={t('ad.test.item')} value={l.item_id ? { value: l.item_id, label: l.item } : null} loader={adminItemLoader} minChars={1} error={errors[`lines.${i}.item_id`]} onChange={(o) => setLines(lines.map((x, k) => (k === i ? { ...x, item_id: o?.value ?? '', item: o?.label ?? '' } : x)))} />
                                         <div className="mt-2 grid grid-cols-2 gap-2">
-                                            <Input label={t('ad.inv.quantity')} type="number" step="any" min="0" value={l.qty_ordered} disabled={!draft} error={errors[`lines.${i}.qty_ordered`]} onChange={(e) => setLines(lines.map((x, k) => (k === i ? { ...x, qty_ordered: e.target.value } : x)))} />
-                                            <MoneyInput label={t('ad.po.unitCost')} value={l.unit_cost} disabled={!draft} error={errors[`lines.${i}.unit_cost`]} onChange={(v) => setLines(lines.map((x, k) => (k === i ? { ...x, unit_cost: v } : x)))} />
+                                            <Input label={t('ad.inv.quantity')} type="number" step="any" min="0" value={l.qty_ordered} error={errors[`lines.${i}.qty_ordered`]} onChange={(e) => setLines(lines.map((x, k) => (k === i ? { ...x, qty_ordered: e.target.value } : x)))} />
+                                            <MoneyInput label={t('ad.po.unitCost')} value={l.unit_cost} error={errors[`lines.${i}.unit_cost`]} onChange={(v) => setLines(lines.map((x, k) => (k === i ? { ...x, unit_cost: v } : x)))} />
                                         </div>
-                                        {!draft ? <p className="mt-1 text-[13px] text-ink-3">{t('ad.po.receivedOf', { got: trimNumber(l.qty_received ?? 0), of: trimNumber(l.qty_ordered) })}</p> : <div className="mt-1 flex justify-end"><Button size="sm" variant="ghost" className="text-danger" icon={<Trash2 className="size-4" aria-hidden />} onClick={() => setLines(lines.filter((_, k) => k !== i))}>{t('ad.remove')}</Button></div>}
+                                        <div className="mt-1 flex justify-end"><Button size="sm" variant="ghost" className="text-danger" icon={<Trash2 className="size-4" aria-hidden />} onClick={() => setLines(lines.filter((_, k) => k !== i))}>{t('ad.remove')}</Button></div>
                                     </li>
                                 ))}
                             </ul>
-                            {draft ? <div className="mt-3"><Button size="sm" icon={<Plus className="size-4" aria-hidden />} onClick={() => setLines([...lines, { item_id: '', item: '', qty_ordered: '1', unit_cost: '' }])}>{t('ad.po.addLine')}</Button></div> : null}
-                            <p className="mt-3 text-right text-sm font-semibold">{t('ad.po.total')}: {money(total)}</p>
+                            <div className="mt-3"><Button size="sm" icon={<Plus className="size-4" aria-hidden />} onClick={() => setLines([...lines, { item_id: '', item: '', qty_ordered: '1', unit_cost: '' }])}>{t('ad.po.addLine')}</Button></div>
+                            <p className="mt-3 text-end text-sm font-semibold">{t('ad.po.total')}: {money(total)}</p>
                         </div>
-                        <Textarea label={t('ad.inv.note')} value={notes} disabled={!draft} onChange={(e) => setNotes(e.target.value)} />
+                        <Textarea label={t('ad.inv.note')} value={notes} onChange={(e) => setNotes(e.target.value)} />
+                            </>
+                        )}
                         {po && po.receipts.length ? (
                             <div><h3 className="mb-2 text-[14px] font-semibold text-ink">{t('ad.po.receipts')}</h3><ul className="text-sm text-ink-2">{po.receipts.map((r) => <li key={r.id}><span className="ltr-iso font-medium">{r.grn_no}</span> · {formatDate(r.received_at, true)}{r.supplier_invoice_no ? ` · ${r.supplier_invoice_no}` : ''}</li>)}</ul></div>
                         ) : null}

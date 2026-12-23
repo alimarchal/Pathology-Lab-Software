@@ -2,7 +2,7 @@
 export const integrationsEn = {
     'ig.title': 'Integrations',
     'ig.crumb.settings': 'Settings',
-    'ig.intro': 'Connect WhatsApp so reports, appointment reminders and receipts reach patients by themselves. Keys are set once in the server file .env and are never shown here.',
+
     'ig.tab.connection': 'Connection',
     'ig.tab.auto': 'Automatic sending',
     'ig.tab.templates': 'Message templates',
@@ -20,13 +20,11 @@ export const integrationsEn = {
     'ig.lastCheck': 'Last checked {when}',
     'ig.neverChecked': 'Not checked yet',
 
-    'ig.env.title': 'Keys in .env',
     'ig.env.hint': 'Only whether each key is set is shown. Open the server file .env to change them, then run "php artisan whatsapp:check".',
     'ig.env.set': 'Set',
     'ig.env.missing': 'Missing',
     'ig.env.missingLine': 'Missing in .env: {list}',
 
-    'ig.webhook.title': 'Webhook (delivery receipts and STOP)',
     'ig.webhook.hint': 'In Meta > WhatsApp > Configuration paste this Callback URL and the Verify token from your .env, then subscribe to "messages".',
     'ig.webhook.url': 'Callback URL',
     'ig.webhook.https': 'Meta only accepts a public https address. Set APP_URL accordingly.',
@@ -54,7 +52,7 @@ export const integrationsEn = {
     'ig.optOuts': '{n} numbers asked to stop (STOP) and are never messaged.',
 
     'ig.test.title': 'Send a test message',
-    'ig.test.hint': 'Sends a sample of the chosen message to a number you control. Template messages must be approved by Meta first.',
+
     'ig.test.to': 'Mobile number',
     'ig.test.toHint': 'For example 0300 1234567 or +92 300 1234567',
     'ig.test.message': 'Message',
@@ -82,7 +80,6 @@ export const integrationsEn = {
     'ig.purpose.inbound_stop': 'Patient sent STOP',
     'ig.purpose.inbound_start': 'Patient sent START',
 
-    'ig.tpl.title': 'Message templates',
     'ig.tpl.hint': 'WhatsApp only lets a business start a chat with a template that Meta has approved. Create each one in Meta with exactly the text shown, then enter its name and language code here.',
     'ig.tpl.name': 'Template name in Meta',
     'ig.tpl.codeEn': 'English code',
@@ -103,7 +100,7 @@ export const integrationsEn = {
     'ig.status.MISSING': 'Not found in Meta',
 
     'ig.auto.title': 'Automatically send reports on WhatsApp',
-    'ig.auto.intro': 'When a report is released, send it to the patient on WhatsApp without anyone pressing a button. Only the final approved version is sent, once per number. Reception can always send manually from the report.',
+
     'ig.auto.company': 'Company default',
     'ig.auto.mode': 'When to send',
     'ig.auto.content': 'What to send',

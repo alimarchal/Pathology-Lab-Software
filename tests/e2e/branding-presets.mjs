@@ -29,7 +29,7 @@ await page.getByLabel('Password').fill('demo-password-123');
 await page.getByRole('button', { name: 'Continue' }).click();
 await page.waitForURL((u) => !u.pathname.includes('/login'));
 
-const open = async () => { await page.goto(`${BASE}/branding`); await page.getByRole('tab', { name: 'Style' }).click(); await page.getByText('Report layout').first().waitFor(); };
+const open = async () => { await page.goto(`${BASE}/branding`); await page.getByRole('tab', { name: 'Paper & layout' }).click(); await page.getByText('Report layout').first().waitFor(); };
 await open();
 ok((await page.locator('input[name="preset"]').count()) === 3, 'three preset cards');
 ok((await page.locator('svg[aria-hidden]').count()) >= 3, 'each card has a live thumbnail');
@@ -64,7 +64,7 @@ await page.goto(`${BASE}/branding`);
 await page.waitForTimeout(800);
 const dir = await page.evaluate(() => document.documentElement.dir);
 if (dir === 'rtl') {
-    await page.getByRole('tab').nth(1).click();
+    await page.getByRole('tab').nth(4).click();
     await page.waitForTimeout(300);
     await page.waitForTimeout(400);
     const o = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);

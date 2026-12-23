@@ -46,7 +46,11 @@ class InventoryController extends AdminController
                 AllowedFilter::callback('branch_id', fn ($q, $v) => $q),
                 AllowedFilter::callback('search', fn ($q, $v) => $q->where(fn ($w) => $w->where('items.name', 'ilike', "%{$v}%")->orWhere('items.sku', 'ilike', "%{$v}%"))),
                 AllowedFilter::callback('low', fn ($q, $v) => filter_var($v, FILTER_VALIDATE_BOOLEAN) ? $q->whereRaw("{$on} <= items.reorder_level") : $q),
-                AllowedFilter::callback('expiring', fn ($q, $v) => filter_var($v, FILTER_VALIDATE_BOOLEAN) ? $q->whereRaw("{$exp} <= ?", [$soon]) : $q))
+                AllowedFilter::callback('expiring', fn ($q, $v) => filter_var($v, FILTER_VALIDATE_BOOLEAN) ? $q->whereRaw("{$exp} <= ?", [$soon]) : $q),
+                // the segmented choice of the stock list: one value instead of two switches
+                AllowedFilter::callback('state', fn ($q, $v) => match ($v) {
+                    'low' => $q->whereRaw("{$on} <= items.reorder_level"), 'expiring' => $q->whereRaw("{$exp} <= ?", [$soon]), default => $q,
+                }))
             ->allowedSorts('name', 'sku', 'on_hand', 'nearest_expiry')->defaultSort('name')
             ->paginate($this->perPage($request))->withQueryString();
 
@@ -91,10 +95,20 @@ class InventoryController extends AdminController
     {
         $q = StockBatch::allBranches()->whereIn('stock_batches.branch_id', app(CurrentTenant::class)->accessibleBranchIds())->with(['item:id,name,sku,uom', 'branch:id,name']);
 
+        $today = now()->toDateString();
+        $soon = now()->addDays((int) config('lab.stock.expiry_warning_days', 30))->toDateString();
+
         $page = QueryBuilder::for($q)
             ->allowedFilters(AllowedFilter::exact('item_id'), AllowedFilter::exact('branch_id'), AllowedFilter::partial('batch_no'), AllowedFilter::exact('is_quarantined'),
                 AllowedFilter::callback('has_stock', fn ($q, $v) => filter_var($v, FILTER_VALIDATE_BOOLEAN) ? $q->where('quantity_on_hand', '>', 0) : $q),
                 AllowedFilter::callback('expired', fn ($q, $v) => filter_var($v, FILTER_VALIDATE_BOOLEAN) ? $q->whereNotNull('expiry_date')->where('expiry_date', '<', now()->toDateString()) : $q),
+                // same definitions as alertData(): only batches that still hold stock
+                AllowedFilter::callback('state', fn ($q, $v) => match ($v) {
+                    'usable' => $q->where('quantity_on_hand', '>', 0)->where('is_quarantined', false)->where(fn ($w) => $w->whereNull('expiry_date')->orWhere('expiry_date', '>=', $today)),
+                    'expiring' => $q->where('quantity_on_hand', '>', 0)->whereBetween('expiry_date', [$today, $soon]),
+                    'expired' => $q->where('quantity_on_hand', '>', 0)->where('expiry_date', '<', $today),
+                    'quarantined' => $q->where('is_quarantined', true), default => $q,
+                }),
                 AllowedFilter::callback('expiry_from', fn ($q, $v) => $q->where('expiry_date', '>=', $v)), AllowedFilter::callback('expiry_to', fn ($q, $v) => $q->where('expiry_date', '<=', $v)),
                 AllowedFilter::callback('search', fn ($q, $v) => $q->where(fn ($w) => $w->where('batch_no', 'ilike', "%{$v}%")->orWhereHas('item', fn ($i) => $i->where('name', 'ilike', "%{$v}%")->orWhere('sku', 'ilike', "%{$v}%")))))
             ->allowedSorts('expiry_date', 'quantity_on_hand', 'received_at', 'batch_no')->defaultSort('expiry_date')

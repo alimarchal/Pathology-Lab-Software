@@ -59,10 +59,10 @@ export function AppHeader({ crumbs, onSearch, isDark, onToggleTheme }: { crumbs:
                 type="button"
                 onClick={onSearch}
                 aria-keyshortcuts="Control+K Meta+K /"
-                aria-label={t('palette.open')}
+                aria-label={phone ? t('palette.open') : `${t('palette.placeholder')} Ctrl K`}
                 title={t('ux.search.shortcut')}
                 data-testid="global-search"
-                className="flex size-9 shrink-0 items-center justify-center gap-2 rounded-[10px] text-[13px] text-ink-3 transition hover:bg-hover lg:w-56 lg:justify-start lg:bg-active lg:px-3 xl:w-72"
+                className="flex size-9 shrink-0 items-center justify-center gap-2 rounded-[10px] text-[13px] text-ink-2 transition hover:bg-hover lg:w-56 lg:justify-start lg:bg-active lg:px-3 xl:w-72"
             >
                 <Search className="size-[18px] shrink-0 lg:size-4" aria-hidden />
                 <span className="hidden flex-1 truncate text-start lg:block">{t('palette.placeholder')}</span>

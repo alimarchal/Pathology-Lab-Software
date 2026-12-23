@@ -14,27 +14,42 @@ use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
-/** Role-aware dashboard: Inertia page for browsers, the same figures as JSON for filter changes. */
+/** Role-aware dashboard: Inertia page for browsers, the same figures as JSON (all accessible branches unless branch_id is given). */
 class DashboardController extends AdminController
 {
     public function __construct(private readonly DashboardService $service) {}
 
+    /** The page follows the branch chosen in the sidebar, like every list its numbers open; `branch_id=all` = all branches this user may use. */
     public function page(Request $request): Response|JsonResponse
     {
-        $data = $this->data($request);
+        $tenant = app(CurrentTenant::class);
+        $data = $this->data($request, $tenant->branchId());
 
-        return $request->expectsJson() ? response()->json($data) : Inertia::render('Dashboard', ['stats' => $data, 'branches' => $this->branches($request), 'missing_prices' => $request->user()->can('price_lists.manage') ? app(MissingPrices::class)->count() : null,
-            'clinical_signoff' => $request->user()->can('catalog.clinical_signoff') ? app(ClinicalSignoffService::class)->hint((string) app(CurrentTenant::class)->companyId()) : null,
-            'range_coverage' => $request->user()->can('catalog.ranges_import') ? app(RangeCoverage::class)->summary((string) app(CurrentTenant::class)->companyId()) : null]);
+        if ($request->expectsJson()) {
+            return response()->json($data);
+        }
+
+        $company = (string) $tenant->companyId();
+        $user = $request->user();
+
+        return Inertia::render('Dashboard', [
+            'stats' => $data,
+            'branches' => $this->branches($request),
+            // set-up work, only for whoever can do it
+            'missing_prices' => $user->can('price_lists.manage') ? app(MissingPrices::class)->count() : null,
+            'clinical_signoff' => $user->can('catalog.clinical_signoff') ? app(ClinicalSignoffService::class)->hint($company) : null,
+            'range_coverage' => $user->can('catalog.ranges_import') ? app(RangeCoverage::class)->summary($company) : null,
+        ]);
     }
 
-    public function data(Request $request): array
+    /** @return array<string, mixed> */
+    private function data(Request $request, ?string $defaultBranch = null): array
     {
-        $v = $request->validate(['from' => ['nullable', 'date'], 'to' => ['nullable', 'date'], 'branch_id' => ['nullable', 'uuid']]);
+        $v = $request->validate(['from' => ['nullable', 'date'], 'to' => ['nullable', 'date'], 'branch_id' => ['nullable', $request->query('branch_id') === 'all' ? 'string' : 'uuid']]);
         $user = $request->user();
-        $perms = app(EffectivePermissions::class)->names($user);
+        $branch = $v['branch_id'] ?? $defaultBranch;
 
-        return $this->service->build($user, $v['from'] ?? null, $v['to'] ?? null, $v['branch_id'] ?? null, $perms);
+        return $this->service->build($user, $v['from'] ?? null, $v['to'] ?? null, $branch === 'all' ? null : $branch, app(EffectivePermissions::class)->names($user));
     }
 
     public function json(Request $request): JsonResponse

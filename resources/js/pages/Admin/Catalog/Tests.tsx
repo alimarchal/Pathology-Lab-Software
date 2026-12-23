@@ -1,13 +1,14 @@
 import { useMemo, useState } from 'react';
 import { router } from '@inertiajs/react';
-import { Plus } from 'lucide-react';
+import { ListChecks, Pencil, Plus, Power, Tag } from 'lucide-react';
 import AppLayout from '@/layouts/AppLayout';
 import { DataList, useFetchList, type DataListColumn, type FilterDef } from '@/components/datalist';
 import { FormAlert, useApiForm } from '@/components/form';
-import { Badge, Button, Sheet, useToast } from '@/components/ui';
+import { Badge, Button, Sheet, controlClass, useToast } from '@/components/ui';
 import { CatalogNav } from '@/components/admin/CatalogNav';
 import { SpecField, type FieldSpec } from '@/components/admin/kit';
 import { A, trimNumber, useLookup, type Envelope } from '@/lib/admin/api';
+import { api } from '@/lib/http';
 import { useI18n, type MessageKey } from '@/lib/i18n';
 import { usePermission } from '@/lib/permissions';
 import { useMoney } from '@/lib/counter';
@@ -19,6 +20,7 @@ export default function Tests() {
     const { t } = useI18n();
     const { can } = usePermission();
     const money = useMoney();
+    const toast = useToast();
     const defaults = useMemo(() => ({ sort: 'name' }), []);
     const list = useFetchList<TestRow>(`${A}/catalog/tests`, { defaults });
     const departments = useLookup('departments');
@@ -40,34 +42,54 @@ export default function Tests() {
         { key: 'fasting_required', type: 'boolean', label: t('ad.f.fasting') },
         { key: 'is_active', type: 'select', label: t('ad.status'), options: [{ value: '1', label: t('ad.active') }, { value: '0', label: t('ad.inactive') }] },
     ];
+    const setActive = async (r: TestRow) => {
+        try {
+            await api.patch(`${A}/catalog/tests/${r.id}`, { is_active: !r.is_active });
+            toast.success(t('ad.saved'));
+            list.reload();
+        } catch (e) {
+            toast.error(e instanceof Error ? e.message : t('common.error'));
+        }
+    };
     const columns: DataListColumn<TestRow>[] = [
-        { key: 'code', header: t('ad.f.code'), sortKey: 'code', required: true, card: 'subtitle', cell: (r) => <span className="ltr-iso font-medium">{r.code}</span>, value: (r) => r.code },
-        { key: 'name', header: t('ad.f.name'), sortKey: 'name', required: true, card: 'title', cell: (r) => r.name, value: (r) => r.name },
+        { key: 'name', header: t('ad.f.name'), sortKey: 'name', required: true, card: 'title', cell: (r) => <bdi className="font-medium">{r.name}</bdi>, value: (r) => r.name },
+        { key: 'code', header: t('ad.f.code'), sortKey: 'code', required: true, card: 'subtitle', cell: (r) => <span className="ltr-iso">{r.code}</span>, value: (r) => r.code },
         { key: 'department', header: t('ad.f.department'), show: 'lg', cell: (r) => r.department ?? '', value: (r) => r.department ?? '' },
-        { key: 'kind', header: t('ad.f.testKind'), show: 'xl', cell: (r) => t(`ad.tkind.${r.kind}` as MessageKey), value: (r) => r.kind },
-        { key: 'sample', header: t('ad.f.sampleType'), show: 'xl', cell: (r) => r.sample_type ?? '', value: (r) => r.sample_type ?? '' },
+        { key: 'kind', header: t('ad.f.testKind'), defaultHidden: true, cell: (r) => t(`ad.tkind.${r.kind}` as MessageKey), value: (r) => r.kind },
+        { key: 'sample', header: t('ad.f.sampleType'), defaultHidden: true, cell: (r) => r.sample_type ?? '', value: (r) => r.sample_type ?? '' },
+        { key: 'params', header: t('ad.f.params'), align: 'end', defaultHidden: true, cell: (r) => r.parameters_count ?? 0, value: (r) => r.parameters_count ?? 0 },
         { key: 'tat', header: t('ad.f.tat'), sortKey: 'tat_hours', align: 'end', show: 'lg', cell: (r) => `${r.tat_hours} h`, value: (r) => r.tat_hours },
-        { key: 'price', header: t('ad.f.price'), sortKey: 'base_price', align: 'end', cell: (r) => (Number(r.base_price) > 0 ? money(r.base_price) : <span className="text-warning">{t('ad.noPrice')}</span>), value: (r) => trimNumber(r.base_price) },
-        { key: 'params', header: t('ad.f.params'), align: 'end', show: 'xl', cell: (r) => r.parameters_count ?? 0, value: (r) => r.parameters_count ?? 0 },
+        { key: 'price', header: t('ad.f.price'), sortKey: 'base_price', align: 'end', cell: (r) => <span className="whitespace-nowrap">{Number(r.base_price) > 0 ? money(r.base_price) : <span className="text-warning">{t('ad.noPrice')}</span>}</span>, value: (r) => trimNumber(r.base_price) },
         {
-            key: 'state', header: t('ad.status'), card: 'badge',
-            cell: (r) => (
-                <span className="inline-flex flex-wrap items-center gap-1">
-                    {r.review_count ? <Badge tone="warning">{t('ad.review.n', { n: r.review_count })}</Badge> : <Badge tone={r.is_active ? 'success' : 'neutral'}>{r.is_active ? t('ad.active') : t('ad.inactive')}</Badge>}
-                    {r.range_needed_count ? <Badge tone="danger">{t('rng.neededN', { n: r.range_needed_count })}</Badge> : null}
-                </span>
-            ),
-            value: (r) => (r.review_count ? t('ad.review.n', { n: r.review_count }) : r.is_active ? t('ad.active') : t('ad.inactive')),
+            key: 'ranges', header: t('rng.col.ranges'), show: 'lg',
+            cell: (r) => <span className="whitespace-nowrap text-warning">{r.range_needed_count ? t('rng.neededN', { n: r.range_needed_count }) : r.review_count ? t('ad.review.n', { n: r.review_count }) : ''}</span>,
+            value: (r) => (r.range_needed_count ? t('rng.neededN', { n: r.range_needed_count }) : r.review_count ? t('ad.review.n', { n: r.review_count }) : ''),
         },
+        { key: 'state', header: t('ad.status'), card: 'badge', cell: (r) => <Badge tone={r.is_active ? 'success' : 'neutral'}>{r.is_active ? t('ad.active') : t('ad.inactive')}</Badge>, value: (r) => (r.is_active ? t('ad.active') : t('ad.inactive')) },
     ];
+    const icon = 'size-4 text-ink-3';
     return (
-        <AppLayout title={t('ad.settings.i.tests')} wide>
+        <AppLayout title={t('ad.settings.i.tests')} actions={can('tests.create') ? <Button variant="primary" icon={<Plus className="size-4" aria-hidden />} onClick={() => setCreating(true)} data-testid="test-new">{t('ad.new', { what: t('ad.n.test') })}</Button> : undefined}>
             <CatalogNav />
             <DataList<TestRow>
                 id="catalog-tests" title={t('ad.cat.tests')} list={list} rows={list.rows} meta={list.meta} error={list.error?.message ?? null} rowKey={(r) => r.id} filters={filters} columns={columns}
-                searchKey="search" searchPlaceholder={t('ad.cat.search')} rowHref={(r) => `/catalog/tests/${r.id}`}
+                searchKey="search" searchPlaceholder={t('ad.cat.search')} quickKey="is_active" toolbar={
+                    <select
+                        aria-label={t('ad.f.department')} value={list.query.filters.department_id ?? ''} data-testid="tests-department" className={`${controlClass} !h-9 !w-auto max-w-36 sm:max-w-52`}
+                        onChange={(e) => { const next = { ...list.query.filters }; if (e.target.value) next.department_id = e.target.value; else delete next.department_id; list.setFilters(next); }}
+                    >
+                        <option value="">{t('rng.allDepts')}</option>
+                        {departments.rows.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+                    </select>
+                }
+                rowHref={(r) => `/catalog/tests/${r.id}`}
+                rowActions={(r) => [
+                    { key: 'open', label: t('ad.test.details'), icon: <Pencil className={icon} aria-hidden />, href: `/catalog/tests/${r.id}` },
+                    { key: 'params', label: t('rng.tab.params'), icon: <ListChecks className={icon} aria-hidden />, href: `/catalog/tests/${r.id}?tab=parameters`, hidden: r.kind !== 'lab' },
+                    { key: 'prices', label: t('ad.test.prices'), icon: <Tag className={icon} aria-hidden />, href: `/catalog/tests/${r.id}?tab=prices` },
+                    { key: 'active', label: r.is_active ? t('rng.deactivate') : t('rng.activate'), icon: <Power className={icon} aria-hidden />, onClick: () => void setActive(r), hidden: !can('tests.update') },
+                ]}
                 emptyTitle={t('ad.cat.empty')} emptyDescription={t('ad.cat.emptyHint')}
-                toolbar={can('tests.create') ? <Button variant="primary" icon={<Plus className="size-4" aria-hidden />} onClick={() => setCreating(true)} data-testid="test-new">{t('ad.new', { what: t('ad.n.test') })}</Button> : null}
             />
             {creating ? <NewTest onClose={() => setCreating(false)} /> : null}
         </AppLayout>

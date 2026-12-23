@@ -3,7 +3,7 @@ export const csoEn = {
     'ad.settings.i.signoff': 'Clinical sign-off',
     'ad.settings.d.signoff': 'A pathologist reviews reference ranges and report templates',
     'cso.title': 'Clinical sign-off',
-    'cso.intro': 'Reference ranges (with their critical limits) and report templates that came with the software are a starting point. A pathologist of your laboratory reviews them and signs them off here. A range that is edited afterwards goes back to "not reviewed" on its own; the others stay signed off.',
+
     'cso.pending': '{n} items are not clinically reviewed yet',
     'cso.allDone': 'Everything is clinically reviewed',
     'cso.signAll': 'Mark everything reviewed',
@@ -14,11 +14,9 @@ export const csoEn = {
     'cso.s.ranges': 'Ranges not reviewed',
     'cso.s.critical': 'Critical limits not reviewed',
     'cso.s.templates': 'Templates not reviewed',
-    'cso.s.reviewed': 'Reviewed items',
+
     'cso.c.department': 'Department',
-    'cso.c.ranges': 'Ranges',
-    'cso.c.critical': 'Critical limits',
-    'cso.c.templates': 'Templates',
+
     'cso.c.action': 'Action',
     'cso.everything': 'Everything',
     'cso.noDepartment': 'No department',
@@ -38,10 +36,6 @@ export const csoEn = {
     'cso.h.now': 'Catalog hash now:',
     'cso.h.same': 'unchanged since the last full sign-off',
     'cso.h.changed': 'changed since the last full sign-off (edited rows are not reviewed again until signed)',
-    'cso.dash': '{n} reference ranges and templates are not clinically reviewed',
-    'cso.dashHint': 'Reports carry a note until a pathologist signs them off.',
-    'cso.dashBlocking': 'Approval is blocked until they are reviewed.',
-    'cso.dashOpen': 'Open sign-off',
     'cso.sheet.marker': 'Range not clinically reviewed',
     'cso.sheet.banner': '{n} reference ranges on this sheet are not clinically reviewed.',
     'cso.sheet.blocking': 'Approval is blocked until a pathologist signs them off.',

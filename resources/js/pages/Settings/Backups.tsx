@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { router } from '@inertiajs/react';
 import { AlertTriangle, DatabaseBackup, Download, ShieldCheck } from 'lucide-react';
 import AppLayout from '@/layouts/AppLayout';
-import { Badge, Button, Card, CardHeader, EmptyState, Table, useToast, type Column } from '@/components/ui';
+import { Badge, Button, Card, EmptyState, SettingRow, SettingsGroup, Table, useToast, type Column } from '@/components/ui';
 import { api, HttpError } from '@/lib/http';
 import { useI18n, type MessageKey } from '@/lib/i18n';
 import { formatDate } from '@/lib/format';
@@ -72,7 +72,7 @@ export default function BackupsPage({ backups, config, last_success_at, last_ver
                     <Badge tone={b.status === 'succeeded' ? 'success' : b.status === 'failed' ? 'danger' : 'accent'} dot>
                         {t(b.status === 'succeeded' ? 'bk.statusSucceeded' : b.status === 'failed' ? 'bk.statusFailed' : 'bk.statusRunning')}
                     </Badge>
-                    {b.error ? <span className="max-w-xs text-xs text-danger" title={b.error}>{b.error}</span> : null}
+                    {b.error ? <span className="line-clamp-2 max-w-[16rem] text-xs break-all whitespace-normal text-danger" title={b.error}>{b.error}</span> : null}
                     {b.status === 'succeeded' && !b.encrypted ? <Badge tone="warning">{t('bk.unencrypted')}</Badge> : null}
                 </span>
             ),
@@ -97,59 +97,47 @@ export default function BackupsPage({ backups, config, last_success_at, last_ver
         },
     ];
 
+    const fact = 'text-[14px] text-ink-2 sm:text-end';
     return (
-        <AppLayout title={t('bk.title')}>
-            <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
-                <p className="max-w-2xl text-[15px] text-ink-2">{t('bk.intro')}</p>
+        <AppLayout
+            title={t('bk.title')}
+            actions={
                 <Button variant="primary" icon={<DatabaseBackup className="size-4" aria-hidden />} loading={busy} disabled={running} onClick={() => void runNow()} data-testid="bk-run">
                     {running ? t('bk.running') : t('bk.runNow')}
                 </Button>
-            </div>
-
-            <div role="note" className="mb-6 flex gap-3 rounded-2xl bg-warning-soft p-4 text-warning" data-testid="bk-key-warning">
-                <AlertTriangle className="mt-0.5 size-5 shrink-0" aria-hidden />
-                <div>
-                    <p className="text-[15px] font-semibold">{t('bk.keyWarningTitle')}</p>
-                    <p className="mt-1 text-[14px]">{t('bk.keyWarning')}</p>
+            }
+        >
+            <div className="flex flex-col gap-6">
+                <div role="note" className="flex gap-3 rounded-2xl bg-warning-soft px-4 py-3 text-[14px] text-warning" data-testid="bk-key-warning">
+                    <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
+                    <div className="min-w-0">
+                        <p className="font-medium">{t('bx.keyShort')}</p>
+                        <details className="mt-1 text-[13px]"><summary className="cursor-pointer underline underline-offset-2">{t('bx.why')}</summary><p className="mt-1 max-w-3xl">{t('bk.keyWarning')}</p></details>
+                    </div>
                 </div>
-            </div>
 
-            <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                <Card className="p-5">
-                    <p className="text-[13px] text-ink-3">{t('bk.lastGood')}</p>
-                    <p className="mt-1 text-[17px] font-semibold text-ink">{last_success_at ? formatDate(last_success_at, true) : t('bk.never')}</p>
-                </Card>
-                <Card className="p-5">
-                    <p className="text-[13px] text-ink-3">{t('bk.lastVerified')}</p>
-                    <p className="mt-1 flex items-center gap-2 text-[17px] font-semibold text-ink">
-                        {last_verified_at ? <ShieldCheck className="size-5 text-success" aria-hidden /> : null}
-                        {last_verified_at ? formatDate(last_verified_at, true) : t('bk.never')}
-                    </p>
-                </Card>
-                <Card className="p-5">
-                    <p className="text-[13px] text-ink-3">{t('bk.schedule')}</p>
-                    <p className="mt-1 text-[15px] text-ink">{config.enabled ? t('bk.scheduleOn', { time: config.time }) : t('bk.scheduleOff')}</p>
-                    <p className="mt-2 text-[13px] text-ink-3">{t('bk.keep', { daily: config.keep.daily, weekly: config.keep.weekly, monthly: config.keep.monthly })}</p>
-                </Card>
-                <Card className="p-5">
-                    <p className="text-[13px] text-ink-3">{t('bk.passphrase')}</p>
-                    <p className="mt-1">
-                        <Badge tone={config.passphrase_set ? 'success' : 'danger'} dot>{config.passphrase_set ? t('bk.passphraseSet') : t('bk.passphraseMissing')}</Badge>
-                    </p>
-                    <p className="mt-2 text-[13px] text-ink-3">
-                        {t('bk.destination')}: <span className="ltr-iso">{config.disk_driver === 's3' ? 'S3' : config.disk}</span>
-                    </p>
-                </Card>
-            </div>
+                <SettingsGroup title={t('bx.status')}>
+                    <SettingRow label={t('bk.lastGood')}><p className={fact}>{last_success_at ? formatDate(last_success_at, true) : t('bk.never')}</p></SettingRow>
+                    <SettingRow label={t('bk.lastVerified')}>
+                        <p className={`flex items-center gap-1.5 sm:justify-end ${fact}`}>{last_verified_at ? <ShieldCheck className="size-4 text-success" aria-hidden /> : null}{last_verified_at ? formatDate(last_verified_at, true) : t('bk.never')}</p>
+                    </SettingRow>
+                    <SettingRow label={t('bk.schedule')} help={t('bk.keep', { daily: config.keep.daily, weekly: config.keep.weekly, monthly: config.keep.monthly })}><p className={fact}>{config.enabled ? t('bk.scheduleOn', { time: config.time }) : t('bk.scheduleOff')}</p></SettingRow>
+                    <SettingRow label={t('bk.passphrase')}><p className={config.passphrase_set ? fact : 'text-[14px] text-danger sm:text-end'}>{config.passphrase_set ? t('bk.passphraseSet') : t('bk.passphraseMissing')}</p></SettingRow>
+                    <SettingRow label={t('bk.destination')}><p className={fact}><span className="ltr-iso">{config.disk_driver === 's3' ? 'S3' : config.disk}</span></p></SettingRow>
+                </SettingsGroup>
 
-            <Card>
-                <CardHeader title={t('bk.title')} description={t('bk.downloadHint')} />
-                {backups.length === 0 ? (
-                    <EmptyState icon={DatabaseBackup} title={t('bk.empty')} description={t('bk.emptyHint')} />
-                ) : (
-                    <Table columns={columns} rows={backups} rowKey={(b) => b.id} caption={t('bk.title')} />
-                )}
-            </Card>
+                <section aria-labelledby="bk-history">
+                    <h2 id="bk-history" className="px-1 text-[15px] font-semibold text-ink">{t('bx.history')}</h2>
+                    <p className="mt-0.5 mb-2 px-1 text-[13px] text-ink-3">{t('bk.downloadHint')}</p>
+                    <Card className="overflow-hidden">
+                        {backups.length === 0 ? (
+                            <EmptyState icon={DatabaseBackup} title={t('bk.empty')} description={t('bk.emptyHint')} />
+                        ) : (
+                            <Table columns={columns} rows={backups} rowKey={(b) => b.id} caption={t('bx.history')} />
+                        )}
+                    </Card>
+                </section>
+            </div>
         </AppLayout>
     );
 }

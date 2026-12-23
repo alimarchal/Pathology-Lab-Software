@@ -1,59 +1,71 @@
 import { useMemo, useRef, useState } from 'react';
+import { router, usePage } from '@inertiajs/react';
 import { Copy, FileUp, ListChecks } from 'lucide-react';
 import AppLayout from '@/layouts/AppLayout';
 import { DataList, useFetchList, type DataListColumn, type FilterDef } from '@/components/datalist';
-import { FormAlert, MoneyInput } from '@/components/form';
-import { Button, Input, Select, Sheet, Tabs, useToast } from '@/components/ui';
+import { FormAlert, sanitizeDecimal } from '@/components/form';
+import { Button, Input, Select, Sheet, Tabs, controlClass, useToast } from '@/components/ui';
 import { CatalogNav } from '@/components/admin/CatalogNav';
 import { MasterList, type Row } from '@/components/admin/MasterList';
-import { StickyBar, ToggleRow } from '@/components/admin/kit';
+import { StickyBar, ToggleRow, useUnsavedGuard } from '@/components/admin/kit';
 import { A, trimNumber, useLookup, type Envelope } from '@/lib/admin/api';
 import { masterSpec } from '@/lib/admin/masters';
 import { api, HttpError } from '@/lib/http';
 import { useI18n } from '@/lib/i18n';
 import { usePermission } from '@/lib/permissions';
 import { useMoney } from '@/lib/counter';
+import { cn } from '@/lib/cn';
 
 interface Item { id: string; code: string; name: string; base_price: string; list_price: string | null }
 
+const PATH = '/catalog/price-lists';
+
+/** Price lists; `?list=<id>` opens the prices of one list, so Back and links work. */
 export default function PriceLists() {
     const { t } = useI18n();
-    const [active, setActive] = useState<{ id: string; name: string } | null>(null);
-    const spec = useMemo(() => {
-        const s = masterSpec('price-lists', t)!;
-        s.columns = [...s.columns, { key: 'edit', header: '', cell: (r: Row) => <Button size="sm" icon={<ListChecks className="size-4" aria-hidden />} onClick={(e) => { e.stopPropagation(); setActive({ id: r.id, name: String(r.name) }); }}>{t('ad.pl.prices')}</Button>, value: () => '', card: 'badge' }];
-        return s;
-    }, [t]);
+    const { url } = usePage();
+    const open = new URLSearchParams(url.split('?')[1] ?? '').get('list');
+    const spec = useMemo(() => masterSpec('price-lists', t)!, [t]);
+    if (open) return <PriceGrid key={open} listId={open} />;
+    const prices = (r: Row) => `${PATH}?list=${r.id}`;
     return (
-        <AppLayout title={t('ad.settings.i.price_lists')} wide>
-            <CatalogNav />
-            <p className="mb-4 max-w-3xl text-[14px] text-ink-2">{t('ad.pl.intro')}</p>
-            <MasterList spec={spec} />
-            {active ? <PriceGrid key={active.id} list={active} onClose={() => setActive(null)} /> : null}
-        </AppLayout>
+        <MasterList
+            spec={spec}
+            onOpen={(r) => router.visit(prices(r))}
+            rowActions={(r) => [{ key: 'prices', label: t('ad.pl.prices'), icon: <ListChecks className="size-4 text-ink-3" aria-hidden />, href: prices(r) }]}
+            page={({ action, list }) => (
+                <AppLayout title={t('ad.settings.i.price_lists')} actions={action}>
+                    <CatalogNav />
+                    {list}
+                </AppLayout>
+            )}
+        />
     );
 }
 
-function PriceGrid({ list, onClose }: { list: { id: string; name: string }; onClose: () => void }) {
+function PriceGrid({ listId }: { listId: string }) {
     const { t } = useI18n();
     const toast = useToast();
     const { can } = usePermission();
     const money = useMoney();
     const canEdit = can('price_lists.manage');
+    const lists = useLookup('price-lists');
+    const name = lists.rows.find((l) => l.id === listId)?.name ?? '';
     const [type, setType] = useState<'test' | 'package'>('test');
     const defaults = useMemo(() => ({ sort: 'name' }), []);
-    const endpoint = `${A}/catalog/price-lists/${list.id}/items${type === 'package' ? '?type=package' : ''}`;
+    const endpoint = `${A}/catalog/price-lists/${listId}/items${type === 'package' ? '?type=package' : ''}`;
     const fl = useFetchList<Item>(endpoint, { defaults, syncUrl: false });
     const departments = useLookup('departments');
     const [pending, setPending] = useState<Record<string, string>>({});
     const [busy, setBusy] = useState(false);
     const [tool, setTool] = useState<'copy' | 'import' | null>(null);
     const n = Object.keys(pending).length;
+    useUnsavedGuard(n > 0);
 
     const save = async () => {
         setBusy(true);
         try {
-            await api.put(`${A}/catalog/price-lists/${list.id}/items`, { items: Object.entries(pending).map(([id, price]) => ({ [type === 'test' ? 'test_id' : 'package_id']: id, price: price === '' ? null : Number(price) })) });
+            await api.put(`${A}/catalog/price-lists/${listId}/items`, { items: Object.entries(pending).map(([id, price]) => ({ [type === 'test' ? 'test_id' : 'package_id']: id, price: price === '' ? null : Number(price) })) });
             toast.success(t('ad.pl.saved', { n }));
             setPending({});
             fl.reload();
@@ -69,32 +81,36 @@ function PriceGrid({ list, onClose }: { list: { id: string; name: string }; onCl
     ];
     const columns: DataListColumn<Item>[] = [
         { key: 'code', header: t('ad.f.code'), sortKey: 'code', required: true, card: 'subtitle', cell: (r) => <span className="ltr-iso font-medium">{r.code}</span>, value: (r) => r.code },
-        { key: 'name', header: t('ad.f.name'), sortKey: 'name', required: true, card: 'title', cell: (r) => r.name, value: (r) => r.name },
+        { key: 'name', header: t('ad.f.name'), sortKey: 'name', required: true, card: 'title', cell: (r) => <bdi>{r.name}</bdi>, value: (r) => r.name },
         { key: 'base', header: t('ad.pl.base'), align: 'end', show: 'lg', cell: (r) => money(r.base_price), value: (r) => trimNumber(r.base_price) },
         {
             key: 'price', header: t('ad.pl.listPrice'), sortKey: 'list_price', align: 'end', required: true,
-            cell: (r) => (canEdit ? <div className="ms-auto w-40"><MoneyInput label={t('ad.pl.listPriceFor', { name: r.name })} value={r.id in pending ? pending[r.id]! : r.list_price === null ? '' : String(Number(r.list_price))} onChange={(v) => setPending((p) => ({ ...p, [r.id]: v }))} className="!h-9" /></div> : r.list_price === null ? t('ad.pl.usesBase') : money(r.list_price)),
+            cell: (r) => (canEdit ? <input type="text" inputMode="decimal" dir="ltr" autoComplete="off" aria-label={t('ad.pl.listPriceFor', { name: r.name })} placeholder={trimNumber(r.base_price)} value={r.id in pending ? pending[r.id]! : r.list_price === null ? '' : String(Number(r.list_price))} onChange={(e) => { const v = sanitizeDecimal(e.target.value); setPending((p) => ({ ...p, [r.id]: v })); }} className={cn(controlClass, 'ms-auto !h-8 !w-32 text-end tabular-nums')} /> : r.list_price === null ? t('ad.pl.usesBase') : money(r.list_price)),
             value: (r) => (r.list_price === null ? '' : trimNumber(r.list_price)),
         },
     ];
     return (
-        <Sheet open onClose={onClose} placement="center" title={t('ad.pl.pricesOf', { name: list.name })} description={t('ad.pl.gridHint')}
-            footer={<>
-                <Button onClick={onClose}>{t('common.close')}</Button>
-                {canEdit ? <Button variant="primary" loading={busy} disabled={n === 0} onClick={() => void save()} data-testid="pl-save">{t('ad.pl.saveN', { n })}</Button> : null}
-            </>}>
-            <div className="flex w-[min(92vw,1100px)] max-w-full flex-col gap-4">
-                <div className="flex flex-wrap items-center gap-3">
-                    <Tabs items={[{ key: 'test', label: t('ad.cat.tests') }, { key: 'package', label: t('ad.cat.packages') }]} value={type} onChange={(k) => { setType(k); setPending({}); }} />
-                    <span className="flex-1" />
-                    {canEdit ? <><Button size="sm" icon={<Copy className="size-4" aria-hidden />} onClick={() => setTool('copy')}>{t('ad.pl.copy')}</Button><Button size="sm" icon={<FileUp className="size-4" aria-hidden />} onClick={() => setTool('import')} data-testid="pl-import">{t('ad.pl.import')}</Button></> : null}
-                </div>
-                <DataList<Item> id={`pl-${type}`} title={`${list.name}: ${type === 'test' ? t('ad.cat.tests') : t('ad.cat.packages')}`} list={fl} rows={fl.rows} meta={fl.meta} error={fl.error?.message ?? null} rowKey={(r) => r.id} filters={filters} columns={columns} searchKey="search" noServerPdf />
-            </div>
-            {tool === 'copy' ? <CopyDialog listId={list.id} onClose={() => setTool(null)} onDone={() => { setTool(null); fl.reload(); }} /> : null}
-            {tool === 'import' ? <ImportDialog listId={list.id} onClose={() => setTool(null)} onDone={() => { setTool(null); fl.reload(); }} /> : null}
-            {n > 0 ? <StickyBar note={t('ad.pl.pending', { n })}>{null}</StickyBar> : null}
-        </Sheet>
+        <AppLayout
+            title={name ? t('ad.pl.pricesOf', { name }) : t('ad.pl.prices')}
+            crumbs={[{ label: t('ad.settings.i.price_lists'), href: PATH }, { label: name || t('ad.pl.prices') }]}
+            actions={canEdit ? (
+                <>
+                    <Button icon={<Copy className="size-4" aria-hidden />} onClick={() => setTool('copy')}>{t('ad.pl.copy')}</Button>
+                    <Button icon={<FileUp className="size-4" aria-hidden />} onClick={() => setTool('import')} data-testid="pl-import">{t('ad.pl.import')}</Button>
+                </>
+            ) : undefined}
+        >
+            <div className="mb-4"><Tabs items={[{ key: 'test', label: t('ad.cat.tests') }, { key: 'package', label: t('ad.cat.packages') }]} value={type} onChange={(k) => { setType(k); setPending({}); }} /></div>
+            <DataList<Item> id={`pl-${type}`} title={`${name}: ${type === 'test' ? t('ad.cat.tests') : t('ad.cat.packages')}`} list={fl} rows={fl.rows} meta={fl.meta} error={fl.error?.message ?? null} rowKey={(r) => r.id} filters={filters} quickKey="priced" columns={columns} searchKey="search" noServerPdf />
+            {n > 0 ? (
+                <StickyBar note={<span role="status">{t('ad.pl.pending', { n })}</span>}>
+                    <Button onClick={() => setPending({})}>{t('ad.discard')}</Button>
+                    <Button variant="primary" loading={busy} onClick={() => void save()} data-testid="pl-save">{t('ad.pl.saveN', { n })}</Button>
+                </StickyBar>
+            ) : null}
+            {tool === 'copy' ? <CopyDialog listId={listId} onClose={() => setTool(null)} onDone={() => { setTool(null); fl.reload(); }} /> : null}
+            {tool === 'import' ? <ImportDialog listId={listId} onClose={() => setTool(null)} onDone={() => { setTool(null); fl.reload(); }} /> : null}
+        </AppLayout>
     );
 }
 

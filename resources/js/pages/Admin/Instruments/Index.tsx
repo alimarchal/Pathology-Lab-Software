@@ -24,30 +24,38 @@ export default function InstrumentsIndex() {
     const { t } = useI18n();
     const { can } = usePermission();
     const [tab, setTab] = useState<'list' | 'defaults' | 'log'>('list');
+    const [creating, setCreating] = useState(false);
     const tabs = [{ key: 'list' as const, label: t('ad.ins.title') }, { key: 'defaults' as const, label: t('an.mode.deptTitle') }, ...(can('analyzer.view') ? [{ key: 'log' as const, label: t('ad.ins.log') }] : [])];
     return (
-        <AppLayout title={t('ad.settings.i.instruments')} wide>
+        <AppLayout
+            title={t('ad.settings.i.instruments')}
+            actions={tab === 'list' && can('instruments.manage') ? (
+                <>
+                    <Button onClick={() => setCreating(true)} data-testid="ins-new">{t('mc.ins.manual')}</Button>
+                    <Button variant="primary" icon={<Plus className="size-4" aria-hidden />} onClick={() => router.visit('/instruments/add-machine')} data-testid="ins-add-machine">{t('mc.add')}</Button>
+                </>
+            ) : undefined}
+        >
             {tabs.length > 1 ? <div className="no-print mb-4"><Tabs items={tabs} value={tab} onChange={setTab} /></div> : null}
             {tab === 'list' ? <InstrumentList /> : tab === 'defaults' ? <Defaults manage={can('instruments.manage')} /> : <MessageLog />}
+            {creating ? <NewInstrument onClose={() => setCreating(false)} /> : null}
         </AppLayout>
     );
 }
 
 function InstrumentList() {
     const { t } = useI18n();
-    const { can } = usePermission();
     const defaults = useMemo(() => ({ sort: 'name' }), []);
     const list = useFetchList<Inst>(`${A}/instruments`, { defaults, syncUrl: false });
     const departments = useLookup('departments');
-    const [creating, setCreating] = useState(false);
     const filters: FilterDef[] = [
         { key: 'status', type: 'select', label: t('ad.status'), options: ['active', 'maintenance', 'retired'].map((s) => ({ value: s, label: t(`ad.ins.st.${s}` as MessageKey) })) },
         { key: 'interface_type', type: 'select', label: t('ad.ins.iface'), options: IFACES.map((s) => ({ value: s, label: t(`ad.ins.if.${s}` as MessageKey) })) },
         { key: 'department_id', type: 'select', label: t('ad.f.department'), options: departments.rows.map((d) => ({ value: d.id, label: d.name })) },
     ];
     const columns: DataListColumn<Inst>[] = [
-        { key: 'code', header: t('ad.f.code'), sortKey: 'code', required: true, card: 'subtitle', cell: (r) => <span className="ltr-iso font-medium">{r.code}</span>, value: (r) => r.code },
-        { key: 'name', header: t('ad.f.name'), sortKey: 'name', required: true, card: 'title', cell: (r) => r.name, value: (r) => r.name },
+        { key: 'name', header: t('ad.f.name'), sortKey: 'name', required: true, card: 'title', cell: (r) => <span className="font-medium">{r.name}</span>, value: (r) => r.name },
+        { key: 'code', header: t('ad.f.code'), sortKey: 'code', required: true, card: 'subtitle', cell: (r) => <span className="ltr-iso">{r.code}</span>, value: (r) => r.code },
         { key: 'dept', header: t('ad.f.department'), show: 'lg', cell: (r) => r.department ?? '', value: (r) => r.department ?? '' },
         { key: 'if', header: t('ad.ins.iface'), show: 'lg', cell: (r) => t(`ad.ins.if.${r.interface_type}` as MessageKey), value: (r) => r.interface_type },
         { key: 'maps', header: t('ad.ins.maps'), align: 'end', show: 'xl', cell: (r) => r.maps_count ?? 0, value: (r) => r.maps_count ?? 0 },
@@ -56,12 +64,8 @@ function InstrumentList() {
         { key: 'st', header: t('ad.status'), card: 'badge', cell: (r) => <Badge tone={STATUS_TONE[r.status] ?? 'neutral'}>{t(`ad.ins.st.${r.status}` as MessageKey)}</Badge>, value: (r) => r.status },
     ];
     return (
-        <>
-            <DataList<Inst> id="instruments" title={t('ad.settings.i.instruments')} list={list} rows={list.rows} meta={list.meta} error={list.error?.message ?? null} rowKey={(r) => r.id} filters={filters} columns={columns} searchKey="name"
-                rowHref={(r) => `/instruments/${r.id}`} emptyTitle={t('ad.ins.empty')} emptyDescription={t('ad.ins.emptyHint')}
-                toolbar={can('instruments.manage') ? <div className="flex flex-wrap gap-2"><Button variant="primary" icon={<Plus className="size-4" aria-hidden />} onClick={() => router.visit('/instruments/add-machine')} data-testid="ins-add-machine">{t('mc.add')}</Button><Button icon={<Plus className="size-4" aria-hidden />} onClick={() => setCreating(true)} data-testid="ins-new">{t('ad.new', { what: t('ad.n.instrument') })}</Button></div> : null} />
-            {creating ? <NewInstrument onClose={() => setCreating(false)} /> : null}
-        </>
+        <DataList<Inst> id="instruments" title={t('ad.settings.i.instruments')} list={list} rows={list.rows} meta={list.meta} error={list.error?.message ?? null} rowKey={(r) => r.id} filters={filters} quickKey="status" columns={columns} searchKey="name"
+                rowHref={(r) => `/instruments/${r.id}`} emptyTitle={t('ad.ins.empty')} emptyDescription={t('ad.ins.emptyHint')} />
     );
 }
 

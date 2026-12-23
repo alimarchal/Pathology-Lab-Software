@@ -13,7 +13,7 @@ import type { ParameterRow } from '@/types/admin';
 const TYPES = ['numeric', 'text', 'option', 'formula'] as const;
 
 /** One parameter of a test: a summary line that expands into its settings, options and reference ranges. */
-export function ParameterCard({ testId, param, open, onToggle, onChanged, readOnly }: { testId: string; param: ParameterRow | null; open: boolean; onToggle: () => void; onChanged: () => void; readOnly: boolean }) {
+export function ParameterCard({ testId, param, open, onToggle, onChanged, readOnly, canSignOff }: { testId: string; param: ParameterRow | null; open: boolean; onToggle: () => void; onChanged: () => void; readOnly: boolean; canSignOff: boolean }) {
     const { t } = useI18n();
     const toast = useToast();
     const confirm = useConfirm();
@@ -83,15 +83,15 @@ export function ParameterCard({ testId, param, open, onToggle, onChanged, readOn
     };
     const id = param?.id ?? 'new';
     return (
-        <div className={cn('rounded-xl bg-surface-2', heading && !isNew && 'ring-1 ring-[var(--border)]')} data-testid="parameter-card">
-            <button type="button" onClick={onToggle} aria-expanded={open} aria-controls={`param-${id}`} className="flex min-h-12 w-full items-center gap-3 rounded-xl px-4 py-2 text-start transition hover:bg-hover">
+        <div className={cn(heading && !isNew && 'bg-surface-2')} data-testid="parameter-card">
+            <button type="button" onClick={onToggle} aria-expanded={open} aria-controls={`param-${id}`} className="flex min-h-12 w-full items-center gap-3 px-4 py-2 text-start transition hover:bg-hover">
                 <ChevronDown className={cn('size-4 shrink-0 text-ink-3 transition', open ? 'rotate-0' : '-rotate-90 rtl:rotate-90')} aria-hidden />
                 <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[15px] font-medium text-ink">{isNew ? t('ad.param.new') : param.name}</span>
+                    <span className="block truncate text-[14px] font-medium text-ink">{isNew ? t('ad.param.new') : param.name}</span>
                     {!isNew ? <span className="block truncate text-[13px] text-ink-3"><span className="ltr-iso">{param.code}</span>{param.kind === 'heading' ? ` · ${t('ad.param.heading')}` : ` · ${t(`ad.rtype.${param.result_type ?? 'text'}` as MessageKey)}${param.unit ? ` · ${param.unit}` : ''}`}</span> : null}
                 </span>
                 {reviewN > 0 ? <Badge tone="warning">{t('ad.review.n', { n: reviewN })}</Badge> : null}
-                {param && param.kind === 'parameter' && param.is_active && (param.result_type === 'numeric' || param.result_type === 'formula') && !param.ranges.some((r) => r.low !== null || r.high !== null) ? <Badge tone="danger">{t('rng.param.needed')}</Badge> : null}
+                {param && param.kind === 'parameter' && param.is_active && (param.result_type === 'numeric' || param.result_type === 'formula') && !param.ranges.some((r) => r.low !== null || r.high !== null) ? <Badge tone="warning">{t('rng.param.needed')}</Badge> : null}
                 {param && param.kind === 'parameter' ? <span className="hidden text-[13px] text-ink-3 sm:inline">{t('ad.param.rangesN', { n: param.ranges.length })}</span> : null}
                 {param && !param.is_active ? <Badge>{t('ad.inactive')}</Badge> : null}
             </button>
@@ -120,18 +120,18 @@ export function ParameterCard({ testId, param, open, onToggle, onChanged, readOn
                         </div>
                     ) : null}
                     {(type === 'text' || type === 'option') && !heading ? (
-                        <div className="rounded-xl bg-surface p-4">
+                        <div>
                             <ToggleRow label={t('ad.param.allowDefault')} hint={t('ad.param.allowDefaultHint')} checked={Boolean(form.data.allow_default)} disabled={readOnly} onChange={(v) => form.set('allow_default', v)} />
                             {form.data.allow_default ? <div className="mt-2 max-w-md"><Input label={t('ad.param.defaultValue')} value={String(form.data.default_value ?? '')} disabled={readOnly} error={form.errors.default_value} onChange={(e) => form.set('default_value', e.target.value)} /></div> : null}
                         </div>
                     ) : null}
-                    <div className="rounded-xl bg-surface p-4">
+                    <div>
                         <ToggleRow label={t('ad.param.reportable')} hint={t('ad.param.reportableHint')} checked={Boolean(form.data.is_reportable)} disabled={readOnly} onChange={(v) => form.set('is_reportable', v)} />
                         <ToggleRow label={t('ad.active')} checked={Boolean(form.data.is_active)} disabled={readOnly} onChange={(v) => form.set('is_active', v)} />
                     </div>
                     {!readOnly ? (
                         <div className="flex flex-wrap gap-2">
-                            <Button variant="primary" loading={form.processing} onClick={() => void save()} data-testid="param-save">{isNew ? t('ad.param.add') : t('ad.param.save')}</Button>
+                            <Button loading={form.processing} onClick={() => void save()} data-testid="param-save">{isNew ? t('ad.param.add') : t('ad.param.save')}</Button>
                             {!isNew ? <Button variant="ghost" className="text-danger" icon={<Trash2 className="size-4" aria-hidden />} onClick={() => void remove()}>{t('ad.delete')}</Button> : null}
                         </div>
                     ) : null}
@@ -148,7 +148,7 @@ export function ParameterCard({ testId, param, open, onToggle, onChanged, readOn
                                     </li>
                                 ))}
                             </ul>
-                            {!readOnly ? <div className="mt-2 flex gap-2"><Button size="sm" icon={<Plus className="size-4" aria-hidden />} onClick={() => setOptions((os) => [...os, { label: '', is_abnormal: false }])}>{t('ad.param.addOption')}</Button><Button size="sm" variant="primary" loading={optBusy} onClick={() => void saveOptions()}>{t('ad.param.saveOptions')}</Button></div> : null}
+                            {!readOnly ? <div className="mt-2 flex gap-2"><Button size="sm" icon={<Plus className="size-4" aria-hidden />} onClick={() => setOptions((os) => [...os, { label: '', is_abnormal: false }])}>{t('ad.param.addOption')}</Button><Button size="sm" loading={optBusy} onClick={() => void saveOptions()}>{t('ad.param.saveOptions')}</Button></div> : null}
                         </div>
                     ) : null}
 
@@ -156,7 +156,7 @@ export function ParameterCard({ testId, param, open, onToggle, onChanged, readOn
                         <div>
                             <h4 className="mb-1 text-[14px] font-semibold text-ink">{t('ad.range.title')}</h4>
                             <p className="mb-3 text-[13px] text-ink-3">{t('ad.range.hint')}</p>
-                            <RangeEditor parameterId={param.id} ranges={param.ranges} numeric={param.result_type === 'numeric' || param.result_type === 'formula'} readOnly={readOnly} onChanged={onChanged} />
+                            <RangeEditor parameterId={param.id} ranges={param.ranges} numeric={param.result_type === 'numeric' || param.result_type === 'formula'} readOnly={readOnly} canSignOff={canSignOff} onChanged={onChanged} />
                         </div>
                     ) : null}
                 </div>

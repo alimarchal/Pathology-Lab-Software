@@ -221,7 +221,7 @@ await step('pick the child, repeat badges amber / red / grey', async () => {
     record(by(/LIPID|Lipid/)?.status === 'open_today', 'lipid already open today is red', by(/LIPID|Lipid/)?.text.replace(/\n/g, ' | '));
     record(by(/HBA1C|HbA1c/i)?.status === 'info', 'HbA1c done 90 days ago (window 60) is neutral info', by(/HBA1C|HbA1c/i)?.text.replace(/\n/g, ' | '));
     record(/2 days ago/.test(by(/CBC/)?.text ?? '') && /10\.2/.test(by(/CBC/)?.text ?? '') && /Low/.test(by(/CBC/)?.text ?? ''), 'amber badge says how many days ago and the last value and flag');
-    record(/You can still order it/.test(by(/CBC/)?.text ?? ''), 'badge says it warns and never blocks');
+    record(/You can still order it/.test(await page.getByTestId('repeat-reason').innerText()), 'the warning says it never blocks');
     record(await page.getByTestId('repeat-reason').count() === 1, 'an optional reason field appears when a warning is on screen');
     await shot('03-order-repeat-badges');
     await axe('new order: repeat badges');
@@ -343,6 +343,7 @@ await step('patient page: Family tab', async () => {
 await step('test editor: repeat warning days', async () => {
     await page.goto(`${BASE}/catalog/tests/${state.cbc}`);
     await settle();
+    await page.locator('summary', { hasText: 'More options' }).click();
     const field = page.getByLabel('Repeat warning (days)');
     record((await field.inputValue()) === '3', 'the editor shows the seeded window', await field.inputValue());
     await field.fill('5');
