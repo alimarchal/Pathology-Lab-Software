@@ -217,6 +217,7 @@ class PreauthAndReportsTest extends TestCase
 
     public function test_aging_edges_day_30_and_day_31_day_90_and_day_91(): void
     {
+        $this->travelTo(now()->setTime(7, 0)); // midday in the lab: the UTC date and the lab's date are the same day
         [$ids] = $this->agedClaims();
         foreach ([30, 31, 90, 91] as $i => $d) {
             DB::table('claims')->where('id', $ids[$i])->update(['service_date' => now()->subDays($d)->toDateString()]);

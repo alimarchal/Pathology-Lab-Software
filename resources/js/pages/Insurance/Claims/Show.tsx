@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { Link } from '@inertiajs/react';
 import AppLayout from '@/layouts/AppLayout';
-import { Badge, Button, Input, Select, Sheet, Textarea } from '@/components/ui';
-import { Day, Money, Rows, Section, Stat, StatusBadge, type Col } from '@/components/insurance/kit';
+import { RowActions } from '@/components/datalist/RowActions';
+import { PrintHeader } from '@/components/print';
+import { Badge, Button, Input, Select, Sheet, Stat, Textarea } from '@/components/ui';
+import { Day, Facts, Money, Rows, Section, StatusBadge, type Col } from '@/components/insurance/kit';
 import { useAct } from '@/lib/insurance';
 import { formatDate } from '@/lib/format';
 import { usePermission } from '@/lib/permissions';
@@ -32,6 +34,7 @@ export default function ClaimShow({ claim: c, lines, events, payments, write_off
     const post = async (path: string, body?: unknown) => { if (await act('post', `${url}/${path}`, body)) setDlg(null); };
     const reasonOpts = [{ value: '', label: t('ins.choose') }, ...reasons.map((r) => ({ value: r.id, label: `${r.code} · ${r.name}` }))];
     const set = (k: string, v: string) => setF((x) => ({ ...x, [k]: v }));
+    const waiting = ['submitted', 'acknowledged', 'under_review', 'appealed', 'resubmitted'].includes(s);
     const decided = ['approved', 'partially_approved', 'rejected', 'partially_paid', 'paid'].includes(s);
 
     const lcols: Col<Line>[] = [
@@ -49,56 +52,65 @@ export default function ClaimShow({ claim: c, lines, events, payments, write_off
         { key: 's', header: t('ins.rem.short'), end: true, cell: (p) => <Money v={p.shortfall_amount} /> },
     ];
 
+    const wcols: Col<WO>[] = [
+        { key: 'k', header: t('ins.kind'), primary: true, cell: (w) => t(`ins.wo.${w.kind}` as MessageKey) },
+        { key: 'r', header: t('ins.reason'), cell: (w) => w.reason },
+        { key: 'b', header: t('ins.claim.approvedBy'), cell: (w) => w.approved_by },
+        { key: 'd', header: t('ins.claim.on'), cell: (w) => <Day v={w.created_at} /> },
+        { key: 'a', header: t('ins.rem.amount'), end: true, cell: (w) => <Money v={w.amount} /> },
+    ];
+
     return (
-        <AppLayout title={c.claim_no} crumbs={[{ label: t('ins.claims.title'), href: '/insurance/claims' }, { label: c.claim_no }]}>
-            <div className="mb-4 flex flex-wrap items-center gap-3">
-                <StatusBadge status={s} />
-                <span className="text-[14px] text-ink-2">{c.insurer} · {c.patient} <span className="text-ink-3">{c.mrn}</span> · <Link className="text-accent hover:underline" href={`/lab/orders/${c.order_id}`}>{c.order_no}</Link></span>
-            </div>
-            <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-5">
+        <AppLayout
+            title={c.claim_no}
+            subtitle={<span className="flex flex-wrap items-center gap-x-2 gap-y-1"><StatusBadge status={s} /><span>{c.insurer} · {c.patient} · <bdi dir="ltr">{c.mrn}</bdi></span></span>}
+            crumbs={[{ label: t('ins.nav.group') }, { label: t('ins.claims.title'), href: '/insurance/claims' }, { label: c.claim_no }]}
+            actions={
+                <div className="flex items-center gap-2" data-testid="claim-actions">
+                    {can('claims.create') && s === 'draft' ? <Button variant="primary" onClick={() => open('ready')} data-testid="act-ready">{t('ins.act.ready')}</Button> : null}
+                    {can('claims.submit') && waiting ? <Button variant="primary" onClick={() => open('decide')} data-testid="act-decide">{t('ins.act.decide')}</Button> : null}
+                    <RowActions label={t('ins.more')} actions={[
+                        { key: 'ack', label: t('ins.act.ack'), hidden: !can('claims.submit') || s !== 'submitted', onClick: () => open('ack') },
+                        { key: 'review', label: t('ins.act.review'), hidden: !can('claims.submit') || !['submitted', 'acknowledged'].includes(s), disabled: busy, onClick: () => void post('review') },
+                        { key: 'unready', label: t('ins.act.unready'), hidden: !can('claims.create') || s !== 'ready', disabled: busy, onClick: () => void post('unready') },
+                        { key: 'appeal', label: t('ins.act.appeal'), hidden: !can('claims.submit') || !['rejected', 'partially_approved', 'partially_paid', 'paid'].includes(s), onClick: () => open('appeal') },
+                        { key: 'resubmit', label: t('ins.act.resubmit'), hidden: !can('claims.submit') || !['rejected', 'partially_approved'].includes(s), onClick: () => open('resubmit') },
+                        { key: 'close', label: t('ins.act.close'), hidden: !can('claims.create') || !['paid', 'partially_approved', 'rejected', 'partially_paid'].includes(s) || Number(c.outstanding) !== 0, disabled: busy, onClick: () => void post('close') },
+                        { key: 'print', label: t('ins.print'), onClick: () => window.print() },
+                        { key: 'writeoff', label: t('ins.act.writeoff'), danger: true, hidden: !can('claims.write_off') || !decided || Number(c.outstanding) <= 0, onClick: () => open('writeoff') },
+                        { key: 'cancel', label: t('ins.act.cancel'), danger: true, hidden: !can('claims.create') || !['draft', 'ready'].includes(s), onClick: () => open('cancel') },
+                    ]} />
+                </div>
+            }
+        >
+            <PrintHeader title={`${t('ins.claim.no')} ${c.claim_no}`} filters={[{ label: t('ins.insurer'), value: c.insurer }, { label: t('ins.patient'), value: `${c.patient} ${c.mrn}` }, { label: t('ins.status'), value: t(`ins.status.${s}` as MessageKey) }]} />
+            <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
                 <Stat label={t('ins.claim.billed')} value={<Money v={c.billed_amount} />} />
                 <Stat label={t('ins.claim.approved')} value={c.approved_amount === null ? '-' : <Money v={c.approved_amount} />} />
                 <Stat label={t('ins.claim.paid')} value={<Money v={c.paid_amount} />} />
-                <Stat label={t('ins.claim.writtenOff')} value={<Money v={c.written_off_amount} />} />
-                <Stat label={t('ins.claim.outstanding')} value={<Money v={c.outstanding} />} tone={Number(c.outstanding) > 0 ? 'warning' : undefined} />
+                <Stat label={t('ins.claim.outstanding')} value={<Money v={c.outstanding} />} />
             </div>
 
-            <div className="no-print mb-6 flex flex-wrap gap-2" data-testid="claim-actions">
-                {can('claims.create') && s === 'draft' ? <Button variant="primary" onClick={() => open('ready')} data-testid="act-ready">{t('ins.act.ready')}</Button> : null}
-                {can('claims.create') && s === 'ready' ? <Button onClick={() => void post('unready')}>{t('ins.act.unready')}</Button> : null}
-                {can('claims.create') && ['draft', 'ready'].includes(s) ? <Button variant="danger" onClick={() => open('cancel')}>{t('ins.act.cancel')}</Button> : null}
-                {can('claims.submit') && s === 'submitted' ? <Button onClick={() => open('ack')} data-testid="act-ack">{t('ins.act.ack')}</Button> : null}
-                {can('claims.submit') && ['submitted', 'acknowledged'].includes(s) ? <Button onClick={() => void post('review')}>{t('ins.act.review')}</Button> : null}
-                {can('claims.submit') && ['submitted', 'acknowledged', 'under_review', 'appealed', 'resubmitted'].includes(s) ? <Button variant="primary" onClick={() => open('decide')} data-testid="act-decide">{t('ins.act.decide')}</Button> : null}
-                {can('claims.submit') && ['rejected', 'partially_approved', 'partially_paid', 'paid'].includes(s) ? <Button onClick={() => open('appeal')} data-testid="act-appeal">{t('ins.act.appeal')}</Button> : null}
-                {can('claims.submit') && ['rejected', 'partially_approved'].includes(s) ? <Button onClick={() => open('resubmit')} data-testid="act-resubmit">{t('ins.act.resubmit')}</Button> : null}
-                {can('claims.write_off') && decided && Number(c.outstanding) > 0 ? <Button onClick={() => open('writeoff')} data-testid="act-writeoff">{t('ins.act.writeoff')}</Button> : null}
-                {can('claims.create') && ['paid', 'partially_approved', 'rejected', 'partially_paid'].includes(s) && Number(c.outstanding) === 0 ? <Button onClick={() => void post('close')}>{t('ins.act.close')}</Button> : null}
-                <Button variant="ghost" onClick={() => window.print()}>{t('ins.print')}</Button>
-            </div>
-
-            <Section title={t('ins.claim.details')}>
-                <dl className="grid gap-x-6 gap-y-2 text-[14px] sm:grid-cols-2 lg:grid-cols-4">
-                    <div><dt className="text-[12px] text-ink-3">{t('ins.cov.member')}</dt><dd><bdi dir="ltr">{c.member_no}</bdi></dd></div>
-                    <div><dt className="text-[12px] text-ink-3">{t('ins.cov.policy')}</dt><dd><bdi dir="ltr">{c.policy_no}</bdi></dd></div>
-                    <div><dt className="text-[12px] text-ink-3">{t('ins.claim.service')}</dt><dd><Day v={c.service_date} /></dd></div>
-                    <div><dt className="text-[12px] text-ink-3">{t('ins.claim.fileBy')}</dt><dd><Day v={c.submit_by} /></dd></div>
-                    <div><dt className="text-[12px] text-ink-3">{t('ins.claim.patientCopay')}</dt><dd><Money v={c.copay_total} /></dd></div>
-                    <div><dt className="text-[12px] text-ink-3">{t('ins.claim.preauth')}</dt><dd>{c.preauth_no ? `${c.preauth_no}${c.approval_code ? ` (${c.approval_code})` : ''}` : '-'}</dd></div>
-                    <div><dt className="text-[12px] text-ink-3">{t('ins.claim.insurerRef')}</dt><dd>{c.insurer_claim_ref ?? '-'}</dd></div>
-                </dl>
+            <Section title={t('ins.claim.details')} padded>
+                <Facts items={[
+                    { label: t('ins.claim.order'), value: can('orders.view') ? <Link className="text-accent hover:underline" href={`/lab/orders/${c.order_id}`}><bdi dir="ltr">{c.order_no}</bdi></Link> : <bdi dir="ltr">{c.order_no}</bdi> },
+                    { label: t('ins.claim.service'), value: <Day v={c.service_date} /> },
+                    { label: t('ins.claim.fileBy'), value: <Day v={c.submit_by} /> },
+                    { label: t('ins.claim.insurerRef'), value: c.insurer_claim_ref ?? '-' },
+                    { label: t('ins.cov.member'), value: <bdi dir="ltr">{c.member_no}</bdi> },
+                    { label: t('ins.cov.policy'), value: <bdi dir="ltr">{c.policy_no}</bdi> },
+                    { label: t('ins.claim.preauth'), value: c.preauth_no ? <bdi dir="ltr">{c.preauth_no}{c.approval_code ? ` (${c.approval_code})` : ''}</bdi> : '-' },
+                    { label: t('ins.claim.patientCopay'), value: <Money v={c.copay_total} /> },
+                    ...(Number(c.written_off_amount) > 0 ? [{ label: t('ins.claim.writtenOff'), value: <Money v={c.written_off_amount} /> }] : []),
+                ]} />
             </Section>
             <Section title={t('ins.claim.lines')}><Rows cols={lcols} rows={lines} rowKey={(l) => l.id} label={t('ins.claim.lines')} /></Section>
             {payments.length > 0 ? <Section title={t('ins.claim.payments')}><Rows cols={pcols} rows={payments} rowKey={(p) => p.remittance_no} label={t('ins.claim.payments')} /></Section> : null}
-            {write_offs.length > 0 ? (
-                <Section title={t('ins.claim.writeoffs')}>
-                    <ul className="space-y-1 text-[14px]">{write_offs.map((w, i) => <li key={i}>{t(`ins.wo.${w.kind}` as MessageKey)} · <Money v={w.amount} /> · {w.reason} · {w.approved_by} · {formatDate(w.created_at)}</li>)}</ul>
-                </Section>
-            ) : null}
-            <Section title={t('ins.claim.history')}>
-                <ol className="space-y-2 text-[14px]">
+            {write_offs.length > 0 ? <Section title={t('ins.claim.writeoffs')}><Rows cols={wcols} rows={write_offs} rowKey={(w) => `${w.created_at}${w.kind}${w.amount}`} label={t('ins.claim.writeoffs')} /></Section> : null}
+            <Section title={t('ins.claim.history')} padded>
+                <ol className="space-y-2 text-[13px]">
                     {events.map((e, i) => (
-                        <li key={i} className="flex flex-wrap gap-x-2"><span className="text-ink-3">{formatDate(e.created_at, true)}</span><span className="font-medium">{e.to_status ? t(`ins.status.${e.to_status}` as MessageKey) : e.event}</span><span className="text-ink-2">{e.by}{e.reason_code ? ` · ${e.reason_code}` : ''}{e.note ? ` · ${e.note}` : ''}</span></li>
+                        <li key={i} className="flex flex-wrap gap-x-3"><span className="w-40 shrink-0 text-ink-3">{formatDate(e.created_at, true)}</span><span className="font-medium text-ink">{e.to_status ? t(`ins.status.${e.to_status}` as MessageKey) : e.event}</span><span className="text-ink-2">{[e.by, e.reason_code, e.note].filter(Boolean).join(' · ')}</span></li>
                     ))}
                 </ol>
             </Section>

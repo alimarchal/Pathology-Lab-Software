@@ -14,10 +14,10 @@ export default function DoctorLogin() {
     return (
         <DoctorShell title={t('dp.login.title')} width="max-w-[440px]" bare>
             <div className="mb-6 text-center">
-                <h1 className="text-[28px] leading-9 font-semibold tracking-tight text-ink">{t('dp.login.title')}</h1>
+                <h1 className="text-[26px] leading-9 font-bold tracking-tight text-ink">{t('dp.login.title')}</h1>
                 <p className="mt-1 text-[15px] text-ink-3">{t('dp.login.subtitle')}</p>
             </div>
-            <form onSubmit={submit} className="flex flex-col gap-4 rounded-2xl bg-surface p-6 shadow-md" noValidate>
+            <form onSubmit={submit} className="flex flex-col gap-4 rounded-2xl bg-surface p-5 shadow-sm sm:p-6" noValidate>
                 <Input label={t('dp.login.username')} autoComplete="username" autoCapitalize="none" value={data.login} onChange={(e) => setData('login', e.target.value)} error={errors.login} required data-testid="doctor-login" />
                 <Input label={t('dp.login.password')} type="password" autoComplete="current-password" value={data.password} onChange={(e) => setData('password', e.target.value)} error={errors.password} required data-testid="doctor-password" />
                 {errors.otp ? <Input label={t('dp.login.otp')} inputMode="numeric" autoComplete="one-time-code" value={data.otp} onChange={(e) => setData('otp', e.target.value)} error={errors.otp} /> : null}

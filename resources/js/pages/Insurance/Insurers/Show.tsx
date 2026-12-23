@@ -1,11 +1,10 @@
 import { useState } from 'react';
-import { Link } from '@inertiajs/react';
-import { Plus, Trash2 } from 'lucide-react';
+import { FileSignature, Plus, Trash2 } from 'lucide-react';
 import AppLayout from '@/layouts/AppLayout';
-import { Badge, Button, EmptyState, Input, Select, Sheet, Textarea } from '@/components/ui';
+import { Badge, Button, Card, EmptyState, Input, Select, Sheet, Tabs, Textarea } from '@/components/ui';
 import { AsyncSelect, testLoader, type AsyncOption } from '@/components/form';
-import { Day, HeaderAction, Section } from '@/components/insurance/kit';
-import { useAct } from '@/lib/insurance';
+import { Day, Facts, Money, Rows, Section, type Col } from '@/components/insurance/kit';
+import { amount, useAct } from '@/lib/insurance';
 import { usePermission } from '@/lib/permissions';
 import { useI18n, type MessageKey } from '@/lib/i18n';
 
@@ -28,6 +27,7 @@ export default function InsurerShow({ insurer, panels, rules, price_lists }: Pro
     const { act, busy, errors, setErrors } = useAct();
     const [panelForm, setPanelForm] = useState<null | { id: string | null; v: ReturnType<typeof blankPanel> }>(null);
     const [planForm, setPlanForm] = useState<null | { panel: string; id: string | null; v: ReturnType<typeof blankPlan> }>(null);
+    const [current, setCurrent] = useState('');
     const [ruleFor, setRuleFor] = useState<string | null>(null);
     const [draft, setDraft] = useState<Array<{ type: string; id: string; name: string; coverage: string; contract_price: string }>>([]);
     const [pick, setPick] = useState<AsyncOption | null>(null);
@@ -53,48 +53,54 @@ export default function InsurerShow({ insurer, panels, rules, price_lists }: Pro
     const saveRules = async () => {
         if (await act('put', `/insurance/panels/${ruleFor}/rules`, { rules: draft.map((d) => ({ type: d.type, id: d.id, coverage: d.coverage, contract_price: d.contract_price || null })) })) setRuleFor(null);
     };
-    const rulesOf = (id: string) => rules.filter((r) => r.panel_id === id);
+    const panel = panels.find((p) => p.id === current) ?? panels[0];
+    const panelRules = rules.filter((r) => r.panel_id === panel?.id);
+    const share = (type: string, value: string | null) => (type === 'none' ? t('ins.copay.none') : type === 'percent' ? `${Number(value)}%` : `PKR ${amount(value)}`);
+    const editPlan = (pl: Plan) => { if (!panel) return; setErrors({}); setPlanForm({ panel: panel.id, id: pl.id, v: { code: pl.code, name: pl.name, copay_type: pl.copay_type ?? '', copay_value: pl.copay_value ?? '', annual_limit: pl.annual_limit ?? '', per_visit_limit: pl.per_visit_limit ?? '' } }); };
+    const limit = (x: string | null) => (x ? <Money v={x} /> : t('ins.cov.noLimit'));
+    const planCols: Col<Plan>[] = [
+        { key: 'n', header: t('ins.name'), primary: true, cell: (r) => <span className="font-medium">{r.name}</span> },
+        { key: 'c', header: t('ins.code'), cell: (r) => <bdi dir="ltr">{r.code}</bdi> },
+        { key: 's', header: t('ins.copay'), cell: (r) => (r.copay_type ? share(r.copay_type, r.copay_value) : t('ins.plan.sameAsPanel')) },
+        { key: 'y', header: t('ins.limit.year'), end: true, cell: (r) => limit(r.annual_limit) },
+        { key: 'v', header: t('ins.limit.visit'), end: true, cell: (r) => limit(r.per_visit_limit) },
+        ...(manage ? [{ key: 'x', header: '', end: true, cell: (r: Plan) => <Button size="sm" variant="ghost" onClick={() => editPlan(r)}>{t('ins.edit')}</Button> }] : []),
+    ];
+    const ruleCols: Col<Rule>[] = [
+        { key: 't', header: t('ins.line.item'), primary: true, cell: (r) => r.target ?? '-' },
+        { key: 'c', header: t('ins.rules.coverage'), cell: (r) => <Badge tone={r.coverage === 'excluded' ? 'danger' : r.coverage === 'preauth' ? 'warning' : 'success'}>{t(`ins.cov.${r.coverage}` as MessageKey)}</Badge> },
+        { key: 'p', header: t('ins.rules.price'), end: true, cell: (r) => (r.contract_price ? <Money v={r.contract_price} /> : '-') },
+    ];
     const pv = panelForm?.v;
     const set = (k: string, val: string) => panelForm && setPanelForm({ ...panelForm, v: { ...panelForm.v, [k]: val } });
     const setPlan = (k: string, val: string) => planForm && setPlanForm({ ...planForm, v: { ...planForm.v, [k]: val } });
 
     return (
-        <AppLayout title={insurer.name} crumbs={[{ label: t('ins.insurers.title'), href: '/insurance/insurers' }, { label: insurer.name }]}
-            actions={manage ? <HeaderAction label={t('ins.panel.add')} icon={<Plus className="size-4" aria-hidden />} onClick={() => openPanel()} data-testid="add-panel" /> : undefined}>
-            <p className="mb-4 text-[14px] text-ink-2"><bdi dir="ltr">{insurer.code}</bdi> · {t(`ins.kind.${insurer.kind}` as MessageKey)}{insurer.contact_person ? ` · ${insurer.contact_person}` : ''} <Badge tone={insurer.is_active ? 'success' : 'neutral'}>{insurer.is_active ? t('ins.active') : t('ins.inactive')}</Badge></p>
-
-            {panels.length === 0 ? <Section title={t('ins.panels')}><EmptyState icon={Plus} title={t('ins.panel.empty')} description={t('ins.panel.emptyHint')} /></Section> : null}
-            {panels.map((p) => (
-                <Section key={p.id} title={`${p.name} (${p.code})`} action={manage ? <span className="flex gap-2"><Button size="sm" onClick={() => openPanel(p)}>{t('ins.edit')}</Button><Button size="sm" onClick={() => openRules(p.id)} data-testid={`rules-${p.code}`}>{t('ins.rules.edit')}</Button></span> : undefined}>
-                    <dl className="grid gap-x-6 gap-y-2 text-[14px] sm:grid-cols-2 lg:grid-cols-3">
-                        <div><dt className="text-[12px] text-ink-3">{t('ins.panel.valid')}</dt><dd><Day v={p.effective_from} /> - {p.effective_to ? <Day v={p.effective_to} /> : t('ins.open')}</dd></div>
-                        <div><dt className="text-[12px] text-ink-3">{t('ins.panel.pricing')}</dt><dd>{p.price_list_id ? price_lists.find((l) => l.id === p.price_list_id)?.name : t('ins.panel.standardPrices')}{Number(p.discount_percent) > 0 ? ` -${Number(p.discount_percent)}%` : ''}</dd></div>
-                        <div><dt className="text-[12px] text-ink-3">{t('ins.copay')}</dt><dd>{p.copay_type === 'none' ? t('ins.copay.none') : p.copay_type === 'percent' ? `${Number(p.copay_value)}%` : `PKR ${Number(p.copay_value)}`}</dd></div>
-                        <div><dt className="text-[12px] text-ink-3">{t('ins.panel.preauth')}</dt><dd>{pol(p.preauth_policy)}{p.preauth_policy === 'threshold' ? ` (PKR ${Number(p.preauth_threshold)})` : ''}</dd></div>
-                        <div><dt className="text-[12px] text-ink-3">{t('ins.panel.credit')}</dt><dd>{t('ins.nDays', { n: p.credit_period_days })}</dd></div>
-                        <div><dt className="text-[12px] text-ink-3">{t('ins.panel.window')}</dt><dd>{t('ins.nDays', { n: p.submission_window_days })} · {t(`ins.cadence.${p.submission_cadence}` as MessageKey)}</dd></div>
-                    </dl>
-                    <h3 className="mt-5 mb-2 text-[13px] font-semibold text-ink-3 uppercase">{t('ins.plans')}</h3>
-                    {p.plans.length === 0 ? <p className="text-[13px] text-ink-3">{t('ins.plan.empty')}</p> : (
-                        <ul className="divide-y divide-line">
-                            {p.plans.map((pl) => (
-                                <li key={pl.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-[14px]">
-                                    <span><span className="font-medium">{pl.name}</span> <bdi dir="ltr" className="text-ink-3">{pl.code}</bdi>{pl.annual_limit ? ` · ${t('ins.limit.year')} PKR ${Number(pl.annual_limit)}` : ''}</span>
-                                    {manage ? <Button size="sm" variant="ghost" onClick={() => { setErrors({}); setPlanForm({ panel: p.id, id: pl.id, v: { code: pl.code, name: pl.name, copay_type: pl.copay_type ?? '', copay_value: pl.copay_value ?? '', annual_limit: pl.annual_limit ?? '', per_visit_limit: pl.per_visit_limit ?? '' } }); }}>{t('ins.edit')}</Button> : null}
-                                </li>
-                            ))}
-                        </ul>
-                    )}
-                    {manage ? <Button size="sm" className="mt-3" icon={<Plus className="size-3.5" aria-hidden />} onClick={() => { setErrors({}); setPlanForm({ panel: p.id, id: null, v: blankPlan() }); }} data-testid={`add-plan-${p.code}`}>{t('ins.plan.add')}</Button> : null}
-                    {rulesOf(p.id).length > 0 ? (
-                        <>
-                            <h3 className="mt-5 mb-2 text-[13px] font-semibold text-ink-3 uppercase">{t('ins.rules')}</h3>
-                            <ul className="flex flex-wrap gap-2">{rulesOf(p.id).map((r) => <li key={r.id} className={`max-w-full rounded-2xl px-2.5 py-1 text-xs font-medium break-words ${r.coverage === 'excluded' ? 'bg-danger-soft text-danger' : r.coverage === 'preauth' ? 'bg-warning-soft text-warning' : 'bg-success-soft text-success'}`}>{r.target} · {t(`ins.cov.${r.coverage}` as MessageKey)}{r.contract_price ? ` · PKR ${Number(r.contract_price)}` : ''}</li>)}</ul>
-                        </>
-                    ) : null}
-                </Section>
-            ))}
-            <p className="text-[13px]"><Link href="/insurance/insurers" className="text-accent hover:underline">{t('ins.back')}</Link></p>
+        <AppLayout title={insurer.name} crumbs={[{ label: t('ins.nav.group') }, { label: t('ins.insurers.title'), href: '/insurance/insurers' }, { label: insurer.name }]}
+            subtitle={<span className="flex flex-wrap items-center gap-x-2 gap-y-1"><Badge tone={insurer.is_active ? 'success' : 'neutral'}>{insurer.is_active ? t('ins.active') : t('ins.inactive')}</Badge><span><bdi dir="ltr">{insurer.code}</bdi> · {t(`ins.kind.${insurer.kind}` as MessageKey)}{insurer.contact_person ? ` · ${insurer.contact_person}` : ''}</span></span>}
+            actions={manage ? <Button variant="primary" icon={<Plus className="size-4" aria-hidden />} onClick={() => openPanel()} data-testid="add-panel">{t('ins.panel.add')}</Button> : undefined}>
+            {panels.length > 1 ? <div className="mb-4 [&_[role=tab]]:shrink-0 [&_[role=tab]]:whitespace-nowrap"><Tabs items={panels.map((p) => ({ key: p.id, label: p.name }))} value={panel?.id ?? ''} onChange={setCurrent} /></div> : null}
+            {panel ? (
+                <>
+                    <Section padded title={`${panel.name} (${panel.code})`} action={manage ? <Button size="sm" onClick={() => openPanel(panel)}>{t('ins.edit')}</Button> : undefined}>
+                        <Facts items={[
+                            { label: t('ins.panel.valid'), value: <><Day v={panel.effective_from} /> - {panel.effective_to ? <Day v={panel.effective_to} /> : t('ins.open')}</> },
+                            { label: t('ins.panel.pricing'), value: `${panel.price_list_id ? (price_lists.find((l) => l.id === panel.price_list_id)?.name ?? '') : t('ins.panel.standardPrices')}${Number(panel.discount_percent) > 0 ? ` -${Number(panel.discount_percent)}%` : ''}` },
+                            { label: t('ins.copay'), value: share(panel.copay_type, panel.copay_value) },
+                            { label: t('ins.panel.preauth'), value: `${pol(panel.preauth_policy)}${panel.preauth_policy === 'threshold' ? ` (PKR ${amount(panel.preauth_threshold)})` : ''}` },
+                            { label: t('ins.panel.credit'), value: panel.credit_period_days },
+                            { label: t('ins.panel.window'), value: `${panel.submission_window_days} · ${t(`ins.cadence.${panel.submission_cadence}` as MessageKey)}` },
+                            ...(panel.terms ? [{ label: t('ins.panel.terms'), value: panel.terms }] : []),
+                        ]} />
+                    </Section>
+                    <Section title={t('ins.plans')} action={manage ? <Button size="sm" onClick={() => { setErrors({}); setPlanForm({ panel: panel.id, id: null, v: blankPlan() }); }} data-testid={`add-plan-${panel.code}`}>{t('ins.plan.add')}</Button> : undefined}>
+                        {panel.plans.length === 0 ? <p className="px-4 py-4 text-[13px] text-ink-3 sm:px-6">{t('ins.plan.empty')}</p> : <Rows cols={planCols} rows={panel.plans} rowKey={(r) => r.id} label={t('ins.plans')} />}
+                    </Section>
+                    <Section title={t('ins.rules')} action={manage ? <Button size="sm" onClick={() => openRules(panel.id)} data-testid={`rules-${panel.code}`}>{t('ins.edit')}</Button> : undefined}>
+                        {panelRules.length === 0 ? <p className="px-4 py-4 text-[13px] text-ink-3 sm:px-6">{t('ins.rules.none')}</p> : <Rows cols={ruleCols} rows={panelRules} rowKey={(r) => r.id} label={t('ins.rules')} />}
+                    </Section>
+                </>
+            ) : <Card><EmptyState icon={FileSignature} title={t('ins.panel.empty')} description={t('ins.panel.emptyHint')} /></Card>}
 
             <Sheet open={panelForm !== null} onClose={() => setPanelForm(null)} title={panelForm?.id ? t('ins.panel.edit') : t('ins.panel.add')} description={t('ins.panel.hint')}
                 footer={<div className="flex gap-2"><Button variant="primary" loading={busy} onClick={() => void savePanel()} data-testid="save-panel">{t('ins.save')}</Button><Button onClick={() => setPanelForm(null)}>{t('ins.cancel')}</Button></div>}>

@@ -4,19 +4,21 @@ import { useToast, type Tone } from '@/components/ui';
 import { api, HttpError } from '@/lib/http';
 import { useI18n } from '@/lib/i18n';
 
-/** Laravel paginator as Inertia hands it over. */
-export interface Paginated<T> {
-    data: T[];
-    current_page: number;
-    last_page: number;
-    total: number;
-    per_page: number;
-}
-
 export const CLAIM_TONE: Record<string, Tone> = {
     draft: 'neutral', ready: 'accent', submitted: 'accent', acknowledged: 'accent', under_review: 'warning', approved: 'success', partially_approved: 'warning', rejected: 'danger',
     paid: 'success', partially_paid: 'warning', closed: 'neutral', appealed: 'warning', resubmitted: 'accent', cancelled: 'neutral',
 };
+
+/** The five steps a claim goes through and the statuses in each: the list's quick filter and the dashboard numbers use the same split. */
+export const CLAIM_STAGES = {
+    draft: 'draft',
+    ready: 'ready',
+    sent: 'submitted,acknowledged,under_review,resubmitted,appealed',
+    decided: 'approved,partially_approved,rejected',
+    paid: 'partially_paid,paid,closed',
+} as const;
+export type ClaimStage = keyof typeof CLAIM_STAGES;
+export const STAGES: ReadonlyArray<ClaimStage> = ['draft', 'ready', 'sent', 'decided', 'paid'];
 
 export const KINDS = ['private_insurer', 'tpa', 'government_scheme', 'employer', 'takaful'] as const;
 

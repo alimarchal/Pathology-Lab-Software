@@ -46,16 +46,16 @@ export default function PortalReport({ report, sections, smart, current, lab, or
             else { await navigator.clipboard.writeText(url); setCopied(true); window.setTimeout(() => setCopied(false), 2500); }
         } catch { /* the patient closed the share sheet */ }
     };
-    const btn = 'inline-flex h-11 items-center justify-center gap-2 rounded-[10px] px-4 text-[15px] font-medium';
+    const btn = 'inline-flex h-11 items-center justify-center gap-2 rounded-[10px] px-3 text-[15px] font-medium';
 
     return (
         <PortalShell title={t('pt.rep.title', { no: report.report_no })} logout width="max-w-[720px]">
             <Link href="/portal" className="inline-flex h-11 items-center gap-1.5 text-[15px] font-medium text-accent print:hidden"><ArrowLeft className="size-4 rtl:rotate-180" aria-hidden />{t('pt.rep.back')}</Link>
-            <h1 className="mt-1 text-[24px] leading-8 font-semibold tracking-tight text-ink"><span className="ltr-iso">{report.report_no}</span></h1>
+            <h1 className="mt-1 text-[24px] leading-8 font-bold tracking-tight text-ink"><span className="ltr-iso">{report.report_no}</span></h1>
             <p className="mt-1 text-[14px] text-ink-3">{lab?.name ? `${lab.name} · ` : ''}{t('pt.rep.date', { date: formatDate(report.released_at) })}</p>
 
-            <div className="mt-4 grid grid-cols-1 gap-2 min-[400px]:grid-cols-3 print:hidden">
-                <a href={report.pdf} className={`${btn} bg-accent-solid text-white`} data-testid="portal-report-pdf"><Download className="size-4" aria-hidden />{t('pt.rep.pdf')}</a>
+            <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 print:hidden">
+                <a href={report.pdf} className={`${btn} col-span-2 bg-accent-solid text-white sm:col-span-1`} data-testid="portal-report-pdf"><Download className="size-4" aria-hidden />{t('pt.rep.pdf')}</a>
                 <button type="button" onClick={share} className={`${btn} bg-surface text-ink shadow-sm hover:bg-hover`} data-testid="portal-report-share"><Share2 className="size-4" aria-hidden />{copied ? t('pt.rep.shared') : t('pt.rep.share')}</button>
                 <button type="button" onClick={() => window.print()} className={`${btn} bg-surface text-ink shadow-sm hover:bg-hover`} data-testid="portal-report-print"><Printer className="size-4" aria-hidden />{t('pt.rep.print')}</button>
             </div>
@@ -69,17 +69,17 @@ export default function PortalReport({ report, sections, smart, current, lab, or
                 <p className="mt-6 rounded-2xl bg-surface p-4 text-[15px] text-ink-2 shadow-sm">{t('pt.rep.noRows')}</p>
             ) : (
                 <>
-                    <p className={`mt-6 flex items-center gap-2 rounded-2xl p-4 text-[15px] font-medium ${outside ? 'bg-warning-soft text-ink' : 'bg-success-soft text-ink'}`} role="status" data-testid="portal-summary">
+                    <p className={`mt-5 flex items-center gap-2 rounded-2xl px-4 py-3 text-[15px] font-medium ${outside ? 'bg-warning-soft text-ink' : 'bg-success-soft text-ink'}`} role="status" data-testid="portal-summary">
                         {outside ? <AlertTriangle className="size-5 shrink-0 text-warning" aria-hidden /> : <CheckCircle2 className="size-5 shrink-0 text-success" aria-hidden />}
                         {outside ? t('pt.rep.attention', { n: outside }) : t('pt.rep.allClear')}
                     </p>
                     {sections.map((s, si) => (
                         <section key={si} className="mt-6" aria-labelledby={`sec-${si}`}>
-                            <h2 id={`sec-${si}`} className="mb-2 text-[17px] font-semibold text-ink">{s.title}</h2>
+                            <h2 id={`sec-${si}`} className="mb-2 px-1 text-[15px] font-semibold text-ink">{s.title}</h2>
                             {s.text_only ? <p className="rounded-2xl bg-surface p-4 text-[15px] text-ink-2 shadow-sm">{t('pt.rep.textOnly')}</p> : (
-                                <ul className="flex flex-col gap-2">
+                                <ul className="divide-y divide-line overflow-hidden rounded-2xl bg-surface shadow-sm">
                                     {s.rows.map((r, i) => r.type === 'heading' ? (
-                                        <li key={i} className="mt-2 text-[13px] font-semibold tracking-wide text-ink-3 uppercase">{r.text}</li>
+                                        <li key={i} className="bg-surface-2 px-4 py-2 text-[13px] font-medium text-ink-3 sm:px-5">{r.text}</li>
                                     ) : <ParamCard key={i} r={r} smart={smart} locale={locale} />)}
                                 </ul>
                             )}
@@ -98,22 +98,24 @@ export default function PortalReport({ report, sections, smart, current, lab, or
         const series = [...(r.history ?? []).map((h) => h.numeric), r.numeric ?? null].filter((v): v is number => typeof v === 'number');
         const meaning = withMeaning && r.meaning ? (loc === 'ur' ? r.meaning.ur : r.meaning.en) : null;
         return (
-            <li className={`rounded-2xl bg-surface p-4 shadow-sm ${critical ? 'ring-2 ring-danger' : ''}`} data-flag={flag} data-testid="portal-param">
+            <li className={`px-4 py-3.5 sm:px-5 ${critical ? 'shadow-[inset_3px_0_0_var(--danger)] rtl:shadow-[inset_-3px_0_0_var(--danger)]' : ''}`} data-flag={flag} data-testid="portal-param">
                 <div className="flex items-start justify-between gap-3">
-                    <p className="min-w-0 text-[15px] font-semibold text-ink">{r.name}</p>
+                    <p className="min-w-0 text-[15px] text-ink">{r.name}</p>
                     <Badge tone={TONE[flag] ?? 'neutral'}>{t(`pt.flag.${flag}` as MessageKey)}</Badge>
                 </div>
-                <p className="mt-1 flex flex-wrap items-baseline gap-x-2">
-                    <span className="text-[26px] leading-9 font-semibold text-ink"><span className="ltr-iso">{r.value}</span></span>
-                    {r.unit ? <span className="text-[14px] text-ink-3"><span className="ltr-iso">{r.unit}</span></span> : null}
-                </p>
-                <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-[14px]">
-                    {r.ref ? <><dt className="text-ink-3">{t('pt.rep.range')}</dt><dd className="text-ink"><span className="ltr-iso">{r.ref}</span></dd></> : null}
-                    {r.prev ? <><dt className="text-ink-3">{t('pt.rep.previous')}</dt><dd className="text-ink"><span className="ltr-iso">{r.prev.value}</span> <span className="text-ink-3">({r.prev.date})</span></dd></> : null}
+                <div className="mt-0.5 flex items-end justify-between gap-3">
+                    <p className="flex flex-wrap items-baseline gap-x-1.5">
+                        <span className="ltr-iso text-[20px] leading-7 font-semibold text-ink tabular-nums">{r.value}</span>
+                        {r.unit ? <span className="ltr-iso text-[13px] text-ink-3">{r.unit}</span> : null}
+                    </p>
+                    {series.length >= 2 ? <Sparkline values={series} flagged={flag !== 'normal'} /> : null}
+                </div>
+                <dl className="mt-1 flex flex-wrap gap-x-5 gap-y-0.5 text-[13px]">
+                    {r.ref ? <div className="flex gap-1.5"><dt className="text-ink-3">{t('pt.rep.range')}</dt><dd className="ltr-iso text-ink-2">{r.ref}</dd></div> : null}
+                    {r.prev ? <div className="flex gap-1.5"><dt className="text-ink-3">{t('pt.rep.previous')}</dt><dd className="text-ink-2"><span className="ltr-iso">{r.prev.value}</span> <span className="text-ink-3">({r.prev.date})</span></dd></div> : null}
                 </dl>
-                {series.length >= 2 ? <div className="mt-2 flex items-center gap-2 text-[13px] text-ink-3"><span>{t('pt.rep.trend')}</span><Sparkline values={series} flagged={flag !== 'normal'} /></div> : null}
                 {critical ? <p className="mt-3 flex items-start gap-2 rounded-xl bg-danger-soft p-3 text-[14px] leading-5 text-ink" role="alert"><AlertTriangle className="mt-0.5 size-4 shrink-0 text-danger" aria-hidden />{t('pt.rep.critical')}</p> : null}
-                {meaning ? <div className="mt-3 border-t border-line pt-3 text-[14px] leading-5 text-ink-2"><p className="font-medium text-ink">{t('pt.rep.mean')}</p><p className="mt-0.5">{meaning}</p><p className="mt-1 text-[12px] text-ink-3">{t('pt.rep.meanNote')}</p></div> : null}
+                {meaning ? <div className="mt-3 text-[14px] leading-5 text-ink-2"><p className="font-medium text-ink">{t('pt.rep.mean')}</p><p className="mt-0.5">{meaning}</p><p className="mt-1 text-[12px] text-ink-3">{t('pt.rep.meanNote')}</p></div> : null}
             </li>
         );
     }

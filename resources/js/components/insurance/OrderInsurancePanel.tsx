@@ -44,15 +44,15 @@ export function OrderInsurancePanel({ patientId, value, onChange, quote }: { pat
     const toggle = (on: boolean) => onChange({ on, coverage: on ? (value.coverage || usable[0]?.id || '') : '', preauth: '' });
 
     return (
-        <div className="mt-4 rounded-xl p-4 shadow-[0_0_0_1px_var(--border)]" data-testid="insurance-panel">
-            <div className="flex items-start justify-between gap-3">
+        <div className="mt-4 border-t border-line pt-4" data-testid="insurance-panel">
+            <div className="flex min-h-8 items-center justify-between gap-3">
                 <div className="min-w-0">
-                    <h2 className="flex items-center gap-2 text-[15px] font-semibold text-ink"><ShieldCheck className="size-4 text-accent" aria-hidden />{t('ins.order.title')}</h2>
-                    <p className="mt-0.5 text-[13px] text-ink-3">{covs === null ? t('ins.loading') : covs.length === 0 ? t('ins.order.none') : t('ins.order.hint')}</p>
+                    <h2 className="flex items-center gap-2 text-[14px] font-medium text-ink"><ShieldCheck className="size-4 text-ink-3" aria-hidden />{t('ins.order.title')}</h2>
+                    {covs && covs.length === 0 ? <p className="mt-0.5 text-[13px] text-ink-3">{t('ins.order.none')}</p> : null}
                 </div>
-                {covs && covs.length > 0 ? <Switch checked={value.on} onChange={toggle} label={t('ins.order.title')} data-testid="insurance-toggle" /> : null}
+                {covs && covs.length > 0 ? <Switch checked={value.on} onChange={toggle} label={t('ins.order.title')} data-testid="insurance-toggle" />
+                    : covs && can('insurance.verify') ? <Button size="sm" onClick={() => setAdding(true)} data-testid="add-coverage">{t('ins.cov.add')}</Button> : null}
             </div>
-            {covs && covs.length === 0 && can('insurance.verify') ? <Button className="mt-3" size="sm" onClick={() => setAdding(true)} data-testid="add-coverage">{t('ins.cov.add')}</Button> : null}
 
             {value.on ? (
                 <div className="mt-4 flex flex-col gap-3">
@@ -64,7 +64,7 @@ export function OrderInsurancePanel({ patientId, value, onChange, quote }: { pat
 
                     {quote ? (
                         <div data-testid="insurance-summary">
-                            <ul className="divide-y divide-line rounded-xl bg-hover px-3 text-[13px]">
+                            <ul className="divide-y divide-line text-[13px]">
                                 {quote.lines.map((l, i) => (
                                     <li key={i} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2">
                                         <span className="min-w-0 break-words">{l.name}{!l.covered ? <Badge tone="danger">{t('ins.order.notCovered')}</Badge> : l.preauth === 'missing' ? <Badge tone="warning">{t('ins.order.needsPreauth')}</Badge> : <Check className="ms-1 inline size-3.5 text-success" aria-label={t('ins.order.covered')} />}</span>

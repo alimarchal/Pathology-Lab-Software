@@ -1,8 +1,6 @@
-import { useState, type ComponentProps, type ReactNode } from 'react';
-import { router } from '@inertiajs/react';
-import { ChevronLeft, ChevronRight, Filter, X } from 'lucide-react';
-import { Badge, Button } from '@/components/ui';
-import { CLAIM_TONE, amount, type Paginated } from '@/lib/insurance';
+import type { ReactNode } from 'react';
+import { Badge, Card } from '@/components/ui';
+import { CLAIM_TONE, amount } from '@/lib/insurance';
 import { useI18n, type MessageKey } from '@/lib/i18n';
 import { formatDate } from '@/lib/format';
 import { cn } from '@/lib/cn';
@@ -13,7 +11,7 @@ export function Money({ v, strong }: { v: string | number | null | undefined; st
 }
 
 export function Day({ v }: { v: string | null | undefined }) {
-    return <bdi dir="ltr">{v ? formatDate(v) : '-'}</bdi>;
+    return <bdi>{v ? formatDate(v) : '-'}</bdi>;
 }
 
 export function StatusBadge({ status }: { status: string }) {
@@ -38,19 +36,19 @@ export function Rows<T>({ cols, rows, rowKey, onOpen, label }: { cols: ReadonlyA
     return (
         <>
             <div className="hidden md:block">
-                <table className="w-full table-fixed border-separate border-spacing-0 text-[13px]" aria-label={label}>
+                <table className="w-full border-separate border-spacing-0 text-[13px]" aria-label={label}>
                     <thead>
                         <tr>
                             {cols.map((c) => (
-                                <th key={c.key} scope="col" className={cn('border-b border-line px-3 py-2 text-[12px] font-semibold text-ink-3', c.end ? 'text-end' : 'text-start')}>{c.header}</th>
+                                <th key={c.key} scope="col" className={cn('border-b border-line px-3 py-2.5 text-xs font-medium tracking-wide text-ink-3 first:ps-6 last:pe-6', c.end ? 'text-end' : 'text-start')}>{c.header}</th>
                             ))}
                         </tr>
                     </thead>
                     <tbody>
                         {rows.map((r) => (
-                            <tr key={rowKey(r)} onClick={open(r)} className={cn('hover:bg-hover', onOpen && 'cursor-pointer')}>
+                            <tr key={rowKey(r)} onClick={open(r)} className={cn('group hover:bg-hover', onOpen && 'cursor-pointer')}>
                                 {cols.map((c) => (
-                                    <td key={c.key} className={cn('border-b border-line px-3 py-2.5 align-middle break-words', c.end && 'text-end')}>{c.cell(r)}</td>
+                                    <td key={c.key} className={cn('border-b border-line px-3 py-2.5 align-middle break-words text-ink group-last:border-0 first:ps-6 last:pe-6', c.end && 'text-end')}>{c.cell(r)}</td>
                                 ))}
                             </tr>
                         ))}
@@ -59,8 +57,8 @@ export function Rows<T>({ cols, rows, rowKey, onOpen, label }: { cols: ReadonlyA
             </div>
             <ul className="divide-y divide-line md:hidden" aria-label={label}>
                 {rows.map((r) => (
-                    <li key={rowKey(r)} className="py-3" onClick={open(r)}>
-                        <div className="mb-1.5 text-[15px] font-semibold text-ink">{primary.cell(r)}</div>
+                    <li key={rowKey(r)} className="px-4 py-3" onClick={open(r)}>
+                        <div className="mb-1.5 text-[14px] font-semibold text-ink">{primary.cell(r)}</div>
                         <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-[13px]">
                             {rest.map((c) => (
                                 <div key={c.key} className="contents">
@@ -76,81 +74,29 @@ export function Rows<T>({ cols, rows, rowKey, onOpen, label }: { cols: ReadonlyA
     );
 }
 
-export function Pager({ page, url, query }: { page: Pick<Paginated<unknown>, 'current_page' | 'last_page' | 'total'>; url: string; query: Record<string, unknown> }) {
-    const { t } = useI18n();
-    if (page.last_page <= 1) return <p className="px-1 pt-3 text-[13px] text-ink-3">{t('ins.total', { n: page.total })}</p>;
-    const go = (p: number) => router.get(url, { ...query, page: p }, { preserveState: true, preserveScroll: true });
+/** Heading, then one card. Tables run to the card's edge; `padded` is for text and fact lists. */
+export function Section({ title, action, padded, children }: { title: string; action?: ReactNode; padded?: boolean; children: ReactNode }) {
     return (
-        <nav className="flex items-center justify-between gap-3 pt-3" aria-label={t('ins.pages')}>
-            <span className="text-[13px] text-ink-3">{t('ins.pageOf', { a: page.current_page, b: page.last_page })}</span>
-            <span className="flex gap-2">
-                <Button size="sm" disabled={page.current_page <= 1} onClick={() => go(page.current_page - 1)} icon={<ChevronLeft className="size-4 rtl:rotate-180" aria-hidden />} aria-label={t('ins.prev')} />
-                <Button size="sm" disabled={page.current_page >= page.last_page} onClick={() => go(page.current_page + 1)} icon={<ChevronRight className="size-4 rtl:rotate-180" aria-hidden />} aria-label={t('ins.next')} />
-            </span>
-        </nav>
-    );
-}
-
-/** Filters stay hidden until asked for; the active ones are summarised on the button. */
-export function FilterPanel({ url, values, active, children, extra }: { url: string; values: Record<string, string>; active: number; children: (set: (k: string, v: string) => void, v: Record<string, string>) => ReactNode; extra?: ReactNode }) {
-    const { t } = useI18n();
-    const [open, setOpen] = useState(false);
-    const [v, setV] = useState(values);
-    const set = (k: string, val: string) => setV((x) => ({ ...x, [k]: val }));
-    const apply = () => {
-        router.get(url, Object.fromEntries(Object.entries(v).filter(([, x]) => x !== '')), { preserveState: true });
-        setOpen(false);
-    };
-    const clear = () => {
-        setV({});
-        router.get(url, {}, { preserveState: true });
-        setOpen(false);
-    };
-    return (
-        <div className="no-print mb-4">
-            <div className="flex flex-wrap items-center gap-2">
-                <Button size="md" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-controls="ins-filters" icon={<Filter className="size-4" aria-hidden />} data-testid="filters-toggle">
-                    {t('ins.filters')}{active > 0 ? ` (${active})` : ''}
-                </Button>
-                {active > 0 ? <Button size="md" variant="ghost" onClick={clear} icon={<X className="size-4" aria-hidden />}>{t('ins.clear')}</Button> : null}
-                {extra}
-            </div>
-            {open ? (
-                <form id="ins-filters" className="mt-3 grid gap-3 rounded-2xl bg-surface p-4 shadow-sm sm:grid-cols-2 xl:grid-cols-4" onSubmit={(e) => { e.preventDefault(); apply(); }}>
-                    {children(set, v)}
-                    <div className="flex items-end gap-2 sm:col-span-2 xl:col-span-4">
-                        <Button type="submit" variant="primary">{t('ins.apply')}</Button>
-                        <Button onClick={() => setOpen(false)}>{t('ins.close')}</Button>
-                    </div>
-                </form>
-            ) : null}
-        </div>
-    );
-}
-
-/** A page-header button that shows only its icon on a phone, so the top bar never overflows. */
-export function HeaderAction({ label, icon, ...rest }: { label: string; icon: ReactNode } & Omit<ComponentProps<typeof Button>, 'children' | 'icon' | 'variant'>) {
-    return <Button variant="primary" icon={icon} aria-label={label} {...rest}><span className="hidden sm:inline">{label}</span></Button>;
-}
-
-export function Stat({ label, value, hint, tone }: { label: string; value: ReactNode; hint?: string; tone?: 'danger' | 'warning' }) {
-    return (
-        <div className="rounded-2xl bg-surface p-4 shadow-sm">
-            <p className="text-[12px] text-ink-3">{label}</p>
-            <p className={cn('mt-1 text-xl font-semibold tabular-nums', tone === 'danger' && 'text-danger', tone === 'warning' && 'text-warning')}>{value}</p>
-            {hint ? <p className="mt-0.5 text-[12px] text-ink-3">{hint}</p> : null}
-        </div>
-    );
-}
-
-export function Section({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
-    return (
-        <section className="mb-6 rounded-2xl bg-surface p-4 shadow-sm sm:p-5">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-[17px] font-semibold text-ink">{title}</h2>
+        <section className="mb-6">
+            <div className="mb-2 flex min-h-8 flex-wrap items-center justify-between gap-2 px-1">
+                <h2 className="text-[15px] font-semibold text-ink">{title}</h2>
                 {action}
             </div>
-            {children}
+            <Card className={cn('overflow-hidden', padded && 'px-4 py-4 sm:px-6')}>{children}</Card>
         </section>
+    );
+}
+
+/** Label over value, in columns: the key facts of a detail page. */
+export function Facts({ items }: { items: ReadonlyArray<{ label: string; value: ReactNode }> }) {
+    return (
+        <dl className="grid grid-cols-2 gap-x-6 gap-y-3 text-[14px] md:grid-cols-3 xl:grid-cols-4">
+            {items.map((i) => (
+                <div key={i.label} className="min-w-0">
+                    <dt className="text-[12px] text-ink-3">{i.label}</dt>
+                    <dd className="break-words text-ink">{i.value}</dd>
+                </div>
+            ))}
+        </dl>
     );
 }

@@ -1,6 +1,7 @@
+import { useState } from 'react';
 import { router } from '@inertiajs/react';
-import { Bell, ClipboardList, FileCheck2, Users } from 'lucide-react';
-import { Card, EmptyState } from '@/components/ui';
+import { FileCheck2 } from 'lucide-react';
+import { Button, Card, EmptyState, LinkButton, Stat } from '@/components/ui';
 import { DoctorShell } from '@/components/doctor/DoctorShell';
 import { OrderRow } from '@/components/doctor/OrderRow';
 import type { DoctorOrder, DoctorProfile, StageCounts } from '@/components/doctor/types';
@@ -11,74 +12,58 @@ import { useI18n } from '@/lib/i18n';
 interface Props {
     referrer: DoctorProfile;
     counts: StageCounts;
-    monthly: Array<{ month: string; orders: number; patients: number }>;
     notifications: { unread: number; items: Array<{ id: string; kind: 'report_ready' | 'report_amended'; order_no: string; report_id: string; read: boolean; at: string }> };
     recent: DoctorOrder[];
 }
 
-function Tile({ icon: Icon, label, value, testid }: { icon: typeof Users; label: string; value: number; testid: string }) {
-    return (
-        <Card className="flex items-center gap-3 p-4">
-            <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent"><Icon className="size-5" aria-hidden /></div>
-            <div className="min-w-0"><p className="text-[24px] leading-7 font-semibold text-ink" data-testid={testid}>{value}</p><p className="truncate text-[13px] text-ink-3">{label}</p></div>
-        </Card>
-    );
-}
-
-export default function DoctorDashboard({ referrer, counts, monthly, notifications, recent }: Props) {
+/** Home of the referring doctor: how many, what is new, the latest ready reports. */
+export default function DoctorDashboard({ referrer, counts, notifications, recent }: Props) {
     const { t } = useI18n();
-    const max = Math.max(1, ...monthly.map((m) => m.orders));
+    const [allNotices, setAllNotices] = useState(false);
+    const notices = allNotices ? notifications.items : notifications.items.slice(0, 3);
     return (
         <DoctorShell title={t('dp.nav.home')} active="home">
-            <h1 className="text-[26px] leading-8 font-semibold tracking-tight text-ink">{t('dp.hello', { name: referrer.name })}</h1>
-            <p className="mt-1 text-[14px] text-ink-3">{t('dp.dashboard.subtitle')}</p>
+            <h1 className="text-[24px] leading-8 font-bold tracking-tight text-ink">{referrer.name}</h1>
 
-            <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
-                <Tile icon={Users} label={t('dp.tile.patients')} value={counts.patients} testid="tile-patients" />
-                <Tile icon={ClipboardList} label={t('dp.tile.orders')} value={counts.total} testid="tile-orders" />
-                <Tile icon={FileCheck2} label={t('dp.tile.ready')} value={counts.ready} testid="tile-ready" />
-                <Tile icon={Bell} label={t('dp.tile.unread')} value={notifications.unread} testid="tile-unread" />
+            <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+                <Stat label={t('dp.tile.ready')} value={<span data-testid="tile-ready">{counts.ready}</span>} href="/doctor/orders?stage=ready" />
+                <Stat label={t('dp.tile.orders')} value={<span data-testid="tile-orders">{counts.total}</span>} href="/doctor/orders" />
+                <Stat label={t('dp.tile.patients')} value={<span data-testid="tile-patients">{counts.patients}</span>} />
+                <Stat label={t('dp.tile.unread')} value={<span data-testid="tile-unread">{notifications.unread}</span>} />
             </div>
 
-            <div className="mt-8 grid gap-6 lg:grid-cols-2">
-                <section aria-labelledby="notices-h">
-                    <div className="mb-3 flex items-center justify-between gap-3">
-                        <h2 id="notices-h" className="text-[17px] font-semibold text-ink">{t('dp.notices')}</h2>
-                        {notifications.unread > 0 ? <button type="button" className="text-[13px] font-medium text-accent" onClick={() => router.post('/doctor/notifications/read', {}, { preserveScroll: true })} data-testid="notices-read-all">{t('dp.notices.readAll')}</button> : null}
+            {notifications.items.length > 0 ? (
+                <section className="mt-6" aria-labelledby="notices-h">
+                    <div className="mb-2 flex min-h-8 items-center justify-between gap-3 px-1">
+                        <h2 id="notices-h" className="text-[15px] font-semibold text-ink">{t('dp.notices')}</h2>
+                        {notifications.unread > 0 ? <Button size="sm" variant="ghost" onClick={() => router.post('/doctor/notifications/read', {}, { preserveScroll: true })} data-testid="notices-read-all">{t('dp.notices.readAll')}</Button> : null}
                     </div>
-                    {notifications.items.length === 0 ? (
-                        <Card><EmptyState icon={Bell} title={t('dp.notices.none')} description={t('dp.notices.noneHint')} /></Card>
-                    ) : (
-                        <ul className="flex flex-col gap-2" data-testid="doctor-notices">
-                            {notifications.items.map((n) => (
-                                <li key={n.id} className={cn('flex items-center gap-3 rounded-xl bg-surface px-4 py-3 text-[14px] shadow-sm', !n.read && 'ring-1 ring-accent/40')}>
-                                    <span className={cn('size-2 shrink-0 rounded-full', n.read ? 'bg-active' : 'bg-accent')} aria-hidden />
-                                    <span className="min-w-0 flex-1">{t(n.kind === 'report_amended' ? 'dp.notice.amended' : 'dp.notice.ready', { order: n.order_no })}<span className="block text-[12px] text-ink-3">{formatDate(n.at, true)}</span></span>
-                                    <a href={`/doctor/reports/${n.report_id}/pdf`} className="shrink-0 text-[13px] font-medium text-accent">{t('dp.download')}</a>
+                    <Card className="overflow-hidden">
+                        <ul className="divide-y divide-line" data-testid="doctor-notices">
+                            {notices.map((n) => (
+                                <li key={n.id}>
+                                    <a href={`/doctor/reports/${n.report_id}/pdf`} className="flex min-h-12 items-center gap-3 px-4 py-2 text-[14px] hover:bg-hover sm:px-5">
+                                        <span className={cn('size-2 shrink-0 rounded-full', n.read ? 'bg-active' : 'bg-accent')} aria-hidden />
+                                        <span className={cn('min-w-0 flex-1', n.read ? 'text-ink-2' : 'font-medium text-ink')}>{t(n.kind === 'report_amended' ? 'dp.notice.amended' : 'dp.notice.ready')} · <span className="ltr-iso">{n.order_no}</span></span>
+                                        <span className="shrink-0 text-[12px] text-ink-3">{formatDate(n.at)}</span>
+                                    </a>
                                 </li>
                             ))}
                         </ul>
-                    )}
-                </section>
-
-                <section aria-labelledby="monthly-h">
-                    <h2 id="monthly-h" className="mb-3 text-[17px] font-semibold text-ink">{t('dp.monthly')}</h2>
-                    <Card className="p-4">
-                        <ul className="flex flex-col gap-2" data-testid="doctor-monthly">
-                            {monthly.map((m) => (
-                                <li key={m.month} className="flex items-center gap-3 text-[13px]">
-                                    <span className="ltr-iso w-16 shrink-0 text-ink-3">{m.month}</span>
-                                    <span className="h-2.5 min-w-0 flex-1 rounded-full bg-active"><span className="block h-2.5 rounded-full bg-accent" style={{ width: `${Math.round((m.orders / max) * 100)}%` }} /></span>
-                                    <span className="w-24 shrink-0 text-end text-ink-2">{t('dp.monthly.row', { orders: m.orders, patients: m.patients })}</span>
-                                </li>
-                            ))}
-                        </ul>
+                        {notices.length < notifications.items.length ? <button type="button" onClick={() => setAllNotices(true)} className="min-h-11 w-full border-t border-line text-[13px] font-medium text-accent hover:bg-hover">{t('dp.seeAll')}</button> : null}
                     </Card>
                 </section>
-            </div>
+            ) : null}
 
-            <h2 className="mt-8 mb-3 text-[17px] font-semibold text-ink">{t('dp.recentReady')}</h2>
-            {recent.length === 0 ? <Card><EmptyState icon={FileCheck2} title={t('dp.recentReady.none')} description={t('dp.recentReady.noneHint')} /></Card> : <ul className="flex flex-col gap-3">{recent.map((o) => <OrderRow key={o.id} order={o} />)}</ul>}
+            <section className="mt-6" aria-labelledby="recent-h">
+                <div className="mb-2 flex min-h-8 items-center justify-between gap-3 px-1">
+                    <h2 id="recent-h" className="text-[15px] font-semibold text-ink">{t('dp.recentReady')}</h2>
+                    {recent.length > 0 ? <LinkButton href="/doctor/orders" size="sm" variant="ghost">{t('dp.seeAll')}</LinkButton> : null}
+                </div>
+                <Card className="overflow-hidden">
+                    {recent.length === 0 ? <EmptyState icon={FileCheck2} title={t('dp.recentReady.none')} description={t('dp.recentReady.noneHint')} /> : <ul className="divide-y divide-line">{recent.map((o) => <OrderRow key={o.id} order={o} />)}</ul>}
+                </Card>
+            </section>
         </DoctorShell>
     );
 }

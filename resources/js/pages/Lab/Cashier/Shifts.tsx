@@ -1,11 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { router } from '@inertiajs/react';
 import { Lock, Unlock } from 'lucide-react';
 import AppLayout from '@/layouts/AppLayout';
 import { DataList, useInertiaList, type DataListColumn, type FilterDef } from '@/components/datalist';
-import { BillingTabs } from '@/components/counter/CounterBits';
 import { CloseShiftSheet, OpenShiftSheet } from '@/components/counter/ShiftBits';
-import { Badge, Button, Card } from '@/components/ui';
+import { MoneyTabs } from '@/components/finance/bits';
+import { Badge, Button, Card, Stat } from '@/components/ui';
 import { PrintButton, PrintHeader } from '@/components/print';
 import { api } from '@/lib/http';
 import { Can } from '@/lib/permissions';
@@ -25,11 +25,32 @@ function Reconciliation({ s }: { s: ShiftSummary }) {
         <dl className="grid grid-cols-2 gap-x-6 gap-y-2 text-[14px]" data-testid="reconciliation">
             <dt className="text-ink-3">{t('cn.shift.openingCash')}</dt><dd className="text-end tabular-nums">{money(s.opening_cash)}</dd>
             {Object.entries(s.payments_by_method).map(([m, v]) => <div key={m} className="contents"><dt className="text-ink-3">{t('cn.shift.collected', { method: methodLabel(m) })}</dt><dd className="text-end tabular-nums">{money(v)}</dd></div>)}
-            {Object.entries(s.refunds_by_method).map(([m, v]) => <div key={`r${m}`} className="contents"><dt className="text-ink-3">{t('cn.shift.refunded', { method: methodLabel(m) })}</dt><dd className="text-end tabular-nums text-danger">-{money(v)}</dd></div>)}
+            {Object.entries(s.refunds_by_method).map(([m, v]) => <div key={`r${m}`} className="contents"><dt className="text-ink-3">{t('cn.shift.refunded', { method: methodLabel(m) })}</dt><dd className="text-end tabular-nums text-danger"><span className="ltr-iso">-{money(v)}</span></dd></div>)}
             <dt className="font-semibold">{t('cn.shift.expectedCash')}</dt><dd className="text-end font-semibold tabular-nums">{money(s.expected_cash)}</dd>
             {s.counted_cash !== null ? <><dt className="text-ink-3">{t('cn.shift.countedCash')}</dt><dd className="text-end tabular-nums">{money(s.counted_cash)}</dd></> : null}
             {s.variance !== null ? <><dt className="font-semibold">{t('cn.shift.varianceLabel')}</dt><dd className={`text-end font-semibold tabular-nums ${Number(s.variance) === 0 ? 'text-success' : 'text-warning'}`} data-testid="shift-variance">{money(s.variance)}</dd></> : null}
         </dl>
+    );
+}
+
+/** The drawer as one sum: opening + cash received - cash refunded = what should be in it. Other methods never touch the drawer, so they get one line below. */
+function Drawer({ s }: { s: ShiftSummary }) {
+    const { t } = useI18n();
+    const money = useMoney();
+    const other = [
+        ...Object.entries(s.payments_by_method).filter(([m]) => m !== 'cash').map(([m, v]) => `${methodLabel(m)} ${money(v)}`),
+        ...Object.entries(s.refunds_by_method).filter(([m]) => m !== 'cash').map(([m, v]) => `${t('cn.shift.refunded', { method: methodLabel(m) })} -${money(v)}`),
+    ];
+    return (
+        <>
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                <Stat label={t('fin.shift.drawer')} value={<span className="max-sm:text-[19px]">{money(s.expected_cash)}</span>} />
+                <Stat label={t('cn.shift.openingCash')} value={<span className="max-sm:text-[19px]">{money(s.opening_cash)}</span>} />
+                <Stat label={t('fin.shift.cashIn')} value={<span className="max-sm:text-[19px]">{money(s.payments_by_method.cash ?? '0')}</span>} />
+                <Stat label={t('fin.shift.cashOut')} value={<span className="max-sm:text-[19px]">{money(s.refunds_by_method.cash ?? '0')}</span>} />
+            </div>
+            {other.length > 0 ? <p className="mt-3 px-1 text-[13.5px] text-ink-2">{t('fin.shift.notCash')}: <span className="font-medium text-ink tabular-nums">{other.join(' · ')}</span></p> : null}
+        </>
     );
 }
 
@@ -41,6 +62,7 @@ export default function Shifts({ shifts, current }: { shifts: Paginated<ShiftRow
     const [closeSheet, setCloseSheet] = useState(false);
     const [detail, setDetail] = useState<ShiftSummary | null>(null);
     const [detailRow, setDetailRow] = useState<ShiftRow | null>(null);
+    const detailRef = useRef<HTMLDivElement>(null);
     const reload = () => router.reload();
 
     const filters: FilterDef[] = [
@@ -59,37 +81,32 @@ export default function Shifts({ shifts, current }: { shifts: Paginated<ShiftRow
         { key: 'variance', header: t('cn.shift.varianceLabel'), sortKey: 'variance', align: 'end', cell: (s) => (s.variance === null ? '' : Number(s.variance) === 0 ? <span className="text-success">{money(s.variance)}</span> : <span className="font-medium text-warning">{money(s.variance)}</span>), value: (s) => s.variance ?? '' },
     ];
 
+    useEffect(() => { if (detail) detailRef.current?.scrollIntoView({ block: 'center' }); }, [detail]);
+
     return (
-        <AppLayout title={t('nav.i.shifts')} wide>
-            <BillingTabs />
+        <AppLayout
+            title={t('nav.i.shifts')}
+            subtitle={current ? t('cn.shift.openSince', { time: formatDate(current.opened_at, true) }) : t('cn.shift.none')}
+            actions={current ? (
+                <Can perm="shifts.close"><Button variant="primary" icon={<Lock className="size-4" aria-hidden />} onClick={() => setCloseSheet(true)} data-testid="close-shift">{t('cn.shift.close')}</Button></Can>
+            ) : (
+                <Can perm="shifts.open"><Button variant="primary" icon={<Unlock className="size-4" aria-hidden />} onClick={() => setOpenSheet(true)} data-testid="open-shift">{t('cn.shift.open')}</Button></Can>
+            )}
+        >
+            <MoneyTabs area="shifts" />
             <PrintHeader title={t('cn.tab.shifts')} />
-            <Card className="mb-5 p-5 sm:p-6" data-testid="current-shift">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div>
-                        <h2 className="text-[15px] font-semibold">{t('cn.shift.mine')}</h2>
-                        <p className="text-[14px] text-ink-3">{current ? t('cn.shift.openSince', { time: formatDate(current.opened_at, true) }) : t('cn.shift.none')}</p>
-                    </div>
-                    <div className="no-print flex gap-2">
-                        {current ? (
-                            <Can perm="shifts.close"><Button variant="primary" icon={<Lock className="size-4" aria-hidden />} onClick={() => setCloseSheet(true)} data-testid="close-shift">{t('cn.shift.close')}</Button></Can>
-                        ) : (
-                            <Can perm="shifts.open"><Button variant="primary" icon={<Unlock className="size-4" aria-hidden />} onClick={() => setOpenSheet(true)} data-testid="open-shift">{t('cn.shift.open')}</Button></Can>
-                        )}
-                    </div>
-                </div>
-                {current ? <div className="mt-4 max-w-xl"><Reconciliation s={current} /></div> : null}
-            </Card>
+            {current ? <section aria-label={t('cn.shift.mine')} className="mb-5" data-testid="current-shift"><Drawer s={current} /></section> : null}
             {detail ? (
-                <Card className="mb-5 p-5 sm:p-6" data-testid="shift-detail">
+                <div ref={detailRef} className="mb-5 scroll-mt-20"><Card className="p-5 sm:p-6" data-testid="shift-detail">
                     <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
                         <div>
                             <h2 className="text-[15px] font-semibold">{t('cn.shift.summaryTitle')}</h2>
-                            {detailRow ? <p className="text-[14px] text-ink-3">{detailRow.user_name ?? ''} · {formatDate(detailRow.opened_at, true)}</p> : null}
+                            {detailRow ? <p className="text-[13px] text-ink-3">{detailRow.user_name ?? ''} · {formatDate(detailRow.opened_at, true)}</p> : null}
                         </div>
                         <div className="no-print flex gap-2"><PrintButton title={t('cn.shift.summaryTitle')} /><Button onClick={() => { setDetail(null); setDetailRow(null); }}>{t('common.close')}</Button></div>
                     </div>
                     <div className="max-w-xl"><Reconciliation s={detail} /></div>
-                </Card>
+                </Card></div>
             ) : null}
             <div className={detail ? 'no-print' : undefined}>
             <DataList<ShiftRow>
@@ -100,6 +117,7 @@ export default function Shifts({ shifts, current }: { shifts: Paginated<ShiftRow
                 meta={shifts}
                 rowKey={(s) => s.id}
                 onRowClick={(s) => { setDetailRow(s); setDetail(null); void api.get<{ data: ShiftSummary }>(`/lab/shifts/${s.id}/summary`).then((r) => setDetail(r.data)); }}
+                quickKey="status"
                 filters={filters}
                 columns={columns}
                 emptyTitle={t('cn.shift.empty')}

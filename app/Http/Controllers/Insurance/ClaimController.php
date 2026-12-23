@@ -24,6 +24,7 @@ class ClaimController extends LabController
             ->join('patients as pt', fn ($j) => $j->on('pt.id', '=', 'c.patient_id')->on('pt.company_id', '=', 'c.company_id'))
             ->when($this->tenant->branchId(), fn ($q, $b) => $q->where('c.branch_id', $b))
             ->when($request->query('status'), fn ($q, $s) => $q->whereIn('c.status', explode(',', $s)))
+            ->when($request->query('exact'), fn ($q, $s) => $q->where('c.status', (string) $s))
             ->when($request->query('insurer_id'), fn ($q, $s) => $q->where('c.insurer_id', $s))
             ->when($request->query('from'), fn ($q, $s) => $q->where('c.service_date', '>=', $s))->when($request->query('to'), fn ($q, $s) => $q->where('c.service_date', '<=', $s))
             ->when($request->boolean('open'), fn ($q) => $q->where('c.outstanding', '>', 0)->where('c.status', '<>', 'cancelled'))
