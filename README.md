@@ -14,14 +14,14 @@ Registration, orders and billing, sample tracking, result entry with verificatio
 
 ## Screenshots
 
-All captured from the running application on synthetic data. More in [docs/screenshots/README.md](docs/screenshots/README.md).
+All captured from the running application on synthetic data. More in [docs/screenshots/README.md](docs/screenshots/README.md) (many of those still show the look before this redesign).
 
 | | |
 |---|---|
 | ![Owner dashboard](docs/screenshots/persona/owner-dashboard-1440.png)<br>**Dashboard**: what needs attention, front-desk numbers, revenue by day | ![New order](docs/screenshots/counter/new-order-basket-1440.png)<br>**New order**: patient, tests, basket, split payment in one screen |
 | ![Result sheet](docs/screenshots/lab/sheet-filled-1440.png)<br>**Result sheet**: one grid per order, section progress, keyboard first | ![Ultrasound editor](docs/screenshots/lab/narrative-1440.png)<br>**Imaging reports**: normal text proposed, the reporter edits what differs |
 | ![CBC report](docs/screenshots/reports/sample-cbc.png)<br>**Printed report**: flags, ranges, QR verification, signers | ![AI block](docs/screenshots/reports/sample-cbc-ai-page2.png)<br>**AI interpretation block**: bilingual, doctor-accepted, fixed warning |
-| ![Analyzer flow](docs/screenshots/analyzer-library/wizard-3-flow-untested.png)<br>**Add machine**: 447-model library and a connection flow diagram | ![Money in and out](docs/screenshots/finance-simple/10-accountant-money-home.png)<br>**Money in / out**: books updated without debits and credits |
+| ![Users](docs/screenshots/readme/users-1440.png)<br>**Users**: roles and branches of every person, one list | ![Money in and out](docs/screenshots/finance-simple/10-accountant-money-home.png)<br>**Money in / out**: books updated without debits and credits |
 
 ## What it does
 
