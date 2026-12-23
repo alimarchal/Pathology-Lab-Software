@@ -290,6 +290,7 @@ await step('manual entry: keyboard only, balance check live, post', async () => 
     record(e.lines.length === 2 && e.lines.reduce((s, l) => s + Number(l.debit), 0) === 12000, 'saved with two lines, debits 12,000');
     await shot('24-entry-posted');
     await axe('posted entry');
+    await page.getByTestId('entry-audit-toggle').click();
     record((await page.getByTestId('entry-audit').innerText()).match(/[0-9a-f]{64}/) !== null, 'audit card shows the SHA-256 hash');
 });
 

@@ -42,9 +42,10 @@ export function ApprovalActions({ approval, onDone }: { approval: ApprovalRow; o
     if (!can(PERM[approval.kind])) return <span className="text-xs text-ink-3">{t('cn.appr.noRight')}</span>;
     return (
         <span className="inline-flex gap-1.5">
-            <Button size="sm" variant="primary" loading={busy} icon={<Check className="size-4" aria-hidden />} data-testid="approve" onClick={() => void run(() => api.post(`/lab/approvals/${approval.id}/approve`, {}), t('cn.appr.approved'))}>{t('cn.appr.approve')}</Button>
+            <Button size="sm" loading={busy} icon={<Check className="size-4" aria-hidden />} data-testid="approve" onClick={() => void run(() => api.post(`/lab/approvals/${approval.id}/approve`, {}), t('cn.appr.approved'))}>{t('cn.appr.approve')}</Button>
             <Button
                 size="sm"
+                variant="ghost"
                 disabled={busy}
                 icon={<X className="size-4" aria-hidden />}
                 onClick={async () => {

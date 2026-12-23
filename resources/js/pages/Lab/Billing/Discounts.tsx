@@ -1,10 +1,11 @@
 import AppLayout from '@/layouts/AppLayout';
 import { DataList, useInertiaList, type DataListColumn, type FilterDef } from '@/components/datalist';
-import { BillingTabs } from '@/components/counter/CounterBits';
-import { Badge, Card } from '@/components/ui';
+import { MoneyTabs } from '@/components/finance/bits';
+import { Badge } from '@/components/ui';
 import { useI18n } from '@/lib/i18n';
 import { formatDate } from '@/lib/format';
 import { useMoney } from '@/lib/counter';
+import { usePermission } from '@/lib/permissions';
 import type { Paginated } from '@/types/shared';
 import type { DiscountRow } from '@/types/counter';
 
@@ -13,6 +14,7 @@ const DEFAULTS = { sort: '-created_at' };
 
 export default function Discounts({ discounts, totals }: { discounts: Paginated<DiscountRow>; totals: { count: number; amount: string } }) {
     const { t } = useI18n();
+    const { can } = usePermission();
     const money = useMoney();
     const list = useInertiaList({ only: ONLY, defaults: DEFAULTS });
     const filters: FilterDef[] = [
@@ -36,13 +38,9 @@ export default function Discounts({ discounts, totals }: { discounts: Paginated<
         { key: 'approved', header: t('cn.disc.approvedBy'), show: 'xl', cell: (d) => d.approved_by_name ?? '', value: (d) => d.approved_by_name ?? '' },
     ];
     return (
-        <AppLayout title={t('cn.tab.discounts')} wide>
-            <BillingTabs />
-            <Card className="mb-4 flex flex-wrap items-center gap-x-8 gap-y-2 p-4">
-                <div><p className="text-xs text-ink-3">{t('cn.disc.totalGiven')}</p><p className="text-xl font-semibold tabular-nums" data-testid="discount-total">{money(totals.amount)}</p></div>
-                <div><p className="text-xs text-ink-3">{t('cn.disc.count')}</p><p className="text-xl font-semibold tabular-nums">{totals.count}</p></div>
-            </Card>
-            <DataList<DiscountRow> id="discounts" title={t('cn.tab.discounts')} list={list} rows={discounts.data} meta={discounts} rowKey={(d) => d.id} rowHref={(d) => `/billing/invoices/${d.invoice_id}`} searchKey="patient_name" filters={filters} columns={columns} emptyTitle={t('cn.disc.empty')} />
+        <AppLayout title={t('cn.tab.discounts')} crumbs={[{ label: t('nav.group.money') }, can('coupons.view') ? { label: t('cn.tab.coupons'), href: '/billing/coupons' } : { label: t('nav.i.billing'), href: '/billing' }, { label: t('cn.tab.discounts') }]} subtitle={<>{t('cn.disc.totalGiven')}: <span className="font-semibold text-ink tabular-nums" data-testid="discount-total">{money(totals.amount)}</span> ({totals.count})</>}>
+            <MoneyTabs area="coupons" />
+            <DataList<DiscountRow> id="discounts" title={t('cn.tab.discounts')} list={list} rows={discounts.data} meta={discounts} rowKey={(d) => d.id} rowHref={(d) => `/billing/invoices/${d.invoice_id}`} searchKey="patient_name" searchPlaceholder={t('cn.order.searchPh')} quickKey="source" filters={filters} columns={columns} emptyTitle={t('cn.disc.empty')} />
         </AppLayout>
     );
 }

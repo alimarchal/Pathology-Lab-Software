@@ -130,7 +130,7 @@ const go = async (p, locator) => {
     await settle(p);
 };
 const overflow = (p) => p.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth }));
-const title = (p) => p.evaluate(() => (document.querySelector('header h1')?.textContent ?? '').trim());
+const title = (p) => p.evaluate(() => (document.querySelector('main h1')?.textContent ?? '').trim());
 const noise = (before) => log.slice(before);
 const axe = async (p, name) => {
     const res = await new AxeBuilder({ page: p }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();

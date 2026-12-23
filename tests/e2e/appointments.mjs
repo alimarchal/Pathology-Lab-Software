@@ -426,6 +426,8 @@ await step('settings: hours, scanners and routes, closed days, online booking', 
     await page.getByTestId('resource-add').click();
     await page.getByTestId('resource-form').waitFor();
     await shot('22-settings-resource-form');
+    await page.keyboard.press('Escape'); // the form is a side sheet
+    await page.getByTestId('resource-form').waitFor({ state: 'detached' });
     await page.getByRole('tab', { name: 'Closed days' }).click();
     await shot('23-settings-closed-days');
     await page.getByRole('tab', { name: 'Online booking' }).click();

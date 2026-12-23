@@ -160,10 +160,10 @@ export function MoneyForm({ form, options, branchId, onClose, onSaved }: Props) 
                 {form === 'client' ? (
                     <p className="text-[13px] text-ink-3">{t('fin.clientToday')}{method === 'cash' ? ` ${t('fin.clientCashShift')}` : ''}</p>
                 ) : (
-                    <DateField label={t('fin.f.date')} hint={t('fin.f.dateHint')} value={date} max={options.today} onChange={setDate} error={fieldErrors.entry_date} />
+                    <DateField label={t('fin.f.date')} value={date} max={options.today} onChange={setDate} error={fieldErrors.entry_date} />
                 )}
 
-                <Textarea label={t('fin.f.note')} hint={t('fin.f.noteHint')} rows={2} value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} error={fieldErrors.note} />
+                <Textarea label={t('fin.f.note')} placeholder={t('fin.f.noteHint')} rows={2} value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} error={fieldErrors.note} />
                 {form === 'supplier' || form === 'client' ? <Input label={t('fin.f.reference')} value={reference} maxLength={100} onChange={(e) => setReference(e.target.value)} /> : null}
                 {form === 'expense' || form === 'income' || form === 'supplier' ? (
                     <Input type="file" label={t('fin.f.attach')} hint={t('fin.f.attachHint')} accept="image/jpeg,image/png,application/pdf" onChange={(e) => setFile(e.target.files?.[0] ?? null)} data-testid="attachment" />

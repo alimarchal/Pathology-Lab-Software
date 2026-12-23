@@ -9,7 +9,7 @@ class ApprovalRequested extends LabNotification
 
     public static function event(): string
     {
-        return 'approval_request';
+        return 'approval_requested';
     }
 
     public static function defaultChannels(): array

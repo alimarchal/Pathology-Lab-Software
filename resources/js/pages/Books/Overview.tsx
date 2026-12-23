@@ -1,13 +1,12 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link } from '@inertiajs/react';
-import { BookPlus, Banknote, CheckCircle2, FileBarChart, Landmark, Receipt, ShieldAlert, ShieldCheck } from 'lucide-react';
-import { BarList, ChartFrame, DataTable } from '@/components/admin/charts';
-import { Amount, BooksPage, ErrorBox, PeriodPill, SkeletonBlock, Stat } from '@/components/books/kit';
-import { Badge, Button, Card, CardHeader, EmptyState } from '@/components/ui';
-import { ACC, accountName, BIG, cents, fmt, fromCents, monthEnd, monthStart, today, useApi, useBooksCan, type Account, type Overview as OverviewData, type Paged } from '@/lib/accounting';
+import { Banknote, BookPlus, ChevronRight, Landmark, ShieldAlert, ShieldCheck } from 'lucide-react';
+import { Amount, BooksPage, ErrorBox, PeriodPill, SkeletonBlock } from '@/components/books/kit';
+import { Panel } from '@/components/finance/bits';
+import { Badge, Card, EmptyState, LinkButton, Stat } from '@/components/ui';
+import { ACC, accountName, BIG, cents, fromCents, monthEnd, monthStart, today, useApi, useBooksCan, type Account, type Overview as OverviewData, type Paged } from '@/lib/accounting';
 import type { AgeingData, DimData, IncomeData, TrialBalanceData } from '@/lib/accountingReports';
 import { api, HttpError } from '@/lib/http';
-import { formatDate } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
 
 interface Verify {
@@ -18,9 +17,25 @@ interface Verify {
     ok: boolean;
 }
 
-const short = (h: string | null): string => (h ? `${h.slice(0, 10)}…${h.slice(-6)}` : '');
+const ROW = 'flex min-h-11 items-center gap-3 px-4 py-2 text-[14px] text-ink transition hover:bg-hover sm:px-6';
 
-/** Books at a glance: cash, receivables, payables, this month's result, ledger health and the period state. */
+function Pkr({ value, testId }: { value: string | null; testId: string }) {
+    return <span data-testid={testId}>{value === null ? '…' : <><bdi dir="ltr" className="text-[13px] font-medium text-ink-3">PKR</bdi>{' '}<Amount value={value} /></>}</span>;
+}
+
+function StatusRow({ href, label, children }: { href: string; label: string; children: ReactNode }) {
+    return (
+        <li>
+            <Link href={href} className={ROW}>
+                <span className="min-w-0 flex-1 text-ink-2">{label}</span>
+                {children}
+                <ChevronRight className="size-4 shrink-0 text-ink-3 rtl:rotate-180" aria-hidden />
+            </Link>
+        </li>
+    );
+}
+
+/** Books at a glance: four numbers, where the cash is, and whether the books are in order. */
 export default function Overview() {
     const { t } = useI18n();
     const can = useBooksCan();
@@ -70,114 +85,77 @@ export default function Overview() {
     const expenses = inc ? cents(inc.sections.cost_of_services.total) + cents(inc.sections.operating_expense.total) + cents(inc.sections.other_expense.total) : 0;
     const revenue = inc ? cents(inc.subtotals.net_revenue) + cents(inc.sections.other_income.total) : 0;
     const net = inc ? cents(inc.net_profit) : 0;
-    const branchBars = (branches.data?.rows ?? []).map((r) => ({ label: r.name, value: Math.max(0, Number(r.net_revenue)) })).filter((r) => r.value > 0).sort((a, b) => b.value - a.value).slice(0, 8);
+    const perBranch = [...(branches.data?.rows ?? [])].sort((a, b) => Number(b.net_revenue) - Number(a.net_revenue)).slice(0, 8);
 
     return (
         <BooksPage
             title={t('nav.i.books')}
-            subtitle={t('acc.overview.intro')}
             actions={
                 <>
-                    {can.journal_create ? <Link href="/books/journal/new"><Button variant="primary" icon={<BookPlus className="size-4" aria-hidden />}>{t('acc.journal.new')}</Button></Link> : null}
-                    {can.payments_create ? <Link href="/books/banks/payments"><Button icon={<Banknote className="size-4" aria-hidden />}>{t('acc.pay.record')}</Button></Link> : null}
+                    {can.payments_create ? <LinkButton href="/books/banks/payments" icon={<Banknote className="size-4" aria-hidden />}>{t('acc.pay.record')}</LinkButton> : null}
+                    {can.journal_create ? <LinkButton href="/books/journal/new" variant="primary" icon={<BookPlus className="size-4" aria-hidden />}>{t('acc.journal.new')}</LinkButton> : null}
                 </>
             }
         >
             <div className="flex flex-col gap-5">
                 {can.reports ? (
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4" data-testid="kpis">
-                        <Stat label={t('acc.overview.cash')} testId="kpi-cash" value={tb.data ? <Amount value={fromCents(cash.total)} /> : '…'} note={t('acc.overview.cashNote', { n: cash.rows.length })} href="/books/banks" />
-                        <Stat label={t('acc.overview.receivables')} testId="kpi-ar" value={ar.data ? <Amount value={ar.data.totals.total} /> : '…'} note={t('acc.overview.ownedToYou')} href="/books/reports/ageing-receivables" />
-                        <Stat label={t('acc.overview.payables')} testId="kpi-ap" value={ap.data ? <Amount value={ap.data.totals.total} /> : '…'} note={t('acc.overview.youOwe')} href="/books/reports/ageing-payables" />
-                        <Stat label={t('acc.overview.netThisMonth')} testId="kpi-net" value={inc ? <Amount value={fromCents(net)} /> : '…'} tone={inc ? (net < 0 ? 'danger' : 'success') : undefined} note={t('acc.overview.monthNote', { month: formatDate(monthStart()).replace(/^\d+\s/, '') })} href="/books/reports/income-statement" />
+                    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="kpis">
+                        <Stat label={t('acc.overview.cash')} value={<Pkr testId="kpi-cash" value={tb.data ? fromCents(cash.total) : null} />} href="/books/banks" />
+                        <Stat label={t('acc.overview.receivables')} value={<Pkr testId="kpi-ar" value={ar.data ? ar.data.totals.total ?? null : null} />} hint={t('acc.overview.ownedToYou')} href="/books/reports/ageing-receivables" />
+                        <Stat label={t('acc.overview.payables')} value={<Pkr testId="kpi-ap" value={ap.data ? ap.data.totals.total ?? null : null} />} hint={t('acc.overview.youOwe')} href="/books/reports/ageing-payables" />
+                        <Stat label={t('acc.overview.netThisMonth')} value={<Pkr testId="kpi-net" value={inc ? fromCents(net) : null} />} hint={inc ? <span>{t('acc.overview.income')} <Amount value={fromCents(revenue)} /> · {t('acc.overview.expense')} <Amount value={fromCents(expenses)} /></span> : undefined} href="/books/reports/income-statement" />
                     </div>
                 ) : null}
                 {[accounts, tb, month, ar, ap].some((x) => x.error) ? <ErrorBox error={(accounts.error ?? tb.error ?? month.error ?? ar.error ?? ap.error) as HttpError} onRetry={() => { accounts.reload(); tb.reload(); month.reload(); ar.reload(); ap.reload(); }} /> : null}
 
-                <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+                <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
                     {can.reports ? (
-                        <ChartFrame
-                            title={t('acc.overview.incomeVsExpense')}
-                            subtitle={t('acc.overview.thisMonth')}
-                            table={<DataTable head={[t('acc.col.name'), t('acc.col.amount')]} rows={[[t('acc.overview.income'), fmt(fromCents(revenue))], [t('acc.overview.expense'), fmt(fromCents(expenses))], [t('acc.is.netProfit'), fmt(fromCents(net))]]} />}
-                        >
-                            {inc ? (
-                                revenue === 0 && expenses === 0 ? <p className="py-8 text-center text-[14px] text-ink-3">{t('acc.overview.noActivity')}</p> : <BarList format={fmt} rows={[{ label: t('acc.overview.income'), value: revenue / 100 }, { label: t('acc.overview.expense'), value: expenses / 100 }]} />
-                            ) : <SkeletonBlock rows={3} />}
-                        </ChartFrame>
-                    ) : null}
-
-                    {can.reports ? (
-                        <Card>
-                            <CardHeader title={t('acc.overview.cashAccounts')} action={<Link href="/books/banks" className="text-[13px] text-accent hover:underline">{t('acc.overview.manage')}</Link>} />
+                        <Panel title={t('acc.overview.cashAccounts')}>
                             {!tb.data || !accounts.data ? <SkeletonBlock rows={4} /> : cash.rows.length === 0 ? (
-                                <p className="px-6 pb-6 text-[14px] text-ink-3">{t('acc.overview.noCash')}</p>
+                                <p className="px-4 py-2 text-[14px] text-ink-3 sm:px-6">{t('acc.overview.noCash')}</p>
                             ) : (
-                                <ul className="divide-y divide-line px-6 pb-4">
+                                <ul className="divide-y divide-line">
                                     {cash.rows.slice(0, 8).map((r) => (
-                                        <li key={r.id} className="flex items-center justify-between gap-3 py-2.5 text-[14px]">
-                                            <Link href={`/books/ledger?account=${r.id}`} className="min-w-0 truncate text-ink hover:text-accent">{r.name}</Link>
-                                            <Amount value={fromCents(r.balance)} />
-                                        </li>
+                                        <li key={r.id}><Link href={`/books/ledger?account=${r.id}`} className={ROW}><span className="min-w-0 flex-1 truncate">{r.name}</span><Amount value={fromCents(r.balance)} /></Link></li>
                                     ))}
                                 </ul>
                             )}
-                        </Card>
+                        </Panel>
                     ) : null}
 
-                    <Card>
-                        <CardHeader title={t('acc.overview.health')} />
-                        <dl className="grid grid-cols-1 gap-x-6 gap-y-4 px-6 pb-6 sm:grid-cols-2">
-                            <div>
-                                <dt className="text-[12px] font-semibold tracking-wide text-ink-3 uppercase">{t('acc.overview.period')}</dt>
-                                <dd className="mt-1 flex items-center gap-2 text-[15px] text-ink" data-testid="period-status"><bdi>{o.current_period.name}</bdi> <PeriodPill status={o.current_period.status} /></dd>
-                                <dd className="mt-0.5 text-[13px] text-ink-3"><Link href="/books/periods" className="hover:text-accent">{t('acc.overview.managePeriods')}</Link></dd>
-                            </div>
-                            <div>
-                                <dt className="text-[12px] font-semibold tracking-wide text-ink-3 uppercase">{t('acc.overview.drafts')}</dt>
-                                <dd className="mt-1 text-[15px] text-ink" data-testid="draft-count">{o.counts.draft_entries}</dd>
-                                <dd className="mt-0.5 text-[13px] text-ink-3"><Link href="/books/journal?filter[status]=draft" className="hover:text-accent">{t('acc.overview.reviewDrafts')}</Link></dd>
-                            </div>
-                            <div className="sm:col-span-2">
-                                <dt className="text-[12px] font-semibold tracking-wide text-ink-3 uppercase">{t('acc.overview.ledger')}</dt>
-                                <dd className="mt-1 flex flex-wrap items-center gap-2" data-testid="ledger-badge">
+                    <Panel title={t('acc.overview.health')}>
+                        <ul className="divide-y divide-line">
+                            <StatusRow href="/books/periods" label={t('acc.overview.period')}>
+                                <span className="flex items-center gap-2" data-testid="period-status"><bdi>{o.current_period.name}</bdi> <PeriodPill status={o.current_period.status} /></span>
+                            </StatusRow>
+                            <StatusRow href="/books/journal?filter[status]=draft" label={t('acc.overview.drafts')}>
+                                <span className="font-medium tabular-nums" data-testid="draft-count">{o.counts.draft_entries}</span>
+                            </StatusRow>
+                            <StatusRow href={can.ledger_verify ? '/books/periods/integrity' : '/books/journal'} label={t('acc.overview.ledger')}>
+                                <span data-testid="ledger-badge">
                                     {!can.ledger_verify ? (
-                                        <Badge tone="neutral">{o.ledger_head ? t('acc.overview.chainHead', { seq: o.ledger_head.last_seq }) : t('acc.overview.noEntries')}</Badge>
+                                        <Badge>{o.ledger_head ? t('acc.overview.chainHead', { seq: o.ledger_head.last_seq }) : t('acc.overview.noEntries')}</Badge>
                                     ) : verifying ? (
-                                        <Badge tone="neutral">{t('acc.verify.running')}</Badge>
+                                        <Badge>{t('acc.verify.running')}</Badge>
                                     ) : verifyErr ? (
                                         <Badge tone="warning">{verifyErr}</Badge>
                                     ) : verify?.ok ? (
-                                        <Badge tone="success" dot><span className="inline-flex items-center gap-1"><ShieldCheck className="size-3.5" aria-hidden />{t('acc.verify.ok', { n: verify.checked })}</span></Badge>
+                                        <Badge tone="success"><ShieldCheck className="size-3.5" aria-hidden />{t('acc.verify.ok', { n: verify.checked })}</Badge>
                                     ) : verify ? (
-                                        <Badge tone="danger" dot><span className="inline-flex items-center gap-1"><ShieldAlert className="size-3.5" aria-hidden />{t('acc.verify.bad', { n: verify.problems.length })}</span></Badge>
+                                        <Badge tone="danger"><ShieldAlert className="size-3.5" aria-hidden />{t('acc.verify.bad', { n: verify.problems.length })}</Badge>
                                     ) : null}
-                                    {o.ledger_head ? <span className="text-[13px] text-ink-3">#{o.ledger_head.last_seq} <bdi dir="ltr" className="font-mono">{short(o.ledger_head.last_hash)}</bdi></span> : null}
-                                    {can.ledger_verify ? <Link href="/books/periods/integrity" className="text-[13px] text-accent hover:underline">{t('acc.overview.integrity')}</Link> : null}
-                                </dd>
-                            </div>
-                        </dl>
-                    </Card>
+                                </span>
+                            </StatusRow>
+                        </ul>
+                    </Panel>
 
-                    {can.reports && branchBars.length > 1 ? (
-                        <ChartFrame title={t('acc.overview.byBranch')} subtitle={t('acc.overview.thisMonth')} table={<DataTable head={[t('acc.col.branch'), t('acc.is.netRevenue')]} rows={branchBars.map((r) => [r.label, fmt(r.value)])} />}>
-                            <BarList rows={branchBars} format={fmt} />
-                        </ChartFrame>
-                    ) : (
-                        <Card>
-                            <CardHeader title={t('acc.overview.shortcuts')} />
-                            <ul className="grid grid-cols-1 gap-2 px-6 pb-6 sm:grid-cols-2">
-                                {[
-                                    { href: '/books/reports/trial-balance', label: t('acc.rep.trial-balance'), icon: FileBarChart, show: can.reports },
-                                    { href: '/books/reports/balance-sheet', label: t('acc.rep.balance-sheet'), icon: CheckCircle2, show: can.reports },
-                                    { href: '/books/banks', label: t('acc.nav.banks'), icon: Landmark, show: true },
-                                    { href: '/books/banks/payments', label: t('acc.pay.title'), icon: Receipt, show: true },
-                                ].filter((x) => x.show).map((x) => (
-                                    <li key={x.href}><Link href={x.href} className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-[14px] text-ink hover:bg-hover"><x.icon className="size-4 text-ink-3" aria-hidden />{x.label}</Link></li>
-                                ))}
+                    {can.reports && perBranch.length > 1 ? (
+                        <Panel title={t('acc.overview.byBranch')} action={<Link href="/books/reports/branch-pnl" className="text-[13px] font-medium text-accent hover:underline">{t('acc.rep.branch-pnl')}</Link>}>
+                            <ul className="divide-y divide-line">
+                                {perBranch.map((r) => <li key={r.name} className="flex min-h-11 items-center gap-3 px-4 py-2 text-[14px] sm:px-6"><span className="min-w-0 flex-1 truncate">{r.name}</span><Amount value={r.net_revenue} /></li>)}
                             </ul>
-                        </Card>
-                    )}
+                        </Panel>
+                    ) : null}
                 </div>
             </div>
         </BooksPage>

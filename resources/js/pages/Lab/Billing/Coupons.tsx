@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import { router } from '@inertiajs/react';
-import { Pencil, Plus } from 'lucide-react';
+import { History, Pencil, Plus } from 'lucide-react';
 import AppLayout from '@/layouts/AppLayout';
 import { DataList, useInertiaList, type DataListColumn, type FilterDef } from '@/components/datalist';
 import { AsyncSelect, DateField, endpointLoader, FormAlert, MoneyInput, referrerLoader, testLoader, useApiForm, type AsyncOption } from '@/components/form';
-import { BillingTabs } from '@/components/counter/CounterBits';
+import { MoneyTabs } from '@/components/finance/bits';
 import { Badge, Button, Checkbox, Input, Select, Sheet, useToast } from '@/components/ui';
 import { api } from '@/lib/http';
 import { useI18n } from '@/lib/i18n';
@@ -56,16 +56,19 @@ export default function Coupons({ coupons, can }: { coupons: Paginated<CouponRow
         { key: 'used', header: t('cn.coupon.used'), align: 'end', cell: (c) => `${c.times_used}${c.max_redemptions ? ` / ${c.max_redemptions}` : ''}`, value: (c) => `${c.times_used}${c.max_redemptions ? `/${c.max_redemptions}` : ''}` },
         { key: 'given', header: t('cn.coupon.given'), align: 'end', show: 'xl', cell: (c) => money(c.discount_given), value: (c) => c.discount_given },
         { key: 'status', header: t('cn.col.status'), card: 'badge', cell: (c) => { const s = couponStatus(c); return <Badge tone={s === 'active' ? 'success' : s === 'upcoming' ? 'accent' : 'neutral'} dot>{t(`cn.coupon.s.${s}` as 'cn.coupon.s.active')}</Badge>; }, value: (c) => couponStatus(c) },
-        { key: 'edit', header: t('cn.col.actions'), required: true, card: 'hidden', cell: (c) => can.manage ? <Button size="sm" aria-label={`${t('cn.edit')} ${c.code}`} icon={<Pencil className="size-4" aria-hidden />} onClick={() => setEditing(c)}>{t('cn.edit')}</Button> : null, value: () => '' },
     ];
     return (
         <AppLayout
             title={t('nav.i.coupons')}
-            wide
             actions={can.manage ? <Button variant="primary" icon={<Plus className="size-4" aria-hidden />} onClick={() => setEditing('new')} data-testid="new-coupon">{t('cn.coupon.new')}</Button> : undefined}
         >
-            <BillingTabs />
-            <DataList<CouponRow> id="coupons" title={t('nav.i.coupons')} list={list} rows={coupons.data} meta={coupons} rowKey={(c) => c.id} onRowClick={(c) => setUsage(c)} searchKey="code" searchPlaceholder={t('cn.coupon.searchPh')} filters={filters} columns={columns} emptyTitle={t('cn.coupon.empty')} />
+            <MoneyTabs area="coupons" />
+            <DataList<CouponRow> id="coupons" title={t('nav.i.coupons')} list={list} rows={coupons.data} meta={coupons} rowKey={(c) => c.id} onRowClick={(c) => setUsage(c)}
+                rowActions={(c) => [
+                    { key: 'usage', label: t('cn.coupon.usage'), icon: <History className="size-4 text-ink-3" aria-hidden />, onClick: () => setUsage(c) },
+                    { key: 'edit', label: t('cn.edit'), icon: <Pencil className="size-4 text-ink-3" aria-hidden />, onClick: () => setEditing(c), hidden: !can.manage },
+                ]}
+                quickKey="status" searchKey="code" searchPlaceholder={t('cn.coupon.searchPh')} filters={filters} columns={columns} emptyTitle={t('cn.coupon.empty')} />
             {editing ? <CouponSheet coupon={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onSaved={() => router.reload()} /> : null}
             {usage ? <UsageSheet coupon={usage} onClose={() => setUsage(null)} /> : null}
         </AppLayout>

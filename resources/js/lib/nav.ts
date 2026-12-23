@@ -164,13 +164,13 @@ const ALSO_ACTIVE: Record<string, ReadonlyArray<string>> = {
     coupons: ['/billing/discounts'],
     commissions: ['/billing/payouts'],
     billing: ['/billing/approvals'],
+    shifts: ['/billing/day-close'],
     appointments: ['/appointments'],
 };
 
-/** Longest matching entry wins, so `/orders/create` lights New order and `/orders/123` lights Orders, never both. */
+/** Longest matching address wins (the entry's own or an ALSO_ACTIVE one), so `/orders/create` lights New order and `/orders/123` lights Orders, never both. */
 export function isNavActive(item: { key: string; href: string }, all: ReadonlyArray<{ key: string; href: string }>, path: string): boolean {
-    const hits = (href: string) => path === href || path.startsWith(`${href}/`);
-    const extra = (ALSO_ACTIVE[item.key] ?? []).some(hits);
-    if (!hits(item.href) && !extra) return false;
-    return !all.some((o) => o.key !== item.key && o.href.length > item.href.length && hits(o.href));
+    const match = (i: { key: string; href: string }) => Math.max(0, ...[i.href, ...(ALSO_ACTIVE[i.key] ?? [])].filter((h) => path === h || path.startsWith(`${h}/`)).map((h) => h.length));
+    const mine = match(item);
+    return mine > 0 && !all.some((o) => o.key !== item.key && match(o) > mine);
 }

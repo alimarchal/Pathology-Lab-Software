@@ -1,20 +1,19 @@
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { Link, usePage } from '@inertiajs/react';
-import { CheckCircle2, Download, RefreshCw, TriangleAlert } from 'lucide-react';
+import { BarChart3, CheckCircle2, Download, FileBarChart, RefreshCw, TriangleAlert } from 'lucide-react';
 import { Amount, ErrorBox, FilterPanel, SkeletonBlock, type ActiveChip } from '@/components/books/kit';
 import { PrintHeader } from '@/components/print';
 import { PrintButton } from '@/components/print/PrintButton';
 import type { TablePdfRequest } from '@/components/print/usePrint';
-import { Button, Card, Checkbox, EmptyState, Select } from '@/components/ui';
+import { Button, Card, Checkbox, EmptyState, IconButton, Select, Tabs } from '@/components/ui';
 import { DateField } from '@/components/form';
 import { ACC, downloadText, presetRange, toCsv, today, useApi, useBranches, type RangePreset } from '@/lib/accounting';
 import { docCsv, type DocCtx, type DocRow, type ReportDoc } from '@/lib/accountingReports';
 import { cn } from '@/lib/cn';
 import { formatDate } from '@/lib/format';
-import { useI18n, type MessageKey } from '@/lib/i18n';
+import { useI18n } from '@/lib/i18n';
 import { usePermission } from '@/lib/permissions';
 import type { SharedProps } from '@/types/shared';
-import { FileBarChart } from 'lucide-react';
 
 export interface ReportFilterState {
     from: string;
@@ -71,6 +70,8 @@ export function useBranchLabel(): (branch: string) => string {
     return (b: string) => (b === 'all' ? t('branch.all') : (branches.find((x) => x.id === b)?.name ?? b));
 }
 
+const PRESETS = ['this_month', 'last_month', 'this_quarter', 'fiscal_year', 'last_30'] as const satisfies ReadonlyArray<RangePreset>;
+
 interface Dept {
     id: string;
     name: string;
@@ -93,14 +94,11 @@ export interface RunnerProps<T> {
     extra?: Record<string, string | number>;
     /** wait with the request (e.g. no account picked yet) and show this */
     blocked?: ReactNode;
-    /** extra filter fields rendered first in the panel, and chips for them */
-    extraFields?: ReactNode;
-    extraChips?: ActiveChip[];
-    onClearExtra?: (key: string) => void;
+    /** shown above the filter row (what the report is about, e.g. the account) */
+    lead?: ReactNode;
+    /** optional picture of the same numbers, behind a toolbar button */
     chart?: (data: T) => ReactNode;
     footer?: (data: T) => ReactNode;
-    /** extra toolbar button(s) */
-    toolbar?: ReactNode;
     fileBase?: string;
     emptyHint?: string;
 }
@@ -109,7 +107,7 @@ export interface RunnerProps<T> {
  * One runner for every financial report: hidden filter panel, chips, always-visible scope line, loading / error / empty states,
  * on-screen table, A4 print (repeating header, scope caption on every page, "Page X of Y"), CSV and exact-PDF export.
  */
-export function ReportRunner<T>({ reportKey, title, mode, build, flags = {}, filters, extra = {}, blocked, extraFields, extraChips = [], onClearExtra, chart, footer, toolbar, fileBase, emptyHint }: RunnerProps<T>) {
+export function ReportRunner<T>({ reportKey, title, mode, build, flags = {}, filters, extra = {}, blocked, lead, chart, footer, fileBase, emptyHint }: RunnerProps<T>) {
     const { t } = useI18n();
     const { can } = usePermission();
     const auth = usePage<SharedProps>().props.auth;
@@ -118,6 +116,7 @@ export function ReportRunner<T>({ reportKey, title, mode, build, flags = {}, fil
     const depts = useDepartments(Boolean(flags.department) && can('departments.view'));
     const { values: v, set, reset } = filters;
     const defaults = DEFAULTS();
+    const [showChart, setShowChart] = useState(false);
 
     const params = useMemo(() => {
         const p: Record<string, string | number> = { branch_id: v.branch_id, ...extra };
@@ -139,8 +138,12 @@ export function ReportRunner<T>({ reportKey, title, mode, build, flags = {}, fil
 
     const scope = mode === 'range' ? `${formatDate(v.from)} – ${formatDate(v.to)}` : t('acc.asOfDate', { date: formatDate(v.as_of) });
     const deptName = depts.find((d) => d.id === v.department_id)?.name;
-    const chips: ActiveChip[] = [...extraChips];
-    if (mode === 'range' && (v.from !== defaults.from || v.to !== defaults.to)) chips.push({ key: 'range', label: t('acc.filter.period'), value: scope });
+    const matching = PRESETS.find((p) => {
+        const r = presetRange(p);
+        return r.from === v.from && r.to === v.to;
+    });
+    const chips: ActiveChip[] = [];
+    if (mode === 'range' && !matching) chips.push({ key: 'range', label: t('acc.filter.period'), value: scope });
     if (mode === 'asof' && v.as_of !== defaults.as_of) chips.push({ key: 'as_of', label: t('acc.filter.asOf'), value: formatDate(v.as_of) });
     if (v.branch_id !== 'all') chips.push({ key: 'branch_id', label: t('acc.col.branch'), value: branchLabel(v.branch_id) });
     if (v.department_id) chips.push({ key: 'department_id', label: t('acc.col.department'), value: deptName ?? '…' });
@@ -149,21 +152,12 @@ export function ReportRunner<T>({ reportKey, title, mode, build, flags = {}, fil
     if (v.include_zero) chips.push({ key: 'include_zero', label: t('acc.filter.zero'), value: t('common.yes') });
 
     const removeChip = (key: string): void => {
-        if (extraChips.some((c) => c.key === key)) onClearExtra?.(key);
-        else if (key === 'range') reset(['from', 'to']);
+        if (key === 'range') reset(['from', 'to']);
         else reset([key]);
     };
     const clearAll = (): void => {
         reset(['from', 'to', 'as_of', 'branch_id', 'department_id', 'compare', 'detail', 'include_zero']);
-        extraChips.forEach((c) => onClearExtra?.(c.key));
     };
-
-    const preset = (p: RangePreset): void => set(presetRange(p));
-    const presetOptions = (['this_month', 'last_month', 'this_quarter', 'fiscal_year', 'last_30'] as const).map((p) => ({ value: p, label: t(`acc.preset.${p}` as MessageKey) }));
-    const matching = (['this_month', 'last_month', 'this_quarter', 'fiscal_year', 'last_30'] as const).find((p) => {
-        const r = presetRange(p);
-        return r.from === v.from && r.to === v.to;
-    });
 
     const pdf = (): TablePdfRequest => {
         const d = doc ?? { columns: [], rows: [], checks: [], facts: [] };
@@ -181,29 +175,34 @@ export function ReportRunner<T>({ reportKey, title, mode, build, flags = {}, fil
         downloadText(`${fileBase ?? reportKey}-${mode === 'range' ? `${v.from}_${v.to}` : v.as_of}.csv`, toCsv(docCsv(doc, preface)));
     };
 
+    const picture = chart && data ? chart(data) : null;
     const empty = doc !== null && doc.rows.length === 0;
     const caption = `${scope} · ${branchLabel(v.branch_id)}${deptName ? ` · ${deptName}` : ''}`;
 
     return (
         <>
+            {lead ? <div className="no-print mb-4">{lead}</div> : null}
             <FilterPanel
                 chips={chips}
                 onRemove={removeChip}
                 onClear={clearAll}
-                caption={<>{t('acc.scope')}: <bdi>{caption}</bdi></>}
+                caption={<bdi>{caption}</bdi>}
+                quick={mode === 'range' ? (
+                    <div role="group" aria-label={t('acc.filter.quick')} className="max-w-full whitespace-nowrap">
+                        <Tabs<string> items={PRESETS.map((p) => ({ key: p, label: t(`acc.preset.${p}`) }))} value={matching ?? ''} onChange={(p) => set(presetRange(p as RangePreset))} />
+                    </div>
+                ) : undefined}
                 actions={
                     <>
-                        {toolbar}
-                        <Button icon={<RefreshCw className={cn('size-4', loading && 'animate-spin')} aria-hidden />} onClick={reload} aria-label={t('acc.refresh')} title={t('acc.refresh')} />
+                        {picture ? <IconButton label={t('acc.chart.toggle')} aria-pressed={showChart} onClick={() => setShowChart((x) => !x)} icon={<BarChart3 className="size-4" aria-hidden />} className={cn('bg-surface text-ink shadow-sm', showChart && 'bg-accent-soft text-accent')} /> : null}
+                        <IconButton label={t('acc.refresh')} onClick={reload} icon={<RefreshCw className={cn('size-4', loading && 'animate-spin')} aria-hidden />} className="bg-surface text-ink shadow-sm" />
                         <Button icon={<Download className="size-4" aria-hidden />} onClick={exportCsv} disabled={!doc || empty} data-testid="export-csv"><span className="max-sm:sr-only">{t('acc.exportCsv')}</span></Button>
                         <PrintButton title={`${title} - ${caption}`} columns={doc && doc.columns.filter((c) => c.num).length >= 5 ? 8 : doc?.columns.length} serverPdf={pdf} />
                     </>
                 }
             >
-                {extraFields}
                 {mode === 'range' ? (
                     <>
-                        <Select label={t('acc.filter.quick')} value={matching ?? 'custom'} onChange={(e) => { if (e.target.value !== 'custom') preset(e.target.value as RangePreset); }} options={[...presetOptions, { value: 'custom', label: t('acc.preset.custom') }]} />
                         <DateField label={t('acc.filter.from')} value={v.from} onChange={(x) => set({ from: x })} max={v.to} />
                         <DateField label={t('acc.filter.to')} value={v.to} onChange={(x) => set({ to: x })} min={v.from} />
                     </>
@@ -240,7 +239,7 @@ export function ReportRunner<T>({ reportKey, title, mode, build, flags = {}, fil
                             ))}
                         </div>
                     ) : null}
-                    {chart && data ? <div className="no-print">{chart(data)}</div> : null}
+                    {picture && showChart ? <div className="no-print">{picture}</div> : null}
                     {empty ? (
                         <Card><EmptyState icon={FileBarChart} title={t('acc.empty.report')} description={emptyHint ?? t('acc.empty.reportHint')} /></Card>
                     ) : (
@@ -275,9 +274,9 @@ export function DocTable({ doc, caption }: { doc: ReportDoc; caption: string }) 
                     <tr className="hidden print:table-row">
                         <th colSpan={doc.columns.length} className="text-start text-[8.5pt] font-normal">{caption}</th>
                     </tr>
-                    <tr className="border-b border-line text-[12px] tracking-wide text-ink-3 uppercase">
+                    <tr className="border-b border-line text-xs font-medium tracking-wide text-ink-3">
                         {doc.columns.map((c) => (
-                            <th key={c.key} scope="col" className={cn('px-4 py-3 font-semibold whitespace-nowrap print:px-1.5 print:py-1.5 print:whitespace-normal', c.num ? 'num text-end' : 'text-start', c.key === main && 'print:w-full')}>{c.label}</th>
+                            <th key={c.key} scope="col" className={cn('px-4 py-2.5 font-medium whitespace-nowrap print:px-1.5 print:py-1.5 print:whitespace-normal', c.num ? 'num text-end' : 'text-start', c.key === main && 'print:w-full')}>{c.label}</th>
                         ))}
                     </tr>
                 </thead>

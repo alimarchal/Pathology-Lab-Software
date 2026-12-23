@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Link, router } from '@inertiajs/react';
-import { AlertTriangle, BellOff, CircleDollarSign, FileText, GitMerge, ListChecks, MessageCircle, Pencil, Plus, Receipt, UsersRound } from 'lucide-react';
+import { AlertTriangle, BellOff, CircleDollarSign, FileText, GitMerge, ListChecks, Pencil, Plus, Receipt } from 'lucide-react';
 import AppLayout from '@/layouts/AppLayout';
-import { Badge, Button, Card, Checkbox, EmptyState, Select, Sheet, Switch, Tabs, useToast } from '@/components/ui';
+import { Badge, Button, Card, Checkbox, EmptyState, LinkButton, Select, Sheet, Switch, Tabs, useToast } from '@/components/ui';
+import { RowActions } from '@/components/datalist/RowActions';
 import { AsyncSelect, FormAlert, patientLoader, useApiForm, type AsyncOption } from '@/components/form';
 import { FlagBadges, KeyValue, SectionTitle } from '@/components/counter/CounterBits';
 import { TrendsPanel } from '@/components/trends/TrendsPanel';
@@ -16,7 +17,8 @@ import { Can, useFeature, usePermission } from '@/lib/permissions';
 import { api } from '@/lib/http';
 import { useI18n, type MessageKey } from '@/lib/i18n';
 import { formatDate } from '@/lib/format';
-import { ageLabel, useMoney } from '@/lib/counter';
+import { ageLabel, statusLabel, useMoney } from '@/lib/counter';
+import { cn } from '@/lib/cn';
 import type { PatientDetail, PatientSummary, TimelineEvent } from '@/types/counter';
 import { RELATIONS, type FamilyPayload, type PatientCard, type RepeatTest } from '@/types/household';
 
@@ -25,12 +27,17 @@ const HREF: Record<TimelineEvent['type'], (id: string) => string | null> = {
     order: (id) => `/orders/${id}`, invoice: (id) => `/billing/invoices/${id}`, payment: () => null, report: () => null,
 };
 
+/** History rows shown before "Show all". */
+const HISTORY_FIRST = 8;
+type Tab = 'overview' | 'results' | 'family' | 'coverage';
+const TABS: ReadonlyArray<string> = ['overview', 'results', 'family', 'coverage'];
+
 export default function PatientShow({ patient, timeline, family: initialFamily }: { patient: PatientDetail; timeline: TimelineEvent[]; family?: FamilyPayload }) {
     const { t } = useI18n();
     const money = useMoney();
     const [summary, setSummary] = useState<PatientSummary | null>(null);
     const [mergeOpen, setMergeOpen] = useState(false);
-    const [tab, setTab] = useState<'overview' | 'family' | 'coverage'>(() => { const q = new URLSearchParams(window.location.search).get('tab'); return q === 'family' || q === 'coverage' ? q : 'overview'; });
+    const [tab, setTab] = useState<Tab>(() => { const q = new URLSearchParams(window.location.search).get('tab'); return q && TABS.includes(q) ? (q as Tab) : 'overview'; });
     const [family, setFamily] = useState<FamilyPayload | undefined>(initialFamily);
     const [addFor, setAddFor] = useState<Pick<PatientCard, 'id' | 'name' | 'phone_hint'> | null>(null);
     const [recent, setRecent] = useState<RepeatTest[] | null>(null);
@@ -39,7 +46,14 @@ export default function PatientShow({ patient, timeline, family: initialFamily }
     const [waBusy, setWaBusy] = useState(false);
     const toast = useToast();
     const ago = useAgo();
+    const [allHistory, setAllHistory] = useState(false);
     const { can } = usePermission();
+    const pick = (k: Tab) => {
+        setTab(k);
+        const u = new URL(window.location.href);
+        u.searchParams.set('tab', k);
+        window.history.replaceState(window.history.state, '', u);
+    };
 
     useEffect(() => {
         const ac = new AbortController();
@@ -79,181 +93,188 @@ export default function PatientShow({ patient, timeline, family: initialFamily }
     const due = summary ? Number(summary.balance_due) : 0;
     const members = family?.members ?? [];
 
+    const tabs: Array<{ key: Tab; label: string; count?: number }> = [
+        { key: 'overview', label: t('hh.fam.overview') },
+        { key: 'results', label: t('hh.fam.results') },
+        { key: 'family', label: t('hh.fam.tab'), count: members.length > 1 ? members.length : undefined },
+        ...(can('insurance.view') ? [{ key: 'coverage' as const, label: t('ins.cov.tab') }] : []),
+    ];
+    const details: Array<{ label: string; value: ReactNode }> = [
+        { label: t('patient.phone'), value: patient.phone ? <span className="ltr-iso">{patient.phone}</span> : null },
+        { label: 'CNIC', value: patient.cnic ? <span className="ltr-iso">{patient.cnic}</span> : null },
+        { label: t('patient.dob'), value: patient.dob ? `${formatDate(patient.dob)}${patient.dob_is_estimated ? ` (${t('cn.patient.estimated')})` : ''}` : null },
+        { label: t('cn.patient.guardian'), value: patient.guardian_name },
+        { label: t('cn.patient.bloodGroup'), value: patient.blood_group ? <span className="ltr-iso">{patient.blood_group}</span> : null },
+        { label: t('cn.patient.email'), value: patient.email ? <span className="ltr-iso">{patient.email}</span> : null },
+        { label: t('cn.patient.address'), value: [patient.address, patient.city].filter(Boolean).join(', ') },
+    ];
+
     return (
         <AppLayout
             title={patient.name}
+            subtitle={
+                <span className="flex flex-wrap items-center gap-1.5">
+                    <span className="me-1"><span className="ltr-iso">{patient.mrn}</span>{patient.sex ? ` · ${t(`patient.${patient.sex}`)}` : ''} · {ageLabel(patient.dob)}</span>
+                    <FlagBadges vip={patient.is_vip} infectious={patient.is_infectious_risk} pregnant={patient.is_pregnant} />
+                    {patient.is_difficult_draw ? <Badge tone="warning">{t('cn.flag.difficult')}</Badge> : null}
+                    {waOn && noWa ? <Badge tone="neutral"><BellOff className="size-3.5" aria-hidden />{t('ia.wa.badge')}</Badge> : null}
+                    {waOn && patient.whatsapp_opted_out ? <Badge tone="warning">{t('ia.wa.optBadge')}</Badge> : null}
+                </span>
+            }
             actions={
                 <div className="no-print flex items-center gap-2">
-                    <Can perm="orders.create">
-                        <Link href={`/orders/create?patient=${patient.id}`} className="inline-flex h-9 items-center gap-2 rounded-[10px] bg-accent-solid px-4 text-sm font-medium text-white shadow-sm hover:brightness-110">
-                            <Plus className="size-4" aria-hidden />
-                            <span className="max-sm:sr-only">{t('cn.order.new')}</span>
-                        </Link>
-                    </Can>
+                    <PrintButton title={patient.name} iconOnly />
+                    <RowActions actions={[{ key: 'merge', label: t('cn.patient.merge'), icon: <GitMerge className="size-4 text-ink-3" aria-hidden />, onClick: () => setMergeOpen(true), hidden: !can('patients.merge') }]} />
+                    <Can perm="patients.update"><LinkButton href={`/patients/${patient.id}/edit`} icon={<Pencil className="size-4" aria-hidden />}>{t('cn.edit')}</LinkButton></Can>
+                    <Can perm="orders.create"><LinkButton href={`/orders/create?patient=${patient.id}`} variant="primary" icon={<Plus className="size-4" aria-hidden />}>{t('cn.order.new')}</LinkButton></Can>
                 </div>
             }
         >
             <PrintHeader title={`${t('cn.patient.sheet')}: ${patient.name}`} />
-            <div className="no-print mb-4"><Tabs items={[{ key: 'overview', label: t('hh.fam.overview') }, { key: 'family', label: t('hh.fam.tab'), count: members.length > 1 ? members.length : undefined }, ...(can('insurance.view') ? [{ key: 'coverage' as const, label: t('ins.cov.tab') }] : [])]} value={tab} onChange={(k) => { setTab(k); const u = new URL(window.location.href); u.searchParams.set('tab', k); window.history.replaceState(window.history.state, '', u); }} /></div>
-            {tab === 'coverage' ? <PatientCoverage patientId={patient.id} /> : tab === 'family' ? (
-                <Card className="p-5 sm:p-6" data-testid="family-tab">
-                    <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-                        <h2 className="flex items-center gap-2 text-[15px] font-semibold text-ink"><UsersRound className="size-4" aria-hidden />{t('hh.fam.title2')} {family?.household?.phone_hint ? <span className="ltr-iso font-normal text-ink-3">{family.household.phone_hint}</span> : null}</h2>
-                        {can('patients.create') ? <Button variant="primary" icon={<Plus className="size-4" aria-hidden />} onClick={() => setAddFor({ id: patient.id, name: patient.name, phone_hint: family?.household?.phone_hint ?? null })} data-testid="add-family-member">{t('hh.find.addFamily')}</Button> : null}
-                    </div>
-                    {members.length <= 1 ? <p className="mb-4 rounded-xl bg-surface-2 px-4 py-3 text-[14px] text-ink-2">{t('hh.fam.empty')}</p> : null}
-                    <ul className="grid gap-3 md:grid-cols-2" data-testid="family-members">
+            {patient.alert_note ? (
+                <p role="note" className="mb-4 flex items-start gap-2 rounded-xl bg-warning-soft px-4 py-3 text-[14px] text-warning">
+                    <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
+                    {patient.alert_note}
+                </p>
+            ) : null}
+            <div className="no-print mb-4 whitespace-nowrap"><Tabs items={tabs} value={tab} onChange={pick} /></div>
+
+            {tab === 'coverage' ? <PatientCoverage patientId={patient.id} /> : null}
+
+            {tab === 'results' ? (
+                <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
+                    <Can perm="results.view"><TrendsPanel base={`/patients/${patient.id}/result-history`} testId="staff-trends" /></Can>
+                    <Can perm="patients.view"><VitalsCard patientId={patient.id} /></Can>
+                </div>
+            ) : null}
+
+            {tab === 'family' ? (
+                <Card className="p-5" data-testid="family-tab">
+                    <SectionTitle action={can('patients.create') ? <Button size="sm" icon={<Plus className="size-4" aria-hidden />} onClick={() => setAddFor({ id: patient.id, name: patient.name, phone_hint: family?.household?.phone_hint ?? null })} data-testid="add-family-member">{t('hh.find.addFamily')}</Button> : null}>
+                        {t('hh.fam.title2')} {family?.household?.phone_hint ? <span className="ltr-iso font-normal text-ink-3">{family.household.phone_hint}</span> : null}
+                    </SectionTitle>
+                    <ul className="divide-y divide-line" data-testid="family-members">
                         {members.map((m) => (
-                            <li key={m.id} className={`rounded-xl bg-surface-2 p-3 ${m.id === patient.id ? 'ring-2 ring-accent' : 'ring-1 ring-line'}`}>
-                                <div className="flex items-start gap-3"><PatientCardBody p={m} /></div>
-                                <div className="mt-3 flex flex-wrap items-end gap-3">
-                                    {can('patients.update') && family?.household ? (
-                                        <>
-                                            <div className="w-40"><Select label={t('hh.fam.relationShort')} value={m.relation ?? 'other'} onChange={(e) => void saveMembership(m.id, { household_relation: e.target.value })} options={RELATIONS.map((r) => ({ value: r, label: t(`hh.rel.${r}` as MessageKey) }))} /></div>
-                                            <Checkbox label={t('hh.card.guardian')} checked={m.is_guardian} onChange={(e) => void saveMembership(m.id, { is_guardian: e.target.checked })} />
-                                        </>
-                                    ) : null}
-                                    <div className="ms-auto flex gap-2">
-                                        {m.id !== patient.id ? <Link href={`/patients/${m.id}`} className="inline-flex h-8 items-center rounded-[10px] bg-surface px-3 text-[13px] font-medium shadow-sm hover:bg-hover">{t('hh.fam.open')}</Link> : <Badge tone="accent">{t('hh.fam.you')}</Badge>}
-                                        <Can perm="orders.create"><Link href={`/orders/create?patient=${m.id}`} className="inline-flex h-8 items-center rounded-[10px] bg-accent-solid px-3 text-[13px] font-medium text-white shadow-sm hover:brightness-110">{t('hh.fam.newOrder')}</Link></Can>
+                            <li key={m.id} className="flex flex-wrap items-center gap-x-6 gap-y-3 py-3">
+                                <div className="flex min-w-[16rem] flex-1 items-start gap-3"><PatientCardBody p={m} /></div>
+                                {can('patients.update') && family?.household ? (
+                                    <div className="flex items-end gap-4">
+                                        <div className="w-36"><Select label={t('hh.fam.relationShort')} value={m.relation ?? 'other'} onChange={(e) => void saveMembership(m.id, { household_relation: e.target.value })} options={RELATIONS.map((r) => ({ value: r, label: t(`hh.rel.${r}` as MessageKey) }))} /></div>
+                                        <Checkbox className="pb-2" label={t('hh.card.guardian')} checked={m.is_guardian} onChange={(e) => void saveMembership(m.id, { is_guardian: e.target.checked })} />
                                     </div>
+                                ) : null}
+                                <div className="flex min-w-24 items-center justify-end gap-2">
+                                    {m.id === patient.id ? <Badge tone="accent">{t('hh.fam.you')}</Badge> : (
+                                        <>
+                                            <LinkButton size="sm" href={`/patients/${m.id}`}>{t('hh.fam.open')}</LinkButton>
+                                            <Can perm="orders.create"><LinkButton size="sm" href={`/orders/create?patient=${m.id}`}>{t('hh.fam.newOrder')}</LinkButton></Can>
+                                        </>
+                                    )}
                                 </div>
                             </li>
                         ))}
                     </ul>
+                    {members.length <= 1 ? <p className="mt-2 text-[14px] text-ink-3">{t('hh.fam.empty')}</p> : null}
                 </Card>
-            ) : (
-            <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
-                <div className="flex min-w-0 flex-col gap-5">
-                    <Card className="p-5 sm:p-6">
-                        <div className="flex flex-wrap items-start justify-between gap-3">
-                            <div className="min-w-0">
-                                <h2 className="text-xl font-semibold tracking-tight text-ink">{patient.name}</h2>
-                                <p className="mt-0.5 text-[14px] text-ink-3">
-                                    <span className="ltr-iso">{patient.mrn}</span> · {patient.sex ? t(`patient.${patient.sex}`) : ''} · {ageLabel(patient.dob)}
-                                </p>
-                                <div className="mt-2 flex flex-wrap gap-1.5"><FlagBadges vip={patient.is_vip} infectious={patient.is_infectious_risk} pregnant={patient.is_pregnant} />{patient.is_difficult_draw ? <Badge tone="warning">{t('cn.flag.difficult')}</Badge> : null}{waOn && noWa ? <Badge tone="neutral"><BellOff className="size-3.5" aria-hidden />{t('ia.wa.badge')}</Badge> : null}{waOn && patient.whatsapp_opted_out ? <Badge tone="warning">{t('ia.wa.optBadge')}</Badge> : null}</div>
-                            </div>
-                            <div className="no-print flex flex-wrap gap-2">
-                                <Can perm="patients.update"><Link href={`/patients/${patient.id}/edit`} className="inline-flex h-9 items-center gap-2 rounded-[10px] bg-surface px-4 text-sm font-medium shadow-sm hover:bg-hover"><Pencil className="size-4" aria-hidden />{t('cn.edit')}</Link></Can>
-                                <Can perm="patients.merge"><Button icon={<GitMerge className="size-4" aria-hidden />} onClick={() => setMergeOpen(true)}>{t('cn.patient.merge')}</Button></Can>
-                                <PrintButton title={patient.name} />
-                            </div>
-                        </div>
-                        {patient.alert_note ? (
-                            <p role="note" className="mt-4 flex items-start gap-2 rounded-xl bg-warning-soft px-4 py-3 text-[14px] text-warning">
-                                <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
-                                {patient.alert_note}
-                            </p>
-                        ) : null}
-                        <dl className="mt-5 grid grid-cols-2 gap-4 sm:grid-cols-3">
-                            <KeyValue label={t('patient.phone')}><span className="ltr-iso">{patient.phone}</span></KeyValue>
-                            <KeyValue label="CNIC"><span className="ltr-iso">{patient.cnic}</span></KeyValue>
-                            <KeyValue label={t('cn.patient.email')}><span className="ltr-iso">{patient.email}</span></KeyValue>
-                            <KeyValue label={t('patient.dob')}>{patient.dob ? `${formatDate(patient.dob)}${patient.dob_is_estimated ? ` (${t('cn.patient.estimated')})` : ''}` : ''}</KeyValue>
-                            <KeyValue label={t('cn.patient.bloodGroup')}>{patient.blood_group}</KeyValue>
-                            <KeyValue label={t('patient.city')}>{patient.city}</KeyValue>
-                            <KeyValue label={t('cn.patient.guardian')}>{patient.guardian_name}</KeyValue>
-                            <KeyValue className="col-span-2" label={t('cn.patient.address')}>{patient.address}</KeyValue>
-                        </dl>
-                    </Card>
+            ) : null}
 
-                    <Card className="p-5 sm:p-6" data-testid="recent-tests">
-                        <SectionTitle>{t('hh.rep.recent')}</SectionTitle>
-                        {recent === null ? <p className="text-[14px] text-ink-3">{t('common.loading')}</p> : recent.length === 0 ? <p className="text-[14px] text-ink-3">{t('hh.rep.recentEmpty')}</p> : (
-                            <ul className="flex flex-col">
-                                {recent.slice(0, 12).map((r) => (
-                                    <li key={r.test_id} className="flex items-center justify-between gap-3 border-b border-line py-2 text-[14px] last:border-0">
-                                        <span className="min-w-0 truncate"><span className="ltr-iso text-ink-3">{r.code}</span> {r.name}</span>
-                                        <span className="flex shrink-0 items-center gap-2">
-                                            <span className="text-xs text-ink-3">{formatDate(r.last_done_at)} · {ago(r.days_ago)}</span>
-                                            {r.status === 'within_window' ? <Badge tone="warning">{t('hh.rep.warning')}</Badge> : r.status === 'open_today' ? <Badge tone="danger">{t('hh.rep.openOrder')}</Badge> : null}
-                                        </span>
-                                    </li>
-                                ))}
-                            </ul>
-                        )}
-                    </Card>
-
-                    <Card className="p-5 sm:p-6">
-                        <SectionTitle>{t('cn.patient.timeline')}</SectionTitle>
-                        {timeline.length === 0 ? (
-                            <EmptyState icon={ListChecks} title={t('cn.patient.noHistory')} />
-                        ) : (
-                            <ol className="flex flex-col" data-testid="timeline">
-                                {timeline.map((e) => {
-                                    const Icon = ICON[e.type];
-                                    const href = HREF[e.type](e.id);
-                                    const row = (
-                                        <>
-                                            <span className="grid size-9 shrink-0 place-items-center rounded-full bg-active text-ink-2"><Icon className="size-4" aria-hidden /></span>
-                                            <span className="min-w-0 flex-1">
-                                                <span className="block truncate text-[14px] font-medium text-ink">{t(`cn.tl.${e.type}`)} <span className="ltr-iso">{e.title}</span></span>
-                                                <span className="block text-xs text-ink-3">{formatDate(e.at, true)}</span>
+            {tab === 'overview' ? (
+                <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
+                    <Card className="min-w-0 divide-y divide-line">
+                        <section className="p-5">
+                            <SectionTitle>{t('cn.patient.timeline')}</SectionTitle>
+                            {timeline.length === 0 ? <EmptyState icon={ListChecks} title={t('cn.patient.noHistory')} /> : (
+                                <>
+                                    <ol className="flex flex-col divide-y divide-line" data-testid="timeline">
+                                        {timeline.slice(0, allHistory ? undefined : HISTORY_FIRST).map((e) => {
+                                            const Icon = ICON[e.type];
+                                            const href = HREF[e.type](e.id);
+                                            const row = (
+                                                <>
+                                                    <Icon className="size-4 shrink-0 text-ink-3" aria-hidden />
+                                                    <span className="min-w-0 flex-1">
+                                                        <span className="block text-[14px] text-ink">{t(`cn.tl.${e.type}`)} <span className="ltr-iso">{e.title}</span></span>
+                                                        <span className="block text-xs text-ink-3">{formatDate(e.at, true)}</span>
+                                                    </span>
+                                                    {e.amount ? <span className="text-[14px] tabular-nums text-ink-2">{money(e.amount)}</span> : null}
+                                                    <Badge tone="neutral">{statusLabel(e.status)}</Badge>
+                                                </>
+                                            );
+                                            return (
+                                                <li key={`${e.type}-${e.id}`}>
+                                                    {href ? <Link href={href} className="-mx-2 flex items-center gap-3 rounded-lg px-2 py-2 hover:bg-hover">{row}</Link> : <div className="flex items-center gap-3 py-2">{row}</div>}
+                                                </li>
+                                            );
+                                        })}
+                                    </ol>
+                                    {!allHistory && timeline.length > HISTORY_FIRST ? <Button size="sm" variant="ghost" className="no-print -ms-3 mt-2" onClick={() => setAllHistory(true)}>{t('cn.patient.showAll', { n: timeline.length })}</Button> : null}
+                                </>
+                            )}
+                        </section>
+                        <section className="p-5" data-testid="recent-tests">
+                            <SectionTitle>{t('hh.rep.recent')}</SectionTitle>
+                            {recent === null ? <p className="text-[14px] text-ink-3">{t('common.loading')}</p> : recent.length === 0 ? <p className="text-[14px] text-ink-3">{t('hh.rep.recentEmpty')}</p> : (
+                                <ul className="flex flex-col divide-y divide-line">
+                                    {recent.slice(0, 12).map((r) => (
+                                        <li key={r.test_id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 py-2 text-[14px]">
+                                            <span className="min-w-0 truncate"><span className="ltr-iso text-ink-3">{r.code}</span> {r.name}</span>
+                                            <span className="flex shrink-0 items-center gap-2">
+                                                <span className="text-xs text-ink-3">{formatDate(r.last_done_at)} · {ago(r.days_ago)}</span>
+                                                {r.status === 'within_window' ? <Badge tone="warning">{t('hh.rep.warning')}</Badge> : r.status === 'open_today' ? <Badge tone="danger">{t('hh.rep.openOrder')}</Badge> : null}
                                             </span>
-                                            {e.amount ? <span className="text-[14px] tabular-nums text-ink-2">{money(e.amount)}</span> : null}
-                                            <Badge tone="neutral">{e.status}</Badge>
-                                        </>
-                                    );
-                                    return (
-                                        <li key={`${e.type}-${e.id}`} className="border-b border-line last:border-0">
-                                            {href ? <Link href={href} className="flex items-center gap-3 rounded-lg px-1 py-3 hover:bg-hover">{row}</Link> : <div className="flex items-center gap-3 px-1 py-3">{row}</div>}
                                         </li>
-                                    );
-                                })}
-                            </ol>
-                        )}
+                                    ))}
+                                </ul>
+                            )}
+                        </section>
+                    </Card>
+
+                    <Card className="min-w-0 divide-y divide-line">
+                        <section className="p-5" data-testid="balance-card">
+                            <SectionTitle>{t('cn.patient.balance')}</SectionTitle>
+                            {summary ? (
+                                <>
+                                    <p className={cn('text-2xl font-semibold tabular-nums', due > 0 ? 'text-danger' : 'text-ink')} data-testid="balance-due">{money(summary.balance_due)}</p>
+                                    {summary.open_invoices.length > 0 ? (
+                                        <ul className="mt-2 divide-y divide-line">
+                                            {summary.open_invoices.map((i) => (
+                                                <li key={i.id}>
+                                                    <Link href={`/billing/invoices/${i.id}`} className="-mx-2 flex items-center justify-between gap-2 rounded-lg px-2 py-2 text-[14px] hover:bg-hover">
+                                                        <span className="ltr-iso">{i.invoice_no}</span>
+                                                        <span className="tabular-nums text-danger">{money(i.balance)}</span>
+                                                    </Link>
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    ) : null}
+                                    <dl className="mt-3 grid grid-cols-2 gap-3">
+                                        <KeyValue label={t('cn.patient.billed')}>{money(summary.billed)}</KeyValue>
+                                        <KeyValue label={t('cn.patient.paid')}>{money(summary.paid)}</KeyValue>
+                                        <KeyValue label={t('cn.patient.orders')}>{summary.order_count}</KeyValue>
+                                        <KeyValue label={t('cn.patient.lastVisit')}>{summary.last_order_at ? formatDate(summary.last_order_at) : ''}</KeyValue>
+                                    </dl>
+                                </>
+                            ) : <p className="text-[14px] text-ink-3">{t('common.loading')}</p>}
+                        </section>
+                        <section className="p-5">
+                            <SectionTitle>{t('cn.order.details')}</SectionTitle>
+                            <dl className="flex flex-col gap-3">{details.map((d) => <KeyValue key={d.label} label={d.label}>{d.value}</KeyValue>)}</dl>
+                        </section>
+                        {waOn ? (
+                            <section className="no-print p-5" data-testid="whatsapp-card">
+                                <div className="flex items-start justify-between gap-3">
+                                    <div className="min-w-0">
+                                        <p className="text-[14px] font-medium text-ink">{t('ia.wa.switch')}</p>
+                                        <p className="mt-0.5 text-[13px] text-ink-3" data-testid="wa-state">{noWa ? t('ia.wa.on') : t('ia.wa.off')}</p>
+                                    </div>
+                                    <Switch checked={noWa} onChange={(v) => void saveWhatsApp(v)} label={t('ia.wa.switch')} disabled={waBusy || !can('patients.update')} data-testid="wa-switch" />
+                                </div>
+                                {patient.whatsapp_opted_out ? <p role="note" className="mt-3 text-[13px] text-warning" data-testid="wa-optout">{t('ia.wa.optedOut')}</p> : null}
+                            </section>
+                        ) : null}
                     </Card>
                 </div>
-
-                <aside className="flex min-w-0 flex-col gap-5">
-                    <Can perm="results.view"><TrendsPanel base={`/patients/${patient.id}/result-history`} testId="staff-trends" /></Can>
-                    <Can perm="patients.view"><VitalsCard patientId={patient.id} /></Can>
-                    {waOn ? <Card className="p-5 sm:p-6" data-testid="whatsapp-card">
-                        <SectionTitle>{t('ia.wa.title')}</SectionTitle>
-                        <div className="flex items-start gap-3">
-                            <MessageCircle className="mt-0.5 size-5 shrink-0 text-ink-3" aria-hidden />
-                            <div className="min-w-0 flex-1">
-                                <p className="text-[14px] font-medium text-ink">{t('ia.wa.switch')}</p>
-                                <p className="mt-1 text-[13px] text-ink-3" data-testid="wa-state">{noWa ? t('ia.wa.on') : t('ia.wa.off')}</p>
-                            </div>
-                            <Switch checked={noWa} onChange={(v) => void saveWhatsApp(v)} label={t('ia.wa.switch')} disabled={waBusy || !can('patients.update')} data-testid="wa-switch" />
-                        </div>
-                        {patient.whatsapp_opted_out ? <p role="note" className="mt-4 rounded-xl bg-warning-soft px-4 py-3 text-[13px] text-warning" data-testid="wa-optout">{t('ia.wa.optedOut')}</p> : null}
-                    </Card> : null}
-
-                    <Card className="p-5 sm:p-6" data-testid="balance-card">
-                        <SectionTitle>{t('cn.patient.balance')}</SectionTitle>
-                        {summary ? (
-                            <>
-                                <p className={`text-3xl font-semibold tabular-nums ${due > 0 ? 'text-danger' : 'text-success'}`} data-testid="balance-due">{money(summary.balance_due)}</p>
-                                <p className="text-[14px] text-ink-3">{due > 0 ? t('cn.patient.owes') : t('cn.patient.settled')}</p>
-                                <dl className="mt-4 grid grid-cols-2 gap-3 text-[14px]">
-                                    <KeyValue label={t('cn.patient.billed')}>{money(summary.billed)}</KeyValue>
-                                    <KeyValue label={t('cn.patient.paid')}>{money(summary.paid)}</KeyValue>
-                                    <KeyValue label={t('cn.patient.orders')}>{summary.order_count}</KeyValue>
-                                    <KeyValue label={t('cn.patient.lastVisit')}>{summary.last_order_at ? formatDate(summary.last_order_at) : ''}</KeyValue>
-                                </dl>
-                                {summary.open_invoices.length > 0 ? (
-                                    <ul className="mt-4 flex flex-col gap-1.5">
-                                        {summary.open_invoices.map((i) => (
-                                            <li key={i.id}>
-                                                <Link href={`/billing/invoices/${i.id}`} className="flex items-center justify-between gap-2 rounded-lg bg-surface-2 px-3 py-2 text-[14px] hover:bg-hover">
-                                                    <span className="ltr-iso">{i.invoice_no}</span>
-                                                    <span className="tabular-nums text-danger">{money(i.balance)}</span>
-                                                </Link>
-                                            </li>
-                                        ))}
-                                    </ul>
-                                ) : null}
-                            </>
-                        ) : (
-                            <p className="text-[14px] text-ink-3">{t('common.loading')}</p>
-                        )}
-                    </Card>
-                </aside>
-            </div>
-            )}
+            ) : null}
             <FamilyMemberSheet anchor={addFor} onClose={() => setAddFor(null)} onCreated={() => void reloadFamily()} />
             <MergeSheet open={mergeOpen} onClose={() => setMergeOpen(false)} patient={patient} />
         </AppLayout>

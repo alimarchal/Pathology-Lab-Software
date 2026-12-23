@@ -119,6 +119,11 @@ const looks = async (page, name, { phone = true } = {}) => {
     }
 };
 const dialog = (page) => page.getByRole('dialog');
+/** Choose an entry of a "..." menu: of the first list row (or phone card), or of the page header on a detail page. */
+const menu = async (page, entry) => {
+    await page.locator('main').getByTestId('row-actions').first().click();
+    await page.getByRole('menuitem', { name: entry }).click();
+};
 const toastText = async (page) => (await page.locator('[role="status"], [role="alert"]').allInnerTexts()).join(' | ');
 
 // ================= setup =================
@@ -183,9 +188,9 @@ await step('insurer, panel agreement, plan and a pre-authorisation rule', async 
     await d.getByLabel('Contact person').fill('Claims desk');
     await shot(page, 'insurer-form-1440');
     await d.getByTestId('save-insurer').click();
-    await page.getByRole('link', { name: 'Northern Health Takaful' }).first().waitFor();
+    await page.getByRole('row', { name: /Northern Health Takaful/ }).first().waitFor();
     await looks(page, 'insurers-list');
-    await page.getByRole('link', { name: 'Northern Health Takaful' }).first().click();
+    await page.getByRole('row', { name: /Northern Health Takaful/ }).first().click();
     await page.waitForURL(/\/insurance\/insurers\/[0-9a-f-]{36}/);
     await settle(page);
     state.insurer = page.url().split('/').pop();
@@ -266,12 +271,12 @@ await step('pre-authorisation: request, then record the insurer\'s answer', asyn
     await d.getByTestId('save-preauth').click();
     await page.getByText('Waiting for the insurer').first().waitFor();
     state.preauthNo = (await page.locator('bdi').filter({ hasText: /^PRE-/ }).first().innerText()).trim();
-    await page.getByTestId(`decide-${state.preauthNo}`).locator('visible=true').click();
+    await menu(page, 'Record the answer');
     const a = dialog(page);
     await a.getByLabel('Approval code').fill('AUTH-7781');
     await a.getByLabel('Approved amount').fill('2700');
     await a.getByTestId('save-decision').click();
-    await page.getByText('Approved', { exact: true }).first().waitFor();
+    await page.getByRole('row', { name: /AUTH-7781/ }).first().waitFor();
     await looks(page, 'preauths');
     record(psql(`select status from preauthorizations where company_id='${state.cid}'`) === 'approved', 'pre-authorisation approved with its code');
 });
@@ -317,7 +322,7 @@ await step('claim: mark ready, batch, send', async () => {
     await page.getByTestId('filters-toggle').click();
     await shot(page, 'claims-filters-1440');
     await page.getByTestId('filters-toggle').click();
-    await page.getByRole('link', { name: /^CLM-/ }).first().click();
+    await page.getByRole('row', { name: /CLM-/ }).first().click();
     await page.waitForURL(/\/insurance\/claims\/[0-9a-f-]{36}/);
     await settle(page);
     state.claim = page.url().split('/').pop();
@@ -331,24 +336,25 @@ await step('claim: mark ready, batch, send', async () => {
     await looks(page, 'submissions-ready');
     await page.getByTestId('batch-Northern Health Takaful').locator('visible=true').click();
     await dialog(page).getByLabel('Note in the cover letter').fill('January 2027 claims, please acknowledge receipt.');
-    await dialog(page).getByTestId('save-batch').click();
-    await page.getByRole('link', { name: 'Letter (PDF)' }).first().waitFor();
-    const pdf = await page.request.get(`${BASE}${await page.getByRole('link', { name: 'Letter (PDF)' }).first().getAttribute('href')}`);
+    const [made] = await Promise.all([page.waitForResponse((r) => r.request().method() === 'POST' && /\/insurance\/submissions$/.test(r.url())), dialog(page).getByTestId('save-batch').click()]);
+    const batchId = (await made.json()).data.id;
+    await settle(page);
+    const pdf = await page.request.get(`${BASE}/insurance/submissions/${batchId}/pdf`);
     record(pdf.status() === 200 && /pdf/.test(pdf.headers()['content-type'] ?? ''), 'cover letter + detail PDF downloads', `${pdf.status()} ${pdf.headers()['content-type']}`);
-    const csv = await page.request.get(`${BASE}${await page.getByRole('link', { name: 'Excel (CSV)' }).first().getAttribute('href')}`);
+    const csv = await page.request.get(`${BASE}/insurance/submissions/${batchId}/csv`);
     record(csv.status() === 200 && /csv/.test(csv.headers()['content-type'] ?? ''), 'CSV export downloads', `${csv.status()} ${csv.headers()['content-type']}`);
     await looks(page, 'submissions');
-    await page.getByRole('button', { name: 'Mark as sent' }).first().click();
+    await menu(page, 'Mark as sent');
     await dialog(page).getByLabel('Reference').fill('Courier receipt 5512');
-    await dialog(page).getByTestId('confirm-send').click();
-    await page.getByText('Sent', { exact: true }).first().waitFor();
+    await Promise.all([page.waitForResponse((r) => /\/send$/.test(r.url())), dialog(page).getByTestId('confirm-send').click()]);
+    await settle(page);
     record(psql(`select status from claims where id='${state.claim}'`) === 'submitted', 'sending the batch marks the claim as submitted');
 });
 
 await step('claim: insurer receives and approves', async () => {
     const page = people.owner.page;
     await go(page, `/insurance/claims/${state.claim}`);
-    await page.getByTestId('act-ack').click();
+    await menu(page, 'Insurer received it');
     await dialog(page).getByLabel("Insurer's reference").fill('NHT/CL/22019');
     await dialog(page).getByTestId('confirm-ack').click();
     await page.getByText('Received by insurer').first().waitFor();
@@ -398,7 +404,7 @@ await step('dashboard, aging and reports', async () => {
     const o = await call(page, 'POST', '/lab/orders', body);
     record(o.status === 201, 'second insured order (TSH) created through the API', `${o.status} ${JSON.stringify(o.json).slice(0, 200)}`);
     await go(page, '/insurance');
-    await page.getByText('Where the claims are').waitFor();
+    await page.getByText('What insurers owe, by age').waitFor();
     await looks(page, 'dashboard');
     await axe(page, 'insurance dashboard');
     record((await page.getByText('Northern Health Takaful').count()) > 0, 'aging shows the insurer');

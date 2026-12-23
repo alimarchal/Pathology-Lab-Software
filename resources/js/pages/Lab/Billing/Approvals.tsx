@@ -2,7 +2,8 @@ import { router } from '@inertiajs/react';
 import AppLayout from '@/layouts/AppLayout';
 import { DataList, useInertiaList, type DataListColumn, type FilterDef } from '@/components/datalist';
 import { ApprovalActions } from '@/components/counter/ApprovalActions';
-import { BillingTabs, StatusBadge } from '@/components/counter/CounterBits';
+import { StatusBadge } from '@/components/counter/CounterBits';
+import { MoneyTabs } from '@/components/finance/bits';
 import { Badge } from '@/components/ui';
 import { useI18n } from '@/lib/i18n';
 import { formatDate } from '@/lib/format';
@@ -34,9 +35,9 @@ export default function Approvals({ approvals }: { approvals: Paginated<Approval
         { key: 'actions', header: t('cn.col.actions'), required: true, cell: (a) => <ApprovalActions approval={a} onDone={() => router.reload()} />, value: () => '' },
     ];
     return (
-        <AppLayout title={t('cn.tab.approvals')} wide>
-            <BillingTabs />
-            <DataList<ApprovalRow> id="approvals" title={t('cn.tab.approvals')} list={list} rows={approvals.data} meta={approvals} rowKey={(a) => a.id} filters={filters} columns={columns} emptyTitle={t('cn.appr.empty')} />
+        <AppLayout title={t('cn.tab.approvals')}>
+            <MoneyTabs area="billing" />
+            <DataList<ApprovalRow> id="approvals" title={t('cn.tab.approvals')} list={list} rows={approvals.data} meta={approvals} rowKey={(a) => a.id} quickKey="status" filters={filters} columns={columns} emptyTitle={t('cn.appr.empty')} />
         </AppLayout>
     );
 }

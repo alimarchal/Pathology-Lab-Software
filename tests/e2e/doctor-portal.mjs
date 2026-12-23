@@ -202,12 +202,19 @@ try {
     await p.goto(`${BASE}/portal/login`);
     await p.getByTestId('portal-login').fill(C.patient.login);
     await p.getByTestId('portal-password').fill(C.patient.password);
-    await p.getByTestId('portal-second-check').fill(C.patient.dob);
     await p.getByTestId('portal-submit').click();
+    // the form shows the second check only when the server asks for it
+    const second = p.getByTestId('portal-second-check');
+    await Promise.race([second.waitFor(), p.waitForURL((u) => !u.pathname.includes('/portal/login'))]);
+    if (p.url().includes('/portal/login') && (await second.count())) {
+        await second.fill(C.patient.dob);
+        await p.getByTestId('portal-submit').click();
+    }
     await p.waitForURL((u) => !u.pathname.includes('/portal/login'));
     await settle(p);
     const panel = p.getByTestId('portal-trends');
     await panel.waitFor();
+    await p.getByTestId('trend-chart').waitFor({ timeout: 10000 }).catch(() => undefined); // drawn after its own request; the checks below still decide
     for (const size of ['phone', 'desktop']) {
         await p.setViewportSize({ width: SIZES[size][0], height: SIZES[size][1] });
         await p.waitForTimeout(250);
@@ -230,8 +237,9 @@ try {
     await p.getByRole('button', { name: 'Continue' }).click();
     await p.waitForURL((u) => !u.pathname.includes('/login'));
     await settle(p);
-    await p.goto(`${BASE}/lab/patients/${C.patient.id}`);
+    await p.goto(`${BASE}/lab/patients/${C.patient.id}?tab=results`);
     await settle(p);
+    await p.getByTestId('staff-trends').waitFor();
     record(await p.getByTestId('staff-trends').isVisible(), 'staff patient page has the trend panel');
     record(await p.getByTestId('vitals-card').isVisible(), 'and the vitals card');
     await shot(p, OUT_TR, 'staff-patient-trends-desktop');

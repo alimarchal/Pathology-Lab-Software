@@ -281,8 +281,13 @@ await step('result sheet: keyboard entry', async () => {
 await step('result sheet: sections, defaults, submit', async () => {
     // qualitative panels: bulk all-normal, then confirm sections that still hold defaults
     for (const code of ['URE', 'STRE', 'SEMEN']) {
-        const b = page.getByTestId(`all-normal-${code}`);
-        if (await b.count()) { await b.click(); await page.waitForTimeout(700); }
+        // "All normal" lives in the section's "..." menu
+        const more = page.getByTestId(`section-${code}`).getByTestId('row-actions');
+        if (await more.count()) {
+            await more.first().click();
+            const b = page.getByRole('menuitem', { name: 'All normal' });
+            if (await b.count()) { await b.click(); await page.waitForTimeout(700); } else await page.keyboard.press('Escape');
+        }
         const c = page.getByTestId(`confirm-${code}`);
         if (await c.count()) { await c.click(); await page.waitForTimeout(700); }
     }

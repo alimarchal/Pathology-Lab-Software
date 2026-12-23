@@ -181,7 +181,7 @@ class BillingFlowTest extends TestCase
         $inv = $this->order()->json('data.invoice.id');
         $this->as($this->lab['reception'])->postJson("/lab/invoices/{$inv}/payments", ['method' => 'cash', 'amount' => 300])->assertCreated();
         $this->as($this->lab['reception'])->getJson('/lab/day-close')->assertForbidden();
-        $d = $this->as($this->lab['manager'])->getJson('/lab/day-close?date='.now()->toDateString())->assertOk()->json('data');
+        $d = $this->as($this->lab['manager'])->getJson('/lab/day-close?date='.now('Asia/Karachi')->toDateString())->assertOk()->json('data');
         $this->assertNotEmpty($d);
         $this->assertStringContainsString('300', json_encode($d));
     }

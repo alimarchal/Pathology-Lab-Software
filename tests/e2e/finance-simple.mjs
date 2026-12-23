@@ -197,7 +197,7 @@ await step('receptionist records an expense by keyboard, sees the one-line previ
     record(Number(psql(`select count(*) from finance_entries where company_id='${state.cid}'`)) === before + 1, 'one finance entry was created');
     const je = psql(`select count(*) from accounting_journal_entries where company_id='${state.cid}' and source_type='finance_entry' and status='posted'`);
     record(je === '1' && trialBalanced(), 'a balanced journal entry was posted behind the scenes', je);
-    await page.getByRole('button', { name: /Undo \S*MIO-/ }).first().waitFor({ timeout: 30000 });
+    await page.getByTestId('list-body').getByText(/MIO-/).first().waitFor({ timeout: 30000 });
     await shot(page, '03-entry-recorded');
 
     // negative: not allowed to record income or move cash, even by calling the API
@@ -208,10 +208,11 @@ await step('receptionist records an expense by keyboard, sees the one-line previ
     global.__expect4xx = false;
 
     // undo with a reason (own entry, same day)
-    await page.getByRole('button', { name: /Undo \S*MIO-/ }).first().click();
+    await page.getByTestId('row-actions').first().click();
+    await page.getByRole('menuitem', { name: 'Undo' }).click();
     await page.getByLabel('Why are you undoing it?').fill('Entered twice by mistake');
     await page.getByRole('button', { name: 'Undo', exact: true }).last().click();
-    await page.getByText('Undone').first().waitFor({ timeout: 30000 });
+    await page.getByTestId('list-body').getByText('Undone').first().waitFor({ timeout: 30000 });
     record(psql(`select status from finance_entries where company_id='${state.cid}' order by created_at desc limit 1`) === 'reversed', 'entry is marked undone');
     record(sum('utilities_expense') === 0 && trialBalanced(), 'the books are back to zero for electricity and still balanced');
     await shot(page, '04-entry-undone');
@@ -221,7 +222,7 @@ await step('receptionist records an expense by keyboard, sees the one-line previ
 await step('accountant records all six kinds of entry', async () => {
     const page = await login('acct', ACCOUNTANT);
     await go(page, '/finance/money');
-    record((await page.locator('[data-testid^="tile-"]').count()) === 6, 'six big buttons for the accountant');
+    record((await page.locator('[data-testid^="tile-"]').count()) === 6, 'six buttons for the accountant');
     await shot(page, '10-accountant-money-home');
 
     // 1 expense from bank, with a bill photo
@@ -316,6 +317,7 @@ await step('approval limit: the receptionist waits for an approver; nobody appro
     const a = people.acct.page;
     const r = people.rec.page;
     await go(a, '/finance/money');
+    await a.getByTestId('limit-open').click();
     await a.getByTestId('limit').fill('1000');
     await a.getByRole('button', { name: 'Save limit' }).click();
     await a.getByText('Limit saved').first().waitFor();
@@ -341,6 +343,7 @@ await step('approval limit: the receptionist waits for an approver; nobody appro
     await a.getByTestId('pending-card').getByRole('button', { name: /Approve \S*MIO-/ }).click();
     await a.getByText('Approved and recorded').first().waitFor();
     record(sum('courier_expense') === 4000 && trialBalanced(), 'approval posted the expense to the courier account, balanced');
+    await a.getByTestId('limit-open').click();
     await a.getByTestId('limit').fill('');
     await a.getByRole('button', { name: 'Save limit' }).click();
     await a.getByText('Limit saved').first().waitFor();

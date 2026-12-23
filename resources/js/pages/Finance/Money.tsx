@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { usePage } from '@inertiajs/react';
-import { ArrowRightLeft, Ban, Check, FileText, HandCoins, Landmark, ReceiptText, TrendingUp, Truck, Wallet, X } from 'lucide-react';
+import { ArrowRightLeft, Ban, Check, FileText, HandCoins, Landmark, ReceiptText, ShieldCheck, TrendingUp, Truck, Wallet, X } from 'lucide-react';
 import AppLayout from '@/layouts/AppLayout';
 import { DataList, useFetchList, type DataListColumn, type FilterDef } from '@/components/datalist';
+import { Panel } from '@/components/finance/bits';
 import { MoneyForm } from '@/components/finance/MoneyForm';
-import { MoneyInput, useConfirm } from '@/components/form';
+import { FormAlert, MoneyInput, useConfirm } from '@/components/form';
 import { Amount, ErrorBox } from '@/components/books/kit';
-import { Badge, Button, Card, EmptyState, Skeleton, useToast, type Tone } from '@/components/ui';
+import { Badge, Button, EmptyState, Sheet, Skeleton, useToast, type Tone } from '@/components/ui';
 import { useApi, useBranches, useCurrentBranchId, type Paged } from '@/lib/accounting';
 import { FIN, isEditableTarget, type FinanceCan, type FinanceEntry, type FinanceOptions, type FormKey } from '@/lib/finance';
 import { formatDate } from '@/lib/format';
@@ -24,7 +25,7 @@ interface Tile {
 const KINDS = ['expense', 'income', 'supplier_payment', 'client_receipt', 'drawer_topup', 'drawer_withdrawal', 'cash_to_bank', 'bank_to_cash'] as const;
 const STATUS_TONE: Record<string, Tone> = { posted: 'success', pending: 'warning', rejected: 'danger', reversed: 'neutral' };
 
-/** Money in / Money out: six big plain-language buttons, the latest entries, and (for approvers) what waits for them. */
+/** Money in / Money out: one row of plain-language buttons, what waits for the approver (only when something does), and the entries. */
 export default function Money({ can }: { can: FinanceCan }) {
     const { t } = useI18n();
     const toast = useToast();
@@ -33,6 +34,7 @@ export default function Money({ can }: { can: FinanceCan }) {
     const current = useCurrentBranchId();
     const { auth } = usePage<SharedProps>().props;
     const [open, setOpen] = useState<FormKey | null>(null);
+    const [limitOpen, setLimitOpen] = useState(false);
     const [version, setVersion] = useState(0);
     const options = useApi<{ data: FinanceOptions }>(`${FIN}/options`, { v: version });
     const list = useFetchList<FinanceEntry>(`${FIN}/entries`, { defaults: { sort: '-entry_date' } });
@@ -41,12 +43,12 @@ export default function Money({ can }: { can: FinanceCan }) {
     const branchId = current ?? '';
 
     const tiles: Tile[] = useMemo(() => ([
-        { form: 'expense', key: 'e', icon: <ReceiptText className="size-6" aria-hidden />, allowed: can.expense_create },
-        { form: 'income', key: 'i', icon: <TrendingUp className="size-6" aria-hidden />, allowed: can.income_create },
-        { form: 'supplier', key: 'p', icon: <Truck className="size-6" aria-hidden />, allowed: can.supplier_pay },
-        { form: 'client', key: 'r', icon: <HandCoins className="size-6" aria-hidden />, allowed: can.client_receive },
-        { form: 'drawer', key: 'd', icon: <Wallet className="size-6" aria-hidden />, allowed: can.cash_transfer },
-        { form: 'bank', key: 't', icon: <ArrowRightLeft className="size-6" aria-hidden />, allowed: can.cash_transfer },
+        { form: 'expense', key: 'e', icon: <ReceiptText className="size-5" aria-hidden />, allowed: can.expense_create },
+        { form: 'income', key: 'i', icon: <TrendingUp className="size-5" aria-hidden />, allowed: can.income_create },
+        { form: 'supplier', key: 'p', icon: <Truck className="size-5" aria-hidden />, allowed: can.supplier_pay },
+        { form: 'client', key: 'r', icon: <HandCoins className="size-5" aria-hidden />, allowed: can.client_receive },
+        { form: 'drawer', key: 'd', icon: <Wallet className="size-5" aria-hidden />, allowed: can.cash_transfer },
+        { form: 'bank', key: 't', icon: <ArrowRightLeft className="size-5" aria-hidden />, allowed: can.cash_transfer },
     ] satisfies Tile[]).filter((x) => x.allowed), [can]);
 
     const canRecord = opts?.enabled === true && branchId !== '';
@@ -104,60 +106,36 @@ export default function Money({ can }: { can: FinanceCan }) {
         { key: 'from', header: t('fin.col.from'), show: 'xl', cell: moneyIn, value: moneyIn },
         { key: 'amount', header: t('fin.col.amount'), sortKey: 'amount', align: 'end', required: true, cell: (e) => <Amount value={e.amount} />, value: (e) => e.amount },
         { key: 'by', header: t('fin.col.by'), show: 'xl', cell: (e) => e.created_by ?? '', value: (e) => e.created_by ?? '' },
-        {
-            key: 'file', header: t('fin.file'), show: 'xl', card: 'hidden', value: (e) => e.attachment ?? '',
-            cell: (e) => (e.attachment ? <a className="inline-flex items-center gap-1 text-accent hover:underline" href={`${FIN}/entries/${e.id}/attachment`} target="_blank" rel="noreferrer" aria-label={t('fin.openFile', { name: e.attachment })}><FileText className="size-4" aria-hidden /></a> : null),
-        },
-        {
-            key: 'status', header: t('fin.col.status'), card: 'badge', required: true, value: (e) => t(`fin.status.${e.status}` as MessageKey),
-            cell: (e) => (
-                <span className="inline-flex flex-wrap items-center gap-2">
-                    <Badge tone={STATUS_TONE[e.status] ?? 'neutral'} dot>{t(`fin.status.${e.status}` as MessageKey)}</Badge>
-                    {e.can_reverse ? <Button size="sm" variant="ghost" icon={<Ban className="size-3.5" aria-hidden />} aria-label={t('fin.undo.for', { no: e.entry_no })} onClick={(ev) => { ev.stopPropagation(); void undo(e); }}>{e.status === 'pending' ? t('fin.undo.withdraw') : t('fin.undo')}</Button> : null}
-                </span>
-            ),
-        },
+        { key: 'status', header: t('fin.col.status'), card: 'badge', required: true, value: (e) => t(`fin.status.${e.status}` as MessageKey), cell: (e) => <Badge tone={STATUS_TONE[e.status] ?? 'neutral'} dot>{t(`fin.status.${e.status}` as MessageKey)}</Badge> },
     ];
 
+    const waiting = pending.data?.data ?? [];
+
     return (
-        <AppLayout title={t('fin.title')} crumbs={[{ label: t('fin.crumb') }, { label: t('fin.title') }]}>
-            <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
-                <p className="max-w-3xl text-[15px] text-ink-2">{t('fin.subtitle')}</p>
-                {opts?.cash_in_hand != null ? (
-                    <Card className="flex items-center gap-3 px-4 py-3" data-testid="cash-in-hand">
-                        <CashBadge />
-                        <div>
-                            <p className="text-[12px] text-ink-3">{t('fin.cashInHand')}</p>
-                            <p className="text-lg font-semibold tabular-nums"><bdi dir="ltr" className="me-1 text-[12px] font-medium text-ink-3">PKR</bdi><Amount value={opts.cash_in_hand} /></p>
-                        </div>
-                    </Card>
-                ) : null}
-            </div>
-
+        <AppLayout
+            title={t('fin.title')}
+            subtitle={opts?.cash_in_hand != null ? <span data-testid="cash-in-hand">{t('fin.cashInHand')}: <span className="font-semibold text-ink"><bdi dir="ltr">PKR</bdi> <Amount value={opts.cash_in_hand} /></span></span> : undefined}
+            actions={can.expense_approve && opts?.enabled ? <Button icon={<ShieldCheck className="size-4" aria-hidden />} onClick={() => setLimitOpen(true)} data-testid="limit-open">{t('fin.limit.title')}</Button> : undefined}
+        >
             {options.error ? <ErrorBox error={options.error} onRetry={options.reload} /> : null}
-            {options.loading && !opts ? <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" role="status" aria-label={t('common.loading')}>{Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-28 w-full" />)}</div> : null}
+            {options.loading && !opts ? <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6" role="status" aria-label={t('common.loading')}>{Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-14 w-full" />)}</div> : null}
             {opts && !opts.enabled ? <EmptyState icon={Landmark} title={t('fin.notEnabled')} /> : null}
-            {opts?.enabled && branchId === '' ? <p role="status" className="mb-4 rounded-2xl bg-warning-soft px-5 py-3 text-[14px] text-warning">{t('fin.noBranch')}</p> : null}
+            {opts?.enabled && branchId === '' ? <p role="status" className="mb-4 rounded-xl bg-warning-soft px-4 py-3 text-[14px] text-warning">{t('fin.noBranch')}</p> : null}
 
-            {opts?.enabled ? (
-                <section aria-labelledby="fin-actions" className="mb-8">
-                    <h2 id="fin-actions" className="mb-3 text-[13px] font-semibold tracking-wide text-ink-3 uppercase">{t('fin.actions')}</h2>
-                    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                        {tiles.map((x) => (
-                            <button key={x.form} type="button" disabled={branchId === ''} onClick={() => setOpen(x.form)} data-testid={`tile-${x.form}`}
-                                className="group flex min-h-28 items-start gap-4 rounded-2xl bg-surface p-5 text-start shadow-[var(--shadow-sm)] ring-1 ring-line transition hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] disabled:opacity-50">
-                                <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent">{x.icon}</span>
-                                <span className="min-w-0">
-                                    <span className="flex items-center gap-2 text-[17px] font-semibold text-ink">{t(`fin.${x.form}.title` as MessageKey)}<kbd className="rounded-md bg-[var(--hover)] px-1.5 py-0.5 text-[11px] font-medium text-ink-3 uppercase" aria-label={t('fin.key', { key: x.key.toUpperCase() })}>{x.key}</kbd></span>
-                                    <span className="mt-1 block text-[14px] text-ink-2">{t(`fin.${x.form}.desc` as MessageKey)}</span>
-                                </span>
-                            </button>
-                        ))}
-                    </div>
-                </section>
+            {opts?.enabled && tiles.length > 0 ? (
+                <div role="group" aria-label={t('fin.actions')} className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
+                    {tiles.map((x) => (
+                        <button key={x.form} type="button" disabled={branchId === ''} onClick={() => setOpen(x.form)} data-testid={`tile-${x.form}`} title={`${t(`fin.${x.form}.title` as MessageKey)} (${x.key.toUpperCase()})`} aria-keyshortcuts={x.key}
+                            className="flex h-14 min-w-0 items-center gap-2.5 rounded-2xl bg-surface px-3.5 text-start text-[14px] font-medium text-ink shadow-sm transition hover:shadow-md active:scale-[0.98] disabled:opacity-50">
+                            <span className="shrink-0 text-accent">{x.icon}</span>
+                            <span className="min-w-0 flex-1 leading-tight">{t(`fin.short.${x.form}` as MessageKey)}</span>
+                            <kbd aria-hidden className="shrink-0 text-[11px] font-medium text-ink-3 uppercase max-lg:hidden">{x.key}</kbd>
+                        </button>
+                    ))}
+                </div>
             ) : null}
 
-            {can.expense_approve && opts ? <ApprovalPanel rows={pending.data?.data ?? []} loading={pending.loading} threshold={opts.threshold} onApprove={approve} onDecline={(r) => void decline(r)} onLimit={reload} /> : null}
+            {waiting.length > 0 ? <PendingPanel rows={waiting} onApprove={approve} onDecline={(r) => void decline(r)} /> : null}
 
             <DataList<FinanceEntry>
                 id="finance-money"
@@ -167,6 +145,11 @@ export default function Money({ can }: { can: FinanceCan }) {
                 meta={list.meta}
                 error={list.error?.message ?? null}
                 rowKey={(e) => e.id}
+                rowActions={(e) => [
+                    { key: 'file', label: t('fin.openFile', { name: e.attachment ?? '' }), icon: <FileText className="size-4 text-ink-3" aria-hidden />, onClick: () => window.open(`${FIN}/entries/${e.id}/attachment`, '_blank', 'noopener'), hidden: !e.attachment },
+                    { key: 'undo', label: e.status === 'pending' ? t('fin.undo.withdraw') : t('fin.undo'), icon: <Ban className="size-4" aria-hidden />, onClick: () => void undo(e), danger: true, hidden: !e.can_reverse },
+                ]}
+                quickKey="status"
                 searchKey="entry_no"
                 searchPlaceholder={t('fin.list.search')}
                 filters={filters}
@@ -178,57 +161,59 @@ export default function Money({ can }: { can: FinanceCan }) {
             {open && opts && canRecord ? (
                 <MoneyForm form={open} options={opts} branchId={branchId} onClose={() => setOpen(null)} onSaved={() => { setOpen(null); reload(); }} />
             ) : null}
+            {limitOpen && opts ? <LimitSheet threshold={opts.threshold} onClose={() => setLimitOpen(false)} onSaved={() => { setLimitOpen(false); reload(); }} /> : null}
             <span className="sr-only" data-testid="money-ready" data-user={auth?.user.id ?? ''} data-branches={branches.length} />
         </AppLayout>
     );
 }
 
-function CashBadge() {
-    return <span className="grid size-10 place-items-center rounded-xl bg-success-soft text-success"><Wallet className="size-5" aria-hidden /></span>;
+/** Entries above the limit: nothing counts until one of these is approved. */
+function PendingPanel({ rows, onApprove, onDecline }: { rows: FinanceEntry[]; onApprove: (r: FinanceEntry) => void; onDecline: (r: FinanceEntry) => void }) {
+    const { t } = useI18n();
+    return (
+        <Panel title={t('fin.pending.title')} action={<Badge tone="warning">{rows.length}</Badge>} className="mb-5" data-testid="pending-card">
+            <ul className="divide-y divide-line">
+                {rows.map((r) => (
+                    <li key={r.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5 text-[14px] sm:px-6">
+                        <span className="min-w-0 flex-1">
+                            <span className="font-medium">{t(`fin.kind.${r.kind}` as MessageKey)}{r.category ? ` · ${t(`fin.cat.${r.category}` as MessageKey)}` : ''}</span>
+                            <span className="block text-[13px] text-ink-3"><bdi dir="ltr">{r.entry_no}</bdi> · {r.created_by}{r.note ? ` · ${r.note}` : ''}</span>
+                        </span>
+                        <Amount value={r.amount} strong />
+                        <span className="flex gap-1.5">
+                            <Button size="sm" icon={<Check className="size-3.5" aria-hidden />} aria-label={t('fin.approve.for', { no: r.entry_no })} onClick={() => onApprove(r)}>{t('fin.approve')}</Button>
+                            <Button size="sm" variant="ghost" icon={<X className="size-3.5" aria-hidden />} aria-label={t('fin.decline.for', { no: r.entry_no })} onClick={() => onDecline(r)}>{t('fin.decline')}</Button>
+                        </span>
+                    </li>
+                ))}
+            </ul>
+        </Panel>
+    );
 }
 
-function ApprovalPanel({ rows, loading, threshold, onApprove, onDecline, onLimit }: { rows: FinanceEntry[]; loading: boolean; threshold: string | null; onApprove: (r: FinanceEntry) => void; onDecline: (r: FinanceEntry) => void; onLimit: () => void }) {
+function LimitSheet({ threshold, onClose, onSaved }: { threshold: string | null; onClose: () => void; onSaved: () => void }) {
     const { t } = useI18n();
     const toast = useToast();
     const [limit, setLimit] = useState(threshold ?? '');
     const [busy, setBusy] = useState(false);
-    useEffect(() => { setLimit(threshold ?? ''); }, [threshold]);
+    const [problem, setProblem] = useState<string | null>(null);
 
     const save = (): void => {
         setBusy(true);
+        setProblem(null);
         api.put(`${FIN}/settings`, { threshold: limit === '' ? null : limit })
-            .then(() => { toast.success(t('fin.limit.saved')); onLimit(); })
-            .catch((e: unknown) => toast.error(e instanceof HttpError ? e.message : t('fin.loadError')))
+            .then(() => { toast.success(t('fin.limit.saved')); onSaved(); })
+            .catch((e: unknown) => setProblem(e instanceof HttpError ? e.message : t('fin.loadError')))
             .finally(() => setBusy(false));
     };
 
     return (
-        <div className="mb-8 grid gap-4 lg:grid-cols-[2fr_1fr]">
-            <Card className="p-5" data-testid="pending-card">
-                <h2 className="text-[17px] font-semibold text-ink">{t('fin.pending.title')}</h2>
-                <p className="mb-3 text-[13px] text-ink-3">{t('fin.pending.hint')}</p>
-                {loading && rows.length === 0 ? <Skeleton className="h-10 w-full" /> : rows.length === 0 ? <p className="text-[14px] text-ink-3">{t('fin.list.empty')}</p> : (
-                    <ul className="divide-y divide-line">
-                        {rows.map((r) => (
-                            <li key={r.id} className="flex flex-wrap items-center justify-between gap-3 py-2.5">
-                                <span className="min-w-0 text-[14px]"><bdi dir="ltr" className="ltr-iso font-medium">{r.entry_no}</bdi> · {t(`fin.kind.${r.kind}` as MessageKey)}{r.category ? ` · ${t(`fin.cat.${r.category}` as MessageKey)}` : ''} · <Amount value={r.amount} strong /> <span className="text-ink-3">· {r.created_by}</span></span>
-                                <span className="flex gap-2">
-                                    <Button size="sm" variant="primary" icon={<Check className="size-3.5" aria-hidden />} aria-label={t('fin.approve.for', { no: r.entry_no })} onClick={() => onApprove(r)}>{t('fin.approve')}</Button>
-                                    <Button size="sm" icon={<X className="size-3.5" aria-hidden />} aria-label={t('fin.decline.for', { no: r.entry_no })} onClick={() => onDecline(r)}>{t('fin.decline')}</Button>
-                                </span>
-                            </li>
-                        ))}
-                    </ul>
-                )}
-            </Card>
-            <Card className="p-5">
-                <h2 className="text-[17px] font-semibold text-ink">{t('fin.limit.title')}</h2>
-                <p className="mb-3 text-[13px] text-ink-3">{t('fin.limit.hint')}</p>
-                <form className="flex flex-col gap-3" noValidate onSubmit={(e) => { e.preventDefault(); save(); }}>
-                    <MoneyInput label={t('fin.limit.field')} value={limit} onChange={setLimit} hint={threshold === null ? t('fin.limit.none') : undefined} data-testid="limit" />
-                    <Button type="submit" loading={busy}>{t('fin.limit.save')}</Button>
-                </form>
-            </Card>
-        </div>
+        <Sheet open onClose={onClose} placement="center" title={t('fin.limit.title')} description={t('fin.limit.hint')}
+            footer={<><Button onClick={onClose}>{t('fin.cancel')}</Button><Button variant="primary" type="submit" form="limit-form" loading={busy}>{t('fin.limit.save')}</Button></>}>
+            <form id="limit-form" className="flex flex-col gap-4" noValidate onSubmit={(e) => { e.preventDefault(); save(); }}>
+                <FormAlert message={problem} />
+                <MoneyInput label={t('fin.limit.field')} value={limit} onChange={setLimit} hint={threshold === null ? t('fin.limit.none') : undefined} data-testid="limit" data-autofocus />
+            </form>
+        </Sheet>
     );
 }

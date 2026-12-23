@@ -1,10 +1,17 @@
+import { useState } from 'react';
+import { router } from '@inertiajs/react';
+import { Banknote, FileText, ListChecks } from 'lucide-react';
 import AppLayout from '@/layouts/AppLayout';
 import { DataList, useInertiaList, type DataListColumn, type FilterDef } from '@/components/datalist';
 import { endpointLoader } from '@/components/form';
-import { BillingTabs, StatusBadge } from '@/components/counter/CounterBits';
+import { StatusBadge } from '@/components/counter/CounterBits';
+import { PaySheet } from '@/components/counter/PaySheet';
+import { MoneyTabs } from '@/components/finance/bits';
+import { PrintPreviewSheet } from '@/components/print/PrintPreviewSheet';
 import { useI18n } from '@/lib/i18n';
 import { formatDate } from '@/lib/format';
 import { statusLabel, useMoney } from '@/lib/counter';
+import { usePermission } from '@/lib/permissions';
 import type { Paginated } from '@/types/shared';
 import type { InvoiceRow } from '@/types/counter';
 
@@ -14,8 +21,11 @@ const corporateLoader = endpointLoader<{ id: string; name: string; code?: string
 
 export default function Invoices({ invoices }: { invoices: Paginated<InvoiceRow> }) {
     const { t } = useI18n();
+    const { can } = usePermission();
     const money = useMoney();
     const list = useInertiaList({ only: ONLY, defaults: DEFAULTS });
+    const [printing, setPrinting] = useState<InvoiceRow | null>(null);
+    const [paying, setPaying] = useState<InvoiceRow | null>(null);
     const filters: FilterDef[] = [
         { key: 'patient_name', type: 'text', label: t('cn.order.patient') },
         { key: 'invoice_no', type: 'text', label: t('cn.invoice.no') },
@@ -37,9 +47,30 @@ export default function Invoices({ invoices }: { invoices: Paginated<InvoiceRow>
         { key: 'balance', header: t('cn.invoice.balance'), sortKey: 'balance', align: 'end', cell: (i) => (Number(i.balance) > 0 ? <span className="font-medium text-danger">{money(i.balance)}</span> : money(i.balance)), value: (i) => i.balance },
     ];
     return (
-        <AppLayout title={t('nav.i.billing')} wide>
-            <BillingTabs />
-            <DataList<InvoiceRow> id="invoices" title={t('cn.tab.invoices')} list={list} rows={invoices.data} meta={invoices} rowKey={(i) => i.id} rowHref={(i) => `/billing/invoices/${i.id}`} searchKey="patient_name" searchPlaceholder={t('cn.order.searchPh')} filters={filters} columns={columns} emptyTitle={t('cn.invoice.empty')} />
+        <AppLayout title={t('nav.i.billing')}>
+            <MoneyTabs area="billing" />
+            <DataList<InvoiceRow>
+                id="invoices"
+                title={t('cn.tab.invoices')}
+                list={list}
+                rows={invoices.data}
+                meta={invoices}
+                rowKey={(i) => i.id}
+                rowHref={(i) => `/billing/invoices/${i.id}`}
+                rowActions={(i) => [
+                    { key: 'pay', label: t('cn.pay.take'), icon: <Banknote className="size-4 text-ink-3" aria-hidden />, onClick: () => setPaying(i), hidden: !can('payments.create') || i.status === 'void' || Number(i.balance) <= 0 },
+                    { key: 'print', label: t('cn.print.invoice'), icon: <FileText className="size-4 text-ink-3" aria-hidden />, onClick: () => setPrinting(i), hidden: !can('invoices.print') },
+                    { key: 'order', label: t('cn.invoice.order'), icon: <ListChecks className="size-4 text-ink-3" aria-hidden />, href: `/orders/${i.order_id}`, hidden: !can('orders.view') },
+                ]}
+                searchKey="patient_name"
+                searchPlaceholder={t('cn.order.searchPh')}
+                quickKey="status"
+                filters={filters}
+                columns={columns}
+                emptyTitle={t('cn.invoice.empty')}
+            />
+            {printing ? <PrintPreviewSheet open onClose={() => setPrinting(null)} url={`/print/invoices/${printing.id}`} kind="invoice" /> : null}
+            {paying ? <PaySheet open onClose={() => setPaying(null)} invoice={{ id: paying.id, invoice_no: paying.invoice_no, balance: paying.balance }} onPaid={() => router.reload()} /> : null}
         </AppLayout>
     );
 }

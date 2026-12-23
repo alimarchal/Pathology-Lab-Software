@@ -138,17 +138,17 @@ export default function JournalEdit({ entryId }: { entryId: string | null }) {
     const crumbs = [{ label: t('acc.nav.journal'), href: '/books/journal' }, { label: entryId ? t('acc.journal.editTitle') : t('acc.journal.new') }];
     const title = entryId ? t('acc.journal.editTitle') : t('acc.journal.new');
 
-    if (chart.error) return <BooksPage title={title} crumbs={crumbs}><ErrorBox error={chart.error} onRetry={chart.reload} /></BooksPage>;
-    if (!chart.data || (entryId && !existing.data)) return <BooksPage title={title} crumbs={crumbs}>{existing.error ? <ErrorBox error={existing.error} onRetry={existing.reload} /> : <Card><SkeletonBlock rows={8} /></Card>}</BooksPage>;
+    if (chart.error) return <BooksPage detail title={title} crumbs={crumbs}><ErrorBox error={chart.error} onRetry={chart.reload} /></BooksPage>;
+    if (!chart.data || (entryId && !existing.data)) return <BooksPage detail title={title} crumbs={crumbs}>{existing.error ? <ErrorBox error={existing.error} onRetry={existing.reload} /> : <Card><SkeletonBlock rows={8} /></Card>}</BooksPage>;
 
     const rowError = (i: number, f: string): string | undefined => errors[`lines.${i}.${f}`];
     const num = 'h-9 w-full rounded-[10px] bg-surface px-3 text-end text-sm tabular-nums shadow-[0_0_0_1px_var(--border-strong)] transition focus:shadow-[0_0_0_1px_var(--accent),var(--ring)]';
 
     return (
-        <BooksPage title={title} subtitle={t('acc.entry.intro')} crumbs={crumbs} narrow>
+        <BooksPage detail title={title} crumbs={crumbs} narrow>
             <form noValidate onSubmit={(e) => { e.preventDefault(); save(false); }} className="flex flex-col gap-5" data-testid="entry-form">
                 <FormAlert message={problem} />
-                <Card className="p-6">
+                <Card className="p-4 sm:p-6">
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                         <Select label={t('acc.col.branch')} required disabled={Boolean(entryId)} value={head.branch_id} error={errors.branch_id} onChange={(e) => setHead({ ...head, branch_id: e.target.value })} options={branches.map((b) => ({ value: b.id, label: b.name }))} />
                         <DateField label={t('acc.col.date')} required value={head.entry_date} error={errors.entry_date} onChange={(v) => setHead({ ...head, entry_date: v })} />
@@ -161,30 +161,30 @@ export default function JournalEdit({ entryId }: { entryId: string | null }) {
                 </Card>
 
                 <Card>
-                    <div className="flex flex-wrap items-center justify-between gap-3 px-6 pt-5 pb-3">
-                        <h2 className="text-[17px] font-semibold tracking-tight text-ink">{t('acc.journal.lines')}</h2>
+                    <div className="flex flex-wrap items-center justify-between gap-3 px-4 pt-4 pb-2 sm:px-6">
+                        <h2 className="text-[15px] font-semibold text-ink">{t('acc.journal.lines')}</h2>
                         <Checkbox label={t('acc.entry.dims')} checked={dims} onChange={(e) => setDims(e.target.checked)} />
                     </div>
                     <div className="px-3 pb-2 sm:px-6">
-                        <table className="w-full text-[14px]" data-testid="entry-grid">
+                        <table className="w-full text-[14px] max-sm:block" data-testid="entry-grid">
                             <caption className="sr-only">{t('acc.journal.lines')}</caption>
-                            <thead>
-                                <tr className="text-[12px] tracking-wide text-ink-3 uppercase">
-                                    <th scope="col" className="w-8 py-2 pe-2 text-start font-semibold">#</th>
-                                    <th scope="col" className="min-w-[14rem] py-2 pe-2 text-start font-semibold">{t('acc.col.account')}</th>
-                                    <th scope="col" className="py-2 pe-2 text-start font-semibold max-lg:hidden">{t('acc.entry.narration')}</th>
-                                    {dims ? <th scope="col" className="py-2 pe-2 text-start font-semibold max-xl:hidden">{t('acc.col.branch')}</th> : null}
-                                    {dims ? <th scope="col" className="py-2 pe-2 text-start font-semibold max-xl:hidden">{t('acc.col.department')}</th> : null}
-                                    <th scope="col" className="w-36 py-2 pe-2 text-end font-semibold">{t('acc.col.debit')}</th>
-                                    <th scope="col" className="w-36 py-2 pe-2 text-end font-semibold">{t('acc.col.credit')}</th>
+                            <thead className="max-sm:hidden">
+                                <tr className="text-xs tracking-wide text-ink-3">
+                                    <th scope="col" className="w-8 py-2 pe-2 text-start font-medium">#</th>
+                                    <th scope="col" className="min-w-[14rem] py-2 pe-2 text-start font-medium">{t('acc.col.account')}</th>
+                                    <th scope="col" className="py-2 pe-2 text-start font-medium max-lg:hidden">{t('acc.entry.narration')}</th>
+                                    {dims ? <th scope="col" className="py-2 pe-2 text-start font-medium max-xl:hidden">{t('acc.col.branch')}</th> : null}
+                                    {dims ? <th scope="col" className="py-2 pe-2 text-start font-medium max-xl:hidden">{t('acc.col.department')}</th> : null}
+                                    <th scope="col" className="w-36 py-2 pe-2 text-end font-medium">{t('acc.col.debit')}</th>
+                                    <th scope="col" className="w-36 py-2 pe-2 text-end font-medium">{t('acc.col.credit')}</th>
                                     <th scope="col" className="w-10 py-2"><span className="sr-only">{t('acc.col.actions')}</span></th>
                                 </tr>
                             </thead>
-                            <tbody>
+                            <tbody className="max-sm:block max-sm:divide-y max-sm:divide-line">
                                 {lines.map((l, i) => (
-                                    <tr key={l.key} className="align-top" data-testid="entry-line">
-                                        <td className="py-1.5 pe-2 pt-3 text-ink-3">{i + 1}</td>
-                                        <td className="py-1.5 pe-2">
+                                    <tr key={l.key} className="align-top max-sm:grid max-sm:grid-cols-[1fr_1fr_2.25rem] max-sm:py-1.5" data-testid="entry-line">
+                                        <td className="py-1.5 pe-2 pt-3 text-ink-3 max-sm:hidden">{i + 1}</td>
+                                        <td className="py-1.5 pe-2 max-sm:col-span-3 max-sm:pe-0">
                                             <AccountCombo
                                                 ref={(h) => { if (h) refs.current.set(l.key, h); else refs.current.delete(l.key); }}
                                                 accounts={accounts}
@@ -212,11 +212,12 @@ export default function JournalEdit({ entryId }: { entryId: string | null }) {
                                             </td>
                                         ) : null}
                                         <td className="py-1.5 pe-2">
-                                            <input aria-label={t('acc.entry.debitN', { n: i + 1 })} dir="ltr" inputMode="decimal" autoComplete="off" value={l.debit} onChange={(e) => setSide(l.key, 'debit', e.target.value)} onBlur={() => upd(l.key, { debit: pad(l.debit) })} className={num} />
+                                            <input aria-label={t('acc.entry.debitN', { n: i + 1 })} placeholder={t('acc.col.debit')} dir="ltr" inputMode="decimal" autoComplete="off" value={l.debit} onChange={(e) => setSide(l.key, 'debit', e.target.value)} onBlur={() => upd(l.key, { debit: pad(l.debit) })} className={cn(num, 'placeholder:text-ink-3 sm:placeholder:text-transparent')} />
                                         </td>
                                         <td className="py-1.5 pe-2">
                                             <input
                                                 aria-label={t('acc.entry.creditN', { n: i + 1 })}
+                                                placeholder={t('acc.col.credit')}
                                                 dir="ltr"
                                                 inputMode="decimal"
                                                 autoComplete="off"
@@ -230,17 +231,18 @@ export default function JournalEdit({ entryId }: { entryId: string | null }) {
                                                     if (next) refs.current.get(next.key)?.focus();
                                                     else focusLater(addLine());
                                                 }}
-                                                className={num}
+                                                className={cn(num, 'placeholder:text-ink-3 sm:placeholder:text-transparent')}
                                             />
                                         </td>
                                         <td className="py-1.5 text-end"><Button size="sm" variant="ghost" aria-label={t('acc.entry.removeLine', { n: i + 1 })} icon={<Trash2 className="size-4" aria-hidden />} onClick={() => remove(l.key)} /></td>
                                     </tr>
                                 ))}
                             </tbody>
-                            <tfoot>
-                                <tr className="border-t border-line font-semibold">
-                                    <td colSpan={dims ? 5 : 3} className="py-3 pe-2 max-lg:hidden"><span className="sr-only">{t('acc.total')}</span></td>
-                                    <td className="py-3 pe-2 lg:hidden" />
+                            <tfoot className="max-sm:block">
+                                <tr className="border-t border-line font-semibold max-sm:grid max-sm:grid-cols-[1fr_1fr_2.25rem]">
+                                    <td colSpan={2} className="py-3 pe-2 max-sm:hidden"><span className="sr-only">{t('acc.total')}</span></td>
+                                    <td className="max-lg:hidden" />
+                                    {dims ? <><td className="max-xl:hidden" /><td className="max-xl:hidden" /></> : null}
                                     <td className="py-3 pe-5 text-end" data-testid="total-debit"><Amount value={fromCents(dr)} /></td>
                                     <td className="py-3 pe-5 text-end" data-testid="total-credit"><Amount value={fromCents(cr)} /></td>
                                     <td />
@@ -248,7 +250,7 @@ export default function JournalEdit({ entryId }: { entryId: string | null }) {
                             </tfoot>
                         </table>
                     </div>
-                    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-6 py-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-4 py-3.5 sm:px-6">
                         <Button icon={<Plus className="size-4" aria-hidden />} onClick={() => focusLater(addLine())} data-testid="add-line">{t('acc.entry.addLine')}</Button>
                         <p
                             role="status"
@@ -263,9 +265,9 @@ export default function JournalEdit({ entryId }: { entryId: string | null }) {
                     </div>
                 </Card>
 
-                <div className="no-print sticky bottom-0 z-20 -mx-4 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border)] bg-[color-mix(in_srgb,var(--surface)_88%,transparent)] px-4 py-3 backdrop-blur-xl sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
+                <div className="no-print sticky bottom-16 z-20 -mx-4 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border)] bg-[color-mix(in_srgb,var(--surface)_88%,transparent)] px-4 py-3 backdrop-blur-xl sm:-mx-6 md:bottom-0 sm:px-6 lg:-mx-8 lg:px-8">
                     <div className="min-w-0 text-[13px] text-ink-3" data-testid="entry-problems">
-                        {tried && problems.length ? <ul role="alert" className="list-disc ps-5 text-danger">{problems.map((p) => <li key={p}>{p}</li>)}</ul> : <span>{t('acc.entry.keys')}</span>}
+                        {tried && problems.length ? <ul role="alert" className="list-disc ps-5 text-danger">{problems.map((p) => <li key={p}>{p}</li>)}</ul> : <span className="max-md:hidden">{t('acc.entry.keys')}</span>}
                     </div>
                     <div className="flex flex-wrap gap-2">
                         <Button onClick={() => router.visit(entryId ? `/books/journal/${entryId}` : '/books/journal')}>{t('common.cancel')}</Button>

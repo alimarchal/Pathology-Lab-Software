@@ -2,14 +2,14 @@
 
 namespace App\Notifications;
 
-/** Stored notification `result_ready_verify`: ids and short labels only, never patient data. */
+/** Stored notification `result_ready_to_verify`: ids and short labels only, never patient data. */
 class ResultReadyToVerify extends LabNotification
 {
     public function __construct(public string $orderId, public string $orderNo, public int $count) {}
 
     public static function event(): string
     {
-        return 'result_ready_verify';
+        return 'result_ready_to_verify';
     }
 
     public static function defaultChannels(): array

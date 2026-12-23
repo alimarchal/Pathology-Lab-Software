@@ -14,19 +14,19 @@ export function StepBar({ step }: { step: OrderStep }) {
     ];
     return (
         <nav aria-label={t('ux.step.label')} className="no-print" data-testid="order-steps">
-            <ol className="flex items-center gap-2 sm:gap-3">
+            <ol className="flex items-center gap-1.5 sm:gap-2">
                 {items.map((s, i) => {
                     const done = s.n < step;
                     const current = s.n === step;
                     return (
-                        <li key={s.n} className="flex items-center gap-2 sm:gap-3" aria-current={current ? 'step' : undefined} data-step={s.n} data-state={done ? 'done' : current ? 'current' : 'todo'}>
-                            <span className={cn('grid size-7 shrink-0 place-items-center rounded-full text-[13px] font-semibold', done ? 'bg-success-soft text-success' : current ? 'bg-accent-solid text-white' : 'bg-active text-ink-2')}>
-                                {done ? <Check className="size-4" aria-hidden /> : s.n}
+                        <li key={s.n} className="flex items-center gap-1.5 sm:gap-2" aria-current={current ? 'step' : undefined} data-step={s.n} data-state={done ? 'done' : current ? 'current' : 'todo'}>
+                            <span className={cn('grid size-5 shrink-0 place-items-center rounded-full text-[11px] font-semibold', done ? 'bg-success-soft text-success' : current ? 'bg-accent-solid text-white' : 'bg-active text-ink-2')}>
+                                {done ? <Check className="size-3" aria-hidden /> : s.n}
                             </span>
-                            <span className={cn('text-[14px]', current ? 'font-semibold text-ink' : 'text-ink-2')}>
+                            <span className={cn('text-[13px]', current ? 'font-semibold text-ink' : 'text-ink-2')}>
                                 <span className="sr-only">{t('ux.step.of', { n: s.n })}: </span>{s.label}
                             </span>
-                            {i < items.length - 1 ? <span className="h-px w-6 bg-line sm:w-12" aria-hidden /> : null}
+                            {i < items.length - 1 ? <span className="h-px w-4 bg-line sm:w-8" aria-hidden /> : null}
                         </li>
                     );
                 })}

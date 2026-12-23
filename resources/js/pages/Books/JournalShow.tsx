@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { Link, router } from '@inertiajs/react';
-import { Copy, Pencil, RotateCcw, Send, Trash2 } from 'lucide-react';
+import { ChevronRight, Copy, Pencil, RotateCcw, Send, Trash2 } from 'lucide-react';
 import { Amount, BooksPage, ErrorBox, SkeletonBlock, StatusPill } from '@/components/books/kit';
+import { RowActions } from '@/components/datalist/RowActions';
+import { Fact, Panel } from '@/components/finance/bits';
 import { DateField, FormAlert, useApiForm, useConfirm } from '@/components/form';
 import { PrintHeader } from '@/components/print';
 import { PrintButton } from '@/components/print/PrintButton';
-import { Badge, Button, Card, CardHeader, Sheet, Textarea, useToast } from '@/components/ui';
+import { Button, Card, Sheet, Textarea, useToast } from '@/components/ui';
 import { ACC, cents, fromCents, today, useApi, useBooksCan, useBranches, type JournalEntry } from '@/lib/accounting';
 import { api, HttpError } from '@/lib/http';
 import { formatDate } from '@/lib/format';
@@ -41,8 +43,8 @@ export default function JournalShow({ entryId }: { entryId: string }) {
         if (r.confirmed) act(api.post(`${ACC}/journal-entries/${entryId}/post`), t('acc.journal.posted'));
     };
 
-    if (error) return <BooksPage title={t('acc.nav.journal')} crumbs={[{ label: t('acc.nav.journal'), href: '/books/journal' }]}><ErrorBox error={error} onRetry={reload} /></BooksPage>;
-    if (!e) return <BooksPage title={t('acc.nav.journal')} crumbs={[{ label: t('acc.nav.journal'), href: '/books/journal' }]}><Card><SkeletonBlock rows={7} /></Card></BooksPage>;
+    if (error) return <BooksPage detail title={t('acc.nav.journal')} crumbs={[{ label: t('acc.nav.journal'), href: '/books/journal' }]}><ErrorBox error={error} onRetry={reload} /></BooksPage>;
+    if (!e) return <BooksPage detail title={t('acc.nav.journal')} crumbs={[{ label: t('acc.nav.journal'), href: '/books/journal' }]}><Card><SkeletonBlock rows={7} /></Card></BooksPage>;
 
     const lines = e.lines ?? [];
     const dr = lines.reduce((s, l) => s + cents(l.debit), 0);
@@ -54,16 +56,21 @@ export default function JournalShow({ entryId }: { entryId: string }) {
 
     const actions = (
         <>
-            {e.status === 'draft' && can.journal_create ? <Link href={`/books/journal/${e.id}/edit`}><Button icon={<Pencil className="size-4" aria-hidden />}>{t('acc.journal.edit')}</Button></Link> : null}
-            {e.status === 'draft' && can.journal_post ? <Button variant="primary" icon={<Send className="size-4" aria-hidden />} loading={busy} onClick={() => void post()} data-testid="post-entry">{t('acc.journal.post')}</Button> : null}
-            {e.status === 'draft' && can.journal_create ? <Button variant="danger" icon={<Trash2 className="size-4" aria-hidden />} onClick={() => void del()}>{t('acc.journal.delete')}</Button> : null}
-            {reversible ? <Button icon={<RotateCcw className="size-4" aria-hidden />} onClick={() => setReversing(true)} data-testid="reverse-entry">{t('acc.journal.reverse')}</Button> : null}
+            <RowActions
+                label={t('acc.col.actions')}
+                actions={[
+                    { key: 'edit', label: t('acc.journal.edit'), icon: <Pencil className="size-4 text-ink-3" aria-hidden />, href: `/books/journal/${e.id}/edit`, hidden: e.status !== 'draft' || !can.journal_create },
+                    { key: 'delete', label: t('acc.journal.delete'), icon: <Trash2 className="size-4" aria-hidden />, onClick: () => void del(), danger: true, hidden: e.status !== 'draft' || !can.journal_create },
+                ]}
+            />
             <PrintButton title={`${title} - ${t('acc.journal.voucher')}`} />
+            {reversible ? <Button icon={<RotateCcw className="size-4" aria-hidden />} onClick={() => setReversing(true)} data-testid="reverse-entry">{t('acc.journal.reverse')}</Button> : null}
+            {e.status === 'draft' && can.journal_post ? <Button variant="primary" icon={<Send className="size-4" aria-hidden />} loading={busy} onClick={() => void post()} data-testid="post-entry">{t('acc.journal.post')}</Button> : null}
         </>
     );
 
     return (
-        <BooksPage title={title} subtitle={e.description ?? undefined} crumbs={[{ label: t('acc.nav.journal'), href: '/books/journal' }, { label: title }]} actions={actions}>
+        <BooksPage detail title={title} subtitle={e.description ?? undefined} crumbs={[{ label: t('acc.nav.journal'), href: '/books/journal' }, { label: title }]} actions={actions}>
             <PrintHeader title={`${t('acc.journal.voucher')} ${title}`} filters={[{ label: t('acc.col.date'), value: formatDate(e.entry_date) }, { label: t('acc.col.branch'), value: branch }]} />
             <div className={`flex flex-col gap-5 ${loading ? 'opacity-70' : ''}`}>
                 <FormAlert message={problem} />
@@ -71,36 +78,34 @@ export default function JournalShow({ entryId }: { entryId: string }) {
                 {e.reversal_of_id ? <p role="status" className="rounded-xl bg-active px-4 py-3 text-[14px] text-ink-2">{t('acc.journal.reversalNote')} <Link href={`/books/journal/${e.reversal_of_id}`} className="font-medium text-accent underline">{t('acc.journal.openOriginal')}</Link></p> : null}
 
                 <Card>
-                    <dl className="grid grid-cols-2 gap-x-6 gap-y-4 p-6 md:grid-cols-4" data-testid="entry-head">
+                    <dl className="flex flex-wrap gap-x-9 gap-y-3 px-4 py-4 sm:px-6" data-testid="entry-head">
                         <Fact label={t('acc.col.status')}><span className="inline-flex gap-1.5"><StatusPill status={e.status} />{e.reversed_by_id ? <StatusPill status="reversed" /> : null}</span></Fact>
                         <Fact label={t('acc.col.date')}>{formatDate(e.entry_date)}</Fact>
                         <Fact label={t('acc.col.branch')}>{branch}</Fact>
-                        <Fact label={t('acc.journal.kind')}><Badge tone={e.entry_kind === 'manual' ? 'accent' : 'neutral'}>{t(`acc.kind.${e.entry_kind}` as MessageKey)}</Badge></Fact>
+                        <Fact label={t('acc.journal.kind')}>{t(`acc.kind.${e.entry_kind}` as MessageKey)}</Fact>
                         <Fact label={t('acc.journal.voucherType')}>{e.voucher_type} - {t(`acc.voucher.${e.voucher_type}` as MessageKey)}</Fact>
-                        <Fact label={t('acc.col.reference')}><bdi dir="ltr">{e.reference ?? '-'}</bdi></Fact>
-                        <Fact label={t('acc.journal.source')}>{source ?? t('acc.journal.sourceManual')}</Fact>
-                        <Fact label={t('acc.col.amount')}><Amount value={fromCents(dr)} strong /></Fact>
+                        {e.reference ? <Fact label={t('acc.col.reference')}><bdi dir="ltr">{e.reference}</bdi></Fact> : null}
+                        {source ? <Fact label={t('acc.journal.source')}>{source}</Fact> : null}
                     </dl>
                 </Card>
 
-                <Card>
-                    <CardHeader title={t('acc.journal.lines')} />
+                <Panel title={t('acc.journal.lines')}>
                     <div className="relative overflow-x-auto">
                         <table className="print-table w-full min-w-[560px] text-[14px]" data-testid="entry-lines">
                             <caption className="sr-only">{t('acc.journal.lines')}</caption>
                             <thead>
-                                <tr className="border-y border-line text-[12px] tracking-wide text-ink-3 uppercase">
-                                    <th scope="col" className="w-10 px-5 py-2.5 text-start font-semibold">#</th>
-                                    <th scope="col" className="px-3 py-2.5 text-start font-semibold">{t('acc.col.account')}</th>
-                                    <th scope="col" className="px-3 py-2.5 text-start font-semibold max-md:hidden">{t('acc.col.description')}</th>
-                                    <th scope="col" className="num px-3 py-2.5 text-end font-semibold">{t('acc.col.debit')}</th>
-                                    <th scope="col" className="num px-5 py-2.5 text-end font-semibold">{t('acc.col.credit')}</th>
+                                <tr className="border-b border-line text-xs tracking-wide text-ink-3">
+                                    <th scope="col" className="w-10 px-5 py-2.5 text-start font-medium">#</th>
+                                    <th scope="col" className="px-3 py-2.5 text-start font-medium">{t('acc.col.account')}</th>
+                                    <th scope="col" className="px-3 py-2.5 text-start font-medium max-md:hidden">{t('acc.col.description')}</th>
+                                    <th scope="col" className="num px-3 py-2.5 text-end font-medium">{t('acc.col.debit')}</th>
+                                    <th scope="col" className="num px-5 py-2.5 text-end font-medium">{t('acc.col.credit')}</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 {lines.map((l) => (
                                     <tr key={l.id} className="border-b border-line">
-                                        <td className="px-5 py-2.5 text-ink-3">{l.line_no}</td>
+                                        <td className="px-4 sm:px-6 py-2.5 text-ink-3">{l.line_no}</td>
                                         <td className="px-3 py-2.5">
                                             {l.account ? <Link href={`/books/ledger?account=${l.account.id}`} className="hover:text-accent print:text-black"><bdi dir="ltr" className="font-mono text-[13px] text-ink-3">{l.account.code}</bdi> {l.account.name}</Link> : '-'}
                                         </td>
@@ -119,38 +124,31 @@ export default function JournalShow({ entryId }: { entryId: string }) {
                             </tfoot>
                         </table>
                     </div>
-                </Card>
+                </Panel>
 
-                <Card className="no-print">
-                    <CardHeader title={t('acc.journal.audit')} description={t('acc.journal.auditHint')} />
-                    <dl className="grid grid-cols-1 gap-x-6 gap-y-4 px-6 pb-6 md:grid-cols-3" data-testid="entry-audit">
-                        <Fact label={t('acc.journal.chainSeq')}>{e.chain_seq !== null ? <bdi dir="ltr">#{e.chain_seq}</bdi> : t('acc.journal.notChained')}</Fact>
-                        <Fact label={t('acc.journal.postedAt')}>{e.posted_at ? formatDate(e.posted_at, true) : '-'}</Fact>
-                        <div className="md:col-span-3">
-                            <dt className="text-[12px] font-semibold tracking-wide text-ink-3 uppercase">{t('acc.journal.hash')}</dt>
-                            <dd className="mt-1 flex flex-wrap items-center gap-2">
+                <details className="group no-print rounded-2xl bg-surface shadow-sm">
+                    <summary className="flex cursor-pointer list-none items-center gap-2 rounded-2xl px-4 py-3.5 text-[15px] font-semibold text-ink sm:px-6 [&::-webkit-details-marker]:hidden" data-testid="entry-audit-toggle">
+                        <ChevronRight className="size-4 text-ink-3 transition group-open:rotate-90 rtl:rotate-180 rtl:group-open:rotate-90" aria-hidden />{t('acc.journal.audit')}
+                    </summary>
+                    <div className="px-4 pb-5 sm:px-6" data-testid="entry-audit">
+                        <dl className="flex flex-wrap gap-x-9 gap-y-3">
+                            <Fact label={t('acc.journal.chainSeq')}>{e.chain_seq !== null ? <bdi dir="ltr">#{e.chain_seq}</bdi> : t('acc.journal.notChained')}</Fact>
+                            <Fact label={t('acc.journal.postedAt')}>{e.posted_at ? formatDate(e.posted_at, true) : '-'}</Fact>
+                            <Fact label={t('acc.journal.hash')}>
                                 {e.entry_hash ? (
-                                    <>
-                                        <code dir="ltr" className="break-all rounded-lg bg-active px-2.5 py-1.5 font-mono text-[12px] text-ink">{e.entry_hash}</code>
+                                    <span className="flex flex-wrap items-center gap-2">
+                                        <code dir="ltr" className="rounded-lg bg-active px-2.5 py-1.5 font-mono text-[12px] break-all">{e.entry_hash}</code>
                                         <Button size="sm" variant="ghost" icon={<Copy className="size-3.5" aria-hidden />} onClick={() => { void navigator.clipboard?.writeText(e.entry_hash ?? ''); toast.success(t('acc.copied')); }}>{t('acc.copy')}</Button>
-                                    </>
-                                ) : <span className="text-[14px] text-ink-3">{t('acc.journal.hashDraft')}</span>}
-                            </dd>
-                        </div>
-                    </dl>
-                </Card>
+                                    </span>
+                                ) : <span className="text-ink-3">{t('acc.journal.hashDraft')}</span>}
+                            </Fact>
+                        </dl>
+                        <p className="mt-3 text-[13px] text-ink-3">{t('acc.journal.auditHint')}</p>
+                    </div>
+                </details>
             </div>
             {reversing ? <ReverseSheet entry={e} onClose={() => setReversing(false)} onDone={(id) => { setReversing(false); toast.success(t('acc.journal.reversed')); router.visit(`/books/journal/${id}`); }} /> : null}
         </BooksPage>
-    );
-}
-
-function Fact({ label, children }: { label: string; children: React.ReactNode }) {
-    return (
-        <div>
-            <dt className="text-[12px] font-semibold tracking-wide text-ink-3 uppercase">{label}</dt>
-            <dd className="mt-1 text-[15px] text-ink">{children}</dd>
-        </div>
     );
 }
 

@@ -2,12 +2,13 @@ import { useEffect, useState } from 'react';
 import { Link, router } from '@inertiajs/react';
 import { Ban, CalendarClock, Check, ClipboardList, MessageCircle, Send, Truck, UserCheck, X } from 'lucide-react';
 import AppLayout from '@/layouts/AppLayout';
+import { RowActions } from '@/components/datalist/RowActions';
 import { AptStatusBadge } from '@/components/appointments/AptBits';
 import { SlotPicker } from '@/components/appointments/SlotPicker';
 import { KeyValue, SectionTitle } from '@/components/counter/CounterBits';
-import { useFeature } from '@/lib/permissions';
+import { useFeature, usePermission } from '@/lib/permissions';
 import { DateField, useConfirm } from '@/components/form';
-import { Badge, Button, Card, CardHeader, Input, Sheet, useToast } from '@/components/ui';
+import { Badge, Button, Card, Input, LinkButton, Sheet, useToast } from '@/components/ui';
 import { HttpError, api } from '@/lib/http';
 import { useI18n } from '@/lib/i18n';
 import { useMoney, ageLabel } from '@/lib/counter';
@@ -20,6 +21,7 @@ const ICON = { confirmed: Check, arrived: UserCheck, dispatched: Truck, collecte
 
 export default function AppointmentShow({ appointment: a }: { appointment: AptDetail }) {
     const waOn = useFeature('whatsapp');
+    const { can } = usePermission();
     const { t } = useI18n();
     const money = useMoney();
     const toast = useToast();
@@ -75,82 +77,85 @@ export default function AppointmentShow({ appointment: a }: { appointment: AptDe
     };
 
     const actions = a.actions.filter((x) => x !== 'reminded');
-    const primary = actions.find((x) => x !== 'cancelled' && x !== 'no_show');
+    const steps = actions.filter((x) => x !== 'cancelled' && x !== 'no_show');
+    const facts = [
+        { label: t('apt.field.source'), value: aptSource(a.source) },
+        { label: t('apt.field.address'), value: [a.address, a.city].filter(Boolean).join(', ') },
+        { label: t('apt.field.charge'), value: Number(a.visit_charge) > 0 ? money(a.visit_charge) : null },
+        { label: t('apt.field.advance'), value: Number(a.advance.amount) > 0 ? money(a.advance.amount) : null },
+        { label: t('apt.field.notes'), value: a.notes },
+        { label: t('apt.override.reason'), value: a.capacity_override_reason },
+        { label: t('apt.rescheduled'), value: a.reschedule_count > 0 ? a.reschedule_count : null },
+    ].filter((x) => x.value);
 
     return (
-        <AppLayout title={a.appointment_no}>
-            <div className="mb-5 flex flex-wrap items-center gap-3">
-                <Link href="/appointments" className="text-[13px] font-medium text-accent hover:underline">{t('nav.appointments')}</Link>
-                <span aria-hidden className="text-ink-3">/</span>
-                <span className="ltr-iso text-[13px] font-medium text-ink-2">{a.appointment_no}</span>
-            </div>
-
-            <Card className="mb-5 p-5">
-                <div className="flex flex-wrap items-start gap-4">
-                    <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                            <h2 className="text-xl font-semibold tracking-tight text-ink" data-testid="apt-patient">{a.patient.name}</h2>
-                            <AptStatusBadge status={a.status} />
-                            {a.order ? <Badge tone="success">{t('apt.converted')}</Badge> : null}
-                        </div>
-                        <p className="mt-1 text-[14px] text-ink-2">
-                            <span className="ltr-iso">{a.patient.mrn}</span>
-                            {a.patient.sex ? ` · ${t(`patient.${a.patient.sex}` as 'patient.male')}` : ''}
-                            {a.patient.dob ? ` · ${ageLabel(a.patient.dob)}` : ''}
-                            {a.patient.phone ? <> · <span dir="ltr" className="ltr-iso">{a.patient.phone}</span></> : null}
-                        </p>
-                        <p className="mt-3 text-[15px] font-medium text-ink" data-testid="apt-when">
-                            {dayLabel(a.date)} · <span dir="ltr" className="tabular-nums">{a.slot_start}-{a.slot_end}</span>
-                            <span className="font-normal text-ink-2"> · {aptType(a.type)}{a.resource ? ` · ${a.resource.name}` : ''}</span>
-                        </p>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-2">
-                        {a.can.convert ? <Button variant="primary" onClick={() => void convert()} loading={busy === 'convert'} data-testid="apt-convert">{t('apt.convert')}</Button> : null}
-                        {a.order ? <Link href={`/orders/${a.order.id}`} className="inline-flex h-9 items-center rounded-[10px] bg-surface px-4 text-sm font-medium text-ink shadow-sm hover:bg-hover" data-testid="apt-order-link"><span className="ltr-iso">{a.order.order_no}</span></Link> : null}
-                    </div>
-                </div>
-                {err ? <p role="alert" className="mt-3 text-[13px] text-danger" data-testid="apt-error">{err}</p> : null}
-                <div className="mt-4 flex flex-wrap gap-2 border-t border-line pt-4" data-testid="apt-actions">
-                    {actions.filter((x) => x !== 'cancelled' && x !== 'no_show').map((x) => {
-                        const I = ICON[x];
-                        return <Button key={x} variant={x === primary && !a.can.convert ? 'primary' : 'secondary'} icon={<I className="size-4" aria-hidden />} loading={busy === x} onClick={() => void act(x)} data-testid={`apt-act-${x}`}>{t(`apt.act.${x}` as 'apt.act.confirmed')}</Button>;
-                    })}
+        <AppLayout
+            title={a.appointment_no}
+            subtitle={
+                <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <span className="text-[14px] font-medium text-ink" data-testid="apt-patient">{can('patients.view') ? <Link href={`/patients/${a.patient.id}`} className="text-accent hover:underline">{a.patient.name}</Link> : a.patient.name}</span>
+                    <span>
+                        <span className="ltr-iso">{a.patient.mrn}</span>
+                        {a.patient.sex ? ` · ${t(`patient.${a.patient.sex}` as 'patient.male')}` : ''}
+                        {a.patient.dob ? ` · ${ageLabel(a.patient.dob)}` : ''}
+                        {a.patient.phone ? <> · <span dir="ltr" className="ltr-iso">{a.patient.phone}</span></> : null}
+                    </span>
+                    <AptStatusBadge status={a.status} />
+                    {a.order ? <Badge tone="success">{t('apt.converted')}</Badge> : null}
+                </span>
+            }
+            actions={
+                <div className="flex flex-wrap items-center gap-2" data-testid="apt-actions">
+                    <RowActions
+                        actions={[
+                            { key: 'remind', label: t('apt.remind'), icon: <Send className="size-4 text-ink-3" aria-hidden />, onClick: () => void remind(), hidden: !a.can.remind, disabled: busy !== null },
+                            { key: 'wa', label: t('apt.quick.whatsapp'), icon: <MessageCircle className="size-4 text-ink-3" aria-hidden />, onClick: () => void openWhatsApp(), hidden: !a.can.remind || !waOn },
+                            { key: 'no_show', label: t('apt.act.no_show'), icon: <Ban className="size-4 text-ink-3" aria-hidden />, onClick: () => void act('no_show'), hidden: !actions.includes('no_show'), disabled: busy !== null },
+                            { key: 'cancel', label: t('apt.act.cancelled'), icon: <X className="size-4" aria-hidden />, danger: true, onClick: () => void act('cancelled'), hidden: !actions.includes('cancelled') && !a.can.cancel, disabled: busy !== null },
+                        ]}
+                    />
+                    {a.order ? <span data-testid="apt-order-link"><LinkButton href={`/orders/${a.order.id}`}><span className="ltr-iso">{a.order.order_no}</span></LinkButton></span> : null}
                     {a.can.reschedule ? <Button icon={<CalendarClock className="size-4" aria-hidden />} onClick={() => setMoving(true)} data-testid="apt-reschedule">{t('apt.reschedule')}</Button> : null}
-                    {a.can.remind ? <Button icon={<Send className="size-4" aria-hidden />} onClick={() => void remind()} loading={busy === 'remind'} data-testid="apt-remind">{t('apt.remind')}</Button> : null}
-                    {a.can.remind && waOn ? <Button icon={<MessageCircle className="size-4" aria-hidden />} onClick={() => void openWhatsApp()} data-testid="apt-wa">{t('apt.quick.whatsapp')}</Button> : null}
-                    <div className="flex-1" />
-                    {actions.includes('no_show') ? <Button variant="ghost" icon={<Ban className="size-4" aria-hidden />} loading={busy === 'no_show'} onClick={() => void act('no_show')} data-testid="apt-act-no_show">{t('apt.act.no_show')}</Button> : null}
-                    {actions.includes('cancelled') || a.can.cancel ? <Button variant="ghost" icon={<X className="size-4" aria-hidden />} onClick={() => void act('cancelled')} data-testid="apt-cancel" className="text-danger">{t('apt.act.cancelled')}</Button> : null}
+                    {steps.map((x, i) => {
+                        const I = ICON[x];
+                        return <Button key={x} variant={i === 0 && !a.can.convert ? 'primary' : 'secondary'} icon={<I className="size-4" aria-hidden />} loading={busy === x} onClick={() => void act(x)} data-testid={`apt-act-${x}`}>{t(`apt.act.${x}` as 'apt.act.confirmed')}</Button>;
+                    })}
+                    {a.can.convert ? <Button variant="primary" onClick={() => void convert()} loading={busy === 'convert'} data-testid="apt-convert">{t('apt.convert')}</Button> : null}
                 </div>
-            </Card>
-
-            <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
-                <div className="flex flex-col gap-5 lg:col-span-2">
-                    <Card>
-                        <CardHeader title={t('apt.tests')} description={a.items.length === 0 ? t('apt.testsNone') : undefined} />
-                        {a.items.length > 0 ? (
-                            <ul className="px-6 pb-5">
+            }
+        >
+            {err ? <p role="alert" className="mb-4 rounded-xl bg-danger-soft px-4 py-3 text-[14px] text-danger" data-testid="apt-error">{err}</p> : null}
+            <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
+                <Card className="min-w-0 divide-y divide-line">
+                    <section className="p-5">
+                        <p className="text-[17px] font-semibold text-ink" data-testid="apt-when">{dayLabel(a.date)} · <span dir="ltr" className="tabular-nums">{a.slot_start}-{a.slot_end}</span></p>
+                        <p className="mt-0.5 text-[14px] text-ink-2">{aptType(a.type)}{a.resource ? ` · ${a.resource.name}` : ''}</p>
+                    </section>
+                    <section className="p-5">
+                        <SectionTitle>{t('apt.tests')}</SectionTitle>
+                        {a.items.length === 0 ? <p className="text-[14px] text-ink-3">{t('apt.testsNone')}</p> : (
+                            <ul className="divide-y divide-line">
                                 {a.items.map((i) => (
-                                    <li key={i.id} className="flex items-center justify-between gap-3 border-t border-line py-2.5 text-[14px] first:border-t-0">
-                                        <span className="min-w-0"><span className="ltr-iso me-2 text-xs text-ink-3">{i.code}</span>{i.name}</span>
+                                    <li key={i.id} className="flex items-center justify-between gap-3 py-2.5 text-[14px]">
+                                        <span className="min-w-0"><span className="ltr-iso me-2 text-[13px] text-ink-3">{i.code}</span>{i.name}</span>
                                         <span className="tabular-nums text-ink-2">{money(i.est_price)}</span>
                                     </li>
                                 ))}
-                                <li className="flex justify-between border-t border-line pt-3 text-[14px] font-semibold"><span>{t('apt.estimate')}</span><span className="tabular-nums">{money(a.estimated_total)}</span></li>
+                                <li className="flex justify-between pt-3 text-[14px] font-semibold"><span>{t('apt.estimate')}</span><span className="tabular-nums">{money(a.estimated_total)}</span></li>
                             </ul>
-                        ) : null}
-                    </Card>
+                        )}
+                    </section>
                     {a.prep.length > 0 ? (
-                        <Card className="p-5" data-testid="apt-prep">
+                        <section className="p-5" data-testid="apt-prep">
                             <SectionTitle>{t('apt.quick.prep')}</SectionTitle>
                             <ul className="list-disc ps-5 text-[14px] text-ink-2">{a.prep.map((p) => <li key={p}>{p}</li>)}</ul>
-                        </Card>
+                        </section>
                     ) : null}
-                    <Card>
-                        <CardHeader title={t('apt.history')} />
-                        <ol className="px-6 pb-5" data-testid="apt-history">
+                    <section className="p-5">
+                        <SectionTitle>{t('apt.history')}</SectionTitle>
+                        <ol className="divide-y divide-line" data-testid="apt-history">
                             {a.history.map((h) => (
-                                <li key={h.id} className="flex gap-3 border-t border-line py-2.5 text-[13px] first:border-t-0">
+                                <li key={h.id} className="flex gap-3 py-2.5 text-[13px]">
                                     <span className="w-36 shrink-0 tabular-nums text-ink-3">{formatDate(h.at, true)}</span>
                                     <span className="min-w-0 text-ink">
                                         {h.to ? aptStatus(h.to) : h.event.replace(/_/g, ' ')}
@@ -161,25 +166,17 @@ export default function AppointmentShow({ appointment: a }: { appointment: AptDe
                                 </li>
                             ))}
                         </ol>
-                    </Card>
-                </div>
-                <div className="flex flex-col gap-5">
-                    <Card className="p-5">
+                    </section>
+                </Card>
+                <Card className="min-w-0 divide-y divide-line">
+                    <section className="p-5">
                         <SectionTitle>{t('apt.details')}</SectionTitle>
-                        <dl className="flex flex-col gap-3">
-                            <KeyValue label={t('apt.field.source')}>{aptSource(a.source)}</KeyValue>
-                            {a.address ? <KeyValue label={t('apt.field.address')}><span className="whitespace-pre-line">{a.address}{a.city ? `, ${a.city}` : ''}</span></KeyValue> : null}
-                            {Number(a.visit_charge) > 0 ? <KeyValue label={t('apt.field.charge')}>{money(a.visit_charge)}</KeyValue> : null}
-                            {Number(a.advance.amount) > 0 ? <KeyValue label={t('apt.field.advance')}>{money(a.advance.amount)}</KeyValue> : null}
-                            {a.notes ? <KeyValue label={t('apt.field.notes')}>{a.notes}</KeyValue> : null}
-                            {a.capacity_override_reason ? <KeyValue label={t('apt.override.reason')}>{a.capacity_override_reason}</KeyValue> : null}
-                            {a.reschedule_count > 0 ? <KeyValue label={t('apt.rescheduled')}>{a.reschedule_count}</KeyValue> : null}
-                        </dl>
-                    </Card>
-                    <Card className="p-5">
+                        <dl className="flex flex-col gap-3">{facts.map((x) => <KeyValue key={x.label} label={x.label}><span className="whitespace-pre-line">{x.value}</span></KeyValue>)}</dl>
+                    </section>
+                    <section className="p-5">
                         <SectionTitle>{t('apt.messages')}</SectionTitle>
-                        {a.messages.length === 0 ? <p className="text-[13px] text-ink-3">{t('apt.messagesNone')}</p> : (
-                            <ul className="flex flex-col gap-2 text-[13px]" data-testid="apt-messages">
+                        {a.messages.length === 0 ? <p className="text-[14px] text-ink-3">{t('apt.messagesNone')}</p> : (
+                            <ul className="flex flex-col gap-2 text-[14px]" data-testid="apt-messages">
                                 {a.messages.map((m) => (
                                     <li key={m.id} className="flex items-center justify-between gap-2">
                                         <span>{t(`apt.msg.${m.kind}` as 'apt.msg.confirmation')} · {m.channel}</span>
@@ -188,8 +185,8 @@ export default function AppointmentShow({ appointment: a }: { appointment: AptDe
                                 ))}
                             </ul>
                         )}
-                    </Card>
-                </div>
+                    </section>
+                </Card>
             </div>
             {moving ? <RescheduleSheet a={a} onClose={() => setMoving(false)} onDone={() => { setMoving(false); toast.success(t('apt.toast.moved')); router.reload({ preserveScroll: true } as Parameters<typeof router.reload>[0]); }} /> : null}
         </AppLayout>

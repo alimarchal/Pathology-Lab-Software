@@ -1,6 +1,5 @@
 import { useState, type ReactNode } from 'react';
 import { PrintPreviewSheet } from '@/components/print/PrintPreviewSheet';
-import { Link, usePage } from '@inertiajs/react';
 import { FileText, Receipt, Tags } from 'lucide-react';
 import { Badge, type Tone } from '@/components/ui';
 import { usePermission } from '@/lib/permissions';
@@ -96,45 +95,5 @@ export function KeyValue({ label, children, className }: { label: string; childr
             <dt className="text-[13px] text-ink-2">{label}</dt>
             <dd className="min-w-0 text-sm break-words text-ink">{children || <span className="text-ink-3">-</span>}</dd>
         </div>
-    );
-}
-
-const BILLING_TABS = [
-    { key: '/billing', perm: 'invoices.view', label: 'cn.tab.invoices' },
-    { key: '/billing/approvals', perm: 'invoices.view', label: 'cn.tab.approvals' },
-    { key: '/billing/shifts', perm: 'shifts.open', label: 'cn.tab.shifts' },
-    { key: '/billing/day-close', perm: 'shifts.view_all', label: 'cn.tab.dayClose' },
-    { key: '/billing/commissions', perm: 'commissions.view', label: 'cn.tab.commissions' },
-    { key: '/billing/payouts', perm: 'commissions.view', label: 'cn.tab.payouts' },
-    { key: '/billing/coupons', perm: 'coupons.view', label: 'cn.tab.coupons' },
-    { key: '/billing/discounts', perm: 'invoices.view', label: 'cn.tab.discounts' },
-] as const;
-
-/** Section switcher shown on every billing screen. Only the screens the user may open appear. */
-export function BillingTabs() {
-    const { t } = useI18n();
-    const { can } = usePermission();
-    const { url } = usePage();
-    const path = url.split('?')[0] ?? url;
-    const tabs = BILLING_TABS.filter((b) => can(b.perm));
-    return (
-        <nav aria-label={t('cn.tab.aria')} className="no-print -mx-1 mb-4 overflow-x-auto px-1 pb-1">
-            <ul className="flex min-w-max gap-1">
-                {tabs.map((b) => {
-                    const active = b.key === '/billing' ? path === '/billing' || path.startsWith('/billing/invoices') : path === b.key;
-                    return (
-                        <li key={b.key}>
-                            <Link
-                                href={b.key}
-                                aria-current={active ? 'page' : undefined}
-                                className={cn('inline-flex h-9 items-center rounded-[10px] px-3 text-[13px] font-medium transition', active ? 'bg-accent-soft text-accent' : 'text-ink-2 hover:bg-hover hover:text-ink')}
-                            >
-                                {t(b.label)}
-                            </Link>
-                        </li>
-                    );
-                })}
-            </ul>
-        </nav>
     );
 }

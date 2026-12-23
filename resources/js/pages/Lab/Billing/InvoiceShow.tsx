@@ -1,17 +1,21 @@
 import { useState } from 'react';
 import { Link, router } from '@inertiajs/react';
-import { Banknote, Gift, Undo2 } from 'lucide-react';
+import { Banknote, FileText, Gift, ListChecks, Printer, Receipt, Tags, Undo2 } from 'lucide-react';
 import AppLayout from '@/layouts/AppLayout';
-import { Badge, Button, Card, Input, Select, Sheet, Textarea, useToast } from '@/components/ui';
+import { Badge, Button, Input, Select, Sheet, Textarea, useToast } from '@/components/ui';
+import { RowActions } from '@/components/datalist/RowActions';
 import { FormAlert, MoneyInput, useApiForm } from '@/components/form';
 import { ApprovalActions } from '@/components/counter/ApprovalActions';
-import { BillingTabs, KeyValue, PrintDocs, SectionTitle, StatusBadge } from '@/components/counter/CounterBits';
+import { DocLink, StatusBadge } from '@/components/counter/CounterBits';
 import { PaySheet } from '@/components/counter/PaySheet';
-import { PrintButton, PrintHeader } from '@/components/print';
-import { Can } from '@/lib/permissions';
+import { Panel, TH } from '@/components/finance/bits';
+import { PrintHeader, usePrint } from '@/components/print';
+import { PrintPreviewSheet } from '@/components/print/PrintPreviewSheet';
+import { cn } from '@/lib/cn';
+import { Can, usePermission } from '@/lib/permissions';
 import { useI18n } from '@/lib/i18n';
 import { formatDate } from '@/lib/format';
-import { methodLabel, reasonText, useMoney } from '@/lib/counter';
+import { methodLabel, reasonText, statusLabel, useMoney } from '@/lib/counter';
 import { PAYMENT_METHODS, type ApprovalRow } from '@/types/counter';
 
 interface Props {
@@ -32,129 +36,155 @@ interface Props {
         payments: Array<{ id: string; receipt_no: string; method: string; amount: string; status: string; received_at: string; reference: string | null }>;
         discounts: Array<{ id: string; amount: string; mode: string; reason: string; source: string }>;
     };
+    patient: { id: string; name: string; mrn: string } | null;
     refunds: Array<{ id: string; refund_no: string; payment_id: string; method: string; amount: string; reason: string; refunded_at: string }>;
     approvals: ApprovalRow[];
 }
 
-export default function InvoiceShow({ invoice, refunds, approvals }: Props) {
+export default function InvoiceShow({ invoice, patient, refunds, approvals }: Props) {
     const { t } = useI18n();
+    const { can } = usePermission();
     const money = useMoney();
+    const { print } = usePrint();
     const [payOpen, setPayOpen] = useState(false);
     const [refundFor, setRefundFor] = useState<Props['invoice']['payments'][number] | null>(null);
     const [waiveOpen, setWaiveOpen] = useState(false);
-    const balance = Number(invoice.balance);
+    const [receipt, setReceipt] = useState(false);
+    const due = Number(invoice.balance) > 0 && invoice.status !== 'void';
     const reload = () => router.reload();
     const refundedOf = (pid: string) => refunds.filter((r) => r.payment_id === pid).reduce((s, r) => s + Number(r.amount), 0);
+    const canPrint = can('invoices.print');
+    const title = `${t('cn.invoice.title')} ${invoice.invoice_no}`;
+
+    const subtitle = (
+        <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <StatusBadge group="invoice" status={invoice.status} />
+            {patient ? <span>{can('patients.view') ? <Link href={`/patients/${patient.id}`} className="font-medium text-ink hover:underline">{patient.name}</Link> : <span className="font-medium text-ink">{patient.name}</span>} <span className="ltr-iso">{patient.mrn}</span></span> : null}
+            <span>{formatDate(invoice.created_at, true)}</span>
+            {invoice.due_date ? <span>{t('cn.invoice.due')} {formatDate(invoice.due_date)}</span> : null}
+        </span>
+    );
+    const actions = (
+        <>
+            <RowActions
+                label={t('cn.col.actions')}
+                actions={[
+                    { key: 'receipt', label: t('cn.print.receipt'), icon: <Receipt className="size-4 text-ink-3" aria-hidden />, onClick: () => setReceipt(true), hidden: !canPrint },
+                    { key: 'labels', label: t('cn.print.labels'), icon: <Tags className="size-4 text-ink-3" aria-hidden />, onClick: () => window.open(`/print/labels?order_id=${invoice.order_id}`, '_blank', 'noopener'), hidden: !can('samples.print_label') },
+                    { key: 'page', label: t('fin.printPage'), icon: <Printer className="size-4 text-ink-3" aria-hidden />, onClick: () => print({ orientation: 'auto', title: invoice.invoice_no }) },
+                    { key: 'order', label: t('cn.invoice.order'), icon: <ListChecks className="size-4 text-ink-3" aria-hidden />, href: `/orders/${invoice.order_id}`, hidden: !can('orders.view') },
+                    { key: 'waive', label: t('cn.waive.title'), icon: <Gift className="size-4 text-ink-3" aria-hidden />, onClick: () => setWaiveOpen(true), hidden: !due || !can('waivers.request') },
+                ]}
+            />
+            {canPrint ? <DocLink preview="invoice" href={`/print/invoices/${invoice.id}`} icon={<FileText className="size-4" aria-hidden />}>{t('cn.print.invoice')}</DocLink> : null}
+            {due ? <Can perm="payments.create"><Button variant="primary" icon={<Banknote className="size-4" aria-hidden />} onClick={() => setPayOpen(true)} data-testid="take-payment">{t('cn.pay.take')}</Button></Can> : null}
+        </>
+    );
+    const total = (label: string, value: string, cls?: string, testId?: string) => (
+        <tr key={label} className={cls}>
+            <td className="px-4 py-1 sm:px-6">{label}</td>
+            <td className="max-sm:hidden" colSpan={2} />
+            <td className="px-4 py-1 text-end whitespace-nowrap tabular-nums sm:px-6" data-testid={testId}><span className="ltr-iso">{value}</span></td>
+        </tr>
+    );
 
     return (
-        <AppLayout title={`${t('cn.invoice.title')} ${invoice.invoice_no}`} actions={<span className="no-print"><PrintButton title={invoice.invoice_no} iconOnly /></span>}>
-            <BillingTabs />
-            <PrintHeader title={`${t('cn.invoice.title')} ${invoice.invoice_no}`} />
-            <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
-                <div className="flex min-w-0 flex-col gap-5">
-                    <Card className="p-5 sm:p-6">
-                        <div className="flex flex-wrap items-center justify-between gap-3">
-                            <div className="flex items-center gap-2">
-                                <h2 className="ltr-iso text-xl font-semibold tabular-nums">{invoice.invoice_no}</h2>
-                                <StatusBadge group="invoice" status={invoice.status} />
-                            </div>
-                            <Link href={`/orders/${invoice.order_id}`} className="text-[14px] text-accent underline">{t('cn.invoice.order')}</Link>
-                        </div>
-                        <dl className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
-                            <KeyValue label={t('cn.order.date')}>{formatDate(invoice.created_at, true)}</KeyValue>
-                            <KeyValue label={t('cn.invoice.due')}>{invoice.due_date ? formatDate(invoice.due_date) : ''}</KeyValue>
-                            <KeyValue label={t('cn.order.total')}>{money(invoice.total)}</KeyValue>
-                            <KeyValue label={t('cn.invoice.balance')}><span className={balance > 0 ? 'font-semibold text-danger' : ''} data-testid="invoice-balance">{money(invoice.balance)}</span></KeyValue>
-                        </dl>
-                        <ul className="mt-5 flex flex-col" data-testid="invoice-lines">
+        <AppLayout title={title} subtitle={subtitle} actions={actions}>
+            <PrintHeader
+                title={title}
+                filters={[
+                    ...(patient ? [{ label: t('cn.order.patient'), value: `${patient.name} ${patient.mrn}` }] : []),
+                    { label: t('cn.order.date'), value: formatDate(invoice.created_at, true) },
+                    ...(invoice.due_date ? [{ label: t('cn.invoice.due'), value: formatDate(invoice.due_date) }] : []),
+                    { label: t('cn.col.status'), value: statusLabel(invoice.status) },
+                ]}
+            />
+            <div className="flex flex-col gap-5">
+                <Panel title={t('fin.inv.tests')}>
+                    <table className="w-full text-[14px]" data-testid="invoice-lines">
+                        <caption className="sr-only">{t('fin.inv.tests')}</caption>
+                        <thead>
+                            <tr>
+                                <th scope="col" className={cn(TH, 'px-4 text-start sm:px-6')}>{t('fin.inv.test')}</th>
+                                <th scope="col" className={cn(TH, 'px-3 text-end max-sm:hidden')}>{t('fin.inv.price')}</th>
+                                <th scope="col" className={cn(TH, 'px-3 text-end max-sm:hidden')}>{t('cn.disc.manual')}</th>
+                                <th scope="col" className={cn(TH, 'px-4 text-end sm:px-6')}>{t('cn.pay.amount')}</th>
+                            </tr>
+                        </thead>
+                        <tbody>
                             {invoice.invoice_items.map((l) => (
-                                <li key={l.id} className="flex items-center gap-3 border-b border-line py-2.5 text-[14px] last:border-0">
-                                    <span className="min-w-0 flex-1">{l.description}</span>
-                                    {Number(l.discount_amount) > 0 ? <span className="text-xs text-success">-{money(l.discount_amount)}</span> : null}
-                                    <span className="w-28 text-end tabular-nums">{money(l.line_total)}</span>
+                                <tr key={l.id} className="border-b border-line">
+                                    <td className="px-4 py-2.5 sm:px-6">
+                                        {l.description}{Number(l.quantity) !== 1 ? <span className="ltr-iso text-ink-3"> x {Number(l.quantity)}</span> : null}
+                                        {Number(l.discount_amount) > 0 ? <span className="block text-[12.5px] text-success sm:hidden"><span className="ltr-iso">-{money(l.discount_amount)}</span></span> : null}
+                                    </td>
+                                    <td className="px-3 py-2.5 text-end whitespace-nowrap tabular-nums max-sm:hidden">{money(l.unit_price)}</td>
+                                    <td className="px-3 py-2.5 text-end whitespace-nowrap text-success tabular-nums max-sm:hidden">{Number(l.discount_amount) > 0 ? <span className="ltr-iso">-{money(l.discount_amount)}</span> : null}</td>
+                                    <td className="px-4 py-2.5 text-end whitespace-nowrap tabular-nums sm:px-6">{money(l.line_total)}</td>
+                                </tr>
+                            ))}
+                        </tbody>
+                        <tfoot className="text-ink-2 before:block before:h-2 after:block after:h-2">
+                            {Number(invoice.discount_total) > 0 || Number(invoice.tax_total) > 0 ? total(t('cn.order.subtotal'), money(invoice.subtotal)) : null}
+                            {Number(invoice.discount_total) > 0 ? total(`${t('cn.disc.manual')}${invoice.discounts.length > 0 ? ` (${invoice.discounts.map((d) => d.reason).filter(Boolean).join(', ')})` : ''}`, `-${money(invoice.discount_total)}`) : null}
+                            {Number(invoice.tax_total) > 0 ? total(t('fin.inv.tax'), money(invoice.tax_total)) : null}
+                            {total(t('cn.order.total'), money(invoice.total), 'font-semibold text-ink')}
+                            {total(t('cn.invoice.paid'), money(invoice.amount_paid))}
+                            {total(t('cn.invoice.balance'), money(invoice.balance), cn('text-[15px] font-semibold', due ? 'text-danger' : 'text-ink'), 'invoice-balance')}
+                        </tfoot>
+                    </table>
+                </Panel>
+
+                <Panel title={t('cn.invoice.payments')}>
+                    {invoice.payments.length === 0 ? <p className="px-4 py-2 text-[14px] text-ink-3 sm:px-6">{t('cn.invoice.noPayments')}</p> : (
+                        <ul className="divide-y divide-line" data-testid="payments">
+                            {invoice.payments.map((p) => {
+                                const refunded = refundedOf(p.id);
+                                const left = Number(p.amount) - refunded;
+                                return (
+                                    <li key={p.id} className="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-4 py-2.5 text-[14px] sm:px-6">
+                                        <span className="min-w-0 flex-1">
+                                            <span className="ltr-iso font-medium whitespace-nowrap">{p.receipt_no}</span>
+                                            <span className="block text-[13px] text-ink-3">{methodLabel(p.method)} · {formatDate(p.received_at, true)}{p.reference ? ` · ${p.reference}` : ''}</span>
+                                        </span>
+                                        {refunded > 0 ? <Badge tone="warning">{t('cn.invoice.refunded', { amount: money(refunded.toFixed(2)) })}</Badge> : null}
+                                        <span className="order-first ms-auto font-semibold tabular-nums max-sm:order-none sm:order-last sm:w-32 sm:text-end">{money(p.amount)}</span>
+                                        <span className="no-print flex items-center gap-1 max-sm:w-full">
+                                            {canPrint ? <a href={`/print/receipt?payment_id=${p.id}`} target="_blank" rel="noopener noreferrer" className="rounded-md px-2 py-1 text-[13px] font-medium text-accent hover:underline max-sm:ps-0">{t('cn.print.receipt')}</a> : null}
+                                            {p.status === 'posted' && left > 0 ? <Can perm="payments.create"><Button size="sm" variant="ghost" icon={<Undo2 className="size-4" aria-hidden />} onClick={() => setRefundFor(p)} data-testid="request-refund">{t('cn.refund.request')}</Button></Can> : null}
+                                        </span>
+                                    </li>
+                                );
+                            })}
+                        </ul>
+                    )}
+                    {refunds.length > 0 ? (
+                        <ul className="divide-y divide-line border-t border-line" aria-label={t('cn.refund.title')} data-testid="refunds">
+                            {refunds.map((r) => (
+                                <li key={r.id} className="flex items-center gap-4 px-4 py-2.5 text-[14px] sm:px-6">
+                                    <span className="min-w-0 flex-1"><span className="ltr-iso font-medium">{r.refund_no}</span><span className="block text-[13px] text-ink-3">{t('cn.shift.refunded', { method: methodLabel(r.method) })} · {formatDate(r.refunded_at, true)}{r.reason ? ` · ${r.reason}` : ''}</span></span>
+                                    <span className="font-semibold ltr-iso text-danger tabular-nums">-{money(r.amount)}</span>
                                 </li>
                             ))}
                         </ul>
-                        {invoice.discounts.length > 0 ? (
-                            <ul className="mt-3 flex flex-col gap-1.5">
-                                {invoice.discounts.map((d) => <li key={d.id} className="flex justify-between rounded-lg bg-surface-2 px-3 py-2 text-[13px]"><span>{d.source} · {d.reason}</span><span className="tabular-nums text-success">-{money(d.amount)}</span></li>)}
-                            </ul>
-                        ) : null}
-                    </Card>
-
-                    <Card className="p-5 sm:p-6">
-                        <SectionTitle>{t('cn.invoice.payments')}</SectionTitle>
-                        {invoice.payments.length === 0 ? <p className="text-[14px] text-ink-3">{t('cn.invoice.noPayments')}</p> : (
-                            <ul className="flex flex-col" data-testid="payments">
-                                {invoice.payments.map((p) => {
-                                    const refunded = refundedOf(p.id);
-                                    const left = Number(p.amount) - refunded;
-                                    return (
-                                        <li key={p.id} className="flex flex-col gap-1.5 border-b border-line py-3 text-[14px] last:border-0">
-                                            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-                                                <span className="ltr-iso font-medium whitespace-nowrap">{p.receipt_no}</span>
-                                                <span className="flex items-center gap-2">
-                                                    {refunded > 0 ? <Badge tone="warning">{t('cn.invoice.refunded', { amount: money(refunded.toFixed(2)) })}</Badge> : null}
-                                                    <span className="font-semibold tabular-nums">{money(p.amount)}</span>
-                                                </span>
-                                            </div>
-                                            <p className="text-ink-2">{methodLabel(p.method)} · {formatDate(p.received_at, true)}{p.reference ? ` · ${p.reference}` : ''}</p>
-                                            <div className="no-print flex flex-wrap items-center gap-3">
-                                                {p.status === 'posted' && left > 0 ? <Can perm="payments.create"><Button size="sm" icon={<Undo2 className="size-4" aria-hidden />} onClick={() => setRefundFor(p)} data-testid="request-refund">{t('cn.refund.request')}</Button></Can> : null}
-                                                <a href={`/print/receipt?payment_id=${p.id}`} target="_blank" rel="noopener noreferrer" className="text-accent underline">{t('cn.print.receipt')}</a>
-                                            </div>
-                                        </li>
-                                    );
-                                })}
-                            </ul>
-                        )}
-                    </Card>
-
-                    {approvals.length > 0 ? (
-                        <Card className="p-5 sm:p-6" data-testid="invoice-approvals">
-                            <SectionTitle>{t('cn.tab.approvals')}</SectionTitle>
-                            <ul className="flex flex-col gap-2">
-                                {approvals.map((a) => (
-                                    <li key={a.id} className="flex flex-wrap items-center gap-3 rounded-xl bg-surface-2 px-4 py-3 text-[14px]">
-                                        <Badge tone="accent">{t(`cn.kind.${a.kind}` as 'cn.kind.refund')}</Badge>
-                                        <span className="min-w-0 flex-1">{a.reason}{a.payload.amount ? ` · ${money(String(a.payload.amount))}` : ''}</span>
-                                        <StatusBadge group="approval" status={a.status} />
-                                        <ApprovalActions approval={a} onDone={reload} />
-                                    </li>
-                                ))}
-                            </ul>
-                        </Card>
                     ) : null}
-                </div>
-                <aside className="flex min-w-0 flex-col gap-5">
-                    <Card className="p-5 sm:p-6">
-                        <dl className="flex flex-col gap-1.5 text-[14px]">
-                            <div className="flex justify-between"><dt className="text-ink-3">{t('cn.order.subtotal')}</dt><dd className="tabular-nums">{money(invoice.subtotal)}</dd></div>
-                            <div className="flex justify-between"><dt className="text-ink-3">{t('cn.disc.manual')}</dt><dd className="tabular-nums">-{money(invoice.discount_total)}</dd></div>
-                            <div className="flex justify-between font-semibold"><dt>{t('cn.order.total')}</dt><dd className="tabular-nums">{money(invoice.total)}</dd></div>
-                            <div className="flex justify-between"><dt className="text-ink-3">{t('cn.invoice.paid')}</dt><dd className="tabular-nums text-success">{money(invoice.amount_paid)}</dd></div>
-                            <div className="flex justify-between text-base font-semibold"><dt>{t('cn.invoice.balance')}</dt><dd className="tabular-nums">{money(invoice.balance)}</dd></div>
-                        </dl>
-                        <div className="no-print mt-4 flex flex-col gap-3">
-                            {balance > 0 ? (
-                                <>
-                                    <Can perm="payments.create"><Button variant="primary" icon={<Banknote className="size-4" aria-hidden />} onClick={() => setPayOpen(true)} data-testid="take-payment">{t('cn.pay.take')}</Button></Can>
-                                    <Can perm="waivers.request"><Button icon={<Gift className="size-4" aria-hidden />} onClick={() => setWaiveOpen(true)}>{t('cn.waive.title')}</Button></Can>
-                                </>
-                            ) : null}
-                            <PrintDocs invoiceId={invoice.id} orderId={invoice.order_id} />
-                        </div>
-                    </Card>
-                    {refunds.length > 0 ? (
-                        <Card className="p-5 sm:p-6">
-                            <SectionTitle>{t('cn.refund.title')}</SectionTitle>
-                            <ul className="flex flex-col gap-1.5" data-testid="refunds">
-                                {refunds.map((r) => <li key={r.id} className="flex justify-between rounded-lg bg-surface-2 px-3 py-2 text-[13px]"><span><span className="ltr-iso">{r.refund_no}</span> · {methodLabel(r.method)}</span><span className="tabular-nums text-danger">-{money(r.amount)}</span></li>)}
-                            </ul>
-                        </Card>
-                    ) : null}
-                </aside>
+                </Panel>
+
+                {approvals.length > 0 ? (
+                    <Panel title={t('cn.tab.approvals')} data-testid="invoice-approvals">
+                        <ul className="divide-y divide-line">
+                            {approvals.map((a) => (
+                                <li key={a.id} className="flex flex-wrap items-center gap-3 px-4 py-2.5 text-[14px] sm:px-6">
+                                    <span className="min-w-0 flex-1"><span className="font-medium">{t(`cn.kind.${a.kind}` as 'cn.kind.refund')}{a.payload.amount ? ` · ${money(String(a.payload.amount))}` : ''}</span><span className="block text-[13px] text-ink-3">{a.reason}</span></span>
+                                    <StatusBadge group="approval" status={a.status} />
+                                    <ApprovalActions approval={a} onDone={reload} />
+                                </li>
+                            ))}
+                        </ul>
+                    </Panel>
+                ) : null}
             </div>
+            {receipt ? <PrintPreviewSheet open onClose={() => setReceipt(false)} url={`/print/receipt?invoice_id=${invoice.id}`} kind="receipt" /> : null}
             <PaySheet open={payOpen} onClose={() => setPayOpen(false)} invoice={{ id: invoice.id, invoice_no: invoice.invoice_no, balance: invoice.balance }} onPaid={reload} />
             {refundFor ? <RefundSheet payment={refundFor} refundedSoFar={refundedOf(refundFor.id)} onClose={() => setRefundFor(null)} onDone={reload} /> : null}
             <WaiveSheet open={waiveOpen} onClose={() => setWaiveOpen(false)} invoiceId={invoice.id} balance={invoice.balance} onDone={reload} />
@@ -223,4 +253,3 @@ function WaiveSheet({ open, onClose, invoiceId, balance, onDone }: { open: boole
         </Sheet>
     );
 }
-

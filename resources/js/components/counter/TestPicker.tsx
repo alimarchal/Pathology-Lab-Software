@@ -14,13 +14,15 @@ interface Props {
     priceListId: string | null;
     patientSex: string | null;
     userId: string;
+    /** Enter on the empty, untouched search box: the basket is complete, move on (New order goes to the payment). */
+    onDone?: () => void;
 }
 
 type Chip = 'all' | 'fav' | 'popular' | 'packages' | string;
 const key = (i: { type: string; id: string }) => `${i.type}:${i.id}`;
 
 /** Test / package search for the counter: type to filter (code, name, alias), Enter adds the highlighted row, arrows move, chips narrow by department, star = favourite. */
-export function TestPicker({ selected, onAdd, priceListId, patientSex, userId }: Props) {
+export function TestPicker({ selected, onAdd, priceListId, patientSex, userId, onDone }: Props) {
     const { t } = useI18n();
     const money = useMoney();
     const listId = useId();
@@ -38,6 +40,8 @@ export function TestPicker({ selected, onAdd, priceListId, patientSex, userId }:
     // the query the visible rows belong to: Enter pressed while the list is still catching up waits for it instead of adding a stale row
     const [shownFor, setShownFor] = useState('');
     const pendingEnter = useRef(false);
+    // arrow keys used since the last typing/adding: Enter then means "add this row", never "done"
+    const moved = useRef(false);
     const addRef = useRef<(i: CatalogItem | undefined) => void>(() => undefined);
 
     useEffect(() => {
@@ -93,6 +97,7 @@ export function TestPicker({ selected, onAdd, priceListId, patientSex, userId }:
     const add = (i: CatalogItem | undefined) => {
         if (!i || blocked(i) || selected.has(key(i))) return;
         onAdd(i);
+        moved.current = false;
         setQ('');
         input.current?.focus();
     };
@@ -100,14 +105,13 @@ export function TestPicker({ selected, onAdd, priceListId, patientSex, userId }:
 
     const base: Array<{ id: Chip; label: string }> = [
         { id: 'all', label: t('cn.picker.all') },
-        { id: 'fav', label: `${t('cn.picker.fav')} (${favs.length})` },
+        { id: 'fav', label: favs.length > 0 ? `${t('cn.picker.fav')} (${favs.length})` : t('cn.picker.fav') },
         { id: 'popular', label: t('cn.picker.popular') },
         { id: 'packages', label: t('cn.picker.packages') },
     ];
-    // progressive disclosure: the first departments stay visible (plus the active one), the rest sit behind "More"
-    const DEPT_VISIBLE = 4;
+    // progressive disclosure: the departments sit behind "More" (the active one stays visible)
     const deptChips = departments.map((d) => ({ id: d.id, label: d.name }));
-    const shownDepts = moreDepts ? deptChips : deptChips.filter((d, i) => i < DEPT_VISIBLE || d.id === chip);
+    const shownDepts = moreDepts ? deptChips : deptChips.filter((d) => d.id === chip);
     const hiddenCount = deptChips.length - shownDepts.length;
     const chips = [...base, ...shownDepts];
 
@@ -124,17 +128,20 @@ export function TestPicker({ selected, onAdd, priceListId, patientSex, userId }:
                     placeholder={t('cn.picker.placeholder')}
                     value={q}
                     autoComplete="off"
-                    onChange={(e) => { pendingEnter.current = false; setQ(e.target.value); }}
+                    onChange={(e) => { pendingEnter.current = false; moved.current = false; setQ(e.target.value); }}
                     onKeyDown={(e) => {
                         if (e.key === 'ArrowDown') {
                             e.preventDefault();
+                            moved.current = true;
                             setActive((a) => Math.min(a + 1, visible.length - 1));
                         } else if (e.key === 'ArrowUp') {
                             e.preventDefault();
+                            moved.current = true;
                             setActive((a) => Math.max(a - 1, 0));
                         } else if (e.key === 'Enter') {
                             e.preventDefault();
-                            if (q.trim() !== shownFor || loading) pendingEnter.current = q.trim() !== '';
+                            if (onDone && q.trim() === '' && !moved.current) onDone();
+                            else if (q.trim() !== shownFor || loading) pendingEnter.current = q.trim() !== '';
                             else add(visible[active]);
                         } else if (e.key === 'Escape') setQ('');
                     }}
@@ -148,18 +155,18 @@ export function TestPicker({ selected, onAdd, priceListId, patientSex, userId }:
                         type="button"
                         aria-pressed={chip === c.id}
                         onClick={() => setChip(c.id)}
-                        className={cn('h-9 rounded-full px-3.5 text-[14px] font-medium transition', chip === c.id ? 'bg-accent-solid text-white' : 'bg-active text-ink-2 hover:text-ink')}
+                        className={cn('h-8 rounded-full px-3 text-[13px] font-medium transition', chip === c.id ? 'bg-accent-soft text-accent' : 'bg-active text-ink-2 hover:text-ink')}
                     >
                         {c.label}
                     </button>
                 ))}
                 {hiddenCount > 0 || moreDepts ? (
-                    <button type="button" aria-expanded={moreDepts} onClick={() => setMoreDepts((m) => !m)} className="h-9 rounded-full px-3.5 text-[14px] font-medium text-accent hover:bg-hover" data-testid="picker-more">
+                    <button type="button" aria-expanded={moreDepts} onClick={() => setMoreDepts((m) => !m)} className="h-8 rounded-full px-3 text-[13px] font-medium text-accent hover:bg-hover" data-testid="picker-more">
                         {moreDepts ? t('cn.picker.less') : t('cn.picker.more', { n: hiddenCount })}
                     </button>
                 ) : null}
             </div>
-            <div id={listId} role="group" aria-label={t('cn.picker.results')} aria-busy={loading} className="max-h-[22rem] overflow-y-auto rounded-xl bg-surface-2 p-1" data-testid="picker-results">
+            <div id={listId} role="group" aria-label={t('cn.picker.results')} aria-busy={loading} className="relative -mx-2 max-h-[22rem] overflow-y-auto" data-testid="picker-results">
                 {error ? <p className="p-4 text-[14px] text-danger">{t('common.loadError')}</p> : null}
                 {!error && !loading && visible.length === 0 ? <p className="p-4 text-[14px] text-ink-2">{chip === 'fav' ? t('cn.picker.noFav') : t('cn.picker.none')}</p> : null}
                 {visible.map((i, idx) => {
@@ -169,13 +176,13 @@ export function TestPicker({ selected, onAdd, priceListId, patientSex, userId }:
                         <div
                             key={key(i)}
                             data-active={idx === active || undefined}
-                            className={cn('flex items-center gap-2 rounded-lg px-2 py-1.5', idx === active && 'bg-surface shadow-sm', bad && 'opacity-50')}
+                            className={cn('flex items-center gap-2 rounded-lg px-2 py-1.5', idx === active && 'bg-hover', bad && 'opacity-50')}
                             onMouseEnter={() => setActive(idx)}
                         >
                             <button type="button" tabIndex={-1} aria-label={favs.includes(key(i)) ? t('cn.picker.unfav', { name: i.name }) : t('cn.picker.favAdd', { name: i.name })} onClick={() => toggleFav(i)} className="grid size-8 shrink-0 place-items-center rounded-full text-ink-3 hover:bg-hover">
                                 <Star className={cn('size-4', favs.includes(key(i)) && 'fill-warning text-warning')} aria-hidden />
                             </button>
-                            <button type="button" tabIndex={-1} disabled={on || bad} onClick={() => add(i)} className="flex min-h-11 min-w-0 flex-1 items-center gap-3 text-start">
+                            <button type="button" tabIndex={-1} disabled={on || bad} onClick={() => add(i)} className="flex min-h-10 min-w-0 flex-1 items-center gap-3 text-start">
                                 <span className="ltr-iso w-16 shrink-0 text-[13px] font-semibold text-ink-2">{i.code}</span>
                                 <span className="min-w-0 flex-1">
                                     <span className="block truncate text-[14px] text-ink">{i.name}</span>
@@ -186,7 +193,7 @@ export function TestPicker({ selected, onAdd, priceListId, patientSex, userId }:
                                 {i.price_needed ? (
                                     <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-warning-soft px-2.5 py-1 text-[13px] font-medium text-warning" data-testid="price-needed-badge"><AlertTriangle className="size-3.5" aria-hidden />{t('qa.price.needed')}</span>
                                 ) : <span className="shrink-0 text-[14px] font-medium tabular-nums text-ink">{money(i.price)}</span>}
-                                <span className={cn('grid size-8 shrink-0 place-items-center rounded-full', on ? 'bg-success-soft text-success' : 'bg-accent-soft text-accent')}>
+                                <span className={cn('grid size-8 shrink-0 place-items-center rounded-full', on ? 'text-success' : 'text-accent')}>
                                     {on ? <Check className="size-4" aria-hidden /> : <Plus className="size-4" aria-hidden />}
                                     <span className="sr-only">{on ? t('cn.picker.added') : t('cn.picker.add', { name: i.name })}</span>
                                 </span>
@@ -195,7 +202,7 @@ export function TestPicker({ selected, onAdd, priceListId, patientSex, userId }:
                     );
                 })}
             </div>
-            <p className="text-xs text-ink-3">{t('cn.picker.keys')}</p>
+            <p className="text-xs text-ink-3 max-md:hidden">{t(onDone ? 'cn.picker.keysPay' : 'cn.picker.keys')}</p>
             <p className="sr-only" role="status" aria-live="polite">{t('cn.picker.count', { n: visible.length })}</p>
         </div>
     );
