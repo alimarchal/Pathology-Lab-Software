@@ -76,6 +76,9 @@ class DemoActivitySeeder extends Seeder
 {
     public const MARKER = 'demo.activity';
 
+    /** Not priced in the catalogue: the manager prices them on the first orders, and by today they are on the price list so the counter can order them. */
+    private const IMAGING_PRICES = ['USG-ABD' => 2500, 'XR-CHEST' => 1200, 'ECG' => 800];
+
     public const PATIENT_EMAIL = 'patient@demo-lab.test';
 
     public const DOCTOR_EMAIL = 'doctor@demo-lab.test';
@@ -356,10 +359,10 @@ class DemoActivitySeeder extends Seeder
         $this->at($time, function () use ($time, $o) {
             $order = $this->as($o['by'], $o['branch'], function (User $by) use ($o) {
                 $patient = $this->patient($o['patient'], $by);
-                $imaging = in_array($o['tests'][0], ['USG-ABD', 'XR-CHEST', 'ECG'], true);
+                $imaging = isset(self::IMAGING_PRICES[$o['tests'][0]]);
                 $result = app(OrderService::class)->create(array_filter([
                     'patient_id' => $patient->id, 'priority' => $o['priority'] ?? 'routine', 'home_collection' => $o['home'] ?? null, 'coupon_code' => $o['coupon'] ?? null,
-                    'items' => array_map(fn (string $t) => ['type' => 'test', 'id' => $this->tests[$t]] + ($imaging ? ['price' => ['USG-ABD' => 2500, 'XR-CHEST' => 1200, 'ECG' => 800][$t]] : []), $o['tests']),
+                    'items' => array_map(fn (string $t) => ['type' => 'test', 'id' => $this->tests[$t]] + ($imaging ? ['price' => self::IMAGING_PRICES[$t]] : []), $o['tests']),
                     'referrer_id' => isset($o['referrer']) ? $this->referrers[$o['referrer']] : null,
                     'corporate_client_id' => isset($o['corporate']) ? (string) DB::table('corporate_clients')->where('company_id', $this->company)->where('code', $o['corporate'])->value('id') : null,
                     'discount' => isset($o['discount']) ? ['mode' => 'percent', 'value' => $o['discount'], 'reason' => 'Regular family of the lab'] : null,
@@ -433,7 +436,7 @@ class DemoActivitySeeder extends Seeder
             return;
         }
 
-        $imaging = in_array($o['tests'][0], ['USG-ABD', 'XR-CHEST', 'ECG'], true);
+        $imaging = isset(self::IMAGING_PRICES[$o['tests'][0]]);
         $lab = $o['branch'];
         $tech = $lab === 'JHR' ? 'technician2' : 'technician';
         $last = match ($o['stage']) {
@@ -805,6 +808,10 @@ class DemoActivitySeeder extends Seeder
 
     private function finish(): void
     {
+        foreach (self::IMAGING_PRICES as $code => $price) {
+            DB::table('tests')->where('id', $this->tests[$code])->update(['base_price' => $price]);
+        }
+
         $this->actAs($this->staff['owner']);
 
         // the patient login: patient 0 already got one with the first report

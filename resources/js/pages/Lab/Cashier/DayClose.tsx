@@ -81,7 +81,7 @@ export default function DayCloseSheet() {
                     </div>
                     <Panel title={t('cn.dayclose.shifts')}>
                         {data.shifts.length === 0 ? <p className="px-4 py-2 text-[14px] text-ink-3 sm:px-6">{t('cn.shift.empty')}</p> : (
-                            <div className="relative overflow-x-auto">
+                            <div className="relative overflow-x-auto" tabIndex={0} role="region" aria-label={t('cn.dayclose.shifts')}>
                                 <table className="w-full min-w-[560px] text-[14px]" data-testid="day-shifts">
                                     <caption className="sr-only">{t('cn.dayclose.shifts')}</caption>
                                     <thead><tr><th scope="col" className={cn(TH, START)}>{t('cn.shift.opened_at')}</th><th scope="col" className={cn(TH, 'px-3 text-start')}>{t('cn.col.status')}</th><th scope="col" className={cn(TH, END)}>{t('cn.shift.expectedCash')}</th><th scope="col" className={cn(TH, END)}>{t('cn.shift.countedCash')}</th><th scope="col" className={cn(TH, END)}>{t('cn.shift.varianceLabel')}</th></tr></thead>
