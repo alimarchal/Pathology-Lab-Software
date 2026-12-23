@@ -118,7 +118,7 @@ final class PermissionCatalog
     public const INTRODUCED = [...self::INTRODUCED_DOCTOR_PORTAL, ...self::INTRODUCED_RANGES, ...self::INTRODUCED_SIGNOFF, ...self::INTRODUCED_PRICING, ...self::INTRODUCED_IMAGING, ...self::INTRODUCED_SAMPLE_TRANSFER, ...self::INTRODUCED_AI, ...self::INTRODUCED_APPOINTMENTS, ...self::INTRODUCED_ACCOUNTING, ...self::INTRODUCED_FINANCE, ...self::INTRODUCED_INSURANCE, ...self::INTRODUCED_OPS];
 
     /** Stock roles that did not exist in the first release: DefaultRoles::upgradeExisting creates them for companies that lack them. @var list<string> */
-    public const ADDED_ROLES = ['Radiologist', 'Accountant', 'Patient', 'Referring Doctor'];
+    public const ADDED_ROLES = ['Radiologist', 'Accountant', 'Patient', 'Referring Doctor', 'Verifier'];
 
     /** @return list<string> */
     public static function all(): array
@@ -183,6 +183,10 @@ final class PermissionCatalog
                 'results.view', 'results.enter', 'analyzer.view', 'analyzer.review', 'instruments.view', 'instruments.maintain',
                 'qc.view', 'qc.run', 'items.view', 'stock.view', 'stock.issue',
                 'samples.transfer', 'samples.receive_transfer', 'imaging.enter',
+            ],
+            // Senior technologist: second pair of eyes on the bench. Verifies what others entered (own entries stay blocked by the workflow) but never signs off.
+            'Verifier' => [
+                'dashboard.view', 'orders.view', 'tests.view', 'samples.view', 'results.view', 'results.enter', 'results.verify', 'reports.view', 'qc.view',
             ],
             'Pathologist' => [
                 'dashboard.view', 'patients.view', 'orders.view', 'tests.view', 'samples.view',

@@ -13,8 +13,10 @@ class DatabaseSeeder extends Seeder
 
         if (app()->environment(['local', 'testing'])) {
             $this->call(DemoSeeder::class);
+            $this->call(DemoStaffSeeder::class);
             $this->call(AdminDemoSeeder::class);
             $this->call(AnalyzerProfileSeeder::class);
+            $this->call(DemoActivitySeeder::class);
         }
     }
 }

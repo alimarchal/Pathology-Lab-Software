@@ -7,12 +7,13 @@ use App\Models\Quality\QcMaterial;
 use App\Models\User;
 use App\Services\Admin\QcService;
 use App\Support\Tenancy\CurrentTenant;
+use Database\Seeders\Demo\DemoClock;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use RuntimeException;
 
-/** Local demo of the back-office: masters, instruments, stock, a purchase order, QC history and 45 days of dashboard statistics. Idempotent; local/testing only. */
+/** Local demo of the back-office: masters, stock items, instruments and QC history (stock itself, purchasing and the day-to-day work come from DemoActivitySeeder). Idempotent; local/testing only. */
 class AdminDemoSeeder extends Seeder
 {
     public function run(): void
@@ -82,15 +83,6 @@ class AdminDemoSeeder extends Seeder
             DB::table('items')->insert(['id' => $itemIds[$sku], 'company_id' => $c, 'sku' => $sku, 'name' => $name, 'category' => $cat, 'uom' => $uom, 'reorder_level' => $re, 'reorder_qty' => $rq,
                 'track_expiry' => true, 'standard_cost' => 1500, 'preferred_supplier_id' => $s, 'is_active' => true, 'created_at' => $now, 'updated_at' => $now]);
         }
-        $batches = [['SKU-CBC-RGT', 'L2406', 90, 12], ['SKU-GLU-RGT', 'G1190', 20, 6], ['SKU-EDTA', 'E8841', 200, 40], ['SKU-SST', 'S7712', 12, 7], ['SKU-NEEDLE', 'N3301', 400, 3], ['SKU-CTRL-N', 'C220', 10, 1]];
-        foreach ($batches as [$sku, $lot, $days, $qty]) {
-            $bid = $id();
-            DB::table('stock_batches')->insert(['id' => $bid, 'company_id' => $c, 'branch_id' => $branchId, 'item_id' => $itemIds[$sku], 'batch_no' => $lot, 'expiry_date' => now()->addDays($days)->toDateString(),
-                'quantity_received' => $qty, 'quantity_on_hand' => $qty, 'unit_cost' => 1500, 'is_quarantined' => false, 'received_at' => $now->copy()->subDays(10), 'created_at' => $now, 'updated_at' => $now]);
-            DB::table('stock_movements')->insert(['id' => $id(), 'company_id' => $c, 'batch_id' => $bid, 'movement_type' => 'opening', 'quantity' => $qty, 'unit_cost' => 1500,
-                'moved_at' => $now->copy()->subDays(10), 'note' => 'Opening stock', 'user_id' => $owner?->id]);
-        }
-
         $dept = DB::table('departments')->where('company_id', $c)->orderBy('sort_order')->limit(1)->value('id');
         $ins('instruments', [
             ['branch_id' => $branchId, 'department_id' => $dept, 'code' => 'HEM01', 'name' => 'Sysmex XN-550', 'manufacturer' => 'Sysmex', 'model' => 'XN-550', 'status' => 'active', 'interface_type' => 'astm', 'is_active' => true, 'calibration_due_on' => now()->addDays(20)->toDateString()],
@@ -111,31 +103,17 @@ class AdminDemoSeeder extends Seeder
                 $material = QcMaterial::query()->findOrFail($mat);
                 $zs = [0.2, -0.5, 0.8, -0.3, 0.1, 0.9, -0.7, 0.4, -0.2, 1.1, 0.3, -0.6, 0.5, -0.1, 0.7, -0.9, 0.2, 0.6, -0.4, 0.0, 1.3, 1.6, 2.2, 2.4];
                 foreach ($zs as $i => $z) {
-                    $at = now()->subDays(count($zs) - $i)->setTime(8, 30)->toDateTimeString();
+                    $time = now()->subDays(count($zs) - $i)->setTime(3, 30); // 08:30 in Lahore
                     $vals = [];
                     foreach ($params as $code => $pid) {
                         $vals[] = ['parameter_id' => $pid, 'value' => round($targets[$code][0] + $z * $targets[$code][1], 2)];
                     }
-                    app(QcService::class)->record($material, $inst, $vals, $owner, $at);
+                    DemoClock::run(function () use ($material, $inst, $vals, $owner, $time) {
+                        DemoClock::at($time);
+                        app(QcService::class)->record($material, $inst, $vals, $owner, $time->toDateTimeString());
+                    });
                 }
             });
-        }
-
-        // Dashboard statistics (stand-in for what lab:refresh-stats produces from real orders)
-        $depts = DB::table('departments')->where('company_id', $c)->orderBy('sort_order')->limit(5)->pluck('id')->all();
-        for ($d = 44; $d >= 0; $d--) {
-            $date = now()->subDays($d)->toDateString();
-            $dow = (int) now()->subDays($d)->dayOfWeek;
-            $orders = $dow === 0 ? 14 : 38 + (($d * 7) % 17);
-            $net = $orders * (2400 + (($d * 131) % 900));
-            DB::table('daily_branch_stats')->insert(['id' => $id(), 'company_id' => $c, 'branch_id' => $branchId, 'stat_date' => $date, 'orders_count' => $orders, 'orders_cancelled' => $d % 6 === 0 ? 2 : 0,
-                'patients_registered' => (int) round($orders * 0.4), 'tests_ordered' => $orders * 4, 'reports_released' => $orders - 1, 'critical_results' => $d % 4 === 0 ? 3 : 1, 'invoices_issued' => $orders,
-                'gross_amount' => $net * 1.08, 'discount_amount' => $net * 0.08, 'net_amount' => $net, 'collected_amount' => $net * 0.93, 'refunded_amount' => $d % 9 === 0 ? 1500 : 0, 'refreshed_at' => $now]);
-            foreach ($depts as $k => $dp) {
-                $n = (int) round($orders * 4 / (2 + $k));
-                DB::table('daily_department_stats')->insert(['id' => $id(), 'company_id' => $c, 'branch_id' => $branchId, 'department_id' => $dp, 'stat_date' => $date, 'items_ordered' => $n, 'items_resulted' => $n,
-                    'items_approved' => $n - 1, 'avg_tat_minutes' => 90 + $k * 55 + (($d * 3) % 25), 'tat_breaches' => $k === 2 && $d % 5 === 0 ? 2 : 0, 'revenue' => $net / (2 + $k) / 2, 'refreshed_at' => $now]);
-            }
         }
     }
 }

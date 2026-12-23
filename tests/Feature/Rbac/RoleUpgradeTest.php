@@ -89,13 +89,15 @@ class RoleUpgradeTest extends TestCase
     {
         $cid = $this->createLab('Roles Lab')['company']->id;
         $this->asSystem(function () use ($cid) {
-            Role::query()->where('company_id', $cid)->whereIn('name', ['Radiologist', 'Technician'])->get()->each(fn ($r) => $r->delete());
+            Role::query()->where('company_id', $cid)->whereIn('name', ['Radiologist', 'Verifier', 'Technician'])->get()->each(fn ($r) => $r->delete());
         });
 
         $report = $this->asSystem(fn () => DefaultRoles::upgradeExisting());
-        $this->assertSame(['Radiologist'], array_column(array_filter($report['created'], fn ($c) => $c['company_id'] === $cid), 'role'));
+        $this->assertEqualsCanonicalizing(['Radiologist', 'Verifier'], array_column(array_filter($report['created'], fn ($c) => $c['company_id'] === $cid), 'role'));
         $this->assertSame(0, DB::table('roles')->where('company_id', $cid)->where('name', 'Technician')->count(), 'an admin-deleted old role stays deleted');
         $this->assertNotEmpty($this->perms($cid, 'Radiologist'));
+        $this->assertContains('results.verify', $this->perms($cid, 'Verifier'));
+        $this->assertNotContains('results.approve', $this->perms($cid, 'Verifier'));
 
         // provision() (new company / seeder) recreates every stock role
         $this->asSystem(fn () => DefaultRoles::provision($cid));
