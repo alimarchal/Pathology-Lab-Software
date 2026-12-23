@@ -5,7 +5,7 @@ export const insUr: Record<keyof typeof insEn, string> = {
     "ins.nav.group": "انشورنس",
     "ins.nav.dashboard": "انشورنس",
     "ins.nav.insurers": "انشورنس کمپنیاں اور پینل",
-    "ins.nav.preauths": "پیشگی منظوری",
+    "ins.nav.preauths": "پیشگی منظوریاں",
     "ins.nav.claims": "کلیمز",
     "ins.nav.remittances": "انشورنس کی ادائیگیاں",
     "ins.nav.reports": "انشورنس رپورٹس",

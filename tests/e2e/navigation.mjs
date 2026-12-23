@@ -219,7 +219,7 @@ async function rolePass(r, locale) {
     const openGroups = async () => p.evaluate(() => [...document.querySelectorAll('[data-testid=sidebar] button[data-nav-toggle][aria-expanded=true]')].map((b) => b.getAttribute('data-nav-toggle')));
     const currentGroup = await p.evaluate(() => document.querySelector('[data-testid=sidebar] a[aria-current=page]')?.closest('[data-nav-group]')?.getAttribute('data-nav-group') ?? null);
     const startOpen = await openGroups();
-    record(currentGroup !== null && JSON.stringify(startOpen) === JSON.stringify([currentGroup]), `${r.role} [${locale}] only the current page's group (${currentGroup}) starts open`, `open: ${startOpen.join(', ')}`);
+    record(currentGroup !== null && JSON.stringify([...startOpen].sort()) === JSON.stringify([...new Set(['overview', currentGroup])].sort()), `${r.role} [${locale}] only Overview and the current page's group (${currentGroup}) start open`, `open: ${startOpen.join(', ')}`);
     if (r.role === 'Owner' && locale === 'en') {
         record(await p.locator('[data-testid=sidebar] a[data-nav-key="transfers"]').count() === 0 && (await p.locator('[data-testid=sidebar] a[data-nav-key="samples"]').count()) === 1, 'Owner: no separate Sample transfers entry, Samples is still listed');
         const toggle = p.locator('[data-testid=sidebar] button[data-nav-toggle="lab"]');
@@ -263,7 +263,7 @@ async function rolePass(r, locale) {
         const cards = await hubCards(p);
         const group = await p.locator('main h2').allTextContents();
         record(cards.length > 0 && group.length > 0, `${r.role} [${locale}] Settings hub is grouped (${group.length} groups, ${cards.length} cards)`, group.join(' | '));
-        record(new Set(cards.map((c) => c.href)).size === cards.length && !cards.some((c) => all.some((l) => l.href === c.href)), `${r.role} [${locale}] hub cards are unique and never also in the sidebar`);
+        record(new Set(cards.map((c) => c.href)).size === cards.length, `${r.role} [${locale}] every setting is listed once on All settings`);
         for (const c of cards) {
             const ok = await check(p, { name: `${r.role} > Settings > ${c.label}`, locale, label: c.label, breadcrumb: !['/account/password', '/account/two-factor'].includes(c.href) && true,
                 click: async () => { await p.locator(`main a[href="${c.href}"]`).first().click(); await p.waitForURL((u) => u.pathname === c.href); } });

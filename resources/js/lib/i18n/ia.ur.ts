@@ -52,7 +52,7 @@ export const iaUr: Record<keyof typeof iaEn, string> = {
     'ad.settings.i.roles': 'کردار',
     'ad.settings.i.branches': 'برانچیں',
     'ad.settings.i.plan': 'کمپنی اور پلان',
-    'ad.settings.i.ai': 'AI کی ترتیبات',
+    'ad.settings.i.ai': 'AI سیٹنگز',
     'ad.settings.i.integrations': 'واٹس ایپ',
     'ad.settings.i.password': 'پاس ورڈ تبدیل کریں',
     'ad.settings.i.two_factor': 'دو مرحلہ سائن اِن',
