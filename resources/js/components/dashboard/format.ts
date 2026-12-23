@@ -22,10 +22,13 @@ export function compactAmount(value: string | number): string {
 /** Keeps a number with its sign, unit or currency in one piece inside a right-to-left sentence. */
 export const isolate = (text: string): string => `\u2068${text}\u2069`;
 
-/** `compactAmount` in the company currency: `PKR 12.5 L`. */
+/** `compactAmount` in the company currency: `PKR 12.5 L`. With an Urdu unit the whole amount reads right to left (`PKR 12.5`, then the unit). */
 export function useCompactMoney(): (v: string | number) => string {
     const currency = usePage<SharedProps>().props.auth?.company?.currency ?? 'PKR';
-    return useCallback((v) => `${currency} ${compactAmount(v)}`, [currency]);
+    return useCallback((v) => {
+        const text = `${currency} ${compactAmount(v)}`;
+        return /[\u0600-\u06FF]/.test(text) ? `\u2067${text}\u2069` : text;
+    }, [currency]);
 }
 
 export const monthShort = (iso: string): string => new Intl.DateTimeFormat(intl(), { month: 'short' }).format(day(iso));
