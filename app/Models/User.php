@@ -128,7 +128,23 @@ class User extends Authenticatable
             return false;
         }
 
-        return $this->spatieHasPermissionTo($permission, $guardName);
+        if ($this->spatieHasPermissionTo($permission, $guardName)) {
+            return true;
+        }
+
+        // "whoever verifies may also approve" (company setting): results.approve then comes with results.verify
+        $source = $name === null ? null : app(EffectivePermissions::class)->delegatedFrom($this, $name);
+
+        return $source !== null && $this->spatieHasPermissionTo($source, $guardName);
+    }
+
+    /**
+     * Holds results.approve in their own right (role or direct grant), not through "whoever verifies may also approve". Clinical decisions about the
+     * catalog (signing off reference ranges) need this: that setting is about releasing results only.
+     */
+    public function isPathologistApprover(): bool
+    {
+        return $this->can('results.approve') && ($this->company_id === null || in_array('results.approve', app(EffectivePermissions::class)->names($this, delegated: false), true));
     }
 
     public function hasTwoFactorEnabled(): bool

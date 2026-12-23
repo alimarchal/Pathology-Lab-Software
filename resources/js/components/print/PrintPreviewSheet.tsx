@@ -42,15 +42,17 @@ export function PrintPreviewSheet({ open, onClose, url, kind }: { open: boolean;
     const frame = useRef<HTMLIFrameElement>(null);
     const [format, setFormat] = useState<PrintFormat | null>(null);
     const [colour, setColour] = useState<PrintColour>('colour');
+    const [turn, setTurn] = useState<'portrait' | 'landscape'>('portrait');
 
     useEffect(() => {
         if (!open) return;
         let live = true;
-        api.get<{ format: PrintFormat; colour_mode: PrintColour }>('/print/options', { kind })
+        api.get<{ format: PrintFormat; colour_mode: PrintColour; orientation?: 'portrait' | 'landscape' }>('/print/options', { kind })
             .then((r) => {
                 if (!live) return;
                 setFormat(r.format);
                 setColour(r.colour_mode);
+                setTurn(r.orientation ?? 'portrait');
             })
             .catch(() => {
                 if (!live) return;
@@ -62,7 +64,7 @@ export function PrintPreviewSheet({ open, onClose, url, kind }: { open: boolean;
     }, [open, kind]);
 
     const withParams = (extra: Record<string, string>) => {
-        const q = new URLSearchParams({ format: format ?? 'a4', colour_mode: colour, ...extra });
+        const q = new URLSearchParams({ format: format ?? 'a4', colour_mode: colour, ...(format === 'thermal' ? {} : { orientation: turn }), ...extra });
         return `${url}${url.includes('?') ? '&' : '?'}${q.toString()}`;
     };
 
@@ -117,6 +119,15 @@ export function PrintPreviewSheet({ open, onClose, url, kind }: { open: boolean;
             <div className="flex flex-col gap-3">
                 <div className="flex flex-wrap items-center gap-3">
                     <Segmented<PrintFormat> label={t('cn.print.format')} testId="print-format" value={format ?? 'a4'} onChange={pick} options={FORMATS.map((f) => ({ id: f, label: t(FORMAT_KEYS[f]) }))} />
+                    {format !== 'thermal' ? (
+                        <Segmented<'portrait' | 'landscape'>
+                            label={t('cn.print.orientation')}
+                            testId="print-orientation"
+                            value={turn}
+                            onChange={setTurn}
+                            options={[{ id: 'portrait', label: t('print.portrait') }, { id: 'landscape', label: t('print.landscape') }]}
+                        />
+                    ) : null}
                     <Segmented<PrintColour>
                         label={t('cn.print.colourMode')}
                         testId="print-colour"
@@ -129,7 +140,7 @@ export function PrintPreviewSheet({ open, onClose, url, kind }: { open: boolean;
                     {format === null ? (
                         <div className="grid h-[56dvh] place-items-center text-sm text-ink-3">{t('cn.print.loading')}</div>
                     ) : (
-                        <iframe ref={frame} key={`${format}-${colour}`} title={t('cn.print.preview')} src={withParams({ for: 'view' })} data-testid="print-frame" className="h-[56dvh] w-full bg-white sm:h-[62dvh]" />
+                        <iframe ref={frame} key={`${format}-${colour}-${turn}`} title={t('cn.print.preview')} src={withParams({ for: 'view' })} data-testid="print-frame" className="h-[56dvh] w-full bg-white sm:h-[62dvh]" />
                     )}
                 </div>
                 <a href={withParams({ for: 'print' })} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 self-start text-[13px] text-accent underline">

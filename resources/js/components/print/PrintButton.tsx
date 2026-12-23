@@ -5,6 +5,9 @@ import { usePermission } from '@/lib/permissions';
 import { useI18n } from '@/lib/i18n';
 import { usePrint, useServerPdf, type Orientation, type TablePdfRequest } from '@/components/print/usePrint';
 
+/** The last chosen direction is kept on this computer. */
+const REMEMBER = 'lab.print.orientation';
+
 interface Props {
     /** Printed page title. */
     title: string;
@@ -28,7 +31,14 @@ export function PrintButton({ title, columns, serverPdf, iconOnly, scoped }: Pro
     const { can } = usePermission();
     const { print } = usePrint();
     const pdf = useServerPdf();
-    const [orientation, setOrientation] = useState<Orientation>('auto');
+    const [orientation, setOrientation] = useState<Orientation>(() => {
+        const last = window.localStorage.getItem(REMEMBER);
+        return last === 'portrait' || last === 'landscape' ? last : 'auto';
+    });
+    const choose = (o: Orientation) => {
+        setOrientation(o);
+        window.localStorage.setItem(REMEMBER, o);
+    };
     const canPdf = Boolean(serverPdf) && can('reports.print');
 
     return (
@@ -56,7 +66,7 @@ export function PrintButton({ title, columns, serverPdf, iconOnly, scoped }: Pro
                                     type="button"
                                     role="radio"
                                     aria-checked={orientation === o}
-                                    onClick={() => setOrientation(o)}
+                                    onClick={() => choose(o)}
                                     className={`h-7 flex-1 rounded-lg px-2 text-[12px] font-medium transition ${orientation === o ? 'bg-surface text-ink shadow-sm' : 'text-ink-2 hover:text-ink'}`}
                                 >
                                     {t(`print.${o}`)}

@@ -212,6 +212,25 @@ class InvoiceFormatsTest extends TestCase
         $this->get($url.'?download=1')->assertHeader('content-disposition', 'attachment; filename="'.DB::table('invoices')->where('id', $inv)->value('invoice_no').'.pdf"');
     }
 
+    public function test_landscape_paper_and_a_58_mm_roll(): void
+    {
+        [$lab, $inv] = $this->lab('Paper Lab');
+        $this->signIn($lab['owner']);
+        $url = route('print.invoice', ['invoice' => $inv]);
+        $width = fn (string $q = '') => $this->info($this->get($url.$q)->assertOk()->getContent())['w'];
+
+        $this->assertEqualsWithDelta(841.9, $width('?format=a4&orientation=landscape'), 0.6);
+        $this->assertEqualsWithDelta(595.3, $width('?format=a5&orientation=landscape'), 0.6);
+        $this->getJson($url.'?orientation=sideways')->assertStatus(422);
+
+        // lab defaults, and an explicit choice still wins
+        $this->putJson('/settings/printing', ['orientation' => 'landscape', 'thermal_width' => 58])->assertOk();
+        $this->assertEqualsWithDelta(841.9, $width('?format=a4'), 0.6);
+        $this->assertEqualsWithDelta(595.3, $width('?format=a4&orientation=portrait'), 0.6);
+        $this->assertEqualsWithDelta(164.4, $width('?format=thermal'), 0.6);
+        $this->assertEqualsWithDelta(164.4, $this->info($this->get(route('print.receipt', ['invoice_id' => $inv]))->assertOk()->getContent())['w'], 0.6);
+    }
+
     public function test_colour_mode_explicit_wins_then_for_print_uses_the_lab_default_and_electronic_copies_stay_colour(): void
     {
         [$lab, $inv] = $this->lab('Mono Default Lab');

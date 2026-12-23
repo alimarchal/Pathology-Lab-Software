@@ -141,7 +141,7 @@ class ClinicalSignoffService
      */
     public function signOff(User $by, string $scope, ?string $departmentId, ?string $note = null): ClinicalSignoff
     {
-        if (! $by->can('results.approve') || ! $by->can('catalog.clinical_signoff')) {
+        if (! $by->isPathologistApprover() || ! $by->can('catalog.clinical_signoff')) {
             throw new LabRuleViolation('Only a pathologist can sign off reference ranges and templates.', 'forbidden', 403);
         }
         $company = (string) $this->tenant->companyId();

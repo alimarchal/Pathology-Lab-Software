@@ -50,15 +50,19 @@ return [
     /* Orders/billing/results defaults; every key can be overridden per company/branch in the settings table. */
     'defaults' => [
         'print.colour_mode' => 'colour', // colour|mono: what the Print buttons (reports, invoices) render; Download / WhatsApp / e-mail stay colour unless mono is picked explicitly
+        'print.orientation' => 'portrait', // portrait|landscape: A4 / A5 invoices and receipts
+        'print.thermal_width' => 80, // 80|58 mm receipt roll
         'invoices.print_sample_ids' => false, // optional "Samples" list (tube type + barcode) on the printed invoice
         'reports.print_portal_credentials' => true, // boxed "Online access" block on every printed report (addendum 19)
         'portal.auto_issue_on_report' => true, // create the patient's portal login when their first report is issued
         'reports.show_range_source' => false, // print "Reference ranges: <source>" footnote (addendum 18)
-        'results.allow_self_approval' => false,
+        'results.allow_self_approval' => false, // on = the person who typed a result may also approve it
+        'results.verifier_can_approve' => false, // on = whoever holds results.verify (imaging.verify) may also approve; see EffectivePermissions::delegatedFrom()
         'results.block_unreviewed_ranges' => false, // refuse approval / report issue while a range used by a result is not clinically reviewed (the installer turns it on in production)
         'results.require_sample_collected' => false,
         'orders.edit_hours' => 24,
         'invoice.due_days' => 7,
         'shift.max_open_hours' => 14,
+        'home_collection.charge' => '0.00',
     ],
 ];

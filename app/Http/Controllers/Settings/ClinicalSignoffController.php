@@ -27,7 +27,7 @@ class ClinicalSignoffController extends Controller
 
     public function sign(Request $request): JsonResponse|RedirectResponse
     {
-        abort_unless($request->user()->can('results.approve'), 403, 'Only a pathologist (results.approve) can sign off.');
+        abort_unless($request->user()->isPathologistApprover(), 403, 'Only a pathologist (results.approve) can sign off.');
         $d = $request->validate([
             'scope' => ['required', Rule::in(['all', 'department', 'unassigned'])],
             'department_id' => ['required_if:scope,department', 'nullable', 'uuid'],
@@ -60,7 +60,7 @@ class ClinicalSignoffController extends Controller
     private function payload(Request $request): array
     {
         return $this->service->overview((string) $this->tenant->companyId()) + [
-            'can_sign' => $request->user()->can('results.approve'),
+            'can_sign' => $request->user()->isPathologistApprover(),
             'can_block' => $this->isOwner($request),
         ];
     }

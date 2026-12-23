@@ -23,6 +23,11 @@ final class SettingsHub
      * @var list<array{key: string, items: list<array{key: string, route: string, perm: string, earn?: string}>}>
      */
     private const GROUPS = [
+        ['key' => 'lab', 'items' => [
+            ['key' => 'general', 'route' => 'settings.general.show', 'perm' => 'settings.update'],
+            ['key' => 'results', 'route' => 'settings.results.show', 'perm' => 'settings.update|workflow.manage|reports.sign'],
+            ['key' => 'printing', 'route' => 'settings.printing.show', 'perm' => 'settings.update'],
+        ]],
         ['key' => 'catalog', 'items' => [
             ['key' => 'tests', 'route' => 'catalog', 'perm' => 'tests.view', 'earn' => 'tests.update'],
             ['key' => 'review', 'route' => 'catalog.review', 'perm' => 'tests.view', 'earn' => 'tests.update'],

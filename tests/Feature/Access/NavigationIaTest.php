@@ -103,8 +103,8 @@ class NavigationIaTest extends AccessTestCase
 
         $keys = collect($groups)->flatMap(fn ($g) => collect($g['items'])->pluck('key'));
         $this->assertSame($keys->count(), $keys->unique()->count());
-        $this->assertSame(['catalog', 'masters', 'reports', 'people', 'ai', 'data', 'integrations'], collect($groups)->pluck('key')->all());
-        $this->assertEqualsCanonicalizing(['tests', 'review', 'packages', 'price_lists', 'range_import', 'narrative', 'workflow', 'masters', 'instruments', 'appointments', 'branding', 'users', 'roles', 'branches', 'plan', 'ai', 'integrations', 'features', 'insurance', 'audit', 'sms', 'feedback', 'report_extras', 'import', 'signoff'], $keys->reject(fn ($k) => $k === 'backups')->values()->all()); // backups only shows on a single-company install (tested in Ops/BackupScreenTest)
+        $this->assertSame(['lab', 'catalog', 'masters', 'reports', 'people', 'ai', 'data', 'integrations'], collect($groups)->pluck('key')->all());
+        $this->assertEqualsCanonicalizing(['general', 'results', 'printing', 'tests', 'review', 'packages', 'price_lists', 'range_import', 'narrative', 'workflow', 'masters', 'instruments', 'appointments', 'branding', 'users', 'roles', 'branches', 'plan', 'ai', 'integrations', 'features', 'insurance', 'audit', 'sms', 'feedback', 'report_extras', 'import', 'signoff'], $keys->reject(fn ($k) => $k === 'backups')->values()->all()); // backups only shows on a single-company install (tested in Ops/BackupScreenTest)
     }
 
     public function test_dashboard_cards_follow_permissions_and_the_transfer_badge_counts_what_waits(): void

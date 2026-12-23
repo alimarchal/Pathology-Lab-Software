@@ -21,7 +21,8 @@ class PagesController extends Controller
     {
         $u = $request->user();
 
-        return collect($perms)->mapWithKeys(fn (string $p) => [$p => $u->can($p)])->all();
+        // the catalog pages ask for results.approve to show "sign off this range": a clinical decision, so the lab's "whoever verifies may approve" does not count
+        return collect($perms)->mapWithKeys(fn (string $p) => [$p => $p === 'results.approve' ? $u->isPathologistApprover() : $u->can($p)])->all();
     }
 
     private function page(Request $request, string $component, array $props = [], array $perms = []): Response
