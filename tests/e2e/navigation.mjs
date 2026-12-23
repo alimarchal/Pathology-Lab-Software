@@ -79,7 +79,8 @@ for (const r of ROLES.filter((x) => x.role !== 'Owner')) {
 }
 
 // ---------------------------------------------------------------- helpers
-const EXPECTED = [];
+// the ledger check is limited to 10 a minute; a sweep opens Books far more often than a person does
+const EXPECTED = [/\/accounting\/ledger\/verify$/];
 const wire = (p, tag) => {
     p.on('console', (m) => {
         if (m.type() !== 'error' && m.type() !== 'warning') return;
@@ -297,15 +298,15 @@ const TASKS = [
     ['Pathologist', 'approve results', ['Approvals'], 'Approvals'],
     ['Pathologist', 'edit a report template', ['All settings', 'Narrative templates'], 'Narrative templates'],
     ['Accountant', 'post a journal entry', ['Books', 'Journal'], 'Journal'],
-    ['Accountant', 'see the balance sheet', ['Books', 'Reports'], 'Financial reports'],
+    ['Accountant', 'see the balance sheet', ['Books', 'Financial reports'], 'Financial reports'],
     ['Accountant', 'close the day', ['Day close'], 'Day close'],
     ['Store Keeper', 'raise a purchase order', ['Purchase orders'], 'Purchase orders'],
     ['Store Keeper', 'add a supplier', ['Suppliers'], 'Suppliers'],
     ['Branch Manager', 'change a price list', ['Price lists'], 'Price lists'],
     ['Branch Manager', 'add a user', ['Users'], 'Users'],
     ['Owner', 'edit a role', ['Roles & permissions'], 'Roles & permissions'],
-    ['Owner', 'see the plan limits', ['Settings', 'Company and plan'], 'Company and plan'],
-    ['Owner', 'connect WhatsApp', ['Settings', 'Storage and integrations'], 'Storage and integrations'],
+    ['Owner', 'see the plan limits', ['All settings', 'Company and plan'], 'Company and plan'],
+    ['Owner', 'connect WhatsApp', ['All settings', 'WhatsApp'], 'WhatsApp'],
 ];
 for (const role of PHASES.has('tasks') ? [...new Set(TASKS.map((t) => t[0]))] : []) {
     const r = ROLES.find((x) => x.role === role);
@@ -362,12 +363,13 @@ if (PHASES.has('tasks')) {
 
 // ---------------------------------------------------------------- 3. orphans: every known page is reachable from the menu or from a link on a menu page
 // AI pages exist only while AI is switched on for the company (addendum 17/23): they join the list only when the owner's menu has the entry
+// not listed: /account/password and /account/two-factor (the forced versions; people use the sheets in My settings) and /lab/notifications (opened from the bell)
 const KNOWN_PAGES = [
     '/dashboard', '/settings', '/catalog', '/catalog/review', '/catalog/packages', '/catalog/narrative-templates', '/catalog/workflow', '/catalog/price-lists', '/masters', '/instruments',
     '/inventory', '/inventory/purchase-orders', '/inventory/suppliers', '/inventory/batches', '/inventory/movements', '/qc', '/branding', '/access/users', '/access/roles', '/access/branches', '/access/plan',
-    '/account/password', '/account/two-factor', '/patients', '/patients/create', '/orders', '/orders/create', '/billing', '/billing/approvals', '/billing/shifts', '/billing/day-close', '/billing/commissions',
+    '/patients', '/patients/create', '/orders', '/orders/create', '/billing', '/billing/approvals', '/billing/shifts', '/billing/day-close', '/billing/commissions',
     '/billing/payouts', '/billing/coupons', '/billing/discounts', '/samples', '/samples/collect', '/samples/transfers', '/worklist', '/approvals/queue', '/reports', '/lab/analyzer/queue', '/lab/analyzer/messages',
-    '/lab/notifications', '/appointments', '/appointments/calendar', '/appointments/route-sheet', '/settings/appointments', '/settings/integrations',
+    '/appointments', '/appointments/calendar', '/appointments/route-sheet', '/settings/appointments', '/settings/integrations',
     '/books', '/books/accounts', '/books/banks', '/books/banks/payments', '/books/journal', '/books/journal/new', '/books/ledger', '/books/periods', '/books/periods/integrity', '/books/reports',
 ];
 if (ownerKeys.includes('ai')) KNOWN_PAGES.push('/lab/ai/analyses', '/lab/ai/settings', '/lab/ai/usage');

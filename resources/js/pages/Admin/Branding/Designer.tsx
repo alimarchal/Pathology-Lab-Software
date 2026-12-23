@@ -43,7 +43,7 @@ export default function Designer() {
     const tab: Part = design ? chosen : 'signatures';
     const label: Record<Part, string> = { header: t('ad.br.header'), footer: t('ad.br.footer'), colours: t('mc.br.colours'), signatures: t('ad.br.tabSignatures'), paper: t('mc.br.paper') };
     return (
-        <AppLayout title={design ? t('ad.settings.i.branding') : t('ad.br.tabSignatures')}>
+        <AppLayout title={t('ad.settings.i.branding')}>
             {design ? (
                 <>
                     <div className="no-print mb-4"><Tabs items={PARTS.map((k) => ({ key: k, label: label[k] }))} value={tab} onChange={setTab} /></div>

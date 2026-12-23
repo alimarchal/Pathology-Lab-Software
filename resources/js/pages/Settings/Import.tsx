@@ -99,7 +99,7 @@ export default function ImportPage({ kinds, limits, recent }: Props) {
         <AppLayout title={t('im.title')} subtitle={step === 0 ? t('im.short') : t(k(kind.key))}>
             <ol className="mb-6 flex flex-wrap gap-2" aria-label={t('im.title')} data-testid="im-steps">
                 {STEPS.map((s, i) => (
-                    <li key={s} aria-current={i === step ? 'step' : undefined} className={cn('inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-[13px]', i === step ? 'bg-accent-soft font-semibold text-accent' : i < step ? 'bg-success-soft text-success' : 'bg-active text-ink-3')}>
+                    <li key={s} aria-current={i === step ? 'step' : undefined} className={cn('inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-[13px]', i === step ? 'bg-accent-soft font-semibold text-accent' : i < step ? 'bg-success-soft text-success' : 'bg-active text-ink-2')}>
                         {i < step ? <Check className="size-3.5" aria-hidden /> : <span className="ltr-iso">{i + 1}</span>}
                         {t(s)}
                     </li>

@@ -10,5 +10,5 @@ use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth', StaffOnly::class])->prefix('settings/features')->name('settings.features.')->group(function () {
     Route::get('/', [FeatureController::class, 'show'])->middleware('permission:settings.update')->name('show');
-    Route::put('/', [FeatureController::class, 'update'])->middleware(['permission:settings.update', 'throttle:30,1'])->name('update');
+    Route::put('/', [FeatureController::class, 'update'])->middleware(['permission:settings.update', 'throttle:30,1,features.update'])->name('update');
 });

@@ -19,7 +19,7 @@ export default function MastersIndex({ masters, initial }: { masters: string[]; 
             key={spec.slug}
             spec={spec}
             page={({ action, list }) => (
-                <AppLayout title={spec.title} actions={action}>
+                <AppLayout title={listed ? t('ad.settings.i.masters') : spec.title} subtitle={listed ? spec.title : undefined} actions={action}>
                     <div className={cn('grid grid-cols-1 gap-4', listed && 'xl:grid-cols-[12.5rem_minmax(0,1fr)]')}>
                         {listed ? (
                             <>

@@ -54,7 +54,7 @@ Route::middleware('auth')->group(function () {
             Route::post('/{labReport}/release', [ReportsController::class, 'release'])->whereUuid('labReport')->middleware('permission:reports.deliver')->name('release');
             Route::post('/{labReport}/verification-link', [ReportsController::class, 'reissueLink'])->whereUuid('labReport')->middleware('permission:reports.sign')->name('verification-link');
             Route::get('/{labReport}/deliveries', [DeliveryController::class, 'index'])->whereUuid('labReport')->middleware('permission:reports.view')->name('deliveries.index');
-            Route::post('/{labReport}/deliveries', [DeliveryController::class, 'store'])->whereUuid('labReport')->middleware(['permission:reports.deliver', 'throttle:30,1'])->name('deliveries.store');
+            Route::post('/{labReport}/deliveries', [DeliveryController::class, 'store'])->whereUuid('labReport')->middleware(['permission:reports.deliver', 'throttle:30,1,reports.deliveries.store'])->name('deliveries.store');
         });
 
         Route::post('/report-deliveries/{reportDelivery}/retry', [DeliveryController::class, 'retry'])->whereUuid('reportDelivery')->middleware('permission:reports.deliver')->name('reports.deliveries.retry');
@@ -103,9 +103,9 @@ Route::middleware('auth')->group(function () {
             Route::get('/invoices/{invoice}', [PrintController::class, 'invoice'])->whereUuid('invoice')->middleware('permission:invoices.print')->name('invoice');
             Route::get('/receipt', [PrintController::class, 'receipt'])->middleware('permission:invoices.print')->name('receipt');
             Route::get('/options', [PrintController::class, 'choices'])->middleware('permission:invoices.print')->name('options');
-            Route::put('/default-format', [PrintController::class, 'setDefaultFormat'])->middleware(['permission:settings.update', 'throttle:30,1'])->name('default-format');
+            Route::put('/default-format', [PrintController::class, 'setDefaultFormat'])->middleware(['permission:settings.update', 'throttle:30,1,reports.default-format'])->name('default-format');
             Route::get('/labels', [PrintController::class, 'labels'])->middleware('permission:samples.print_label')->name('labels');
-            Route::post('/table', [PrintController::class, 'table'])->middleware(['permission:reports.print', 'throttle:20,1'])->name('table');
+            Route::post('/table', [PrintController::class, 'table'])->middleware(['permission:reports.print', 'throttle:20,1,reports.table'])->name('table');
         });
 
         // ---- patient portal logins (staff side) -------------------------------------------------------------------------------------

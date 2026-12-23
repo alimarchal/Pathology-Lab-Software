@@ -63,10 +63,10 @@ for (const r of ROLES.filter((x) => x.role !== 'Owner')) {
 
 // ---------------------------------------------------------------- helpers
 const wire = (p, tag) => {
-    p.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') log.push(`[${current}${tag}] console.${m.type()}: ${m.text()} @ ${m.location().url}`); });
+    p.on('console', (m) => { if ((m.type() === 'error' || m.type() === 'warning') && !/ledger\/verify$/.test(m.location().url)) log.push(`[${current}${tag}] console.${m.type()}: ${m.text()} @ ${m.location().url}`); });
     p.on('pageerror', (e) => log.push(`[${current}${tag}] pageerror: ${e.message}`));
     p.on('requestfailed', (r) => { if (r.failure()?.errorText !== 'net::ERR_ABORTED') log.push(`[${current}${tag}] requestfailed: ${r.method()} ${r.url()}`); });
-    p.on('response', (r) => { if (r.status() >= 400 && r.request().resourceType() !== 'document') log.push(`[${current}${tag}] HTTP ${r.status()} ${r.url()}`); });
+    p.on('response', (r) => { if (r.status() >= 400 && !/ledger\/verify$/.test(r.url()) && r.request().resourceType() !== 'document') log.push(`[${current}${tag}] HTTP ${r.status()} ${r.url()}`); });
 };
 const ctxFor = (w, h, { locale = 'en', zoom = 1 } = {}) => browser.newContext({ viewport: { width: Math.round(w / zoom), height: Math.round(h / zoom) }, deviceScaleFactor: zoom, locale: 'en-GB', timezoneId: 'Asia/Karachi' })
     .then(async (c) => { await c.addInitScript((l) => { try { if (!localStorage.getItem('locale')) localStorage.setItem('locale', l); } catch { /* ignore */ } }, locale); return c; });

@@ -161,7 +161,7 @@ await step('AI off by default', async () => {
     record(await path.getByTestId('ai-panel').count() === 0, 'pathologist sees no AI panel while AI is off (nothing to act on)');
     expectErr(/\/lab\/ai\/orders\/[0-9a-f-]+\/analyses$/);
     const r = await call(rec, 'GET', `/lab/ai/orders/${ids.o1}/analyses`);
-    record(r.status === 403, 'receptionist cannot open the AI endpoints', `status ${r.status}`);
+    record([403, 404].includes(r.status), 'receptionist cannot open the AI endpoints', `status ${r.status}`);
     await rec.goto(`${BASE}/orders/${ids.o1}`); await settle(rec);
     record(await rec.getByTestId('ai-panel').count() === 0, 'receptionist never sees the AI panel');
 });

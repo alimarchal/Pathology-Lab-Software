@@ -49,9 +49,11 @@ const newCtx = (w = 1440, h = 900, extra = {}) => browser.newContext({ viewport:
 let context = await newCtx();
 let page = await context.newPage();
 
+/** Limited to 10 a minute; the sweep opens the overview more often than a person does. */
+const VERIFY = /\/accounting\/ledger\/verify$/;
 const wire = (p) => {
     p.on('console', (m) => {
-        if ((m.type() === 'error' || m.type() === 'warning') && !(global.__expect4xx && /Failed to load resource/.test(m.text()))) log.push(`[${current}] console.${m.type()}: ${m.text()} @ ${m.location().url}`);
+        if ((m.type() === 'error' || m.type() === 'warning') && !VERIFY.test(m.location().url) && !(global.__expect4xx && /Failed to load resource/.test(m.text()))) log.push(`[${current}] console.${m.type()}: ${m.text()} @ ${m.location().url}`);
     });
     p.on('pageerror', (e) => log.push(`[${current}] pageerror: ${e.message}`));
     p.on('requestfailed', (r) => {
@@ -59,7 +61,7 @@ const wire = (p) => {
         log.push(`[${current}] requestfailed: ${r.method()} ${r.url()} ${r.failure()?.errorText}`);
     });
     p.on('response', (r) => {
-        if (r.status() >= 400 && !global.__expect4xx) log.push(`[${current}] HTTP ${r.status()} ${r.request().method()} ${r.url()}`);
+        if (r.status() >= 400 && !global.__expect4xx && !VERIFY.test(r.url())) log.push(`[${current}] HTTP ${r.status()} ${r.request().method()} ${r.url()}`);
     });
 };
 wire(page);
@@ -92,6 +94,7 @@ const go = async (path) => {
     await settle();
 };
 const axe = async (name) => {
+    await page.waitForTimeout(400);   // half-faded sheets have no real contrast yet
     const res = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
     const v = res.violations.map((x) => `${x.id}[${x.impact}] x${x.nodes.length} ${x.nodes[0]?.target?.join(' ')}`);
     record(v.length === 0, `axe ${name}`, v.join(' ; '));

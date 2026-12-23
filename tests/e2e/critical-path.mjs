@@ -68,7 +68,7 @@ const seed = () => {
     // RESET_DB=1 wipes patients/orders/payments/shifts of the private test database so the script can be re-run without migrate:fresh
     if (process.env.RESET_DB === '1') psql('truncate patients, cashier_shifts, approval_requests restart identity cascade');
     const cid = psql("select company_id from users where email='owner@demo-lab.test'");
-    const bid = psql(`select id from branches where company_id='${cid}' order by created_at limit 1`);
+    const bid = psql(`select default_branch_id from users where email='owner@demo-lab.test'`);
     state.company = cid;
     state.branch = bid;
     for (const [email, name, role] of Object.values(PERSONAS)) {
@@ -200,7 +200,13 @@ await step('seed + sign in as every persona', async () => {
         record(!personas[key].page.url().includes('/login'), `${key} signs in`, personas[key].page.url());
     }
     await snap(personas.reception.page, '01-reception-home');
+    state.day0 = await dayTotals();   // the demo lab already took money today: compare what this run adds
 });
+const dayTotals = async () => {
+    const today = psql("select (now() at time zone coalesce((select timezone from companies limit 1),'UTC'))::date");
+    const by = (await call(personas.owner.page, 'GET', `/lab/day-close?date=${today}`)).json?.data?.collections_by_method ?? {};
+    return { cash: Number(by.cash?.total ?? 0), card: Number(by.card?.total ?? 0) };
+};
 const R = () => personas.reception.page;
 const F = () => personas.phleb.page;
 const T = () => personas.tech.page;
@@ -644,7 +650,8 @@ await step('Day close: Receptionist closes the shift, Owner reads the day sheet'
     const day = await call(O(), 'GET', `/lab/day-close?date=${today}`);
     record(day.status === 200, 'the day sheet loads for the Owner', `${day.status}`);
     const sheet = JSON.stringify(day.json);
-    record(/2000/.test(sheet) && /2400/.test(sheet), 'the day sheet shows cash 2000 and card 2400', sheet.slice(0, 260));
+    const now = await dayTotals();
+    record(now.cash - state.day0.cash === 2000 && now.card - state.day0.card === 2400, 'the day sheet shows cash 2000 and card 2400 more than before', `${JSON.stringify(state.day0)} -> ${JSON.stringify(now)} ${sheet.slice(0, 160)}`);
     await O().goto(`${BASE}/billing/day-close`);
     await settle(O());
     await snap(O(), '25-day-close');

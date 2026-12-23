@@ -20,6 +20,7 @@ wrote it (2026-12-18); earlier waves were built over the preceding days and are 
 
 ### Fixed
 
+- Request limits count each action on its own. All "N per minute" limits of a signed-in person shared one counter, so opening reports quickly could refuse a journal reversal with "Too many attempts". The limits themselves are unchanged; portal account and public pages keep the shared counter.
 - Lab-wide settings are saved for the whole lab whatever branch is open. Before, "block approval while ranges are unreviewed" and the default paper size chosen in the print preview reached only the current branch, and the block could not be switched off again. A migration moves rows already saved on a branch to the lab (the block stays on if any branch had it on).
 - **Earlier results in another unit** are converted to the current unit, or printed with their own unit when no conversion is defined, on the report's previous column, the trend chart and the delta check. Reports issued before this change are not altered.
 - Times written by the application were off by the server's own time zone when PostgreSQL did not run in UTC. New rows are correct; existing rows are not changed.

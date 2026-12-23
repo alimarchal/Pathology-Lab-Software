@@ -10,6 +10,6 @@ use Illuminate\Support\Facades\Route;
 
 Route::middleware('auth')->prefix('settings/urdu-font')->name('settings.urdu-font.')->group(function () {
     Route::get('/', [UrduFontController::class, 'show'])->name('show');
-    Route::put('/', [UrduFontController::class, 'updateCompany'])->middleware(['permission:settings.update', 'throttle:30,1'])->name('company');
-    Route::put('/me', [UrduFontController::class, 'updateMine'])->middleware('throttle:60,1')->name('mine');
+    Route::put('/', [UrduFontController::class, 'updateCompany'])->middleware(['permission:settings.update', 'throttle:30,1,urdu-font.company'])->name('company');
+    Route::put('/me', [UrduFontController::class, 'updateMine'])->middleware('throttle:60,1,urdu-font.mine')->name('mine');
 });
