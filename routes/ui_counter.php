@@ -9,6 +9,7 @@
 use App\Http\Controllers\Lab\BillingController;
 use App\Http\Controllers\Lab\CashierController;
 use App\Http\Controllers\Lab\CouponController;
+use App\Http\Controllers\Lab\DuesController;
 use App\Http\Controllers\Lab\LookupController;
 use App\Http\Controllers\Lab\OrderController;
 use App\Http\Controllers\Lab\PatientController;
@@ -51,6 +52,7 @@ Route::middleware('auth')->group(function () {
     Route::prefix('billing')->group(function () {
         Route::get('/', [BillingController::class, 'invoices'])->middleware('permission:invoices.view')->name('billing');
         Route::get('/invoices/{invoice}', [BillingController::class, 'showInvoice'])->whereUuid('invoice')->middleware('permission:invoices.view')->name('billing.invoices.show');
+        Route::get('/dues', [DuesController::class, 'index'])->middleware('permission:invoices.view')->name('billing.dues');
         Route::get('/approvals', [BillingController::class, 'approvalsIndex'])->name('billing.approvals');
         Route::get('/shifts', [CashierController::class, 'shifts'])->name('shifts.index');
         Route::get('/day-close', fn () => Inertia::render('Lab/Cashier/DayClose'))->middleware('permission:shifts.view_all')->name('billing.day-close');

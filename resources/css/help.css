@@ -1,0 +1,37 @@
+/* Help dialog (components/shell/HelpDialog), the same look as in the IMS app. Text built from docs/guides/client by scripts/guide/build.mjs. */
+.dlg-body:has(> .help-body) { display: flex; padding: 0; overflow: hidden; }
+.help-body { display: flex; flex: 1; min-width: 0; min-height: 0; }
+@media (max-width: 639.98px) { .dlg:has(.help-body) { height: 92dvh; } }
+@media (min-width: 640px) { .dlg.dlg-large:has(.help-body) { width: min(1180px, 94vw); height: min(90dvh, 960px); } }
+/* the placeholder says it; the label stays for screen readers */
+.help-search label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+.help-text { color: var(--text-2); font-size: 16px; line-height: 1.8; overflow-wrap: break-word; }
+.help-text > * { margin-block: 1.1em; }
+.help-text strong { color: var(--text); font-weight: 600; }
+.help-text a { color: var(--accent); }
+.help-text a:hover { text-decoration: underline; }
+.help-text code { padding: 0.1em 0.4em; border-radius: 6px; background: var(--active); font-size: 0.88em; }
+.help-text ol:not(.legend) { list-style: decimal; padding-inline-start: 1.7em; }
+.help-text ul { list-style: disc; padding-inline-start: 1.5em; }
+.help-text li { margin-block: 0.55em; }
+.help-text li::marker { color: var(--text-3); }
+.help-text aside { padding: 0.75em 1.1em; border-inline-start: 3px solid var(--warning); border-radius: 10px; background: var(--warning-soft); color: var(--text); }
+.help-text table { display: block; overflow-x: auto; border-collapse: collapse; font-size: 15px; }
+.help-text :is(th, td) { min-width: 7em; padding: 0.65em 0.9em; border-bottom: 1px solid var(--border); text-align: start; vertical-align: top; }
+.help-text th { color: var(--text); background: var(--active); font-weight: 600; }
+.help-text figure { margin-block: 1.6em; overflow: hidden; border: 1px solid var(--border-strong); border-radius: 14px; background: var(--surface); }
+.help-text figure button { display: block; width: 100%; cursor: zoom-in; }
+.help-text figure img { width: 100%; height: auto; }
+.help-text figure.phone img { width: auto; max-width: 100%; max-height: 640px; margin-inline: auto; }
+.help-text figcaption { padding: 0.8em 1.1em 0; color: var(--text); font-weight: 600; font-size: 14px; }
+.help-text .legend { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 0 1.5em; padding: 0.4em 1.1em 0.9em; font-size: 14.5px; }
+.help-text .legend li { display: flex; align-items: flex-start; gap: 0.7em; margin-block: 0.4em; }
+.help-text .legend .n { display: inline-grid; flex: none; place-items: center; min-width: 1.75em; height: 1.75em; border-radius: 1em; background: #b91c1c; color: #fff; font: 600 12.5px/1 system-ui, sans-serif; }
+
+/* line height follows the lab's own Urdu font (Settings > Urdu font) */
+html[lang='ur'] .help-text { font-size: 17px; line-height: var(--ur-lh-body); }
+html[lang='ur'] .help-text :is(p, li, td, th, figcaption, aside) { line-height: var(--ur-lh-body); }
+html[lang='ur'] .help-text .legend li { align-items: center; }
+html[lang='ur'] .help-title { line-height: var(--ur-lh-head); }
+html[lang='ur'] .help-text :is(bdi, code) { font-size: 0.88em; }

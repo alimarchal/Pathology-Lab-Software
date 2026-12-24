@@ -127,9 +127,11 @@ await clean('dashboard front-desk cards', async () => {
     }
     await en.goto(`${BASE}/dashboard`);
     await en.waitForLoadState('networkidle');
+    const more = en.getByTestId('dash-attention').getByRole('button', { name: /more/ });
+    if (await more.count()) await more.click(); // the rest of the list opens on demand
     const text = async (id, label) => (await en.getByTestId(id).locator('a', { hasText: label }).first().innerText()).replace(/\s+/g, ' ');
     record(/Appointments today\s*3/.test(await text('dash-tiles', 'Appointments today')), 'dashboard shows 3 appointments today');
-    record(/No-shows today: 1/.test(await text('dash-attention', 'No-shows today')), 'the attention line shows 1 no-show');
+    record(/No-shows today\s*1/.test(await text('dash-attention', 'No-shows today')), 'the work list shows 1 no-show');
     await en.screenshot({ path: join(OUT, 'ia-dashboard-cards-en.png') });
     await axe(en, 'dashboard with front-desk cards');
     psql(`delete from appointments where appointment_no like 'AP-IA-%'`);

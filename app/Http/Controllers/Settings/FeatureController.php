@@ -76,7 +76,7 @@ class FeatureController extends Controller
             'can_switch' => $this->canSwitch($request),
             'integrations' => [
                 ['key' => 'whatsapp', 'active' => Features::whatsapp(), 'href' => route('integrations.index', [], false)],
-                ['key' => 'ai', 'active' => $ai->isActive(), 'href' => route('ai.settings.show', [], false)],
+                ...($request->user()->can('ai.configure') ? [['key' => 'ai', 'active' => $ai->isActive(), 'href' => route('ai.settings.show', [], false)]] : []),
                 ['key' => 'insurance', 'active' => InsuranceSettings::enabled($company), 'href' => route('insurance.settings', [], false)],
             ],
         ];

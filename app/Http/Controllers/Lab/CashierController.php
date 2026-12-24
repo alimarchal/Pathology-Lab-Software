@@ -9,10 +9,10 @@ use App\Models\Billing\CommissionPayout;
 use App\Models\Billing\ReferrerCommission;
 use App\Services\Lab\CommissionService;
 use App\Services\Lab\ShiftService;
+use App\Support\Lab\LabDay;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
 use Inertia\Response;
 use Spatie\QueryBuilder\AllowedFilter;
 use Spatie\QueryBuilder\QueryBuilder;
@@ -29,8 +29,8 @@ class CashierController extends LabController
 
         $list = QueryBuilder::for(CashierShift::query()->select('cashier_shifts.*')->selectRaw('(select u.name from users u where u.id = cashier_shifts.user_id) as user_name')->when(! $all, fn ($q) => $q->where('user_id', $request->user()->getKey())))
             ->allowedFilters(AllowedFilter::exact('status'), AllowedFilter::exact('user_id'), AllowedFilter::exact('branch_id'),
-                AllowedFilter::callback('from', fn ($q, $v) => $q->where('opened_at', '>=', $v)),
-                AllowedFilter::callback('to', fn ($q, $v) => $q->where('opened_at', '<', Carbon::parse($v)->addDay()->startOfDay())),
+                AllowedFilter::callback('from', fn ($q, $v) => $q->where('opened_at', '>=', LabDay::start($v))),
+                AllowedFilter::callback('to', fn ($q, $v) => $q->where('opened_at', '<', LabDay::after($v))),
                 AllowedFilter::callback('has_variance', fn ($q, $v) => filter_var($v, FILTER_VALIDATE_BOOLEAN) ? $q->where('status', 'closed')->where('variance', '<>', 0) : $q))
             ->allowedSorts('opened_at', 'closed_at', 'variance', 'status')->defaultSort('-opened_at')
             ->paginate($this->perPage($request))->withQueryString();
@@ -88,8 +88,8 @@ class CashierController extends LabController
 
         $list = QueryBuilder::for(ReferrerCommission::query()->select('referrer_commissions.*')->selectRaw('(select r.name from referrers r where r.id = referrer_commissions.referrer_id) as referrer_name'))
             ->allowedFilters(AllowedFilter::exact('referrer_id'), AllowedFilter::exact('status'), AllowedFilter::exact('payout_id'), AllowedFilter::exact('invoice_item_id'),
-                AllowedFilter::callback('from', fn ($q, $v) => $q->where('accrued_at', '>=', $v)),
-                AllowedFilter::callback('to', fn ($q, $v) => $q->where('accrued_at', '<', Carbon::parse($v)->addDay()->startOfDay())),
+                AllowedFilter::callback('from', fn ($q, $v) => $q->where('accrued_at', '>=', LabDay::start($v))),
+                AllowedFilter::callback('to', fn ($q, $v) => $q->where('accrued_at', '<', LabDay::after($v))),
                 AllowedFilter::callback('unpaid', fn ($q, $v) => filter_var($v, FILTER_VALIDATE_BOOLEAN) ? $q->whereNull('payout_id')->whereIn('status', ['accrued', 'approved']) : $q))
             ->allowedSorts('accrued_at', 'commission_amount', 'status')->defaultSort('-accrued_at')
             ->paginate($this->perPage($request))->withQueryString();
@@ -103,8 +103,8 @@ class CashierController extends LabController
 
         $list = QueryBuilder::for(CommissionPayout::query()->select('commission_payouts.*')->selectRaw('(select r.name from referrers r where r.id = commission_payouts.referrer_id) as referrer_name'))
             ->allowedFilters(AllowedFilter::exact('referrer_id'), AllowedFilter::exact('status'), AllowedFilter::exact('method'), AllowedFilter::partial('payout_no'),
-                AllowedFilter::callback('from', fn ($q, $v) => $q->where('paid_at', '>=', $v)),
-                AllowedFilter::callback('to', fn ($q, $v) => $q->where('paid_at', '<', Carbon::parse($v)->addDay()->startOfDay())))
+                AllowedFilter::callback('from', fn ($q, $v) => $q->where('paid_at', '>=', LabDay::start($v))),
+                AllowedFilter::callback('to', fn ($q, $v) => $q->where('paid_at', '<', LabDay::after($v))))
             ->allowedSorts('paid_at', 'total_amount', 'payout_no', 'created_at')->defaultSort('-created_at')
             ->paginate($this->perPage($request))->withQueryString();
 

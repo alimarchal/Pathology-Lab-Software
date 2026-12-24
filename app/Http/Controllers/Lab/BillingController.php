@@ -8,14 +8,16 @@ use App\Http\Requests\Lab\ReasonRequest;
 use App\Http\Requests\Lab\WaiveRequest;
 use App\Models\Billing\ApprovalRequest;
 use App\Models\Billing\Invoice;
+use App\Services\DiscountAuthority;
 use App\Services\Lab\ApprovalRequestService;
+use App\Services\Lab\DiscountTypes;
 use App\Services\Lab\PaymentService;
+use App\Support\Lab\LabDay;
 use App\Support\Lab\Money;
 use App\Support\Perf\Pagination;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Inertia\Response;
 use Spatie\QueryBuilder\AllowedFilter;
@@ -37,11 +39,11 @@ class BillingController extends LabController
                 AllowedFilter::exact('status', 'invoices.status'), AllowedFilter::exact('patient_id', 'invoices.patient_id'), AllowedFilter::exact('corporate_client_id', 'invoices.corporate_client_id'),
                 AllowedFilter::exact('order_id', 'invoices.order_id'), AllowedFilter::exact('created_by', 'invoices.created_by'),
                 AllowedFilter::partial('invoice_no', 'invoices.invoice_no'), AllowedFilter::partial('patient_name', 'patients.name'),
-                AllowedFilter::callback('from', fn ($q, $v) => $q->where('invoices.created_at', '>=', $v)),
-                AllowedFilter::callback('to', fn ($q, $v) => $q->where('invoices.created_at', '<', Carbon::parse($v)->addDay()->startOfDay())),
+                AllowedFilter::callback('from', fn ($q, $v) => $q->where('invoices.created_at', '>=', LabDay::start($v))),
+                AllowedFilter::callback('to', fn ($q, $v) => $q->where('invoices.created_at', '<', LabDay::after($v))),
                 AllowedFilter::callback('due_before', fn ($q, $v) => $q->where('invoices.due_date', '<', $v)),
                 AllowedFilter::callback('outstanding', fn ($q, $v) => filter_var($v, FILTER_VALIDATE_BOOLEAN) ? $q->where('invoices.status', '<>', 'void')->whereRaw('invoices.balance > 0') : $q),
-                AllowedFilter::callback('overdue', fn ($q, $v) => filter_var($v, FILTER_VALIDATE_BOOLEAN) ? $q->where('invoices.status', '<>', 'void')->whereRaw('invoices.balance > 0')->where('invoices.due_date', '<', now()->toDateString()) : $q),
+                AllowedFilter::callback('overdue', fn ($q, $v) => filter_var($v, FILTER_VALIDATE_BOOLEAN) ? $q->where('invoices.status', '<>', 'void')->whereRaw('invoices.balance > 0')->whereRaw(Invoice::dueDaySql().' < ?', [LabDay::today()]) : $q),
             )
             ->allowedSorts(AllowedSort::field('created_at', 'invoices.created_at'), AllowedSort::field('invoice_no', 'invoices.invoice_no'), AllowedSort::field('total', 'invoices.total'), AllowedSort::field('balance', 'invoices.balance'), AllowedSort::field('due_date', 'invoices.due_date'), AllowedSort::field('status', 'invoices.status'))
             ->defaultSort('-invoices.created_at');
@@ -71,6 +73,29 @@ class BillingController extends LabController
         return $this->done($request, 'Payment recorded.', ['payment' => $p->only(['id', 'receipt_no', 'method', 'amount', 'status']), 'invoice' => $model->refresh()->only(['id', 'invoice_no', 'status', 'total', 'amount_paid', 'balance'])], 201);
     }
 
+    /** Discount on an existing invoice, by type or free text. Above the person's limit it becomes an approval request. */
+    public function discount(Request $request, string $invoice): JsonResponse|RedirectResponse
+    {
+        $model = Invoice::query()->findOrFail($invoice);
+        $this->allow('view', $model);
+        $d = $request->validate([
+            'mode' => ['required', 'in:percent,amount'], 'value' => ['required', 'numeric', 'gt:0', 'max:99999999'], 'type' => ['nullable', 'string', 'max:40'],
+            'reason' => ['required_without:type', 'nullable', 'string', 'min:3', 'max:255'],
+        ]);
+        $r = $this->approvals->discountInvoice($model, $d, $request->user());
+
+        return $this->done($request, $r['applied'] ? 'Discount given.' : 'Request sent for approval.', ['applied' => $r['applied'], 'approval' => $r['approval']?->only(['id', 'kind', 'status']), 'invoice' => $model->refresh()->only(['id', 'invoice_no', 'status', 'total', 'discount_total', 'amount_paid', 'balance'])], $r['applied'] ? 200 : 202);
+    }
+
+    /** What the person at the counter may choose from, and how much they may give without asking. */
+    public function discountTypes(Request $request, DiscountTypes $types, DiscountAuthority $authority): JsonResponse
+    {
+        abort_unless($request->user()->can('discounts.apply'), 403);
+        $limit = $authority->limitFor($request->user());
+
+        return response()->json(['data' => ['types' => $types->active(), 'limit' => $authority->unlimited($request->user()) ? null : ['percent' => $limit['percent'], 'amount' => $limit['amount']]]]);
+    }
+
     public function approvalsIndex(Request $request): Response|JsonResponse
     {
         $this->allow('viewAny', ApprovalRequest::class);
@@ -81,7 +106,7 @@ class BillingController extends LabController
             ->allowedFilters(AllowedFilter::exact('kind'), AllowedFilter::exact('status'), AllowedFilter::exact('requested_by'), AllowedFilter::exact('subject_id'), AllowedFilter::exact('decided_by'),
                 AllowedFilter::callback('mine', fn ($q, $v) => filter_var($v, FILTER_VALIDATE_BOOLEAN) ? $q->where('requested_by', $user->getKey()) : $q),
                 AllowedFilter::callback('to_decide', fn ($q, $v) => filter_var($v, FILTER_VALIDATE_BOOLEAN) ? $q->where('status', 'pending')->where('requested_by', '<>', $user->getKey()) : $q),
-                AllowedFilter::callback('from', fn ($q, $v) => $q->where('created_at', '>=', $v)))
+                AllowedFilter::callback('from', fn ($q, $v) => $q->where('created_at', '>=', LabDay::start($v))))
             ->allowedSorts('created_at', 'status', 'kind')->defaultSort('-created_at')
             ->paginate($this->perPage($request))->withQueryString();
 

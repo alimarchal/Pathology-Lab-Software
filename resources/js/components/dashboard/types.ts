@@ -10,7 +10,7 @@ export interface Tile {
     value: number | string;
     money: boolean;
     href: string | null;
-    /** Second number under the tile: billed today (money) or overdue invoices (count). */
+    /** Second number under the tile: billed today (money), patients today or overdue invoices (count). */
     hint: number | string | null;
 }
 
@@ -49,12 +49,15 @@ export interface DashboardStats {
     range: { from: string; to: string; days: number };
     branch_id: string | null;
     tiles: Tile[];
+    /** Stages of the lab's work that are not a tile, zeros included. */
+    work: Tile[];
+    /** What else needs a look; never zero. */
     attention: Tile[];
     sections: {
         activity?: { days: Point[]; months: Point[]; orders?: Total<number> };
         revenue?: { net: Total<string>; collected: Total<string> };
     };
-    lists: { orders?: LatestOrder[]; approvals?: { stage: 'to_verify' | 'to_approve'; rows: WaitingLine[] } };
+    lists: { orders?: LatestOrder[]; queue?: { stage: 'to_enter' | 'to_verify' | 'to_approve'; rows: WaitingLine[] } };
     can: { operations: boolean; money: boolean };
 }
 

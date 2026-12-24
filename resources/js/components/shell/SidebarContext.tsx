@@ -3,7 +3,7 @@ import { useViewport, type Viewport } from '@/hooks/useMediaQuery';
 import { readJson, writeJson } from '@/lib/storage';
 
 /**
- * desktop (>= 1024): full (16rem) or icons (4rem), remembered; tablet: icons, expanding floats over the page; phone: a drawer.
+ * desktop (>= 1024): full (16rem) or icons (4rem), remembered; tablet: icons, and the full menu in a drawer; phone: the drawer only.
  * Ctrl/Cmd+B toggles.
  */
 export type SidebarState = 'expanded' | 'collapsed';
@@ -11,11 +11,9 @@ export type SidebarState = 'expanded' | 'collapsed';
 interface SidebarApi {
     viewport: Viewport;
     state: SidebarState;
-    floating: boolean;
-    openMobile: boolean;
-    setOpenMobile: (open: boolean) => void;
+    drawer: boolean;
+    setDrawer: (open: boolean) => void;
     toggle: () => void;
-    setState: (s: SidebarState) => void;
 }
 
 const KEY = 'lab.sidebar';
@@ -24,28 +22,22 @@ const Ctx = createContext<SidebarApi | null>(null);
 export function SidebarProvider({ children }: { children: ReactNode }) {
     const viewport = useViewport();
     const [desktop, setDesktop] = useState<SidebarState>(() => (readJson<string>(KEY, 'expanded') === 'collapsed' ? 'collapsed' : 'expanded'));
-    const [tablet, setTablet] = useState<SidebarState>('collapsed');
-    const [openMobile, setOpenMobile] = useState(false);
+    const [drawer, setDrawer] = useState(false);
 
     useEffect(() => {
-        if (viewport !== 'phone') setOpenMobile(false);
-        if (viewport !== 'tablet') setTablet('collapsed');
+        if (viewport === 'desktop') setDrawer(false);
     }, [viewport]);
 
-    const setState = useCallback((s: SidebarState) => {
-        if (viewport === 'tablet') {
-            setTablet(s);
+    const state = viewport === 'tablet' ? 'collapsed' : desktop;
+    const toggle = useCallback(() => {
+        if (viewport !== 'desktop') {
+            setDrawer((o) => !o);
             return;
         }
-        setDesktop(s);
-        writeJson(KEY, s);
-    }, [viewport]);
-
-    const state = viewport === 'tablet' ? tablet : desktop;
-    const toggle = useCallback(() => {
-        if (viewport === 'phone') setOpenMobile((o) => !o);
-        else setState(state === 'expanded' ? 'collapsed' : 'expanded');
-    }, [viewport, state, setState]);
+        const next = desktop === 'expanded' ? 'collapsed' : 'expanded';
+        setDesktop(next);
+        writeJson(KEY, next);
+    }, [viewport, desktop]);
 
     useEffect(() => {
         const onKey = (e: KeyboardEvent) => {
@@ -59,8 +51,8 @@ export function SidebarProvider({ children }: { children: ReactNode }) {
     }, [toggle]);
 
     const api = useMemo<SidebarApi>(
-        () => ({ viewport, state, floating: viewport === 'tablet' && tablet === 'expanded', openMobile, setOpenMobile, toggle, setState }),
-        [viewport, state, tablet, openMobile, toggle, setState],
+        () => ({ viewport, state, drawer, setDrawer, toggle }),
+        [viewport, state, drawer, toggle],
     );
     return <Ctx.Provider value={api}>{children}</Ctx.Provider>;
 }

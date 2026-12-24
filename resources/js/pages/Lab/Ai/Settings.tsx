@@ -1,12 +1,12 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { router } from '@inertiajs/react';
 import { BarChart3, CheckCircle2, ChevronDown, CloudOff } from 'lucide-react';
-import AppLayout from '@/layouts/AppLayout';
-import { Badge, Button, Checkbox, LinkButton, SettingRow, SettingsGroup, Switch, useToast, SelectBox } from '@/components/ui';
+import SettingsLayout from '@/layouts/SettingsLayout';
+import { Badge, Checkbox, LinkButton, SettingRow, SettingsGroup, Switch, useToast, SelectBox } from '@/components/ui';
 import { controlClass } from '@/components/ui/Field';
-import { FormAlert } from '@/components/form';
 import { AiWarningBox } from '@/components/ai/parts';
 import { ModelPicker, type PickedModel } from '@/components/ai/ModelPicker';
+import { SaveBar } from '@/components/settings/form';
 import { aiErrorText } from '@/lib/ai/errors';
 import { LangText } from '@/lib/ai/text';
 import type { AiSettingsView, AiWarningData, LanguageSetting } from '@/lib/ai/types';
@@ -23,7 +23,12 @@ interface Props {
 }
 
 /** On/off, consent, language, budget and recommended models as plain rows. Technical options are collapsed. Keys come from .env and are never shown. */
-export default function AiSettings({ settings: s, terms, can_auto, ai_warning }: Props) {
+export default function AiSettings(props: Props) {
+    const [round, setRound] = useState(0);
+    return <AiForm key={round} {...props} onUndo={() => setRound((n) => n + 1)} />;
+}
+
+function AiForm({ settings: s, terms, can_auto, ai_warning, onUndo }: Props & { onUndo: () => void }) {
     const { t } = useI18n();
     const toast = useToast();
     const [enabled, setEnabled] = useState(s.enabled);
@@ -44,10 +49,9 @@ export default function AiSettings({ settings: s, terms, can_auto, ai_warning }:
 
     const configured = s.advanced.available_providers.filter((p) => p.configured);
     const unavailable = s.effective_models.length === 0;
-    const dirty = useMemo(
-        () => enabled !== s.enabled || recommended !== s.use_recommended_models || language !== s.language || Number(budget) !== s.monthly_budget_usd || (accept && !s.consent.current) || showAdv || auto !== s.advanced.auto_on_entered,
-        [enabled, recommended, language, budget, accept, s, showAdv, auto],
-    );
+    const advanced = JSON.stringify(models) !== JSON.stringify(s.advanced.providers.map((p) => ({ provider: p.provider, model: p.model ?? '' })))
+        || Number(ensemble) !== s.advanced.ensemble_size || Number(rate) !== s.advanced.rate_per_hour || baseUrl !== (s.advanced.custom.base_url ?? '') || customModel !== (s.advanced.custom.model ?? '');
+    const dirty = enabled !== s.enabled || recommended !== s.use_recommended_models || language !== s.language || Number(budget) !== s.monthly_budget_usd || (accept && !s.consent.current) || advanced || auto !== s.advanced.auto_on_entered;
 
     const save = async () => {
         setError(null);
@@ -61,7 +65,7 @@ export default function AiSettings({ settings: s, terms, can_auto, ai_warning }:
             if (accept && !s.consent.current) await api.post('/lab/ai/settings/consent', { accept: true });
             const body: Record<string, unknown> = { enabled, use_recommended_models: recommended, language };
             if (budget.trim() !== '') body.monthly_budget_usd = Number(budget);
-            if (showAdv) {
+            if (advanced) {
                 body.advanced = {
                     providers: models.map((m) => (m.model.trim() === '' ? { provider: m.provider } : { provider: m.provider, model: m.model.trim() })),
                     ensemble_size: Number(ensemble),
@@ -71,7 +75,7 @@ export default function AiSettings({ settings: s, terms, can_auto, ai_warning }:
             }
             if (can_auto && auto !== s.advanced.auto_on_entered) body.advanced = { ...(body.advanced as object | undefined), auto_on_entered: auto };
             await api.put('/lab/ai/settings', body);
-            toast.success(t('ai.settings.saved'));
+            toast.success(t('st.saved'));
             router.reload({ only: ['settings', 'nav'] });
         } catch (e) {
             if (e instanceof HttpError && e.status === 422) {
@@ -87,20 +91,17 @@ export default function AiSettings({ settings: s, terms, can_auto, ai_warning }:
     const statusBadge = s.active ? <Badge tone="success" dot>{t('ai.settings.active')}</Badge> : <Badge tone="neutral">{t(s.platform_enabled ? 'ai.settings.inactive' : 'ai.settings.platformOff')}</Badge>;
 
     return (
-        <AppLayout
+        <SettingsLayout
             title={t('ai.settings.title')}
-            subtitle={t('ai.settings.intro')}
             narrow
             actions={(
                 <>
                     {statusBadge}
                     <LinkButton href="/lab/ai/usage" icon={<BarChart3 className="size-4" aria-hidden />}>{t('ai.usage.title')}</LinkButton>
-                    <Button variant="primary" loading={busy} disabled={!dirty} onClick={() => void save()} data-testid="ai-save">{t('common.save')}</Button>
                 </>
             )}
         >
             <div className="flex flex-col gap-6">
-                <FormAlert message={error} />
                 {!s.platform_enabled ? <p className="rounded-xl bg-warning-soft px-4 py-3 text-[14px] text-ink" role="note" data-testid="ai-platform-off">{t('ai.settings.platformOffHint')}</p> : null}
                 {s.platform_enabled && unavailable ? (
                     <div className="flex items-start gap-3 rounded-xl bg-warning-soft px-4 py-3" role="status" data-testid="ai-settings-offline">
@@ -113,7 +114,7 @@ export default function AiSettings({ settings: s, terms, can_auto, ai_warning }:
                 ) : null}
 
                 <SettingsGroup>
-                    <SettingRow inline label={t('ai.settings.on')} help={t('ai.settings.onHint')}>
+                    <SettingRow id="enabled" inline label={t('ai.settings.on')} help={t('ai.settings.onHint')}>
                         <Switch checked={enabled} onChange={setEnabled} label={t('ai.settings.on')} disabled={!s.platform_enabled} />
                     </SettingRow>
                     <div className="px-4 py-3 sm:px-5">
@@ -141,17 +142,17 @@ export default function AiSettings({ settings: s, terms, can_auto, ai_warning }:
                             <Switch checked={auto} onChange={setAuto} label={t('ai.settings.auto')} data-testid="ai-auto" />
                         </SettingRow>
                     ) : null}
-                    <SettingRow label={t('ai.settings.language')} help={t('ai.settings.languageHint')}>
+                    <SettingRow id="language" label={t('ai.settings.language')} help={t('ai.settings.languageHint')}>
                         <SelectBox className={controlClass} aria-label={t('ai.settings.language')} value={language} onChange={(e) => setLanguage(e.target.value as LanguageSetting)}>
                             <option value="both">{t('ai.lang.bothFull')}</option>
                             <option value="en">English</option>
                             <option value="ur">اردو (Urdu)</option>
                         </SelectBox>
                     </SettingRow>
-                    <SettingRow label={t('ai.settings.budget')} help={t('ai.settings.budgetHint')} error={fields.monthly_budget_usd}>
+                    <SettingRow id="budget" label={t('ai.settings.budget')} help={t('ai.settings.budgetHint')} error={fields.monthly_budget_usd}>
                         <input className={controlClass} aria-label={t('ai.settings.budget')} type="number" min={1} step={1} inputMode="decimal" value={budget} onChange={(e) => setBudget(e.target.value)} dir="ltr" />
                     </SettingRow>
-                    <div className="flex flex-col gap-2.5 px-4 py-3 sm:px-5">
+                    <div id="models" className="flex flex-col gap-2.5 px-4 py-3 sm:px-5">
                         <Checkbox label={t('ai.settings.recommended')} hint={t('ai.settings.recommendedHint')} checked={recommended} onChange={(e) => setRecommended(e.target.checked)} data-testid="ai-recommended" />
                         <div className="ms-7 flex flex-wrap gap-2" aria-label={t('ai.settings.models')}>
                             {s.advanced.available_providers.map((p) => (
@@ -193,7 +194,8 @@ export default function AiSettings({ settings: s, terms, can_auto, ai_warning }:
                 </div>
 
                 <AiWarningBox warning={ai_warning} />
+                <SaveBar testId="ai-save" form={{ dirty, busy, save, error, undo: onUndo }} />
             </div>
-        </AppLayout>
+        </SettingsLayout>
     );
 }

@@ -1,7 +1,9 @@
 @use('App\Services\Reports\Pdf\Text')
+@if (($i ?? 0) > 0)<!--keep:28-->@endif
 @if (! empty($s['title']))<div class="title">{!! Text::e($s['title']) !!}</div>@endif
 @if (! empty($s['subtitle']))<div class="sub">{!! Text::e($s['subtitle']) !!}</div>@endif
 @foreach ($s['blocks'] as $blk)
+    @if (! $loop->first)<!--keep:14-->@endif
     @if (($blk['type'] ?? 'text') === 'measure')
         <table style="width:100%"><tr><td style="width:55mm; font-size:9.5pt; padding-top:0.8mm"><b>{!! Text::e($blk['title']) !!}</b></td><td style="font-size:9.5pt; padding-top:0.8mm">{!! Text::e($blk['text']) !!}</td></tr></table>
     @elseif (($blk['type'] ?? 'text') === 'table' && ! empty($blk['rows']))
@@ -15,6 +17,7 @@
         <div class="nar-t">{!! Text::nl2br($blk['text']) !!}</div>
     @endif
 @endforeach
+@if (! empty($tailK) && empty($s['images']) && (! empty($s['impression']) || ! empty($s['recommendation'])))<!--keep:0--><pagebreak />@endif
 @if (! empty($s['impression']))
     <div class="impr"><div class="nar-h">{{ $s['impression_label'] ?? 'Impression' }} :</div><div class="nar-t" style="font-weight:bold">{!! Text::nl2br($s['impression']) !!}</div></div>
 @endif

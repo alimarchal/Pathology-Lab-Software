@@ -34,6 +34,8 @@ export function useCompactMoney(): (v: string | number) => string {
 export const monthShort = (iso: string): string => new Intl.DateTimeFormat(intl(), { month: 'short' }).format(day(iso));
 export const monthLong = (iso: string): string => new Intl.DateTimeFormat(intl(), { month: 'long', year: 'numeric' }).format(day(iso));
 export const dayShort = (iso: string): string => new Intl.DateTimeFormat(intl(), { day: 'numeric', month: 'short' }).format(day(iso));
+/** A moment without its year: `24 Dec, 23:14`. */
+export const dayTime = (iso: string): string => new Intl.DateTimeFormat(intl(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
 export const dayLong = (iso: string): string => new Intl.DateTimeFormat(intl(), { dateStyle: 'medium' }).format(day(iso));
 
 /** A "nice" axis maximum (1, 2, 5 x 10^k) so ticks land on round numbers; at least `min` so counts never get half ticks. */

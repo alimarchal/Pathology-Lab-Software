@@ -103,7 +103,8 @@ export function DataList<T>({
     });
 
     const activate = rowHref ? (row: T) => router.visit(rowHref(row)) : onRowClick;
-    const onSort = (key: string) => list.setSort(list.query.sort === key ? `-${key}` : list.query.sort === `-${key}` ? null : key);
+    // every click turns the order round; "no order" is not a step, a list always has one and going back to it looked like a dead click
+    const onSort = (key: string) => list.setSort(list.query.sort === key ? `-${key}` : key);
 
     // quick search (debounced)
     const [q, setQ] = useState(searchKey ? (list.query.filters[searchKey] ?? '') : '');
@@ -280,7 +281,7 @@ export function DataList<T>({
                 ) : showEmpty ? (
                     <EmptyState
                         icon={active.length > 0 ? SearchX : Rows3}
-                        title={active.length > 0 ? t('list.emptyFiltered') : (emptyTitle ?? t('list.empty'))}
+                        title={panelActive.length > 0 || !!(searchKey && list.query.filters[searchKey]) ? t('list.emptyFiltered') : (emptyTitle ?? t('list.empty'))}
                         description={active.length > 0 ? t('list.emptyFilteredHint') : emptyDescription}
                         action={active.length > 0 ? <Button onClick={() => list.clearFilters()}>{t('filters.clear')}</Button> : emptyAction}
                     />

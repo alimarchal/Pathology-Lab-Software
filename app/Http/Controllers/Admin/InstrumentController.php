@@ -14,11 +14,11 @@ use App\Services\Analyzer\DropFolder;
 use App\Services\Analyzer\ProfileService;
 use App\Support\Analyzer\AnalyzerMode;
 use App\Support\Analyzer\ProfileCatalog;
+use App\Support\Lab\LabDay;
 use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -200,7 +200,7 @@ class InstrumentController extends AdminController
     {
         $page = QueryBuilder::for(AnalyzerMessage::allBranches()->whereIn('analyzer_messages.branch_id', app(CurrentTenant::class)->accessibleBranchIds())->with('instrument:id,name,code'))
             ->allowedFilters(AllowedFilter::exact('instrument_id'), AllowedFilter::exact('status'), AllowedFilter::exact('protocol'), AllowedFilter::partial('sample_barcode'),
-                AllowedFilter::callback('from', fn ($q, $v) => $q->where('received_at', '>=', $v)), AllowedFilter::callback('to', fn ($q, $v) => $q->where('received_at', '<', Carbon::parse($v)->addDay()->startOfDay())))
+                AllowedFilter::callback('from', fn ($q, $v) => $q->where('received_at', '>=', LabDay::start($v))), AllowedFilter::callback('to', fn ($q, $v) => $q->where('received_at', '<', LabDay::after($v))))
             ->allowedSorts('received_at', 'status')->defaultSort('-received_at')
             ->paginate($this->perPage($request))->withQueryString();
 

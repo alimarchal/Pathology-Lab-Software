@@ -18,11 +18,11 @@ use App\Services\Analyzer\AnalyzerParseException;
 use App\Services\Analyzer\Images\AnalyzerImageService;
 use App\Services\Results\ResultConflictService;
 use App\Services\Storage\AttachmentService;
+use App\Support\Lab\LabDay;
 use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Inertia\Response;
 use Spatie\QueryBuilder\AllowedFilter;
@@ -54,8 +54,8 @@ class AnalyzerController extends LabController
         $list = QueryBuilder::for(AnalyzerMessage::query())
             ->allowedFilters(
                 AllowedFilter::exact('instrument_id'), AllowedFilter::exact('status'), AllowedFilter::exact('protocol'), AllowedFilter::exact('sample_barcode'), AllowedFilter::exact('run_id'), AllowedFilter::exact('branch_id'), AllowedFilter::partial('external_message_id'),
-                AllowedFilter::callback('from', fn ($q, $v) => $q->where('received_at', '>=', $v)),
-                AllowedFilter::callback('to', fn ($q, $v) => $q->where('received_at', '<', Carbon::parse($v)->addDay()->startOfDay())),
+                AllowedFilter::callback('from', fn ($q, $v) => $q->where('received_at', '>=', LabDay::start($v))),
+                AllowedFilter::callback('to', fn ($q, $v) => $q->where('received_at', '<', LabDay::after($v))),
                 AllowedFilter::callback('has_queued', fn ($q, $v) => filter_var($v, FILTER_VALIDATE_BOOLEAN) ? $q->where('results_queued', '>', 0) : $q),
             )
             ->allowedSorts('received_at', 'status', 'results_created', 'results_queued')->defaultSort('-received_at')
@@ -75,8 +75,8 @@ class AnalyzerController extends LabController
             ->allowedFilters(
                 AllowedFilter::exact('status'), AllowedFilter::exact('reason'), AllowedFilter::exact('instrument_id'), AllowedFilter::exact('sample_id'), AllowedFilter::exact('parameter_id'), AllowedFilter::exact('analyzer_message_id'),
                 AllowedFilter::partial('analyzer_code'), AllowedFilter::exact('branch_id'),
-                AllowedFilter::callback('from', fn ($q, $v) => $q->where('created_at', '>=', $v)),
-                AllowedFilter::callback('to', fn ($q, $v) => $q->where('created_at', '<', Carbon::parse($v)->addDay()->startOfDay())),
+                AllowedFilter::callback('from', fn ($q, $v) => $q->where('created_at', '>=', LabDay::start($v))),
+                AllowedFilter::callback('to', fn ($q, $v) => $q->where('created_at', '<', LabDay::after($v))),
             )
             ->allowedSorts('created_at', 'reason', 'status')->defaultSort('created_at')
             ->paginate($this->perPage($request))->withQueryString();

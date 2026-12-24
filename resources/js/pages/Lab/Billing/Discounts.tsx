@@ -33,6 +33,7 @@ export default function Discounts({ discounts, totals }: { discounts: Paginated<
         { key: 'patient', header: t('cn.order.patient'), card: 'subtitle', cell: (d) => d.patient_name ?? '', value: (d) => d.patient_name ?? '' },
         { key: 'source', header: t('cn.disc.source'), sortKey: 'source', card: 'badge', cell: (d) => <Badge tone={d.source === 'coupon' ? 'accent' : 'neutral'}>{t(`cn.disc.src.${d.source}` as 'cn.disc.src.manual')}{d.coupon_code ? ` ${d.coupon_code}` : ''}</Badge>, value: (d) => d.source },
         { key: 'amount', header: t('cn.pay.amount'), sortKey: 'amount', align: 'end', cell: (d) => money(d.amount), value: (d) => d.amount },
+        { key: 'type', header: t('dsc.type'), cell: (d) => d.type_name ?? '', value: (d) => d.type_name ?? '' },
         { key: 'reason', header: t('cn.disc.reason'), show: 'xl', cell: (d) => d.reason, value: (d) => d.reason },
         { key: 'by', header: t('cn.disc.by'), show: 'xl', cell: (d) => d.requested_by_name ?? '', value: (d) => d.requested_by_name ?? '' },
         { key: 'approved', header: t('cn.disc.approvedBy'), show: 'xl', cell: (d) => d.approved_by_name ?? '', value: (d) => d.approved_by_name ?? '' },

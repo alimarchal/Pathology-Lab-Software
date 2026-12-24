@@ -10,6 +10,7 @@ use App\Models\Order\SampleTransfer;
 use App\Services\Lab\SampleTransferService;
 use App\Services\Reports\Print\TransferManifestPrinter;
 use App\Services\Reports\ReportAudit;
+use App\Support\Lab\LabDay;
 use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -47,8 +48,8 @@ class SampleTransferController extends LabController
                     'in' => $q->whereIn('sample_transfers.to_branch_id', $mine), 'out' => $q->whereIn('sample_transfers.from_branch_id', $mine), default => $q,
                 }),
                 AllowedFilter::callback('open', fn ($q, $v) => filter_var($v, FILTER_VALIDATE_BOOLEAN) ? $q->whereIn('sample_transfers.status', ['requested', 'in_transit']) : $q),
-                AllowedFilter::callback('from', fn ($q, $v) => $q->where('sample_transfers.requested_at', '>=', $v)),
-                AllowedFilter::callback('to', fn ($q, $v) => $q->where('sample_transfers.requested_at', '<', Carbon::parse($v)->addDay()->startOfDay())),
+                AllowedFilter::callback('from', fn ($q, $v) => $q->where('sample_transfers.requested_at', '>=', LabDay::start($v))),
+                AllowedFilter::callback('to', fn ($q, $v) => $q->where('sample_transfers.requested_at', '<', LabDay::after($v))),
             )
             ->allowedSorts(AllowedSort::field('requested_at', 'sample_transfers.requested_at'), AllowedSort::field('dispatched_at', 'sample_transfers.dispatched_at'), AllowedSort::field('received_at', 'sample_transfers.received_at'), AllowedSort::field('status', 'sample_transfers.status'), AllowedSort::field('manifest_no', 'sample_transfers.manifest_no'), AllowedSort::field('barcode', 'samples.barcode'))
             ->defaultSort('-sample_transfers.requested_at')

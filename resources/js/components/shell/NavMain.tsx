@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type TransitionEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, usePage } from '@inertiajs/react';
 import { ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { useI18n } from '@/lib/i18n';
 import { activeNavItem, groupIcon, groupLabelKey, groupNav, navIcon, navLabelKey, type NavGroup } from '@/lib/nav';
+import { sidebarKey } from '@/lib/preferences';
 import { readJson, writeJson } from '@/lib/storage';
 import type { NavItem, SharedProps } from '@/types/shared';
 
@@ -42,7 +43,6 @@ function ItemLink({ item, active, onNavigate }: { item: NavItem; active: boolean
             onClick={onNavigate}
             aria-current={active ? 'page' : undefined}
             data-nav-key={item.key}
-            title={label}
             className={cn(
                 'group/item relative flex h-10 items-center gap-2.5 rounded-[10px] px-2.5 text-[14px] font-medium transition lg:h-9 lg:text-[13.5px]',
                 active ? 'bg-accent-soft text-accent' : 'text-ink-2 hover:bg-hover hover:text-ink',
@@ -61,25 +61,38 @@ export function NavMain({ collapsed, onNavigate }: { collapsed?: boolean; onNavi
     const { url, props } = usePage<SharedProps>();
     const { t } = useI18n();
     const label = useLabel();
-    const items = props.nav?.items ?? [];
-    const groups = groupNav(items);
-    const current = activeNavItem(items, url);
+    const groups = groupNav(props.nav?.items ?? []);
+    const current = activeNavItem(props.nav, url);
     const currentGroup = current?.group ?? null;
-    const key = `lab.nav.groups.${props.auth?.user.id ?? 'anon'}`;
+    const key = sidebarKey(props.auth?.user.id);
     const [open, setOpen] = useState<Record<string, boolean>>(() => readJson(key, {}));
-    const isOpen = (g: string) => open[g] ?? (g === currentGroup || g === 'overview');
+    // the group of the current page is always open on arrival; closing it lasts until the next page
+    const [shutOn, setShutOn] = useState<string | null>(null);
+    const toggled = useRef<string | null>(null);
+    const isOpen = (g: string) => (g === currentGroup ? shutOn !== current?.key : (open[g] ?? g === 'overview'));
 
-    const save = (next: Record<string, boolean>) => {
+    // the server copy of the choices arrives just after signing in
+    useEffect(() => {
+        const read = () => setOpen(readJson(key, {}));
+        window.addEventListener('lab:nav', read);
+        return () => window.removeEventListener('lab:nav', read);
+    }, [key]);
+
+    const toggle = (g: string) => {
+        const next = { ...open, [g]: !isOpen(g) };
+        toggled.current = g;
+        if (g === currentGroup) setShutOn(next[g] ? null : (current?.key ?? null));
+        setOpen(next);
         writeJson(key, next);
         window.dispatchEvent(new CustomEvent('lab:pref', { detail: { sidebar: next } }));
-        return next;
     };
 
-    // landing on a page inside a closed group opens it: the current page is never hidden
-    useEffect(() => {
-        if (currentGroup !== null && open[currentGroup] === false) setOpen((o) => save({ ...o, [currentGroup]: true }));
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [currentGroup]);
+    // a group opened near the bottom scrolls up far enough to show its entries
+    const reveal = (e: TransitionEvent<HTMLDivElement>, g: string) => {
+        if (e.target !== e.currentTarget || e.propertyName !== 'grid-template-rows' || toggled.current !== g) return;
+        toggled.current = null;
+        if (isOpen(g)) e.currentTarget.scrollIntoView({ block: 'nearest', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    };
 
     if (collapsed) return <NavRail groups={groups} current={current} />;
 
@@ -93,7 +106,7 @@ export function NavMain({ collapsed, onNavigate }: { collapsed?: boolean; onNavi
                     <div key={g.key} data-nav-group={g.key}>
                         <button
                             type="button"
-                            onClick={() => setOpen((o) => save({ ...o, [g.key]: !isOpen(g.key) }))}
+                            onClick={() => toggle(g.key)}
                             aria-expanded={expanded}
                             aria-controls={`nav-group-${g.key}`}
                             disabled={single}
@@ -101,14 +114,21 @@ export function NavMain({ collapsed, onNavigate }: { collapsed?: boolean; onNavi
                             className="flex h-8 w-full items-center gap-1.5 rounded-lg px-2.5 text-start text-[11.5px] font-semibold tracking-wide text-ink-3 uppercase transition enabled:hover:text-ink"
                         >
                             <span className="min-w-0 flex-1 truncate">{label.group(g.key)}</span>
-                            {!expanded && waiting > 0 ? <span className="size-2 rounded-full bg-danger-solid" data-testid={`nav-group-dot-${g.key}`}><span className="sr-only">{t('nav.transfers.badge', { n: waiting })}</span></span> : null}
+                            {expanded ? null : <Badge n={waiting} />}
                             {!expanded && waiting === 0 && g.key === currentGroup ? <span className="size-1.5 rounded-full bg-accent-solid" aria-hidden /> : null}
                             {single ? null : <ChevronRight className={cn('size-3.5 shrink-0 transition-transform duration-200', expanded ? 'rotate-90' : 'rtl:rotate-180')} aria-hidden />}
                         </button>
-                        <div id={`nav-group-${g.key}`} hidden={!expanded} className="pb-1.5">
-                            <ul className="flex flex-col gap-0.5">
-                                {g.items.map((i) => <li key={i.key}><ItemLink item={i} active={current?.key === i.key} onNavigate={onNavigate} /></li>)}
-                            </ul>
+                        {/* invisible (not only 0 high) when closed: out of the tab order and of screen readers. The extra 4px keep the focus ring whole. */}
+                        <div
+                            id={`nav-group-${g.key}`}
+                            onTransitionEnd={(e) => reveal(e, g.key)}
+                            className={cn('-mx-1 grid transition-[grid-template-rows,visibility] duration-200 ease-out', expanded ? 'visible grid-rows-[1fr]' : 'invisible grid-rows-[0fr]')}
+                        >
+                            <div className="min-h-0 overflow-hidden">
+                                <ul className="flex flex-col gap-0.5 px-1 pt-1 pb-1.5">
+                                    {g.items.map((i) => <li key={i.key}><ItemLink item={i} active={current?.key === i.key} onNavigate={onNavigate} /></li>)}
+                                </ul>
+                            </div>
                         </div>
                     </div>
                 );
@@ -149,13 +169,36 @@ function NavRail({ groups, current }: { groups: ReadonlyArray<NavGroup>; current
             if (e.key === 'Escape') close(true);
         };
         document.addEventListener('pointerdown', onDown);
+        // it is placed beside its button: when that moves, close instead of floating somewhere else
+        const onMove = (e: Event) => {
+            if (!panel.current?.contains(e.target as Node)) close(false);
+        };
+        document.addEventListener('pointerdown', onDown);
         document.addEventListener('keydown', onKey);
-        panel.current?.querySelector<HTMLElement>('a')?.focus();
+        window.addEventListener('resize', onMove);
+        document.querySelector('[data-testid=sidebar]')?.addEventListener('scroll', onMove, true);
+        (panel.current?.querySelector<HTMLElement>('a[aria-current=page]') ?? panel.current?.querySelector<HTMLElement>('a'))?.focus({ preventScroll: true });
         return () => {
             document.removeEventListener('pointerdown', onDown);
             document.removeEventListener('keydown', onKey);
+            window.removeEventListener('resize', onMove);
+            document.querySelector('[data-testid=sidebar]')?.removeEventListener('scroll', onMove, true);
         };
     }, [openKey, close]);
+
+    // arrows walk the list; leaving it with Tab closes it and carries on from its button (the panel sits at the end of the document)
+    const onPanelKey = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+        const links = Array.from(panel.current?.querySelectorAll<HTMLElement>('a') ?? []);
+        const i = links.indexOf(document.activeElement as HTMLElement);
+        const to = { ArrowDown: (i + 1) % links.length, ArrowUp: (i - 1 + links.length) % links.length, Home: 0, End: links.length - 1 }[e.key];
+        if (to !== undefined) {
+            e.preventDefault();
+            links[to]?.focus();
+        } else if (e.key === 'Tab' && i === (e.shiftKey ? 0 : links.length - 1)) {
+            if (e.shiftKey) e.preventDefault();
+            close(true);
+        }
+    };
 
     const group = groups.find((g) => g.key === openKey);
 
@@ -170,8 +213,9 @@ function NavRail({ groups, current }: { groups: ReadonlyArray<NavGroup>; current
                             <button
                                 ref={(el) => { buttons.current[g.key] = el; }}
                                 type="button"
-                                title={label.group(g.key)}
+                                title={openKey === g.key ? undefined : label.group(g.key)}
                                 aria-expanded={openKey === g.key}
+                                aria-controls={openKey === g.key ? 'nav-flyout' : undefined}
                                 data-nav-group={g.key}
                                 onClick={() => setOpenKey((k) => (k === g.key ? null : g.key))}
                                 className={cn('relative grid size-10 place-items-center rounded-[11px] transition', active ? 'bg-accent-soft text-accent' : 'text-ink-3 hover:bg-hover hover:text-ink', openKey === g.key && !active && 'bg-active text-ink')}
@@ -185,7 +229,7 @@ function NavRail({ groups, current }: { groups: ReadonlyArray<NavGroup>; current
                 })}
             </ul>
             {group ? createPortal(
-                <div ref={panel} role="group" aria-label={label.group(group.key)} className="glass anim-pop fixed z-[60] w-60 rounded-[14px] p-1.5 shadow-[var(--shadow-lg)]" style={{ top: pos?.top ?? -9999, insetInlineStart: pos?.inset ?? 0 }} data-testid="nav-flyout">
+                <div ref={panel} id="nav-flyout" role="group" aria-label={label.group(group.key)} onKeyDown={onPanelKey} className="glass anim-pop scrollbar-none fixed z-[60] max-h-[calc(100dvh-1rem)] w-60 overflow-y-auto rounded-[14px] p-1.5 shadow-[var(--shadow-lg)]" style={{ top: pos?.top ?? -9999, insetInlineStart: pos?.inset ?? 0 }} data-testid="nav-flyout">
                     <p className="px-2.5 pt-1.5 pb-1 text-[11px] font-semibold tracking-wide text-ink-3 uppercase">{label.group(group.key)}</p>
                     <ul className="flex flex-col gap-0.5">
                         {group.items.map((i) => <li key={i.key}><ItemLink item={i} active={current?.key === i.key} onNavigate={() => close(false)} /></li>)}

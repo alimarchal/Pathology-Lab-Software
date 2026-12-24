@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { router } from '@inertiajs/react';
 import { AlertTriangle, DatabaseBackup, Download, ShieldCheck } from 'lucide-react';
-import AppLayout from '@/layouts/AppLayout';
+import SettingsLayout from '@/layouts/SettingsLayout';
 import { Badge, Button, Card, EmptyState, SettingRow, SettingsGroup, Table, useToast, type Column } from '@/components/ui';
 import { api, HttpError } from '@/lib/http';
 import { useI18n, type MessageKey } from '@/lib/i18n';
@@ -99,7 +99,7 @@ export default function BackupsPage({ backups, config, last_success_at, last_ver
 
     const fact = 'text-[14px] text-ink-2 sm:text-end';
     return (
-        <AppLayout
+        <SettingsLayout
             title={t('bk.title')}
             actions={
                 <Button variant="primary" icon={<DatabaseBackup className="size-4" aria-hidden />} loading={busy} disabled={running} onClick={() => void runNow()} data-testid="bk-run">
@@ -138,6 +138,6 @@ export default function BackupsPage({ backups, config, last_success_at, last_ver
                     </Card>
                 </section>
             </div>
-        </AppLayout>
+        </SettingsLayout>
     );
 }

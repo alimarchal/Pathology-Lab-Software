@@ -20,55 +20,55 @@ final class SettingsHub
      * `earn` (default: `perm`) is what a person must hold for the hub to appear in THEIR sidebar: read-only access to the catalog, for example,
      * is for pickers and lookups and must not add a Settings entry to a receptionist's menu (the cards stay reachable from the palette).
      *
-     * @var list<array{key: string, items: list<array{key: string, route: string, perm: string, earn?: string}>}>
+     * @var list<array{key: string, items: list<array{key: string, route: string, perm: string, earn?: string, also?: string}>}> `also`: a second permission the page asks for
      */
     private const GROUPS = [
         ['key' => 'lab', 'items' => [
             ['key' => 'general', 'route' => 'settings.general.show', 'perm' => 'settings.update'],
-            ['key' => 'results', 'route' => 'settings.results.show', 'perm' => 'settings.update|workflow.manage|reports.sign'],
-            ['key' => 'printing', 'route' => 'settings.printing.show', 'perm' => 'settings.update'],
-        ]],
-        ['key' => 'catalog', 'items' => [
-            ['key' => 'tests', 'route' => 'catalog', 'perm' => 'tests.view', 'earn' => 'tests.update'],
-            ['key' => 'review', 'route' => 'catalog.review', 'perm' => 'tests.view', 'earn' => 'tests.update'],
-            ['key' => 'packages', 'route' => 'catalog.packages', 'perm' => 'packages.view', 'earn' => 'packages.update'],
-            ['key' => 'price_lists', 'route' => 'catalog.price-lists', 'perm' => 'price_lists.view', 'earn' => 'price_lists.manage'],
-            ['key' => 'range_import', 'route' => 'catalog.ranges.import', 'perm' => 'catalog.ranges_import'],
-            ['key' => 'signoff', 'route' => 'settings.signoff.show', 'perm' => 'catalog.clinical_signoff'],
-            ['key' => 'narrative', 'route' => 'catalog.narrative', 'perm' => 'narrative_templates.view', 'earn' => 'narrative_templates.manage'],
-            ['key' => 'workflow', 'route' => 'catalog.workflow', 'perm' => 'workflow.manage'],
-        ]],
-        ['key' => 'masters', 'items' => [
+            ['key' => 'branches', 'route' => 'access.branches.index', 'perm' => 'branches.view'],
+            ['key' => 'plan', 'route' => 'access.plan', 'perm' => 'users.view'],
             ['key' => 'masters', 'route' => 'masters', 'perm' => 'masters.view'],
             ['key' => 'instruments', 'route' => 'instruments', 'perm' => 'instruments.view', 'earn' => 'instruments.manage'],
-            ['key' => 'sample_numbering', 'route' => 'settings.sample-numbering.show', 'perm' => 'settings.update'],
-            ['key' => 'appointments', 'route' => 'appointments.settings.index', 'perm' => 'appointments.manage'],
-            ['key' => 'insurance', 'route' => 'insurance.settings', 'perm' => 'settings.update'],
-        ]],
-        ['key' => 'reports', 'items' => [
-            ['key' => 'branding', 'route' => 'branding', 'perm' => 'branding.view|signatures.manage|reports.sign'],
-            ['key' => 'report_extras', 'route' => 'settings.report-extras.show', 'perm' => 'settings.update'],
-            ['key' => 'feedback', 'route' => 'feedback.index', 'perm' => 'feedback.view'],
+            ['key' => 'features', 'route' => 'settings.features.show', 'perm' => 'settings.update'],
         ]],
         ['key' => 'people', 'items' => [
             ['key' => 'users', 'route' => 'access.users.index', 'perm' => 'users.view'],
             ['key' => 'roles', 'route' => 'access.roles.index', 'perm' => 'roles.view'],
-            ['key' => 'branches', 'route' => 'access.branches.index', 'perm' => 'branches.view'],
-            ['key' => 'plan', 'route' => 'access.plan', 'perm' => 'users.view'],
-            ['key' => 'audit', 'route' => 'audit.index', 'perm' => 'audit.view'],
         ]],
-        ['key' => 'ai', 'items' => [
+        ['key' => 'catalog', 'items' => [
+            ['key' => 'tests', 'route' => 'catalog', 'perm' => 'tests.view', 'earn' => 'tests.update'],
+            ['key' => 'packages', 'route' => 'catalog.packages', 'perm' => 'packages.view', 'earn' => 'packages.update'],
+            ['key' => 'price_lists', 'route' => 'catalog.price-lists', 'perm' => 'price_lists.view', 'earn' => 'price_lists.manage'],
+            ['key' => 'narrative', 'route' => 'catalog.narrative', 'perm' => 'narrative_templates.view', 'earn' => 'narrative_templates.manage'],
+            ['key' => 'workflow', 'route' => 'catalog.workflow', 'perm' => 'workflow.manage'],
+            ['key' => 'review', 'route' => 'catalog.review', 'perm' => 'tests.view', 'earn' => 'tests.update'],
+            ['key' => 'range_import', 'route' => 'catalog.ranges.import', 'perm' => 'catalog.ranges_import'],
+            ['key' => 'signoff', 'route' => 'settings.signoff.show', 'perm' => 'catalog.clinical_signoff'],
+        ]],
+        ['key' => 'reports', 'items' => [
+            ['key' => 'results', 'route' => 'settings.results.show', 'perm' => 'settings.update|workflow.manage|reports.sign'],
+            ['key' => 'branding', 'route' => 'branding', 'perm' => 'branding.view|signatures.manage|reports.sign'],
+            ['key' => 'report_extras', 'route' => 'settings.report-extras.show', 'perm' => 'settings.update'],
+            ['key' => 'printing', 'route' => 'settings.printing.show', 'perm' => 'settings.update'],
+            ['key' => 'urdu_font', 'route' => 'settings.urdu-font.show', 'perm' => 'settings.update'],
             ['key' => 'ai', 'route' => 'ai.settings.show', 'perm' => 'ai.configure'],
         ]],
-        // Data: backups (Owner only) and the import wizard for data from an old system. Each card shows only to who may use it.
-        ['key' => 'data', 'items' => [
-            ['key' => 'backups', 'route' => 'settings.backups.show', 'perm' => 'backups.manage'],
-            ['key' => 'import', 'route' => 'settings.import.show', 'perm' => 'patients.import|referrers.import|accounting.opening_balances'],
+        ['key' => 'counter', 'items' => [
+            ['key' => 'discounts', 'route' => 'settings.discounts.show', 'perm' => 'settings.update', 'also' => 'discounts.approve'],
+            ['key' => 'sample_numbering', 'route' => 'settings.sample-numbering.show', 'perm' => 'settings.update'],
+            ['key' => 'appointments', 'route' => 'appointments.settings.index', 'perm' => 'appointments.manage'],
+            ['key' => 'insurance', 'route' => 'insurance.settings', 'perm' => 'settings.update'],
         ]],
-        ['key' => 'integrations', 'items' => [
-            ['key' => 'features', 'route' => 'settings.features.show', 'perm' => 'settings.update'],
+        ['key' => 'messages', 'items' => [
             ['key' => 'integrations', 'route' => 'integrations.index', 'perm' => 'settings.update'],
             ['key' => 'sms', 'route' => 'integrations.sms.index', 'perm' => 'settings.update'],
+            ['key' => 'feedback', 'route' => 'feedback.index', 'perm' => 'feedback.view'],
+        ]],
+        // backups (Owner only), the import wizard for data from an old system, and who changed what
+        ['key' => 'data', 'items' => [
+            ['key' => 'import', 'route' => 'settings.import.show', 'perm' => 'patients.import|referrers.import|accounting.opening_balances'],
+            ['key' => 'backups', 'route' => 'settings.backups.show', 'perm' => 'backups.manage'],
+            ['key' => 'audit', 'route' => 'audit.index', 'perm' => 'audit.view'],
         ]],
     ];
 
@@ -92,7 +92,7 @@ final class SettingsHub
             $items = [];
 
             foreach ($group['items'] as $item) {
-                if (self::holds($has, $item['perm']) && Route::has($item['route']) && self::shown($item['key'])) {
+                if (self::holds($has, $item['perm']) && self::holds($has, $item['also'] ?? $item['perm']) && Route::has($item['route']) && self::shown($item['key'])) {
                     $items[] = ['key' => $item['key'], 'href' => route($item['route'], [], false), 'route' => $item['route']];
                 }
             }

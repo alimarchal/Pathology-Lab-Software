@@ -1,4 +1,5 @@
 import { shellUr } from '@/lib/i18n/shell.ur';
+import { stgUr } from '@/lib/i18n/stg.ur';
 import { dashUr } from '@/lib/i18n/dash.ur';
 import { accUr } from '@/lib/i18n/acc.ur';
 import { finUr } from '@/lib/i18n/fin.ur';
@@ -17,6 +18,8 @@ import { xferUr } from '@/lib/i18n/xfer.ur';
 import { misUr } from '@/lib/i18n/mis.ur';
 import { ptUr } from '@/lib/i18n/pt.ur';
 import { dpUr } from '@/lib/i18n/dp.ur';
+import { dscUr } from '@/lib/i18n/dsc.ur';
+import { helpUr } from '@/lib/i18n/help.ur';
 import { rxUr } from '@/lib/i18n/rx.ur';
 import { snoUr } from '@/lib/i18n/sno.ur';
 import { qaUr } from '@/lib/i18n/qa.ur';
@@ -98,6 +101,9 @@ export const ur: Record<MessageKey, string> = {
     'notif.event.result_ready_to_verify': 'تصدیق کے لیے تیار',
     'notif.event.result_ready_to_approve': 'منظوری کے لیے تیار',
     'notif.event.sample_rejected': 'نمونہ مسترد',
+    'notif.event.sample_transfer_sent': 'میری برانچ کی طرف نمونے روانہ',
+    'notif.event.sample_transfer_refused': 'نمونوں کی منتقلی مسترد',
+    'notif.event.result_ready_processing': 'دوسری برانچ میں نتیجہ تیار',
     'notif.event.stock_alert': 'اسٹاک الرٹ',
     'notif.event.invoice_due': 'انوائس واجب الادا',
     'notif.event.shift_reminder': 'شفٹ یاد دہانی',
@@ -213,6 +219,8 @@ export const ur: Record<MessageKey, string> = {
     ...ptUr,
     ...dpUr,
     ...rxUr,
+    ...dscUr,
+    ...helpUr,
     ...snoUr,
     ...qaUr,
     ...rngUr,
@@ -229,5 +237,6 @@ export const ur: Record<MessageKey, string> = {
     ...insUr,
     ...setUr,
     ...shellUr,
+    ...stgUr,
     ...dashUr,
 };

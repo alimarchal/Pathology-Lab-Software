@@ -34,8 +34,14 @@ class ReportDataBuilder
         'abnormal' => ['Abnormal', 'f-abn'], 'borderline' => ['Borderline', 'f-border'],
     ];
 
-    /** @var array{range_bar: bool, trend_chart: bool, smart_page: bool, previous_results: int, previous_graph: bool} switches of the report being built (labSection reads them) */
-    private array $extras = ['range_bar' => false, 'trend_chart' => false, 'smart_page' => false, 'previous_results' => 0, 'previous_graph' => false];
+    /** @var array{range_bar: bool, trend_chart: bool, smart_page: bool, previous_results: int, previous_graph: bool, result_chart: bool} switches of the report being built (labSection reads them) */
+    private array $extras = ['range_bar' => false, 'trend_chart' => false, 'smart_page' => false, 'previous_results' => 0, 'previous_graph' => false, 'result_chart' => false];
+
+    /** a test with more numeric results than this keeps the small graph per row only */
+    private const CHART_MAX_RESULTS = 3;
+
+    /** when the visit being printed was registered (the newest point of every chart) */
+    private mixed $visitAt = null;
 
     /** @var list<array<string, mixed>> parameters of the report being built that get a trend chart on the extra page */
     private array $trendItems = [];
@@ -190,13 +196,14 @@ class ReportDataBuilder
         $history = [];
         $this->extras = $this->reportExtras->resolve($cid, (string) $head->branch_id, $layout);
         $this->trendItems = [];
+        $this->visitAt = $orderedAt;
         $this->cid = $cid;
 
         if ($layout['show_trend'] ?? false) {
             $this->extras['previous_results'] = 0; // this template prints its own, wider history column
         }
 
-        if (($layout['show_trend'] ?? false) || ($opts['with_history'] ?? false) || $this->extras['trend_chart'] || $this->extras['previous_results'] > 0) {
+        if (($layout['show_trend'] ?? false) || ($opts['with_history'] ?? false) || $this->extras['trend_chart'] || $this->extras['previous_results'] > 0 || $this->extras['result_chart']) {
             // up to 5 earlier RELEASED values per parameter, older orders only (a re-rendered report never changes), in ONE query
             $paramIds = array_values(array_unique(array_map(fn ($r) => $r->parameter_id, $results)));
             $history = $this->history->historyForPatient($head->patient_id, $paramIds, $head->order_id, PreviousResultLookup::HISTORY_LIMIT, $orderedAt, true, $cid)->all();
@@ -427,6 +434,7 @@ class ReportDataBuilder
         return [[
             'layout' => $isSemen ? 'semen' : 'lab', 'title' => mb_strtoupper($it->test_name), 'department' => $it->department,
             'sample_type' => $it->sample_type, 'rows' => $out, 'notes' => $notes, 'visits' => $visits,
+            'charts' => $isSemen ? [] : $this->resultCharts($out, $tz),
         ], $latest];
     }
 
@@ -469,6 +477,41 @@ class ReportDataBuilder
         }
 
         return [$rows, array_values(array_map(fn ($at) => CarbonImmutable::parse($at)->setTimezone($tz)->format('d-M-y'), $orders))];
+    }
+
+    /**
+     * The line chart under a test with one to three numeric results (sugar, thyroid ...): its points, oldest first and today last. Only the values already
+     * read for the history columns, in the unit of the row. A result without a reference limit is drawn only when no other one has a limit, and the same
+     * measurement in a second unit ("HbA1c (NGSP)" and "HbA1c (IFCC)") once.
+     *
+     * @param  list<array<string, mixed>>  $rows
+     * @return list<array{name: string, unit: string, low: ?float, high: ?float, ref: string, points: list<array{value: float, text: string, flag: ?string, at: int, date: string}>}>
+     */
+    private function resultCharts(array $rows, string $tz): array
+    {
+        $numeric = array_values(array_filter($rows, fn ($r) => $r['type'] === 'param' && $r['numeric'] !== null));
+
+        if (! $this->extras['result_chart'] || $numeric === [] || count($numeric) > self::CHART_MAX_RESULTS) {
+            return [];
+        }
+
+        $point = fn (float $v, string $text, ?string $flag, mixed $at) => ['value' => $v, 'text' => $text, 'flag' => $flag, 'at' => CarbonImmutable::parse($at)->getTimestamp(), 'date' => CarbonImmutable::parse($at)->setTimezone($tz)->format('d-M-y')];
+        $charts = [];
+
+        foreach ($numeric as $r) {
+            $points = array_values(array_map(fn ($h) => $point($h['numeric'], $h['value'], $h['flag'], $h['ordered_at']), array_filter($r['history'], fn ($h) => $h['numeric'] !== null)));
+            $stem = mb_strtolower(trim((string) preg_replace('/\s*\(.*$/u', '', $r['name'])));
+
+            if ($points === [] || isset($charts[$stem])) {
+                continue;
+            }
+
+            $charts[$stem] = ['name' => $r['name'], 'unit' => $r['unit'], 'low' => $r['low'], 'high' => $r['high'], 'ref' => $r['ref'], 'points' => [...$points, $point($r['numeric'], $r['value'], $r['flag'], $this->visitAt ?? now())]];
+        }
+
+        $limited = array_filter($charts, fn ($c) => $c['low'] !== null || $c['high'] !== null);
+
+        return array_values($limited !== [] ? $limited : array_slice($charts, 0, 1));
     }
 
     /**

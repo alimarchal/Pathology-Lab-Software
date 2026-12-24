@@ -10,13 +10,13 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Dashboard read model. History comes from the small summary table (daily_branch_stats); the "right now" counters are ONE statement and only
- * the counters behind this user's tiles and attention line are in it (DashboardTiles). Two short lists close the page. Budget: 6 queries for a full
+ * the counters behind this user's tiles and work list are in it (DashboardTiles). Two short lists close the page. Budget: 6 queries for a full
  * owner view including the company timezone (asserted in tests). A section exists only when the user holds the permission that feeds it.
  * Money leaves this class as numeric strings.
  */
 class DashboardService
 {
-    private const LIST_ROWS = 6;
+    private const LIST_ROWS = 5;
 
     public function __construct(private readonly DashboardTiles $tiles) {}
 
@@ -58,9 +58,16 @@ class DashboardService
         if ($seesOps) {
             $lists['orders'] = $this->latestOrders($company, $branchIds);
         }
-        $stage = $can('results.approve', 'imaging.approve') ? 'to_approve' : ($can('results.verify', 'imaging.verify') ? 'to_verify' : null);
+        // the queue of this person's own step
+        $stage = match (true) {
+            $can('results.approve', 'imaging.approve') => 'to_approve',
+            $can('results.verify', 'imaging.verify') => 'to_verify',
+            $can('results.enter', 'imaging.enter') && $can('results.view') => 'to_enter',
+            default => null,
+        };
         if ($stage !== null) {
-            $lists['approvals'] = ['stage' => $stage, 'rows' => $this->waiting($company, $branchIds, $stage === 'to_approve' ? 'verified' : 'resulted')];
+            $lists['queue'] = ['stage' => $stage, 'rows' => array_map(fn (object $r) => ['id' => $r->id, 'order_id' => $r->order_id, 'kind' => $r->kind, 'order_no' => $r->order_no, 'patient' => $r->patient, 'test' => $r->test,
+                'due_at' => $r->tat_due_at === null ? null : CarbonImmutable::parse($r->tat_due_at)->toIso8601String()], $this->tiles->waiting($stage, $company, $branchIds, self::LIST_ROWS))];
         }
 
         return [
@@ -68,7 +75,9 @@ class DashboardService
             'range' => ['from' => $from->toDateString(), 'to' => $to->toDateString(), 'days' => (int) $from->diffInDays($to) + 1],
             'branch_id' => count($branchIds) === 1 ? $branchIds[0] : null,
             'tiles' => $this->tiles->present($picked['tiles'], $live, $allowed, $now),
-            'attention' => array_values(array_filter($this->tiles->present($picked['attention'], $live, $allowed, $now), fn (array $t) => (int) $t['value'] > 0)),
+            'work' => $this->tiles->present($picked['work'], $live, $allowed, $now),
+            // only what is there and can be opened
+            'attention' => array_values(array_filter($this->tiles->present($picked['attention'], $live, $allowed, $now), fn (array $t) => (int) $t['value'] > 0 && $t['href'] !== null)),
             'sections' => $sections,
             'lists' => $lists,
             'can' => ['operations' => $seesOps, 'money' => $seesMoney],
@@ -131,24 +140,6 @@ class DashboardService
             ->where('o.company_id', $company)->whereIn('o.branch_id', $branchIds)->orderByDesc('o.ordered_at')->limit(self::LIST_ROWS)
             ->get(['o.id', 'o.order_no', 'o.status', 'o.ordered_at', 'p.name as patient'])
             ->map(fn ($r) => ['id' => $r->id, 'order_no' => $r->order_no, 'patient' => $r->patient, 'status' => $r->status, 'at' => CarbonImmutable::parse($r->ordered_at)->toIso8601String()])->all();
-    }
-
-    /**
-     * Test lines waiting for this user's step, the most urgent (earliest due) first: the top of the approval queue.
-     *
-     * @param  list<string>  $branchIds
-     * @return list<array<string, mixed>>
-     */
-    private function waiting(string $company, array $branchIds, string $status): array
-    {
-        return DB::table('order_items as oi')->join('orders as o', fn ($j) => $j->on('o.company_id', '=', 'oi.company_id')->on('o.id', '=', 'oi.order_id'))
-            ->join('patients as p', fn ($j) => $j->on('p.company_id', '=', 'o.company_id')->on('p.id', '=', 'o.patient_id'))
-            ->join('tests as t', fn ($j) => $j->on('t.company_id', '=', 'oi.company_id')->on('t.id', '=', 'oi.test_id'))
-            ->where('oi.company_id', $company)->where('oi.status', $status)->where('oi.item_type', 'test')->whereIn('o.branch_id', $branchIds)->where('o.status', '<>', 'cancelled')
-            ->orderBy('oi.tat_due_at')->limit(self::LIST_ROWS)
-            ->get(['oi.id', 'oi.order_id', 'oi.tat_due_at', 'o.order_no', 't.name as test', 't.kind', 'p.name as patient'])
-            ->map(fn ($r) => ['id' => $r->id, 'order_id' => $r->order_id, 'kind' => $r->kind, 'order_no' => $r->order_no, 'patient' => $r->patient, 'test' => $r->test,
-                'due_at' => $r->tat_due_at === null ? null : CarbonImmutable::parse($r->tat_due_at)->toIso8601String()])->all();
     }
 
     /** @param  Collection<int, object>  $set */

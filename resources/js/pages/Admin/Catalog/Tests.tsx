@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { router } from '@inertiajs/react';
 import { ListChecks, Pencil, Plus, Power, Tag } from 'lucide-react';
-import AppLayout from '@/layouts/AppLayout';
+import SettingsLayout from '@/layouts/SettingsLayout';
 import { DataList, useFetchList, type DataListColumn, type FilterDef } from '@/components/datalist';
 import { FormAlert, useApiForm } from '@/components/form';
 import { Badge, Button, Sheet, controlClass, useToast, SelectBox } from '@/components/ui';
@@ -58,7 +58,7 @@ export default function Tests() {
         { key: 'kind', header: t('ad.f.testKind'), defaultHidden: true, cell: (r) => t(`ad.tkind.${r.kind}` as MessageKey), value: (r) => r.kind },
         { key: 'sample', header: t('ad.f.sampleType'), defaultHidden: true, cell: (r) => r.sample_type ?? '', value: (r) => r.sample_type ?? '' },
         { key: 'params', header: t('ad.f.params'), align: 'end', defaultHidden: true, cell: (r) => r.parameters_count ?? 0, value: (r) => r.parameters_count ?? 0 },
-        { key: 'tat', header: t('ad.f.tat'), sortKey: 'tat_hours', align: 'end', show: 'lg', cell: (r) => `${r.tat_hours} h`, value: (r) => r.tat_hours },
+        { key: 'tat', header: t('ad.f.tat'), sortKey: 'tat_hours', align: 'end', show: 'lg', cell: (r) => <span className="ltr-iso">{r.tat_hours} h</span>, value: (r) => r.tat_hours },
         { key: 'price', header: t('ad.f.price'), sortKey: 'base_price', align: 'end', cell: (r) => <span className="whitespace-nowrap">{Number(r.base_price) > 0 ? money(r.base_price) : <span className="text-warning">{t('ad.noPrice')}</span>}</span>, value: (r) => trimNumber(r.base_price) },
         {
             key: 'ranges', header: t('rng.col.ranges'), show: 'lg',
@@ -69,7 +69,7 @@ export default function Tests() {
     ];
     const icon = 'size-4 text-ink-3';
     return (
-        <AppLayout title={t('ad.settings.i.tests')} actions={can('tests.create') ? <Button variant="primary" icon={<Plus className="size-4" aria-hidden />} onClick={() => setCreating(true)} data-testid="test-new">{t('ad.new', { what: t('ad.n.test') })}</Button> : undefined}>
+        <SettingsLayout wide title={t('ad.settings.i.tests')} actions={can('tests.create') ? <Button variant="primary" icon={<Plus className="size-4" aria-hidden />} onClick={() => setCreating(true)} data-testid="test-new">{t('ad.new', { what: t('ad.n.test') })}</Button> : undefined}>
             <CatalogNav />
             <DataList<TestRow>
                 id="catalog-tests" title={t('ad.cat.tests')} list={list} rows={list.rows} meta={list.meta} error={list.error?.message ?? null} rowKey={(r) => r.id} filters={filters} columns={columns}
@@ -92,7 +92,7 @@ export default function Tests() {
                 emptyTitle={t('ad.cat.empty')} emptyDescription={t('ad.cat.emptyHint')}
             />
             {creating ? <NewTest onClose={() => setCreating(false)} /> : null}
-        </AppLayout>
+        </SettingsLayout>
     );
 }
 

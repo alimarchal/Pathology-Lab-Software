@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'react';
 import { router } from '@inertiajs/react';
 import { Copy, Plus, RefreshCw, Trash2 } from 'lucide-react';
-import AppLayout from '@/layouts/AppLayout';
+import SettingsLayout from '@/layouts/SettingsLayout';
+import { useUrlTab } from '@/components/admin/kit';
+import { SaveBar } from '@/components/settings/form';
 import { DateField, TimeField, MoneyInput, useConfirm } from '@/components/form';
 import { Badge, Button, Checkbox, IconButton, Input, Select, SettingRow, SettingsGroup, Sheet, Switch, Tabs, Textarea, useToast } from '@/components/ui';
 import { HttpError, api } from '@/lib/http';
@@ -19,21 +21,22 @@ interface Props {
     phlebotomists: Array<{ id: string; name: string }>;
 }
 type Section = 'hours' | 'resources' | 'closed' | 'online';
+const SECTIONS: ReadonlyArray<Section> = ['hours', 'resources', 'closed', 'online'];
 const DAYS = [1, 2, 3, 4, 5, 6, 0];
 const base = '/settings/appointments';
 const reload = () => router.reload({ preserveScroll: true } as Parameters<typeof router.reload>[0]);
 
 export default function AppointmentSettings(p: Props) {
     const { t } = useI18n();
-    const [tab, setTab] = useState<Section>('hours');
+    const [tab, setTab] = useUrlTab<Section>(SECTIONS, 'hours');
     return (
-        <AppLayout title={t('ad.settings.i.appointments')}>
+        <SettingsLayout title={t('ad.settings.i.appointments')}>
             <div className="mb-5 whitespace-nowrap"><Tabs<Section> items={[{ key: 'hours', label: t('apt.set.hours') }, { key: 'resources', label: t('apt.set.resources') }, { key: 'closed', label: t('apt.set.closed') }, { key: 'online', label: t('apt.set.online') }]} value={tab} onChange={setTab} /></div>
             {tab === 'hours' ? <Hours {...p} /> : null}
             {tab === 'resources' ? <Resources {...p} /> : null}
             {tab === 'closed' ? <Closed {...p} /> : null}
             {tab === 'online' ? <Online {...p} /> : null}
-        </AppLayout>
+        </SettingsLayout>
     );
 }
 
@@ -42,7 +45,7 @@ function useSave() {
     const toast = useToast();
     const [err, setErr] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
-    const run = async (fn: () => Promise<unknown>, ok = t('ad.saved')) => {
+    const run = async (fn: () => Promise<unknown>, ok = t('st.saved')) => {
         setBusy(true);
         setErr(null);
         try { await fn(); toast.success(ok); reload(); } catch (e) { setErr(e instanceof HttpError ? e.message : t('common.loadError')); } finally { setBusy(false); }
@@ -54,7 +57,7 @@ function Hours({ schedules, resources }: Props) {
     const { t } = useI18n();
     const [channel, setChannel] = useState<AptChannel>('lab');
     const [scope, setScope] = useState('');
-    const { err, busy, run } = useSave();
+    const { err, busy, run, setErr } = useSave();
     const scoped = resources.filter((r) => (channel === 'home' ? r.kind === 'route' : channel === 'imaging' ? r.kind !== 'route' : false));
     const initial = useMemo(() => schedules.filter((s) => s.channel === channel && s.collection_centre_id === null && (scope ? s.resource_id === scope : s.resource_id === null)), [schedules, channel, scope]);
     const [wins, setWins] = useState<ScheduleWindow[] | null>(null);
@@ -81,8 +84,8 @@ function Hours({ schedules, resources }: Props) {
                                     <div key={i} className="flex flex-wrap items-end gap-2">
                                         <div className="w-36"><TimeField label={t('apt.set.opens')} value={w.opens_at} onChange={(v) => edit(i, { opens_at: v })} /></div>
                                         <div className="w-36"><TimeField label={t('apt.set.closes')} value={w.closes_at} onChange={(v) => edit(i, { closes_at: v })} /></div>
-                                        <div className="w-24"><Input label={t('apt.set.slotMin')} inputMode="numeric" value={String(w.slot_minutes)} onChange={(e) => edit(i, { slot_minutes: Number(e.target.value.replace(/\D/g, '')) || 0 })} /></div>
-                                        <div className="w-24"><Input label={t('apt.set.capacity')} inputMode="numeric" value={String(w.capacity)} onChange={(e) => edit(i, { capacity: Number(e.target.value.replace(/\D/g, '')) || 0 })} /></div>
+                                        <div className="w-20"><Input label={t('apt.set.slotMin')} inputMode="numeric" value={String(w.slot_minutes)} onChange={(e) => edit(i, { slot_minutes: Number(e.target.value.replace(/\D/g, '')) || 0 })} /></div>
+                                        <div className="w-20"><Input label={t('apt.set.capacity')} inputMode="numeric" value={String(w.capacity)} onChange={(e) => edit(i, { capacity: Number(e.target.value.replace(/\D/g, '')) || 0 })} /></div>
                                         <IconButton label={t('apt.remove')} onClick={() => setWins(rows.filter((_, k) => k !== i))} icon={<Trash2 className="size-4" aria-hidden />} />
                                     </div>
                                 ))}
@@ -93,11 +96,8 @@ function Hours({ schedules, resources }: Props) {
                 })}
             </SettingsGroup>
             </div>
-            <div className="flex items-center justify-end gap-3">
-                {err ? <p role="alert" className="me-auto text-[13px] text-danger">{err}</p> : null}
-                <Button variant="primary" loading={busy} disabled={wins === null} data-testid="hours-save"
-                    onClick={() => void run(() => api.put(`${base}/schedule`, { channel, resource_id: scope || null, collection_centre_id: null, windows: rows.map((w) => ({ weekday: w.weekday, opens_at: w.opens_at.slice(0, 5), closes_at: w.closes_at.slice(0, 5), slot_minutes: w.slot_minutes, capacity: w.capacity, is_active: w.is_active })) }).then(() => setWins(null)))}>{t('common.save')}</Button>
-            </div>
+            <SaveBar testId="hours-save" form={{ dirty: wins !== null, busy, error: err, undo: () => { setWins(null); setErr(null); },
+                save: () => run(() => api.put(`${base}/schedule`, { channel, resource_id: scope || null, collection_centre_id: null, windows: rows.map((w) => ({ weekday: w.weekday, opens_at: w.opens_at.slice(0, 5), closes_at: w.closes_at.slice(0, 5), slot_minutes: w.slot_minutes, capacity: w.capacity, is_active: w.is_active })) }).then(() => setWins(null))) }} />
         </div>
     );
 }
@@ -191,7 +191,7 @@ function Closed({ blackouts, resources }: Props) {
             {blackouts.length === 0 ? <p className="px-4 py-6 text-[14px] text-ink-3 sm:px-5">{t('apt.set.noClosed')}</p> : (
                 <ul className="divide-y divide-line">
                     {blackouts.map((b) => (
-                        <li key={b.id} className="flex items-center gap-3 py-3 text-[14px]">
+                        <li key={b.id} className="flex items-center gap-3 px-4 py-3 text-[14px] sm:px-5">
                             <span className="flex-1"><b>{dayLabel(b.date_from)}</b>{b.date_to !== b.date_from ? ` - ${dayLabel(b.date_to)}` : ''}<span className="block text-[13px] text-ink-2">{b.reason}</span></span>
                             <IconButton label={t('apt.remove')} onClick={() => void run(() => api.delete(`${base}/blackouts/${b.id}`))} icon={<Trash2 className="size-4" aria-hidden />} />
                         </li>
@@ -207,14 +207,15 @@ function Online({ settings: s }: Props) {
     const { t } = useI18n();
     const toast = useToast();
     const confirm = useConfirm();
-    const { err, busy, run } = useSave();
+    const { err, busy, run, setErr } = useSave();
     const [v, setV] = useState(s);
     const patch = (k: Partial<AptSettings>) => setV({ ...v, ...k });
     const num = (k: 'min_notice_minutes' | 'max_advance_days' | 'public_cancel_cutoff_minutes', label: string) => (
         <div className="max-w-sm px-4 py-3 sm:px-5"><Input label={label} inputMode="numeric" value={String(v[k])} onChange={(e) => patch({ [k]: Number(e.target.value.replace(/\D/g, '')) || 0 } as Partial<AptSettings>)} /></div>
     );
     const onOff = (label: string, checked: boolean, onChange: (x: boolean) => void) => <SettingRow label={label} inline><Switch label={label} checked={checked} onChange={onChange} /></SettingRow>;
-    const body = () => ({ public_booking_enabled: v.public_booking_enabled, public_types: v.public_types, min_notice_minutes: v.min_notice_minutes, max_advance_days: Math.max(1, v.max_advance_days), public_cancel_cutoff_minutes: v.public_cancel_cutoff_minutes, send_confirmation: v.send_confirmation, send_reminders: v.send_reminders, channels: v.channels });
+    const body = (v: AptSettings) => ({ public_booking_enabled: v.public_booking_enabled, public_types: v.public_types, min_notice_minutes: v.min_notice_minutes, max_advance_days: Math.max(1, v.max_advance_days), public_cancel_cutoff_minutes: v.public_cancel_cutoff_minutes, send_confirmation: v.send_confirmation, send_reminders: v.send_reminders, channels: v.channels });
+    const key = (x: AptSettings) => JSON.stringify({ ...body(x), public_types: [...x.public_types].sort(), channels: [...x.channels].sort() });
     const toggle = <T,>(list: T[], x: T) => (list.includes(x) ? list.filter((i) => i !== x) : [...list, x]);
     return (
         <div className="flex flex-col gap-5">
@@ -249,10 +250,7 @@ function Online({ settings: s }: Props) {
                     </div>
                 </SettingRow>
             </SettingsGroup>
-            <div className="flex items-center justify-end gap-3">
-                {err ? <p role="alert" className="me-auto text-[13px] text-danger">{err}</p> : null}
-                <Button variant="primary" loading={busy} onClick={() => void run(() => api.put(base, body()))} data-testid="online-save">{t('common.save')}</Button>
-            </div>
+            <SaveBar testId="online-save" form={{ dirty: key(v) !== key(s), busy, error: err, save: () => run(() => api.put(base, body(v))), undo: () => { setV(s); setErr(null); } }} />
         </div>
     );
 }

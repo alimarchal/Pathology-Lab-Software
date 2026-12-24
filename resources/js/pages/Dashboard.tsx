@@ -1,8 +1,8 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { router, usePage } from '@inertiajs/react';
 import { FlaskConical } from 'lucide-react';
 import { Attention } from '@/components/dashboard/Attention';
-import { MoneyChart, OrdersChart } from '@/components/dashboard/Charts';
+import { TrendChart } from '@/components/dashboard/Charts';
 import { Insights } from '@/components/dashboard/Insights';
 import { LatestOrders, WaitingList } from '@/components/dashboard/ShortList';
 import { Tiles } from '@/components/dashboard/Tiles';
@@ -10,6 +10,7 @@ import { dayLong } from '@/components/dashboard/format';
 import type { DashboardStats, RangeCoverage, SignoffHint } from '@/components/dashboard/types';
 import { EmptyState, Select, useToast } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
+import { cn } from '@/lib/cn';
 import { useI18n } from '@/lib/i18n';
 import { usePermission } from '@/lib/permissions';
 import type { SharedProps } from '@/types/shared';
@@ -27,28 +28,36 @@ interface Props {
     clinical_signoff?: SignoffHint | null;
 }
 
-/** Two per row; a last one without a partner takes the full width. */
-const GRID = 'grid grid-cols-1 gap-4 empty:hidden xl:grid-cols-2 xl:[&>*:last-child:nth-child(odd)]:col-span-2';
+/** On a small screen the work waiting comes before the chart. */
+const WORK_FIRST = 'max-xl:[&>*:last-child]:order-first';
+/** Two thirds beside one third, on both rows, so the columns line up; a card without a partner takes the full width. */
+const GRID = 'grid grid-cols-1 gap-4 empty:hidden xl:grid-cols-3 xl:[&>*:first-child]:col-span-2 xl:[&>*:only-child]:col-span-3';
 
 export default function Dashboard({ stats, branches, missing_prices, range_coverage, clinical_signoff }: Props) {
     const { t } = useI18n();
     const { activity, revenue } = stats.sections;
-    const { orders, approvals } = stats.lists;
+    const { orders, queue } = stats.lists;
     const branch = branches.find((b) => b.id === stats.branch_id)?.name ?? t('dash.allBranches');
-    const nothing = stats.tiles.length === 0 && !activity && !orders && !approvals;
+    const waits = stats.work.length + stats.attention.length > 0 || Boolean(missing_prices) || Boolean(clinical_signoff) || Boolean(range_coverage);
+    const nothing = stats.tiles.length === 0 && !activity && !orders && !queue && !waits;
+    const picker = branches.length > 1;
+
+    // whoever runs the lab starts with the money, everyone else with the work of their own step
+    const trend = activity ? <TrendChart activity={activity} revenue={revenue} /> : null;
+    const waiting = queue ? <WaitingList queue={queue} /> : null;
+    const latest = orders ? <LatestOrders orders={orders} /> : null;
+    const [lead, ...rest] = (revenue ? [trend, waiting, latest] : queue ? [waiting, trend, latest] : [latest, trend]).filter((x) => x !== null);
 
     return (
-        <AppLayout title={t('nav.i.dashboard')} subtitle={<><bdi>{branch}</bdi> · <bdi>{dayLong(stats.today)}</bdi></>} actions={branches.length > 1 ? <BranchPicker value={stats.branch_id} branches={branches} /> : undefined}>
+        <AppLayout title={t('nav.i.dashboard')} subtitle={<>{picker ? null : <><bdi>{branch}</bdi> · </>}<bdi>{dayLong(stats.today)}</bdi></>} actions={picker ? <BranchPicker value={stats.branch_id} branches={branches} /> : undefined}>
             <div className="flex flex-col gap-4">
                 {nothing ? <EmptyState icon={FlaskConical} title={t('dash.emptyTitle')} description={t('dash.emptyHint')} /> : null}
                 <Tiles tiles={stats.tiles} />
-                <Attention tiles={stats.attention} missingPrices={missing_prices} ranges={range_coverage} signoff={clinical_signoff} />
-                <div className={GRID}>
-                    {activity && revenue ? <MoneyChart activity={activity} revenue={revenue} /> : null}
-                    {activity?.orders ? <OrdersChart activity={activity} total={activity.orders} /> : null}
-                    {approvals ? <WaitingList approvals={approvals} /> : null}
-                    {orders ? <LatestOrders orders={orders} /> : null}
+                <div className={cn(GRID, revenue && WORK_FIRST)}>
+                    {lead}
+                    {waits ? <Attention work={stats.work} attention={stats.attention} missingPrices={missing_prices} ranges={range_coverage} signoff={clinical_signoff} /> : null}
                 </div>
+                <div className={GRID}>{rest.map((x, i) => <Fragment key={i}>{x}</Fragment>)}</div>
                 {stats.can.operations || stats.can.money ? <Insights key={`${stats.branch_id}`} stats={stats} /> : null}
             </div>
         </AppLayout>

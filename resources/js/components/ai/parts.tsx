@@ -43,8 +43,9 @@ export function ConfidenceBadge({ label, percent }: { label: ConfidenceLabel; pe
 
 const URG_TONE: Record<Urgency, Tone> = { routine: 'neutral', soon: 'accent', urgent: 'warning', critical: 'danger' };
 
-export function UrgencyBadge({ urgency }: { urgency: Urgency }) {
+export function UrgencyBadge({ urgency }: { urgency: Urgency | null }) {
     const { t } = useI18n();
+    if (!urgency) return <span className="text-ink-3">–</span>; // an analysis that failed has none
     return <Badge tone={URG_TONE[urgency]}>{t(`ai.urgency.${urgency}` as 'ai.urgency.routine')}</Badge>;
 }
 

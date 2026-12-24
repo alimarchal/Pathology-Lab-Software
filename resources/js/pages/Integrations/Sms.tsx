@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertCircle, CheckCircle2, MessageSquareText, Send, Trash2, XCircle } from 'lucide-react';
-import AppLayout from '@/layouts/AppLayout';
+import SettingsLayout from '@/layouts/SettingsLayout';
 import { Badge, Button, Card, EmptyState, Input, Select, SettingRow, SettingsGroup, Skeleton, Switch, Table, Tabs, Textarea, controlClass, useToast, type Column, type Tone } from '@/components/ui';
-import { StickyBar } from '@/components/admin/kit';
+import { useUrlTab } from '@/components/admin/kit';
+import { SaveBar } from '@/components/settings/form';
 import { api, firstErrors, HttpError } from '@/lib/http';
 import { formatDate } from '@/lib/format';
 import { useI18n, type MessageKey } from '@/lib/i18n';
@@ -10,6 +11,7 @@ import { usePermission } from '@/lib/permissions';
 
 const S = '/settings/integrations/sms';
 type TabKey = 'settings' | 'texts' | 'optouts' | 'log';
+const TABS: ReadonlyArray<TabKey> = ['settings', 'texts', 'optouts', 'log'];
 type Sent = Status['recent'][number];
 const KEYS = ['report_ready', 'report_bundle', 'test'] as const;
 const LOCALES = ['en', 'ur'] as const;
@@ -43,7 +45,7 @@ export default function IntegrationsSms() {
     const toast = useToast();
     const { can } = usePermission();
     const canEdit = can('settings.update');
-    const [tab, setTab] = useState<TabKey>('settings');
+    const [tab, setTab] = useUrlTab<TabKey>(TABS, 'settings');
     const [st, setSt] = useState<Status | null>(null);
     const [error, setError] = useState<HttpError | null>(null);
     const [enabled, setEnabled] = useState(true);
@@ -84,7 +86,7 @@ export default function IntegrationsSms() {
         try {
             const r = await api.put<{ data: Status }>(S, { enabled, sender_id: sender.trim() || null, templates: texts });
             apply(r.data);
-            toast.success(t('pt.sms.saved'));
+            toast.success(t('st.saved'));
         } catch (e) {
             if (e instanceof HttpError) setErrs(firstErrors(e.errors));
             else toast.error(t('common.loadError'));
@@ -143,7 +145,7 @@ export default function IntegrationsSms() {
     const fact = 'text-[14px] text-ink-2 sm:text-end';
 
     return (
-        <AppLayout title={t('pt.sms.title')} subtitle={st ? <span data-testid="sms-mode"><Badge tone={st.mode === 'http' ? 'success' : 'warning'} dot>{st.mode === 'http' ? t('pt.sms.mode.http') : t('pt.sms.mode.log')}</Badge></span> : undefined}>
+        <SettingsLayout title={t('pt.sms.title')} subtitle={st ? <span data-testid="sms-mode"><Badge tone={st.mode === 'http' ? 'success' : 'warning'} dot>{st.mode === 'http' ? t('pt.sms.mode.http') : t('pt.sms.mode.log')}</Badge></span> : undefined}>
             {error ? (
                 <Card><EmptyState icon={AlertCircle} title={t('list.errorTitle')} description={error.message} action={<Button onClick={load}>{t('common.retry')}</Button>} /></Card>
             ) : !st ? <Skeleton className="h-64 w-full rounded-2xl" /> : (
@@ -257,14 +259,9 @@ export default function IntegrationsSms() {
                         </Card>
                     ) : null}
 
-                    {canEdit && dirty ? (
-                        <StickyBar note={Object.values(errs).some(Boolean) ? <span className="text-danger">{Object.values(errs).find(Boolean)}</span> : t('ig.unsaved')}>
-                            <Button onClick={() => apply(st)}>{t('ro.discard')}</Button>
-                            <Button variant="primary" onClick={() => void save()} loading={saving} data-testid="sms-save">{t('pt.sms.save')}</Button>
-                        </StickyBar>
-                    ) : null}
+                    <SaveBar testId="sms-save" form={{ dirty: canEdit && dirty, busy: saving, save, error: Object.values(errs).find(Boolean), undo: () => { apply(st); setErrs({}); } }} />
                 </div>
             )}
-        </AppLayout>
+        </SettingsLayout>
     );
 }

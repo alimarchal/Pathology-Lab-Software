@@ -257,6 +257,7 @@ export interface DiscountRow {
     requested_by_name: string | null;
     approved_by_name: string | null;
     coupon_code: string | null;
+    type_name: string | null;
 }
 
 export interface CommissionRow {

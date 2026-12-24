@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Download } from 'lucide-react';
-import AppLayout from '@/layouts/AppLayout';
+import SettingsLayout from '@/layouts/SettingsLayout';
 import { DiffSheet, fieldLabel, typeName, type AuditRow } from '@/components/audit/DiffSheet';
 import { DataList, type DataListColumn, type FilterDef, type ListController } from '@/components/datalist';
 import { Badge, Button, buttonClass, controlClass, type Tone, SelectBox } from '@/components/ui';
@@ -110,7 +110,7 @@ export default function AuditIndex({ events, export_max }: { events: string[]; e
     const title = t('pt.audit.title');
 
     return (
-        <AppLayout
+        <SettingsLayout wide
             title={title}
             actions={
                 <>
@@ -138,6 +138,6 @@ export default function AuditIndex({ events, export_max }: { events: string[]; e
                 </div>
             ) : null}
             <DiffSheet row={open} onClose={() => setOpen(null)} />
-        </AppLayout>
+        </SettingsLayout>
     );
 }

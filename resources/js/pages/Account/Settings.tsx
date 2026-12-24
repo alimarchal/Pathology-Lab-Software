@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, router, useForm, usePage } from '@inertiajs/react';
 import { ChevronRight, Monitor, Moon, Sun, Trash2 } from 'lucide-react';
 import AppLayout from '@/layouts/AppLayout';
+import { useSettingTarget } from '@/layouts/SettingsLayout';
 import { Avatar, Badge, Button, Input, SettingRow, SettingsGroup, Sheet, Switch, controlClass, useToast, SelectBox } from '@/components/ui';
 import { TwoFactorPanel } from '@/components/account/TwoFactorPanel';
 import { api, HttpError } from '@/lib/http';
@@ -25,14 +26,14 @@ interface Props {
 
 type SheetKey = 'password' | 'two_factor' | 'sessions' | 'shortcuts' | null;
 
-function Group({ title, footer, children, testId }: { title: string; footer?: string; children: ReactNode; testId?: string }) {
-    return <div data-testid={testId}><SettingsGroup title={title} footer={footer}>{children}</SettingsGroup></div>;
+function Group({ id, title, footer, children, testId }: { id?: string; title: string; footer?: string; children: ReactNode; testId?: string }) {
+    return <div data-testid={testId}><SettingsGroup id={id} title={title} footer={footer}>{children}</SettingsGroup></div>;
 }
 
 /** A row that opens a sheet. */
-function OpenRow({ label, help, children, onClick, testId }: { label: string; help?: string; children?: ReactNode; onClick: () => void; testId?: string }) {
+function OpenRow({ id, label, help, children, onClick, testId }: { id?: string; label: string; help?: string; children?: ReactNode; onClick: () => void; testId?: string }) {
     return (
-        <button type="button" onClick={onClick} className="flex min-h-12 w-full items-center gap-3 px-4 py-3 text-start transition first:rounded-t-2xl last:rounded-b-2xl hover:bg-hover sm:px-5" data-testid={testId}>
+        <button id={id} type="button" onClick={onClick} className="flex min-h-12 w-full items-center gap-3 px-4 py-3 text-start transition data-[found]:bg-accent-soft first:rounded-t-2xl last:rounded-b-2xl hover:bg-hover sm:px-5" data-testid={testId}>
             <span className="min-w-0 flex-1">
                 <span className="block text-[14px] font-medium text-ink">{label}</span>
                 {help ? <span className="mt-0.5 block text-[13px] text-ink-3">{help}</span> : null}
@@ -66,6 +67,7 @@ export default function AccountSettings(props: Props) {
     const toast = useToast();
     const { theme, toggle } = useTheme();
     const auth = usePage<SharedProps>().props.auth;
+    useSettingTarget();
     const [sheet, setSheet] = useState<SheetKey>(null);
     const [events, setEvents] = useState(props.notifications.events);
     const [defBranch, setDefBranch] = useState(props.default_branch_id ?? '');
@@ -130,8 +132,8 @@ export default function AccountSettings(props: Props) {
                 </div>
 
                 <Group title={t('ms.g.look')} testId="ms-look">
-                    <SettingRow label={t('ms.language')}><div className="flex sm:justify-end"><Segmented label={t('ms.language')} value={locale} onChange={(l) => setLocale(l)} items={[{ key: 'en', label: 'English' }, { key: 'ur', label: 'اردو' }]} /></div></SettingRow>
-                    <SettingRow label={t('ms.theme')}><div className="flex sm:justify-end"><Segmented label={t('ms.theme')} value={theme} onChange={(v) => { if (v !== theme) toggle(); }} items={[{ key: 'light', label: t('ms.theme.light'), icon: <Sun className="size-3.5" aria-hidden /> }, { key: 'dark', label: t('ms.theme.dark'), icon: <Moon className="size-3.5" aria-hidden /> }]} /></div></SettingRow>
+                    <SettingRow id="language" label={t('ms.language')}><div className="flex sm:justify-end"><Segmented label={t('ms.language')} value={locale} onChange={(l) => setLocale(l)} items={[{ key: 'en', label: 'English' }, { key: 'ur', label: 'اردو' }]} /></div></SettingRow>
+                    <SettingRow id="theme" label={t('ms.theme')}><div className="flex sm:justify-end"><Segmented label={t('ms.theme')} value={theme} onChange={(v) => { if (v !== theme) toggle(); }} items={[{ key: 'light', label: t('ms.theme.light'), icon: <Sun className="size-3.5" aria-hidden /> }, { key: 'dark', label: t('ms.theme.dark'), icon: <Moon className="size-3.5" aria-hidden /> }]} /></div></SettingRow>
                     <SettingRow label={t('ms.urduFont')} help={!props.urdu_font.company.enabled ? t('uf.systemUsed') : props.urdu_font.company.user_override ? t('ms.urduFontHint') : t('ms.urduFontLocked')}>
                         {props.urdu_font.company.enabled && props.urdu_font.company.user_override ? (
                             <SelectBox aria-label={t('ms.urduFont')} className={controlClass} value={fontChoice} onChange={(e) => void saveFont(e.target.value)}>
@@ -143,7 +145,7 @@ export default function AccountSettings(props: Props) {
                 </Group>
 
                 <Group title={t('ms.g.work')} testId="ms-work">
-                    <SettingRow label={t('ms.defaultBranch')} help={t('ms.defaultBranchHint')}>
+                    <SettingRow id="default_branch" label={t('ms.defaultBranch')} help={t('ms.defaultBranchHint')}>
                         {props.branches.length > 1 ? (
                             <SelectBox aria-label={t('ms.defaultBranch')} className={controlClass} value={defBranch} onChange={(e) => void saveBranch(e.target.value)}>
                                 {props.branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
@@ -165,7 +167,7 @@ export default function AccountSettings(props: Props) {
                     </div>
                 </Group>
 
-                <Group title={t('ms.g.notify')} footer={t('ms.notifyHint')} testId="ms-notify">
+                <Group id="notifications" title={t('ms.g.notify')} footer={t('ms.notifyHint')} testId="ms-notify">
                     {eventKeys.length === 0 ? <p className="px-4 py-4 text-[14px] text-ink-3 sm:px-5">{t('ms.notifyNone')}</p> : (
                         <>
                             <div className="flex justify-end gap-3 px-4 py-2 text-[12px] font-medium text-ink-3 sm:px-5" aria-hidden>
@@ -182,13 +184,13 @@ export default function AccountSettings(props: Props) {
                 </Group>
 
                 <Group title={t('ms.g.security')} testId="ms-security">
-                    <OpenRow label={t('ms.password')} onClick={() => setSheet('password')} testId="ms-password" />
-                    <OpenRow label={t('ms.twoFactor')} help={t('ms.twoFactorHint')} onClick={() => setSheet('two_factor')} testId="ms-2fa"><Badge tone={props.two_factor.enabled ? 'success' : 'neutral'}>{props.two_factor.enabled ? t('ad.on') : t('ad.off')}</Badge></OpenRow>
-                    <OpenRow label={t('ms.sessions')} help={t('ms.sessionsHint')} onClick={() => setSheet('sessions')} testId="ms-sessions" />
+                    <OpenRow id="password" label={t('ms.password')} onClick={() => setSheet('password')} testId="ms-password" />
+                    <OpenRow id="two_factor" label={t('ms.twoFactor')} help={t('ms.twoFactorHint')} onClick={() => setSheet('two_factor')} testId="ms-2fa"><Badge tone={props.two_factor.enabled ? 'success' : 'neutral'}>{props.two_factor.enabled ? t('ad.on') : t('ad.off')}</Badge></OpenRow>
+                    <OpenRow id="sessions" label={t('ms.sessions')} help={t('ms.sessionsHint')} onClick={() => setSheet('sessions')} testId="ms-sessions" />
                 </Group>
 
                 <Group title={t('ms.g.help')}>
-                    <OpenRow label={t('ms.shortcuts')} onClick={() => setSheet('shortcuts')} testId="ms-shortcuts" />
+                    <OpenRow id="shortcuts" label={t('ms.shortcuts')} onClick={() => setSheet('shortcuts')} testId="ms-shortcuts" />
                     <OpenRow label={t('ms.palette')} help={t('ms.paletteHint')} onClick={() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true }))} />
                 </Group>
             </div>

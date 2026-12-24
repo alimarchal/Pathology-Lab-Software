@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Plus, Trash2, X } from 'lucide-react';
-import AppLayout from '@/layouts/AppLayout';
+import SettingsLayout from '@/layouts/SettingsLayout';
 import { DataList, useFetchList, type DataListColumn, type FilterDef } from '@/components/datalist';
 import { AsyncSelect, FormAlert, MoneyInput, useApiForm, useConfirm } from '@/components/form';
 import { Badge, Button, Input, Sheet, Textarea, useToast } from '@/components/ui';
@@ -30,18 +30,18 @@ export default function Packages() {
         { key: 'code', header: t('ad.f.code'), sortKey: 'code', required: true, card: 'subtitle', cell: (r) => <span className="ltr-iso font-medium">{r.code}</span>, value: (r) => r.code },
         { key: 'name', header: t('ad.f.name'), sortKey: 'name', required: true, card: 'title', cell: (r) => <bdi>{r.name}</bdi>, value: (r) => r.name },
         { key: 'n', header: t('ad.pkg.tests'), align: 'end', cell: (r) => r.items_count, value: (r) => r.items_count },
-        { key: 'price', header: t('ad.f.price'), sortKey: 'price', align: 'end', cell: (r) => money(r.price), value: (r) => trimNumber(r.price) },
+        { key: 'price', header: t('ad.f.price'), sortKey: 'price', align: 'end', cell: (r) => (Number(r.price) > 0 ? money(r.price) : <span className="text-warning">{t('qa.price.needed')}</span>), value: (r) => trimNumber(r.price) },
         { key: 'st', header: t('ad.status'), card: 'badge', cell: (r) => <Badge tone={r.is_active ? 'success' : 'neutral'}>{r.is_active ? t('ad.active') : t('ad.inactive')}</Badge>, value: (r) => (r.is_active ? t('ad.active') : t('ad.inactive')) },
     ];
     return (
-        <AppLayout title={t('ad.settings.i.packages')} actions={can('packages.create') ? <Button variant="primary" icon={<Plus className="size-4" aria-hidden />} onClick={() => setEditing('new')} data-testid="pkg-new">{t('ad.new', { what: t('ad.n.package') })}</Button> : undefined}>
+        <SettingsLayout wide title={t('ad.settings.i.packages')} actions={can('packages.create') ? <Button variant="primary" icon={<Plus className="size-4" aria-hidden />} onClick={() => setEditing('new')} data-testid="pkg-new">{t('ad.new', { what: t('ad.n.package') })}</Button> : undefined}>
             <CatalogNav />
             <DataList<Pkg>
                 id="catalog-packages" title={t('ad.settings.i.packages')} list={list} rows={list.rows} meta={list.meta} error={list.error?.message ?? null} rowKey={(r) => r.id} filters={filters} columns={columns}
                 searchKey="search" onRowClick={(r) => setEditing(r)} emptyTitle={t('ad.pkg.empty')} emptyDescription={t('ad.pkg.emptyHint')}
             />
             {editing ? <PackageSheet key={editing === 'new' ? 'new' : editing.id} pkg={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); list.reload(); }} /> : null}
-        </AppLayout>
+        </SettingsLayout>
     );
 }
 

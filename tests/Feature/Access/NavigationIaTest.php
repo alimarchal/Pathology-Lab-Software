@@ -103,8 +103,26 @@ class NavigationIaTest extends AccessTestCase
 
         $keys = collect($groups)->flatMap(fn ($g) => collect($g['items'])->pluck('key'));
         $this->assertSame($keys->count(), $keys->unique()->count());
-        $this->assertSame(['lab', 'catalog', 'masters', 'reports', 'people', 'ai', 'data', 'integrations'], collect($groups)->pluck('key')->all());
-        $this->assertEqualsCanonicalizing(['general', 'results', 'printing', 'tests', 'review', 'packages', 'price_lists', 'range_import', 'narrative', 'workflow', 'masters', 'instruments', 'appointments', 'branding', 'users', 'roles', 'branches', 'plan', 'ai', 'integrations', 'features', 'insurance', 'audit', 'sms', 'feedback', 'report_extras', 'import', 'signoff', 'sample_numbering'], $keys->reject(fn ($k) => $k === 'backups')->values()->all()); // backups only shows on a single-company install (tested in Ops/BackupScreenTest)
+        $this->assertSame(['lab', 'people', 'catalog', 'reports', 'counter', 'messages', 'data'], collect($groups)->pluck('key')->all());
+        $this->assertEqualsCanonicalizing(['general', 'results', 'printing', 'tests', 'review', 'packages', 'price_lists', 'range_import', 'narrative', 'workflow', 'masters', 'instruments', 'appointments', 'branding', 'users', 'roles', 'branches', 'plan', 'ai', 'integrations', 'features', 'insurance', 'audit', 'sms', 'feedback', 'report_extras', 'import', 'signoff', 'sample_numbering', 'discounts', 'urdu_font'], $keys->reject(fn ($k) => $k === 'backups')->values()->all()); // backups only shows on a single-company install (tested in Ops/BackupScreenTest)
+    }
+
+    public function test_the_hub_lists_only_what_a_role_may_open(): void
+    {
+        $lab = $this->createLab();
+        $keys = fn (User $u) => collect(SettingsHub::for(app(EffectivePermissions::class)->names($u)))->flatMap(fn ($g) => collect($g['items'])->pluck('key'));
+
+        $pathologist = $keys($this->staff($lab, 'Pathologist'));
+        $this->assertContains('results', $pathologist, 'a pathologist sets up the own signature there');
+        $this->assertEmpty($pathologist->intersect(['general', 'printing', 'report_extras', 'urdu_font', 'discounts', 'ai', 'features', 'integrations', 'sms', 'backups', 'users', 'roles'])->all());
+
+        $receptionist = $this->staff($lab, 'Receptionist');
+        $this->assertEmpty($keys($receptionist)->intersect(['general', 'results', 'printing', 'report_extras', 'urdu_font', 'discounts', 'ai', 'features', 'integrations', 'sms', 'backups', 'users', 'roles', 'audit'])->all());
+        $this->assertFalse(SettingsHub::visibleFor(app(EffectivePermissions::class)->names($receptionist)));
+
+        foreach (['/settings/discounts', '/settings/general', '/settings/report-extras', '/settings/features'] as $url) {
+            $this->signIn($receptionist)->get($url)->assertForbidden();
+        }
     }
 
     public function test_dashboard_cards_follow_permissions_and_the_transfer_badge_counts_what_waits(): void

@@ -95,7 +95,7 @@ export const ResultRow = memo(function ResultRow({ store, section, row, canAmend
                         align="end"
                         trigger={(p) => (
                             <button {...p} className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 tabular-nums hover:bg-hover" aria-label={t('lab.previous.open', { name: row.name })}>
-                                <History className="size-3 text-ink-3" aria-hidden /><span className="ltr-iso">{row.previous?.value}</span>
+                                <History className="size-3 shrink-0 text-ink-3" aria-hidden /><span className="ltr-iso inline-block max-w-40 truncate align-bottom">{row.previous?.value}</span>
                             </button>
                         )}
                         panelClassName="w-64 p-3 text-[13px]"

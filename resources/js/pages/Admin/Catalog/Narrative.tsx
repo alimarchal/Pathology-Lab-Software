@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowDown, ArrowUp, ChevronDown, Plus, Trash2 } from 'lucide-react';
 import AppLayout from '@/layouts/AppLayout';
+import SettingsLayout from '@/layouts/SettingsLayout';
 import { DataList, useFetchList, type DataListColumn, type FilterDef } from '@/components/datalist';
 import { FormAlert, useConfirm } from '@/components/form';
 import { Badge, Button, Checkbox, Input, Select, Skeleton, Textarea, useToast } from '@/components/ui';
@@ -40,11 +41,11 @@ export default function Narrative() {
     ];
     if (editing) return <TemplateEditor id={editing === 'new' ? null : editing} onDone={(changed) => { setEditing(null); if (changed) list.reload(); }} />;
     return (
-        <AppLayout title={t('ad.settings.i.narrative')} actions={can('narrative_templates.manage') ? <Button variant="primary" icon={<Plus className="size-4" aria-hidden />} onClick={() => setEditing('new')} data-testid="tpl-new">{t('ad.new', { what: t('ad.n.template') })}</Button> : undefined}>
+        <SettingsLayout wide title={t('ad.settings.i.narrative')} actions={can('narrative_templates.manage') ? <Button variant="primary" icon={<Plus className="size-4" aria-hidden />} onClick={() => setEditing('new')} data-testid="tpl-new">{t('ad.new', { what: t('ad.n.template') })}</Button> : undefined}>
             <CatalogNav />
             <DataList<TplRow> id="catalog-narrative" title={t('ad.cat.narrative')} list={list} rows={list.rows} meta={list.meta} error={list.error?.message ?? null} rowKey={(r) => r.id} filters={filters} columns={columns}
                 searchKey="name" onRowClick={(r) => setEditing(r.id)} emptyTitle={t('ad.nar.empty')} emptyDescription={t('ad.nar.emptyHint')} />
-        </AppLayout>
+        </SettingsLayout>
     );
 }
 

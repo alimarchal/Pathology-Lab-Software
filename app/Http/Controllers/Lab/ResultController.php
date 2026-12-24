@@ -14,11 +14,11 @@ use App\Models\Result\ResultAmendment;
 use App\Services\Analyzer\AnalyzerSheetDecorator;
 use App\Services\Results\ResultEntryService;
 use App\Services\Results\ResultSheetService;
+use App\Support\Lab\LabDay;
 use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
 use Inertia\Response;
 use Spatie\QueryBuilder\AllowedFilter;
 use Spatie\QueryBuilder\AllowedSort;
@@ -148,8 +148,8 @@ class ResultController extends LabController
                 AllowedFilter::exact('parameter_id', 'results.parameter_id'), AllowedFilter::exact('instrument_id', 'results.instrument_id'), AllowedFilter::exact('entered_by', 'results.entered_by'), AllowedFilter::exact('approved_by', 'results.approved_by'),
                 AllowedFilter::partial('order_no', 'orders.order_no'),
                 AllowedFilter::callback('pending_critical_call', fn ($q, $v) => filter_var($v, FILTER_VALIDATE_BOOLEAN) ? $q->where('results.is_critical', true)->whereNull('results.critical_notified_at') : $q),
-                AllowedFilter::callback('from', fn ($q, $v) => $q->where('results.entered_at', '>=', $v)),
-                AllowedFilter::callback('to', fn ($q, $v) => $q->where('results.entered_at', '<', Carbon::parse($v)->addDay()->startOfDay())),
+                AllowedFilter::callback('from', fn ($q, $v) => $q->where('results.entered_at', '>=', LabDay::start($v))),
+                AllowedFilter::callback('to', fn ($q, $v) => $q->where('results.entered_at', '<', LabDay::after($v))),
             )
             ->allowedSorts(AllowedSort::field('entered_at', 'results.entered_at'), AllowedSort::field('approved_at', 'results.approved_at'), AllowedSort::field('status', 'results.status'), AllowedSort::field('flag', 'results.flag'))
             ->defaultSort('-results.entered_at')

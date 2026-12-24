@@ -1,0 +1,23 @@
+/** Kinds of discount, Settings > Discounts, and Money > Dues. Merged into en.ts. */
+export const dscEn = {
+    'dsc.type': 'Kind of discount', 'dsc.other': 'Other', 'dsc.upTo': 'up to {pct}%', 'dsc.free': 'Free', 'dsc.note': 'Note', 'dsc.overType': '{name}: at most {pct}%.',
+    'dsc.limitAmount': 'Your limit without approval: {pct}% and {amount}', 'dsc.asks': 'Above your limit: this goes to an approver first.',
+    'dsc.give': 'Give a discount', 'dsc.giveDesc': 'Still to pay: {amount}', 'dsc.given': 'Discount given', 'dsc.sent': 'Sent for approval',
+    'cn.reason.discount_type_limit': 'This is more than this kind of discount allows.', 'cn.reason.discount_type_unknown': 'This kind of discount is no longer offered.',
+    'cn.reason.no_phone': 'This patient has no phone number.', 'cn.reason.nothing_due': 'This patient owes nothing.',
+    'ad.settings.i.discounts': 'Discounts', 'ad.settings.d.discounts': 'Kinds of discount, free of charge, who may give how much',
+    'dsc.set.types': 'Kinds of discount', 'dsc.set.typesHelp': 'What the counter chooses from. Nobody gives more than the most allowed for a kind.',
+    'dsc.set.name': 'Name', 'dsc.set.nameUr': 'Name in Urdu', 'dsc.set.usual': 'Usual %', 'dsc.set.usualAmount': 'Usual amount', 'dsc.set.max': 'At most %', 'dsc.set.on': 'Offered',
+    'dsc.set.add': 'Add a kind', 'dsc.set.remove': 'Remove {name}', 'dsc.set.limits': 'Who may give how much', 'dsc.set.limitsHelp': 'Above this limit the discount waits until somebody who approves discounts agrees.',
+    'dsc.set.pct': 'Up to %', 'dsc.set.amount': 'and up to (amount)', 'dsc.set.noAmount': 'No limit', 'dsc.set.approver': 'Approves discounts: no limit',
+    'dsc.set.person': 'A different limit for one person: Users, open the person, Discount limit.',
+    'nav.i.dues': 'Dues', 'nav.i.money_approvals': 'Discount approvals', 'due.title': 'Dues', 'due.total': 'Total due', 'due.overdue': 'Overdue', 'due.promised': 'Promised for later', 'due.broken': 'Promise not kept', 'due.patients': '{n} patients',
+    'due.view': 'Show', 'due.v.collect': 'To collect', 'due.v.overdue': 'Overdue', 'due.v.promised': 'Promised', 'due.v.broken': 'Not kept',
+    'due.search': 'Patient name or number', 'due.phone': 'Phone', 'due.invoices': 'Invoices', 'due.since': 'Due by', 'due.promise': 'Will pay on', 'due.reminded': 'Reminded', 'due.balance': 'Balance',
+    'due.empty': 'Nobody owes anything here', 'due.collect': 'Take payment', 'due.collectTitle': 'Payment from {name}', 'due.oldest': 'The oldest invoice is paid first; each invoice gets its own receipt.',
+    'due.followUp': 'Promise or note', 'due.remind': 'Remind on WhatsApp', 'due.remindSent': 'Reminder sent', 'due.remindOpen': 'WhatsApp opens with the message ready to send',
+    'due.when': 'Will pay on', 'due.history': 'What was done', 'due.k.promise': 'Promised', 'due.k.reminder': 'Reminded', 'due.k.note': 'Note', 'due.noHistory': 'Nothing yet', 'due.saved': 'Saved',
+    'pl.title': 'Online login of the patient', 'pl.create': 'Make a login', 'pl.newPassword': 'Give a new password', 'pl.none': 'This patient has no online login yet. One is made with the first report, or now.',
+    'pl.hint': 'Forgotten password? Give a new one. The old one stops working and the patient is signed out.', 'pl.tell': 'Tell or write this for the patient. It is not shown here again.',
+    'pl.login': 'Username', 'pl.password': 'Password', 'pl.locked': 'Locked after wrong tries', 'pl.unlock': 'Unlock', 'pl.active': 'Patient may sign in',
+} as const;

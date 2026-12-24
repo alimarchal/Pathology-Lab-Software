@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { RotateCcw, SlidersHorizontal } from 'lucide-react';
-import AppLayout from '@/layouts/AppLayout';
+import SettingsLayout from '@/layouts/SettingsLayout';
 import { RowActions } from '@/components/datalist/RowActions';
 import { FormAlert, useConfirm } from '@/components/form';
 import { Badge, Button, Card, Select, Sheet, Skeleton, Switch, useToast } from '@/components/ui';
@@ -82,7 +82,7 @@ export default function Workflow() {
     const th = 'border-b border-line px-3 py-2.5 text-xs font-medium text-ink-3';
 
     return (
-        <AppLayout title={t('ad.settings.i.workflow')}>
+        <SettingsLayout wide title={t('ad.settings.i.workflow')}>
             <CatalogNav />
             <FormAlert message={error} />
             {rows === null ? (error ? null : <Skeleton className="h-64 w-full" />) : (
@@ -125,7 +125,7 @@ export default function Workflow() {
                 </Card>
             )}
             {editing ? <WorkflowSheet key={editing.department_id} row={editing} perms={perms} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); void load(); }} /> : null}
-        </AppLayout>
+        </SettingsLayout>
     );
 }
 

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { router } from '@inertiajs/react';
-import AppLayout from '@/layouts/AppLayout';
+import SettingsLayout from '@/layouts/SettingsLayout';
 import { Button, controlClass, Input, Select, SettingRow, SettingsGroup, Switch, useToast, SelectBox } from '@/components/ui';
 import { Choice, RowInput, SaveBar } from '@/components/settings/form';
 import { api, HttpError } from '@/lib/http';
@@ -61,7 +61,7 @@ export default function SampleNumbering(props: Props) {
         setError(null);
         try {
             await api.put('/settings/sample-numbering', body());
-            toast.success(t('sno.saved'));
+            toast.success(t('st.saved'));
             router.reload();
         } catch (e) {
             setError(e instanceof HttpError ? e.message : t('common.error'));
@@ -89,7 +89,7 @@ export default function SampleNumbering(props: Props) {
     const preset = PRESETS.find((p) => p.rule.format === rule.format && p.rule.reset === rule.reset)?.key ?? '';
 
     return (
-        <AppLayout
+        <SettingsLayout
             title={t('sno.title')}
             subtitle={t('sno.subtitle')}
             actions={props.branches.length > 1 ? (
@@ -108,9 +108,9 @@ export default function SampleNumbering(props: Props) {
                         {props.has_override ? <Button size="sm" onClick={() => void removeOverride()} data-testid="sno-remove-override">{t('sno.removeOverride')}</Button> : t('sno.followsCompany')}
                     </p>
                 ) : null}
-                <div className="grid items-start gap-6 xl:grid-cols-2">
+                <div className="grid items-start gap-6 2xl:grid-cols-2">
                     <div className="flex flex-col gap-6">
-                        <SettingsGroup title={t('sno.mode')} footer={t('sno.existingNote')}>
+                        <SettingsGroup id="mode" title={t('sno.mode')} footer={t('sno.existingNote')}>
                             <div role="radiogroup" aria-label={t('sno.mode')} className="divide-y divide-line">
                                 {modes.map((m) => (
                                     <label key={m} className="flex cursor-pointer items-start gap-3 px-4 py-3 hover:bg-hover sm:px-5">
@@ -120,8 +120,8 @@ export default function SampleNumbering(props: Props) {
                                 ))}
                             </div>
                         </SettingsGroup>
-                        <SettingsGroup title={t('sno.typePrefix')}>
-                            <SettingRow inline label={t('sno.typePrefix')} help={t('sno.typePrefixHint')}><Switch checked={rule.use_type_prefix} onChange={(v) => set({ use_type_prefix: v })} label={t('sno.typePrefix')} data-testid="sno-type-prefix" /></SettingRow>
+                        <SettingsGroup>
+                            <SettingRow id="type_prefix" inline label={t('sno.typePrefix')} help={t('sno.typePrefixHint')}><Switch checked={rule.use_type_prefix} onChange={(v) => set({ use_type_prefix: v })} label={t('sno.typePrefix')} data-testid="sno-type-prefix" /></SettingRow>
                             {rule.use_type_prefix ? (
                                 <div className="grid gap-3 px-4 py-4 sm:grid-cols-2 sm:px-5">
                                     {props.sample_types.map((s) => (
@@ -149,7 +149,7 @@ export default function SampleNumbering(props: Props) {
                                 {PRESETS.map((p) => <option key={p.key} value={p.key}>{t(`sno.preset.${p.key}` as MessageKey)}</option>)}
                             </SelectBox>
                         </SettingRow>
-                        <SettingRow stacked label={<label htmlFor="sno-format">{t('sno.formatLabel')}</label>} help={t('sno.formatHint')}>
+                        <SettingRow id="format" stacked label={<label htmlFor="sno-format">{t('sno.formatLabel')}</label>} help={t('sno.formatHint')}>
                             <input
                                 id="sno-format" ref={fmt} value={rule.format} onChange={(e) => set({ format: e.target.value.toUpperCase() })} spellCheck={false} autoComplete="off" dir="ltr" data-testid="sno-format"
                                 aria-invalid={problem ? true : undefined} className={`${controlClass} ltr-iso font-mono`}
@@ -158,15 +158,15 @@ export default function SampleNumbering(props: Props) {
                                 {TOKENS.map((tok) => <button key={tok} type="button" onClick={() => addToken(tok)} className="ltr-iso rounded-md bg-active px-2 py-1 font-mono text-[12px] text-ink-2 hover:text-ink">{tok}</button>)}
                             </div>
                         </SettingRow>
-                        <SettingRow stacked label={t('sno.reset')}>
+                        <SettingRow id="reset" stacked label={t('sno.reset')}>
                             <Choice<Reset> label={t('sno.reset')} testId="sno-reset" value={rule.reset} onChange={(v) => set({ reset: v })} options={resets.map((r) => ({ value: r, label: t(`sno.reset.${r}` as MessageKey) }))} />
                         </SettingRow>
                         <SettingRow label={t('sno.start')} help={t('sno.startHint')}><RowInput label={t('sno.start')} type="number" value={String(rule.start)} onChange={(v) => set({ start: Number(v) || 1 })} data-testid="sno-start" /></SettingRow>
-                        <SettingRow label={t('sno.next')} help={t('sno.nextHint')}><RowInput label={t('sno.next')} type="number" value={next} onChange={setNext} data-testid="sno-next" /></SettingRow>
+                        <SettingRow id="next" label={t('sno.next')} help={t('sno.nextHint')}><RowInput label={t('sno.next')} type="number" value={next} onChange={setNext} data-testid="sno-next" /></SettingRow>
                     </SettingsGroup>
                 </div>
-                <SaveBar form={{ dirty, busy: busy || Boolean(problem && problem !== error), save, undo: () => { setRule(props.settings); setNext(''); setError(null); } }} />
+                <SaveBar disabled={Boolean(problem && problem !== error)} form={{ dirty, busy, error, save, undo: () => { setRule(props.settings); setNext(''); setError(null); } }} />
             </div>
-        </AppLayout>
+        </SettingsLayout>
     );
 }

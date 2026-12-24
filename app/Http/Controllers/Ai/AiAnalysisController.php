@@ -17,7 +17,7 @@ use App\Services\Ai\AiSettings;
 use App\Services\AuditLogger;
 use App\Services\Reports\ReportEngine;
 use App\Support\Ai\AiWarning;
-use Carbon\Carbon;
+use App\Support\Lab\LabDay;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -40,8 +40,8 @@ class AiAnalysisController extends LabController
                 AllowedFilter::exact('status'), AllowedFilter::exact('review_decision'), AllowedFilter::exact('order_id'), AllowedFilter::exact('source'),
                 AllowedFilter::exact('confidence_label'), AllowedFilter::callback('models_disagree', fn ($q, $v) => $q->where('models_disagree', filter_var($v, FILTER_VALIDATE_BOOLEAN))),
                 AllowedFilter::callback('pending_review', fn ($q, $v) => filter_var($v, FILTER_VALIDATE_BOOLEAN) ? $q->where('status', 'done')->whereNull('review_decision') : $q),
-                AllowedFilter::callback('from', fn ($q, $v) => $q->where('created_at', '>=', $v)),
-                AllowedFilter::callback('to', fn ($q, $v) => $q->where('created_at', '<', Carbon::parse($v)->addDay()->startOfDay())),
+                AllowedFilter::callback('from', fn ($q, $v) => $q->where('created_at', '>=', LabDay::start($v))),
+                AllowedFilter::callback('to', fn ($q, $v) => $q->where('created_at', '<', LabDay::after($v))),
             )
             ->allowedSorts('created_at', 'confidence_score', 'urgency')->defaultSort('-created_at')
             ->paginate($this->perPage($request))->withQueryString();

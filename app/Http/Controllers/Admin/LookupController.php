@@ -21,7 +21,7 @@ class LookupController extends AdminController
     ];
 
     /** Lists another screen fills one dropdown from: whoever may use that screen reads the names, without the right to the master itself. */
-    private const ALSO_READ_BY = ['departments' => ['accounting.journal_create']];
+    private const ALSO_READ_BY = ['departments' => ['accounting.journal_create', 'tests.view', 'instruments.view'], 'sample-types' => ['tests.view']];
 
     /** Plain id/name lists the catalog screens (range review, narrative templates, test editor) fill their dropdowns from; read by whoever works in those screens. */
     private const CATALOG_SUPPORT = ['departments', 'categories', 'sample-types', 'containers', 'units', 'methods'];

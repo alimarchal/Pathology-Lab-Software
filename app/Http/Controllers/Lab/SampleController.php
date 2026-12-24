@@ -10,13 +10,13 @@ use App\Models\Order\Sample;
 use App\Models\Result\Result;
 use App\Services\Lab\SampleNumberer;
 use App\Services\Lab\SampleService;
+use App\Support\Lab\LabDay;
 use App\Support\Lab\LabSettings;
 use App\Support\Perf\Pagination;
 use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Inertia\Response;
 use Spatie\QueryBuilder\AllowedFilter;
@@ -39,8 +39,8 @@ class SampleController extends LabController
                 AllowedFilter::exact('order_id', 'samples.order_id'), AllowedFilter::exact('priority', 'orders.priority'), AllowedFilter::exact('barcode', 'samples.barcode'),
                 AllowedFilter::partial('order_no', 'orders.order_no'), AllowedFilter::partial('patient_name', 'patients.name'), AllowedFilter::partial('mrn', 'patients.mrn'),
                 AllowedFilter::callback('department_id', fn ($q, $v) => $q->whereExists(fn ($e) => $e->select(DB::raw(1))->from('sample_order_items as soi')->join('order_items as oi', 'oi.id', '=', 'soi.order_item_id')->join('tests as t', 't.id', '=', 'oi.test_id')->whereColumn('soi.sample_id', 'samples.id')->where('t.department_id', $v))),
-                AllowedFilter::callback('from', fn ($q, $v) => $q->where('samples.created_at', '>=', $v)),
-                AllowedFilter::callback('to', fn ($q, $v) => $q->where('samples.created_at', '<', Carbon::parse($v)->addDay()->startOfDay())),
+                AllowedFilter::callback('from', fn ($q, $v) => $q->where('samples.created_at', '>=', LabDay::start($v))),
+                AllowedFilter::callback('to', fn ($q, $v) => $q->where('samples.created_at', '<', LabDay::after($v))),
                 AllowedFilter::callback('waiting_receive', fn ($q, $v) => filter_var($v, FILTER_VALIDATE_BOOLEAN) ? $q->where('samples.status', 'collected') : $q),
                 AllowedFilter::callback('waiting_collect', fn ($q, $v) => filter_var($v, FILTER_VALIDATE_BOOLEAN) ? $q->where('samples.status', 'pending') : $q),
             )
@@ -169,8 +169,8 @@ class SampleController extends LabController
                     'to_collect' => $q->where('order_items.status', 'pending'), 'to_enter' => $q->whereIn('order_items.status', LabSettings::get('results.require_sample_collected', false) ? ['sample_collected', 'in_progress'] : ['pending', 'sample_collected', 'in_progress']),
                     'to_verify' => $q->where('order_items.status', 'resulted'), 'to_approve' => $q->where('order_items.status', 'verified'), 'done' => $q->where('order_items.status', 'approved'), default => $q,
                 }),
-                AllowedFilter::callback('from', fn ($q, $v) => $q->where('orders.ordered_at', '>=', $v)),
-                AllowedFilter::callback('to', fn ($q, $v) => $q->where('orders.ordered_at', '<', Carbon::parse($v)->addDay()->startOfDay())),
+                AllowedFilter::callback('from', fn ($q, $v) => $q->where('orders.ordered_at', '>=', LabDay::start($v))),
+                AllowedFilter::callback('to', fn ($q, $v) => $q->where('orders.ordered_at', '<', LabDay::after($v))),
             )
             ->allowedSorts(AllowedSort::field('tat_due_at', 'order_items.tat_due_at'), AllowedSort::field('ordered_at', 'orders.ordered_at'), AllowedSort::field('priority', 'orders.priority'), AllowedSort::field('status', 'order_items.status'), AllowedSort::field('patient_name', 'patients.name'), AllowedSort::field('order_no', 'orders.order_no'))
             ->defaultSort('order_items.tat_due_at')

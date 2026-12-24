@@ -4,9 +4,9 @@ namespace App\Http\Controllers\Lab;
 
 use App\Http\Requests\Lab\NotificationRequest;
 use App\Services\Lab\NotificationInbox;
+use App\Support\Lab\LabDay;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
 use Inertia\Response;
 use Spatie\QueryBuilder\AllowedFilter;
 use Spatie\QueryBuilder\QueryBuilder;
@@ -21,8 +21,8 @@ class NotificationController extends LabController
             ->allowedFilters(
                 AllowedFilter::callback('unread', fn ($q, $v) => filter_var($v, FILTER_VALIDATE_BOOLEAN) ? $q->whereNull('read_at') : $q),
                 AllowedFilter::callback('event', fn ($q, $v) => $q->whereRaw("data ->> 'event' = ?", [(string) $v])),
-                AllowedFilter::callback('from', fn ($q, $v) => $q->where('created_at', '>=', $v)),
-                AllowedFilter::callback('to', fn ($q, $v) => $q->where('created_at', '<', Carbon::parse($v)->addDay()->startOfDay())),
+                AllowedFilter::callback('from', fn ($q, $v) => $q->where('created_at', '>=', LabDay::start($v))),
+                AllowedFilter::callback('to', fn ($q, $v) => $q->where('created_at', '<', LabDay::after($v))),
             )
             ->allowedSorts('created_at', 'read_at')->defaultSort('-created_at')
             ->paginate($this->perPage($request))->withQueryString();

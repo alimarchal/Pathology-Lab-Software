@@ -13,7 +13,7 @@ export function BottomTabs({ onMore }: { onMore: () => void }) {
     const { t } = useI18n();
     const all = props.nav?.items ?? [];
     const items = DAILY.map((k) => all.find((i) => i.key === k)).filter((i) => i !== undefined).slice(0, 4);
-    const current = activeNavItem(all, url);
+    const current = activeNavItem(props.nav, url);
     const tab = 'relative flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 pt-1.5 pb-1 text-[10.5px] font-medium';
     return (
         <nav aria-label={t('shell.tabs')} className="glass no-print pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-line" data-testid="bottom-tabs">

@@ -9,6 +9,7 @@
 use App\Http\Controllers\Lab\AnalyzerController;
 use App\Http\Controllers\Lab\BillingController;
 use App\Http\Controllers\Lab\CashierController;
+use App\Http\Controllers\Lab\DuesController;
 use App\Http\Controllers\Lab\NarrativeController;
 use App\Http\Controllers\Lab\NotificationController;
 use App\Http\Controllers\Lab\OrderController;
@@ -68,6 +69,12 @@ Route::middleware('auth')->prefix('lab')->name('lab.')->group(function () {
     Route::get('invoices/{invoice}', [BillingController::class, 'showInvoice'])->whereUuid('invoice')->name('invoices.show');
     Route::post('invoices/{invoice}/payments', [BillingController::class, 'pay'])->whereUuid('invoice')->name('invoices.pay');
     Route::post('invoices/{invoice}/waive', [BillingController::class, 'waive'])->whereUuid('invoice')->name('invoices.waive');
+    Route::post('invoices/{invoice}/discount', [BillingController::class, 'discount'])->whereUuid('invoice')->name('invoices.discount');
+    Route::get('discount-types', [BillingController::class, 'discountTypes'])->name('discount-types');
+    Route::post('dues/{patient}/collect', [DuesController::class, 'collect'])->whereUuid('patient')->middleware('permission:payments.create')->name('dues.collect');
+    Route::get('dues/{patient}', [DuesController::class, 'show'])->whereUuid('patient')->middleware('permission:invoices.view')->name('dues.show');
+    Route::post('dues/{patient}/follow-up', [DuesController::class, 'followUp'])->whereUuid('patient')->middleware('permission:payments.create')->name('dues.follow-up');
+    Route::post('dues/{patient}/remind', [DuesController::class, 'remind'])->whereUuid('patient')->middleware(['permission:payments.create', 'throttle:30,1,dues.remind'])->name('dues.remind');
     Route::get('approvals', [BillingController::class, 'approvalsIndex'])->name('approvals.index');
     Route::post('approvals', [BillingController::class, 'openApproval'])->name('approvals.store');
     Route::post('approvals/{approval}/approve', [BillingController::class, 'approve'])->whereUuid('approval')->name('approvals.approve');

@@ -29,6 +29,7 @@ use App\Services\Messaging\WhatsApp\WhatsAppAudit;
 use App\Services\Messaging\WhatsApp\WhatsAppConfig;
 use App\Services\Messaging\WhatsApp\WhatsAppService;
 use App\Support\Access\Features;
+use App\Support\Lab\LabDay;
 use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -110,8 +111,8 @@ class WhatsAppController extends Controller
         $page = QueryBuilder::for(WhatsAppMessage::query())
             ->allowedFilters(
                 AllowedFilter::exact('status'), AllowedFilter::exact('direction'), AllowedFilter::exact('purpose'), AllowedFilter::exact('related_id'), AllowedFilter::exact('related_type'),
-                AllowedFilter::callback('from', fn ($q, $v) => $q->whereDate('created_at', '>=', $v)),
-                AllowedFilter::callback('to', fn ($q, $v) => $q->whereDate('created_at', '<=', $v)),
+                AllowedFilter::callback('from', fn ($q, $v) => $q->where('created_at', '>=', LabDay::start($v))),
+                AllowedFilter::callback('to', fn ($q, $v) => $q->where('created_at', '<', LabDay::after($v))),
             )
             ->allowedSorts('created_at', 'status', 'purpose')
             ->defaultSort('-created_at')

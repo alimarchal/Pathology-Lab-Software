@@ -152,7 +152,7 @@ for (const r of ROLES) {
             await goto(p, `${BASE}/settings/features`);
             await settle(p);
             const el = p.getByTestId(`feature-${f.key}`);
-            if (((await el.getAttribute('aria-checked')) === 'true') !== on) { await el.click(); await settle(p); await p.waitForTimeout(1500); await settle(p); }
+            if (((await el.getAttribute('aria-checked')) === 'true') !== on) { await el.click(); await p.getByTestId('features-save').click(); await p.getByTestId('save-bar').waitFor({ state: 'detached' }); await settle(p); }
         };
         await flip(false);
         await goto(p, `${BASE}/dashboard`);

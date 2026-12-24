@@ -7,6 +7,7 @@ use App\Models\Quality\QcMaterial;
 use App\Models\Quality\QcRun;
 use App\Models\Quality\QcTarget;
 use App\Services\Admin\QcService;
+use App\Support\Lab\LabDay;
 use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
@@ -67,7 +68,7 @@ class QcController extends AdminController
         $page = QueryBuilder::for($q)
             ->allowedFilters(AllowedFilter::exact('material_id'), AllowedFilter::exact('instrument_id'), AllowedFilter::exact('status'), AllowedFilter::exact('branch_id'),
                 AllowedFilter::callback('unreviewed', fn ($q, $v) => filter_var($v, FILTER_VALIDATE_BOOLEAN) ? $q->whereNull('reviewed_at')->whereIn('status', ['warning', 'fail']) : $q),
-                AllowedFilter::callback('from', fn ($q, $v) => $q->where('run_at', '>=', $v)), AllowedFilter::callback('to', fn ($q, $v) => $q->where('run_at', '<', Carbon::parse($v)->addDay()->startOfDay())))
+                AllowedFilter::callback('from', fn ($q, $v) => $q->where('run_at', '>=', LabDay::start($v))), AllowedFilter::callback('to', fn ($q, $v) => $q->where('run_at', '<', LabDay::after($v))))
             ->allowedSorts('run_at', 'status')->defaultSort('-run_at')
             ->paginate($this->perPage($request))->withQueryString();
 

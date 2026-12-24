@@ -109,8 +109,8 @@ export function Sheet({ open, onClose, title, description, placement = 'center',
                 aria-labelledby={titleId}
                 tabIndex={-1}
                 className={cn(
-                    'glass glass-panel relative flex max-h-[92dvh] w-full flex-col overflow-hidden shadow-[var(--shadow-lg)] outline-none',
-                    sheetOnPhone && 'rounded-t-[22px] pb-safe',
+                    'glass glass-panel relative flex max-h-[92dvh] flex-col overflow-hidden shadow-[var(--shadow-lg)] outline-none',
+                    sheetOnPhone && 'w-full rounded-t-[22px] pb-safe',
                     center && 'dlg anim-dialog sm:rounded-[20px] sm:pb-0',
                     center && (icon ? 'dlg-alert' : large ? 'dlg-large' : wide && 'dlg-wide'),
                     placement === 'start' && 'anim-drawer h-full max-h-full w-[300px] max-w-[88vw] border-e border-line',

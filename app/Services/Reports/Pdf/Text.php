@@ -60,6 +60,20 @@ final class Text
             ?? implode('', array_map(fn (array $l) => '<div style="text-align:'.$align.'">'.($l[2] ? '<b>'.self::urdu($l[0]).'</b>' : self::urdu($l[0])).'</div>', $lines));
     }
 
+    /** True when a text is mainly Urdu: it reads from the right even when it holds a few English terms or numbers. */
+    public static function mostlyUrdu(mixed $value): bool
+    {
+        $urdu = preg_match_all('/[\x{0600}-\x{06FF}\x{0750}-\x{077F}\x{FB50}-\x{FDFF}\x{FE70}-\x{FEFF}]/u', (string) $value);
+
+        return $urdu > 0 && $urdu > preg_match_all('/[A-Za-z]/', (string) $value);
+    }
+
+    /** A mainly Urdu text that also holds English or brackets, as right-to-left lines ("... ہے۔ (Hb low)" keeps the bracket at the end of the sentence). */
+    public static function rtlLines(mixed $value): string
+    {
+        return implode('', array_map(fn (string $l) => '<div>'.self::urdu($l).'</div>', preg_split('/\R/u', (string) $value) ?: ['']));
+    }
+
     /** A unit for a narrow table cell: escaped, with a zero-width break opportunity after "/" so "million/ejaculate" wraps instead of running into the next column. */
     public static function unit(mixed $value): string
     {

@@ -20,7 +20,7 @@ use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
-/** Settings > Report extras: earlier results beside today's (on by default); range bars, trend page, smart (patient-friendly) page and patient feedback (off by default); settings.update. */
+/** Settings > Report extras: earlier results beside today's and the line chart under them (on by default); range bars, trend page, smart (patient-friendly) page and patient feedback (off by default); settings.update. */
 class ReportExtrasController extends Controller
 {
     /** Print an AI interpretation that a doctor accepted and marked for the report (ReportLifecycleService::aiPayload). Default on. */
@@ -40,7 +40,7 @@ class ReportExtrasController extends Controller
     {
         $d = $request->validate([
             'range_bar' => ['sometimes', 'boolean'], 'trend_chart' => ['sometimes', 'boolean'], 'smart_page' => ['sometimes', 'boolean'],
-            'previous_results' => ['sometimes', 'integer', 'between:0,2'], 'previous_graph' => ['sometimes', 'boolean'], 'print_ai' => ['sometimes', 'boolean'], 'ai_language' => ['sometimes', Rule::in(ReportEngine::AI_LANGUAGES)], 'ai_note' => ['sometimes', 'array:on,text'], 'ai_note.on' => ['required_with:ai_note', 'boolean'], 'ai_note.text' => ['nullable', 'string', 'max:200'],
+            'previous_results' => ['sometimes', 'integer', 'between:0,2'], 'previous_graph' => ['sometimes', 'boolean'], 'result_chart' => ['sometimes', 'boolean'], 'print_ai' => ['sometimes', 'boolean'], 'ai_language' => ['sometimes', Rule::in(ReportEngine::AI_LANGUAGES)], 'ai_note' => ['sometimes', 'array:on,text'], 'ai_note.on' => ['required_with:ai_note', 'boolean'], 'ai_note.text' => ['nullable', 'string', 'max:200'],
             'ai_warning' => ['sometimes', 'array:en,ur'], 'ai_warning.en' => ['nullable', 'string', 'max:300'], 'ai_warning.ur' => ['nullable', 'string', 'max:300'],
             'glossary_reviewed' => ['sometimes', 'boolean'], 'feedback_enabled' => ['sometimes', 'boolean'], 'feedback_days' => ['sometimes', 'integer', 'between:1,90'],
         ]);
@@ -54,7 +54,7 @@ class ReportExtrasController extends Controller
             return response()->json(['message' => 'Confirm that a clinician has reviewed the explanations before switching the plain-language page on.', 'errors' => ['glossary_reviewed' => ['Required.']]], 422);
         }
 
-        foreach (['range_bar', 'trend_chart', 'smart_page', 'previous_graph'] as $k) {
+        foreach (['range_bar', 'trend_chart', 'smart_page', 'previous_graph', 'result_chart'] as $k) {
             if (array_key_exists($k, $d)) {
                 $extras->put($cid, null, $k, (bool) $d[$k]);
             }
@@ -123,7 +123,7 @@ class ReportExtrasController extends Controller
             'print_colour_mode' => LabSettings::get('print.colour_mode', 'colour'),
             'print_sample_ids' => (bool) LabSettings::get('invoices.print_sample_ids', false),
             'range_bar' => (bool) ($s['range_bar'] ?? false), 'trend_chart' => (bool) ($s['trend_chart'] ?? false), 'smart_page' => (bool) ($s['smart_page'] ?? false),
-            'previous_results' => $s['previous_results'] ?? ReportExtras::PREVIOUS_DEFAULT, 'previous_graph' => $s['previous_graph'] ?? true,
+            'previous_results' => $s['previous_results'] ?? ReportExtras::PREVIOUS_DEFAULT, 'previous_graph' => $s['previous_graph'] ?? true, 'result_chart' => $s['result_chart'] ?? ($s['previous_results'] ?? ReportExtras::PREVIOUS_DEFAULT) > 0,
             'print_ai' => (bool) (Setting::query()->withoutGlobalScopes()->where('company_id', $cid)->whereNull('branch_id')->where('key', self::PRINT_AI)->first()?->value ?? true), 'ai_language' => app(ReportEngine::class)->aiLanguage($cid), 'ai_note' => app(ReportEngine::class)->aiNoteSetting($cid), 'ai_warning' => AiWarning::texts(LabSettings::get(AiWarning::KEY)), 'ai_active' => app(AiSettings::class)->isActive(),
             'feedback' => ['enabled' => $feedback->enabled($cid), 'days' => $feedback->expiryDays($cid)],
             'glossary' => ParameterGlossary::status() + ['count' => ParameterGlossary::count()],

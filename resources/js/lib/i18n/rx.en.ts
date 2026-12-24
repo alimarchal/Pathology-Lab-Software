@@ -30,6 +30,8 @@ export const rxEn = {
     'rx.prev2': "Last 2 visits",
     'rx.prev1': "Last visit only",
     'rx.prev0': "Do not print",
+    'rx.chart': 'Large graph under the result',
+    'rx.chartHint': 'For tests with one to three values, such as HbA1c or TSH, when there are earlier results. Left out when the page has no room.',
     'rx.graph': "Small graph",
     'rx.graphHint': "A small line per result shows whether the value went up or down.",
     'rx.prevNote': "Only released results are used. A report file that is already issued stays as it is until it is made again.",
