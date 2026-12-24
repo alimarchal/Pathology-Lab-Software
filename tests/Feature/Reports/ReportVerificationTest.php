@@ -202,7 +202,7 @@ class ReportVerificationTest extends TestCase
         $secret = explode('.', $this->key())[1];
         $this->get('/verify/'.$token->getKey().'.'.$secret)->assertOk()->assertSee('Valid');
         $this->get('/verify/'.$compact.'.'.$secret)->assertOk()->assertSee('Valid');
-        $this->get('/v/'.$compact.'.'.substr($secret, 0, -1).'x')->assertNotFound();
+        $this->get('/v/'.$compact.'.'.substr($secret, 0, -2).(str_ends_with($secret, 'xx') ? 'yy' : 'xx'))->assertNotFound();
         $this->get('/v/'.substr($compact, 1).'.'.$secret)->assertNotFound();
     }
 
