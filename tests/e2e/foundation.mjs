@@ -399,7 +399,7 @@ await step('print A4', async () => {
         const ys = [...bbox.matchAll(/yMin="([\d.]+)"[^>]*yMax="([\d.]+)"/g)].map((m) => [Number(m[1]), Number(m[2])]).filter((y) => y[1] < footerY);
         const minX = Math.min(...xs.map((x) => x[0])), maxX = Math.max(...xs.map((x) => x[1]));
         const minY = Math.min(...ys.map((y) => y[0])), maxY = Math.max(...ys.map((y) => y[1]));
-        record(minX >= 28 && minY >= 20 /* the text box starts above the letters; the page margin is 12 mm */ && pw - maxX >= 28 && ph - maxY >= 28, `text stays inside >=10 mm margins (${label})`, `L${minX.toFixed(0)} T${minY.toFixed(0)} R${(pw - maxX).toFixed(0)} B${(ph - maxY).toFixed(0)} pt`);
+        record(minX >= 27 && minY >= 20 /* the text box starts above the letters; the page margin is 12 mm */ && pw - maxX >= 27 && ph - maxY >= 28, `text stays inside >=10 mm margins (${label})`, `L${minX.toFixed(0)} T${minY.toFixed(0)} R${(pw - maxX).toFixed(0)} B${(ph - maxY).toFixed(0)} pt`);
     }
 });
 

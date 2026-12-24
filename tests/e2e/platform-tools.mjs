@@ -244,7 +244,7 @@ try {
         current = `mis-${key}`;
         await p.goto(`${BASE}/mis/${key}?preset=last_30_days`);
         await settle(p);
-        const title = await p.locator('main h1').innerText().catch(() => '');
+        const title = await p.locator('main h1:visible').first().innerText().catch(() => '');
         record(title.length > 0, `MIS report opens: ${key}`, title);
         await both(p, `MIS ${key}`, OUT_MIS, shotName);
         if (key === 'daily-collection') {

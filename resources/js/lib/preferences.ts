@@ -71,7 +71,8 @@ function apply(p: ServerPreferences, userId: string | number | undefined): void 
 /** Mount once in the app shell: pull the server copy on the first screen of a sign-in, push whatever was queued while offline. */
 export function usePreferenceSync(): void {
     const auth = usePage<SharedProps>().props.auth;
-    const userId = auth?.user.id;
+    // nothing else is open to a person who must first change the temporary password
+    const userId = auth?.user.must_change_password ? undefined : auth?.user.id;
     useEffect(() => {
         if (!userId) return;
         const online = () => void flushPreferences();
