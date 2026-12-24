@@ -190,6 +190,8 @@ body {
     .dlg:has([data-field] ~ [data-field] ~ [data-field] ~ [data-field]) { width: clamp(38rem, 56vw, 54rem); }
     .dlg.dlg-wide { width: clamp(40rem, 74vw, 76rem); }
     .dlg.dlg-alert { width: 25rem; }
+    /* booking: uses most of the screen, keeps its height while days and times load */
+    .dlg.dlg-large { width: clamp(44rem, 88vw, 92rem); height: min(90dvh, 58rem); max-height: 90dvh; }
 }
 /* A long form becomes two columns when there is room; text areas and everything that is not a field keep the full width. */
 @container dlg (min-width: 34rem) {
@@ -216,7 +218,7 @@ body {
 
 /* ---------- i18n / RTL ---------- */
 :lang(ur) {
-    --font-sans: 'Noto Nastaliq Urdu', 'Jameel Noori Nastaleeq', 'Noto Naskh Arabic', 'Segoe UI', Tahoma, -apple-system, sans-serif;
+    --font-sans: -apple-system, 'Segoe UI', system-ui, Tahoma, sans-serif;
 }
 :lang(ur) body {
     font-family: var(--font-sans);
@@ -418,7 +420,7 @@ body {
    its own line-height set: Nastaliq stacks letters diagonally and its dots/ascenders reach far above and below the line, so it needs ~2.2 for
    body text where a Naskh/Sans face is happy with ~1.7. Latin text and digits keep the UI font (the files carry the Arabic block only). */
 :root {
-    --urdu-family: 'UrduUI-nastaliq', 'Noto Nastaliq Urdu', 'Noto Naskh Arabic', 'Segoe UI', Tahoma, sans-serif;
+    --urdu-family: 'UrduUI-nastaliq', -apple-system, 'Segoe UI', system-ui, Tahoma, sans-serif;
     --ur-lh-body: 2.2;
     --ur-lh-head: 1.9;
     --ur-lh-table: 1.95;
@@ -426,14 +428,24 @@ body {
     --ur-lh-tight: 1.8; /* buttons, badges, tabs, menu rows */
     --ur-pad: 0.3em; /* vertical room added around single-line chrome so dots and tails are never cut */
 }
-html[data-urdu-font='nastaliq'], [data-urdu-preview='nastaliq'] { --urdu-family: 'UrduUI-nastaliq', 'Noto Nastaliq Urdu', 'Segoe UI', Tahoma, sans-serif; --ur-lh-body: 2.3; --ur-lh-head: 1.95; --ur-lh-table: 2; --ur-lh-input: 1.85; --ur-lh-tight: 1.95; --ur-pad: 0.34em; }
-html[data-urdu-font='naskh'], [data-urdu-preview='naskh'] { --urdu-family: 'UrduUI-naskh', 'Noto Naskh Arabic', 'Segoe UI', Tahoma, sans-serif; --ur-lh-body: 1.95; --ur-lh-head: 1.6; --ur-lh-table: 1.7; --ur-lh-input: 1.55; --ur-lh-tight: 1.6; --ur-pad: 0.18em; }
-html[data-urdu-font='notosans'], [data-urdu-preview='notosans'] { --urdu-family: 'UrduUI-notosans', 'Noto Sans Arabic', 'Segoe UI', Tahoma, sans-serif; --ur-lh-body: 1.95; --ur-lh-head: 1.6; --ur-lh-table: 1.7; --ur-lh-input: 1.55; --ur-lh-tight: 1.6; --ur-pad: 0.16em; }
-html[data-urdu-font='amiri'], [data-urdu-preview='amiri'] { --urdu-family: 'UrduUI-amiri', 'Amiri', 'Segoe UI', Tahoma, sans-serif; --ur-lh-body: 2; --ur-lh-head: 1.7; --ur-lh-table: 1.75; --ur-lh-input: 1.6; --ur-lh-tight: 1.7; --ur-pad: 0.2em; }
-html[data-urdu-font='lateef'], [data-urdu-preview='lateef'] { --urdu-family: 'UrduUI-lateef', 'Lateef', 'Segoe UI', Tahoma, sans-serif; --ur-lh-body: 1.95; --ur-lh-head: 1.65; --ur-lh-table: 1.7; --ur-lh-input: 1.55; --ur-lh-tight: 1.65; --ur-pad: 0.2em; }
-html[data-urdu-font='scheherazade'], [data-urdu-preview='scheherazade'] { --urdu-family: 'UrduUI-scheherazade', 'Scheherazade New', 'Segoe UI', Tahoma, sans-serif; --ur-lh-body: 2.05; --ur-lh-head: 1.75; --ur-lh-table: 1.8; --ur-lh-input: 1.65; --ur-lh-tight: 1.75; --ur-pad: 0.22em; }
-html[data-urdu-font='harmattan'], [data-urdu-preview='harmattan'] { --urdu-family: 'UrduUI-harmattan', 'Harmattan', 'Segoe UI', Tahoma, sans-serif; --ur-lh-body: 2; --ur-lh-head: 1.7; --ur-lh-table: 1.75; --ur-lh-input: 1.6; --ur-lh-tight: 1.7; --ur-pad: 0.2em; }
-html[data-urdu-font='vazirmatn'], [data-urdu-preview='vazirmatn'] { --urdu-family: 'UrduUI-vazirmatn', 'Vazirmatn', 'Segoe UI', Tahoma, sans-serif; --ur-lh-body: 1.9; --ur-lh-head: 1.55; --ur-lh-table: 1.65; --ur-lh-input: 1.5; --ur-lh-tight: 1.55; --ur-pad: 0.16em; }
+html[data-urdu-font='nastaliq'], [data-urdu-preview='nastaliq'] { --urdu-family: 'UrduUI-nastaliq', -apple-system, 'Segoe UI', system-ui, Tahoma, sans-serif; --ur-lh-body: 2.3; --ur-lh-head: 1.95; --ur-lh-table: 2; --ur-lh-input: 2.5; --ur-lh-tight: 1.95; --ur-pad: 0.42em; }
+html[data-urdu-font='naskh'], [data-urdu-preview='naskh'] { --urdu-family: 'UrduUI-naskh', -apple-system, 'Segoe UI', system-ui, Tahoma, sans-serif; --ur-lh-body: 1.95; --ur-lh-head: 1.6; --ur-lh-table: 1.7; --ur-lh-input: 1.55; --ur-lh-tight: 1.6; --ur-pad: 0.18em; }
+html[data-urdu-font='notosans'], [data-urdu-preview='notosans'] { --urdu-family: 'UrduUI-notosans', -apple-system, 'Segoe UI', system-ui, Tahoma, sans-serif; --ur-lh-body: 1.95; --ur-lh-head: 1.6; --ur-lh-table: 1.7; --ur-lh-input: 1.55; --ur-lh-tight: 1.6; --ur-pad: 0.16em; }
+html[data-urdu-font='amiri'], [data-urdu-preview='amiri'] { --urdu-family: 'UrduUI-amiri', -apple-system, 'Segoe UI', system-ui, Tahoma, sans-serif; --ur-lh-body: 2; --ur-lh-head: 1.7; --ur-lh-table: 1.75; --ur-lh-input: 1.6; --ur-lh-tight: 1.7; --ur-pad: 0.2em; }
+html[data-urdu-font='lateef'], [data-urdu-preview='lateef'] { --urdu-family: 'UrduUI-lateef', -apple-system, 'Segoe UI', system-ui, Tahoma, sans-serif; --ur-lh-body: 1.95; --ur-lh-head: 1.65; --ur-lh-table: 1.7; --ur-lh-input: 1.55; --ur-lh-tight: 1.65; --ur-pad: 0.2em; }
+html[data-urdu-font='scheherazade'], [data-urdu-preview='scheherazade'] { --urdu-family: 'UrduUI-scheherazade', -apple-system, 'Segoe UI', system-ui, Tahoma, sans-serif; --ur-lh-body: 2.05; --ur-lh-head: 1.75; --ur-lh-table: 1.8; --ur-lh-input: 1.65; --ur-lh-tight: 1.75; --ur-pad: 0.22em; }
+html[data-urdu-font='harmattan'], [data-urdu-preview='harmattan'] { --urdu-family: 'UrduUI-harmattan', -apple-system, 'Segoe UI', system-ui, Tahoma, sans-serif; --ur-lh-body: 2; --ur-lh-head: 1.7; --ur-lh-table: 1.75; --ur-lh-input: 1.6; --ur-lh-tight: 1.7; --ur-pad: 0.2em; }
+html[data-urdu-font='vazirmatn'], [data-urdu-preview='vazirmatn'] { --urdu-family: 'UrduUI-vazirmatn', -apple-system, 'Segoe UI', system-ui, Tahoma, sans-serif; --ur-lh-body: 1.9; --ur-lh-head: 1.55; --ur-lh-table: 1.65; --ur-lh-input: 1.5; --ur-lh-tight: 1.55; --ur-pad: 0.16em; }
+
+/* lab font switched off: the Urdu font installed on the device, else whatever the system uses for Urdu */
+@font-face {
+    font-family: 'UrduNative';
+    src: local('Jameel Noori Nastaleeq'), local('Noto Nastaliq Urdu'), local('NotoNastaliqUrdu'), local('Urdu Typesetting');
+    unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF;
+    ascent-override: 140%; /* same vertical centring as lib/urduFont.ts */
+    descent-override: 56%;
+}
+html[data-urdu-font='system'], [data-urdu-preview='system'] { --font-sans: -apple-system, 'Segoe UI', system-ui, Tahoma, sans-serif; --urdu-family: 'UrduNative', -apple-system, 'Segoe UI', system-ui, Tahoma, sans-serif; --ur-lh-body: 2.3; --ur-lh-head: 1.95; --ur-lh-table: 2; --ur-lh-input: 2.5; --ur-lh-tight: 1.95; --ur-pad: 0.42em; }
 
 html[lang='ur'] body,
 html[lang='ur'] :is(input, select, textarea, button, optgroup) {
@@ -444,6 +456,9 @@ html[lang='ur'] body { line-height: var(--ur-lh-body); }
 html[lang='ur'] :is(h1, h2, h3, h4, h5, h6) { line-height: var(--ur-lh-head); }
 html[lang='ur'] :is(table, th, td, li) { line-height: var(--ur-lh-table); }
 html[lang='ur'] :is(input, select, textarea) { line-height: var(--ur-lh-input); }
+html[lang='ur'] input::placeholder { line-height: inherit; font-size: 0.93em; }
+/* Nastaliq: letters such as the k and l strokes rise 1.8em above the baseline, a 42px field cuts them */
+html[lang='ur']:is([data-urdu-font='nastaliq'], [data-urdu-font='system']) [data-field] :is(input:not([type='checkbox'], [type='radio']), select, button[aria-haspopup]) { min-height: 2.875rem; }
 /* single-line chrome: line-height set by the utility classes (leading-none, text-xs ...) is too tight for Urdu */
 html[lang='ur'] :is(button, a, label, summary, [role='tab'], [role='menuitem'], [role='option'], [role='button'], .truncate, .badge, .tabular-nums) { line-height: var(--ur-lh-tight); }
 /* utility classes (text-xs, text-sm, leading-*) pin a Latin-sized line height; Urdu needs the font's own set */

@@ -19,7 +19,7 @@ interface Props {
     default_branch_id: string | null;
     two_factor: { enabled: boolean; pending: boolean };
     sessions: { supported: boolean; items: Array<{ id: string; current: boolean; ip: string | null; device: string; last_active: string }> };
-    urdu_font: { catalog: Array<{ id: string; label: string; label_ur: string }>; company: { font: string; user_override: boolean }; mine: { choice: string | null; effective: string } };
+    urdu_font: { catalog: Array<{ id: string; label: string; label_ur: string }>; company: { font: string; user_override: boolean; enabled: boolean }; mine: { choice: string | null; effective: string } };
     password_rules: { min_length: number };
 }
 
@@ -132,8 +132,8 @@ export default function AccountSettings(props: Props) {
                 <Group title={t('ms.g.look')} testId="ms-look">
                     <SettingRow label={t('ms.language')}><div className="flex sm:justify-end"><Segmented label={t('ms.language')} value={locale} onChange={(l) => setLocale(l)} items={[{ key: 'en', label: 'English' }, { key: 'ur', label: 'اردو' }]} /></div></SettingRow>
                     <SettingRow label={t('ms.theme')}><div className="flex sm:justify-end"><Segmented label={t('ms.theme')} value={theme} onChange={(v) => { if (v !== theme) toggle(); }} items={[{ key: 'light', label: t('ms.theme.light'), icon: <Sun className="size-3.5" aria-hidden /> }, { key: 'dark', label: t('ms.theme.dark'), icon: <Moon className="size-3.5" aria-hidden /> }]} /></div></SettingRow>
-                    <SettingRow label={t('ms.urduFont')} help={props.urdu_font.company.user_override ? t('ms.urduFontHint') : t('ms.urduFontLocked')}>
-                        {props.urdu_font.company.user_override ? (
+                    <SettingRow label={t('ms.urduFont')} help={!props.urdu_font.company.enabled ? t('uf.systemUsed') : props.urdu_font.company.user_override ? t('ms.urduFontHint') : t('ms.urduFontLocked')}>
+                        {props.urdu_font.company.enabled && props.urdu_font.company.user_override ? (
                             <SelectBox aria-label={t('ms.urduFont')} className={controlClass} value={fontChoice} onChange={(e) => void saveFont(e.target.value)}>
                                 <option value="">{t('ms.urduFontCompany')}</option>
                                 {props.urdu_font.catalog.map((c) => <option key={c.id} value={c.id}>{locale === 'ur' ? c.label_ur : c.label}</option>)}

@@ -161,6 +161,13 @@ await step('datalist behaviour', async () => {
     await openFilters();
     await choose(page.getByTestId('filters-panel').getByLabel('Status', { exact: true }), 'completed');
     await page.getByLabel('Unpaid only').check();
+    // the first time a dropdown opens, typing searches at once and Escape closes only the list
+    const priority = page.getByTestId('filters-panel').getByRole('combobox', { name: 'Priority' });
+    await priority.click();
+    await page.keyboard.type('stat');
+    record((await page.locator('[data-select-panel] [role=option]').count()) === 1, 'typing in a freshly opened dropdown searches');
+    await page.keyboard.press('Escape');
+    record((await page.locator('[data-select-panel]').count()) === 0, 'Escape closes the dropdown');
     // several values: the list stays open until Escape
     await page.getByTestId('filters-panel').getByRole('combobox', { name: 'Priority' }).click();
     await page.getByRole('option', { name: 'Urgent' }).click();

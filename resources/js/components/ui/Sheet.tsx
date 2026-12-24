@@ -20,6 +20,8 @@ interface SheetProps {
     footer?: ReactNode;
     /** The broadest dialog, for tables, documents and two-part screens. */
     wide?: boolean;
+    /** Most of the screen, at a steady height (booking: patient beside a day and time picker). */
+    large?: boolean;
     /** Icon above the title and a centred header: alerts and confirmations. */
     icon?: ReactNode;
 }
@@ -44,7 +46,7 @@ function lockBackground(): () => void {
 
 const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
 
-export function Sheet({ open, onClose, title, description, placement = 'center', children, footer, wide, icon }: SheetProps) {
+export function Sheet({ open, onClose, title, description, placement = 'center', children, footer, wide, large, icon }: SheetProps) {
     const panel = useRef<HTMLDivElement>(null);
     const titleId = useId();
     const { t } = useI18n();
@@ -110,7 +112,7 @@ export function Sheet({ open, onClose, title, description, placement = 'center',
                     'glass glass-panel relative flex max-h-[92dvh] w-full flex-col overflow-hidden shadow-[var(--shadow-lg)] outline-none',
                     sheetOnPhone && 'rounded-t-[22px] pb-safe',
                     center && 'dlg anim-dialog sm:rounded-[20px] sm:pb-0',
-                    center && (icon ? 'dlg-alert' : wide && 'dlg-wide'),
+                    center && (icon ? 'dlg-alert' : large ? 'dlg-large' : wide && 'dlg-wide'),
                     placement === 'start' && 'anim-drawer h-full max-h-full w-[300px] max-w-[88vw] border-e border-line',
                     bottom && 'anim-sheet max-h-[88dvh]',
                 )}

@@ -316,7 +316,7 @@ function QuickBookDialog({ onClose, prefill }: { onClose: () => void; prefill?: 
             <Sheet
                 open
                 onClose={onClose}
-                wide
+                large
                 title={t('apt.quick.title')}
                 description={t('apt.quick.desc')}
                 footer={
@@ -333,8 +333,8 @@ function QuickBookDialog({ onClose, prefill }: { onClose: () => void; prefill?: 
                     </>
                 }
             >
-                <div className="grid gap-5 md:grid-cols-2 md:grid-rows-[auto_1fr] md:gap-x-7" data-testid="quick-book">
-                    <div className="flex min-w-0 flex-col gap-5">
+                <div className="grid gap-6 md:min-h-full md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] md:grid-rows-[auto_1fr] md:gap-x-8 xl:gap-x-10" data-testid="quick-book">
+                    <div className="flex min-w-0 flex-col gap-6">
                     {/* 1. who */}
                     <section aria-label={t('apt.quick.who')}>
                         {patient ? (
@@ -372,7 +372,7 @@ function QuickBookDialog({ onClose, prefill }: { onClose: () => void; prefill?: 
                         <div role="radiogroup" aria-label={t('apt.quick.kind')} className="flex flex-wrap gap-1.5" data-testid="quick-book-types">
                             {APT_TYPES.map((x) => (
                                 <button key={x} type="button" role="radio" aria-checked={type === x} onClick={() => { setType(x); setSlotStart(''); setNeedsOverride(false); }}
-                                    className={cn('h-9 rounded-full px-3.5 text-[13px] font-medium transition', type === x ? 'bg-accent-solid text-white shadow-sm' : 'bg-surface text-ink-2 ring-1 ring-line hover:bg-hover')}>
+                                    className={cn('h-10 rounded-full px-4 text-[14px] font-medium transition', type === x ? 'bg-accent-solid text-white shadow-sm' : 'bg-surface text-ink-2 ring-1 ring-line hover:bg-hover')}>
                                     {typeLabel(x)}
                                 </button>
                             ))}
@@ -399,8 +399,8 @@ function QuickBookDialog({ onClose, prefill }: { onClose: () => void; prefill?: 
                     </div>
 
                     {/* 3. when: beside the patient on a computer, below on a phone */}
-                    <section aria-label={t('apt.quick.when')} ref={slotRef} className="min-w-0 md:col-start-2 md:row-span-2 md:row-start-1 md:border-s md:border-line md:ps-7">
-                        <div className="mb-3 flex flex-col gap-2.5">
+                    <section aria-label={t('apt.quick.when')} ref={slotRef} className="min-w-0 md:col-start-2 md:row-span-2 md:row-start-1 md:border-s md:border-line md:ps-8 xl:ps-10">
+                        <div className="mb-5 flex flex-col gap-4">
                             <DateField label={t('apt.field.date')} value={date} onChange={(v) => { dateChosen.current = true; setDate(v); setSlotStart(''); }} min={today()} error={errors.date} data-testid="quick-book-date" />
                             <DayStrip value={date} onChange={(d) => { dateChosen.current = true; setDate(d); setSlotStart(''); }} />
                         </div>
@@ -415,7 +415,7 @@ function QuickBookDialog({ onClose, prefill }: { onClose: () => void; prefill?: 
                         {day?.daily ? <p className="mt-2 text-xs text-ink-3">{t('apt.routeDay', { booked: day.daily.booked, capacity: day.daily.capacity })}</p> : null}
                     </section>
 
-                    <div className="flex min-w-0 flex-col gap-5">
+                    <div className="flex min-w-0 flex-col gap-6">
                     {/* 4. tests, optional */}
                     <section aria-label={t('apt.quick.tests')}>
                         <button type="button" onClick={() => setTests((v) => !v)} aria-expanded={tests || basket.length > 0} className="flex w-full items-center justify-between text-start text-[14px] font-semibold text-ink" data-testid="quick-book-tests-toggle">

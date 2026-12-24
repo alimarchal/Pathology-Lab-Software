@@ -20,7 +20,7 @@ const normalise = (s: string) => s.toLocaleLowerCase().normalize('NFKD').replace
  * it goes above the field when there is no room below, stays inside the screen and follows the field while the page scrolls.
  */
 export function useAnchoredPanel(anchor: RefObject<HTMLElement | null>, open: boolean, minWidth = 220): CSSProperties {
-    const [box, setBox] = useState<CSSProperties>({ visibility: 'hidden' });
+    const [box, setBox] = useState<CSSProperties>({ opacity: 0 }); // not visibility: a hidden search box cannot take the focus
     const place = useCallback(() => {
         const r = anchor.current?.getBoundingClientRect();
         if (!r) return;

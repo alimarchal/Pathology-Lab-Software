@@ -4,6 +4,11 @@ export const urdufontEn = {
     'ad.settings.d.urdu_font': 'Choose the Urdu font for screens and printed reports',
     'uf.title': 'Urdu font',
 
+    'uf.enabled': "Use the lab's Urdu font",
+    'uf.enabledOn': 'On: every screen uses the font chosen below.',
+    'uf.enabledOff': 'Off: every computer and phone uses its own Urdu font. Printed documents keep the lab font.',
+    'uf.system': "The device's own Urdu font",
+    'uf.systemUsed': 'Your lab has switched its Urdu font off, so this device uses its own.',
     'uf.company': 'Lab font',
     'uf.companyHint': 'Used on every screen and on every printed report, receipt and invoice. Noto Nastaliq Urdu is the recommended default.',
     'uf.choose': 'Urdu font',

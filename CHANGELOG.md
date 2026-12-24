@@ -11,6 +11,7 @@ wrote it (2026-12-18); earlier waves were built over the preceding days and are 
 - **Searchable dropdowns everywhere.** Every dropdown opens a list with a search box (keyboard: type, arrows, Enter, Escape). Filters that accept several values use the same list with ticks.
 - **Week timetable for appointments.** The calendar opens on the week (one column per day); pressing a free hour books it. The day view with rooms, scanners and routes is one press away.
 - **Centred dialogs instead of side panels.** All forms open in the middle of the screen; the size follows the screen and the form (two columns when a form is long). Booking an appointment shows the patient on one side and the days and times on the other.
+- **Urdu font switch.** Settings > Urdu font: turn the lab's font off and every computer and phone shows Urdu in its own font (nothing is downloaded). Printed documents keep the lab font.
 - **Simpler list filters.** Quick ranges (today, this week, this month), one row for search, quick choice and filters; the panel closes after Apply.
 - **Verifier role and approval switch.** A person who verifies may also approve when the lab turns on "Whoever verifies may also approve" (Settings > Approval & signatures, off by default). Approving one's own entries is a separate switch.
 - **Paper choices for invoices and receipts.** A4, A5, thermal 80 mm or 58 mm, portrait or landscape, colour or black and white (Settings > Printing). The lab report layout is unchanged.
@@ -19,6 +20,9 @@ wrote it (2026-12-18); earlier waves were built over the preceding days and are 
 
 ### Changed
 
+- **Urdu text sits on one line with icons, numbers and English names.** Words are centred in their line, numbers and English keep the normal screen font, and fields are tall enough for the high letters.
+- **The booking dialog uses most of the screen** and grows with it; hours that are over are no longer listed.
+- The automatic tests on GitHub run in six parts at the same time.
 - **Dialogs, side sheets, menus and the search box use the frosted look of the IMS app:** blurred, dimmed page behind; translucent panel; larger corners; a bottom sheet on phones; confirmations with an icon and centred text; Cancel before the main button everywhere. The accent blue is the IMS one.
 - **Reports are now one per ordered test by default.** With no `reports.split` setting the lab prints `per_test` (was `combined`): a visit with CBC + Lipid Profile + Ultrasound gives three reports, each with its own number (`{branch}-{order no}-{TEST code}`), signers, QR, release gate, delivery and PDF. A panel or package is one test line, so one report. The invoice and receipt stay one per order, with one online-access login. `combined` and `by_department` remain selectable in Settings (company, branch, per-department overrides); a lab that chose a mode keeps it. `GET /reports-split` also returns `built_in_default`.
 - Report lists for the UI (`reports.groups`, the `bundle` of `reports.show`) now also carry `status`, `signers` (names) and `urls` (`view`, `print`, `download`) per report; report rows carry `urls`.

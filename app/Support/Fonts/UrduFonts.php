@@ -17,7 +17,7 @@ use Illuminate\Support\Str;
  *          mPDF-safe face
  *          (`pdf` below); the Settings screen says so next to the choice.
  *
- * Storage (existing `settings` table, company wide): `ui.urdu_font` = {font, user_override} and `ui.urdu_font.user.<user id>` = {font}.
+ * Storage (existing `settings` table, company wide): `ui.urdu_font` = {font, user_override, enabled} and `ui.urdu_font.user.<user id>` = {font}.
  * The per-user choice only changes that person's screens; printed documents always follow the company (and report template) font.
  */
 final class UrduFonts
@@ -25,6 +25,9 @@ final class UrduFonts
     public const DEFAULT = 'nastaliq';
 
     public const KEY = 'ui.urdu_font';
+
+    /** Screen value while the lab font is switched off: the device's own Urdu font. Never used for PDFs, which must embed a font. */
+    public const SYSTEM = 'system';
 
     /**
      * label/label_ur: shown in Settings. kind: nastaliq|naskh|sans. pdf: id of the TTF set mPDF embeds. pdf_size: font-size multiplier of
@@ -93,12 +96,12 @@ final class UrduFonts
 
     // ---- stored choice ------------------------------------------------------------------------------------------------
 
-    /** @return array{font: string, user_override: bool} */
+    /** `enabled` false = screens use the device's own Urdu font; printed documents keep `font`. @return array{font: string, user_override: bool, enabled: bool} */
     public static function company(): array
     {
         $v = self::rowValue(self::read(self::KEY));
 
-        return ['font' => self::normalise($v['font'] ?? null), 'user_override' => (bool) ($v['user_override'] ?? true)];
+        return ['font' => self::normalise($v['font'] ?? null), 'user_override' => (bool) ($v['user_override'] ?? true), 'enabled' => (bool) ($v['enabled'] ?? true)];
     }
 
     public static function forUser(?User $user): string
@@ -111,9 +114,9 @@ final class UrduFonts
         }
 
         $company = self::company();
-        $font = $company['font'];
+        $font = $company['enabled'] ? $company['font'] : self::SYSTEM;
 
-        if ($user !== null && $company['user_override']) {
+        if ($user !== null && $company['enabled'] && $company['user_override']) {
             $v = self::rowValue(self::read(self::userKey($user->id)));
             $font = self::valid($v['font'] ?? null) ? (string) $v['font'] : $font;
         }
