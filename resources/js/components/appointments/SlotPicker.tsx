@@ -62,7 +62,7 @@ export function SlotPicker({ slots, value, onChange, allowFull, closed, loading,
                         )}
                     >
                         <span dir="ltr">{s.start}</span>
-                        <span className={cn('text-[10px] leading-none', on ? 'text-white/80' : 'text-ink-3')}>{s.past ? t('apt.slot.past') : full ? t('apt.slot.full') : s.capacity > 1 ? t('apt.slot.left', { n: s.open }) : t('apt.slot.free')}</span>
+                        <span className={cn('text-[10px] leading-none', on ? 'text-white' : 'text-ink-3')}>{s.past ? t('apt.slot.past') : full ? t('apt.slot.full') : s.capacity > 1 ? t('apt.slot.left', { n: s.open }) : t('apt.slot.free')}</span>
                     </button>
                 );
             })}

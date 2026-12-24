@@ -1,5 +1,7 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
+import { CircleHelp, TriangleAlert } from 'lucide-react';
 import { Button, Sheet, Textarea } from '@/components/ui';
+import { cn } from '@/lib/cn';
 import { useI18n } from '@/lib/i18n';
 
 export interface ConfirmOptions {
@@ -68,7 +70,12 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
                 onClose={() => settle({ confirmed: false })}
                 placement="center"
                 title={o?.title ?? ''}
-                description={o?.description}
+                description={o?.description ?? (o?.reason ? undefined : t('confirm.sure'))}
+                icon={
+                    <span className={cn('grid size-12 place-items-center rounded-full', o?.danger ? 'bg-danger-soft text-danger' : 'bg-accent-soft text-accent')}>
+                        {o?.danger ? <TriangleAlert className="size-6" aria-hidden /> : <CircleHelp className="size-6" aria-hidden />}
+                    </span>
+                }
                 footer={
                     <>
                         <Button onClick={() => settle({ confirmed: false })}>{o?.cancelLabel ?? t('common.cancel')}</Button>
@@ -87,9 +94,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
                         onChange={(e) => setReason(e.target.value)}
                         error={touched && invalid ? t('confirm.reasonMin', { n: min }) : undefined}
                     />
-                ) : (
-                    <p className="text-sm text-ink-2">{t('confirm.sure')}</p>
-                )}
+                ) : null}
             </Sheet>
         </ConfirmContext.Provider>
     );

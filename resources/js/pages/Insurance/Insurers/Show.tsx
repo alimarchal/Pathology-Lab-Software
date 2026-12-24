@@ -103,7 +103,7 @@ export default function InsurerShow({ insurer, panels, rules, price_lists }: Pro
             ) : <Card><EmptyState icon={FileSignature} title={t('ins.panel.empty')} description={t('ins.panel.emptyHint')} /></Card>}
 
             <Sheet open={panelForm !== null} onClose={() => setPanelForm(null)} title={panelForm?.id ? t('ins.panel.edit') : t('ins.panel.add')} description={t('ins.panel.hint')}
-                footer={<div className="flex gap-2"><Button variant="primary" loading={busy} onClick={() => void savePanel()} data-testid="save-panel">{t('ins.save')}</Button><Button onClick={() => setPanelForm(null)}>{t('ins.cancel')}</Button></div>}>
+                footer={<div className="flex gap-2"><Button onClick={() => setPanelForm(null)}>{t('ins.cancel')}</Button><Button variant="primary" loading={busy} onClick={() => void savePanel()} data-testid="save-panel">{t('ins.save')}</Button></div>}>
                 {pv ? (
                     <div className="grid gap-4 sm:grid-cols-2">
                         <Input label={t('ins.name')} required value={pv.name} onChange={(e) => set('name', e.target.value)} error={errors.name} className="" />
@@ -125,7 +125,7 @@ export default function InsurerShow({ insurer, panels, rules, price_lists }: Pro
             </Sheet>
 
             <Sheet open={planForm !== null} onClose={() => setPlanForm(null)} title={planForm?.id ? t('ins.plan.edit') : t('ins.plan.add')} description={t('ins.plan.hint')}
-                footer={<div className="flex gap-2"><Button variant="primary" loading={busy} onClick={() => void savePlan()} data-testid="save-plan">{t('ins.save')}</Button><Button onClick={() => setPlanForm(null)}>{t('ins.cancel')}</Button></div>}>
+                footer={<div className="flex gap-2"><Button onClick={() => setPlanForm(null)}>{t('ins.cancel')}</Button><Button variant="primary" loading={busy} onClick={() => void savePlan()} data-testid="save-plan">{t('ins.save')}</Button></div>}>
                 {planForm ? (
                     <div className="flex flex-col gap-4">
                         <Input label={t('ins.name')} required value={planForm.v.name} onChange={(e) => setPlan('name', e.target.value)} error={errors.name} />
@@ -139,7 +139,7 @@ export default function InsurerShow({ insurer, panels, rules, price_lists }: Pro
             </Sheet>
 
             <Sheet open={ruleFor !== null} onClose={() => setRuleFor(null)} title={t('ins.rules.edit')} description={t('ins.rules.hint')}
-                footer={<div className="flex gap-2"><Button variant="primary" loading={busy} onClick={() => void saveRules()} data-testid="save-rules">{t('ins.save')}</Button><Button onClick={() => setRuleFor(null)}>{t('ins.cancel')}</Button></div>}>
+                footer={<div className="flex gap-2"><Button onClick={() => setRuleFor(null)}>{t('ins.cancel')}</Button><Button variant="primary" loading={busy} onClick={() => void saveRules()} data-testid="save-rules">{t('ins.save')}</Button></div>}>
                 <div className="flex flex-col gap-3">
                     <AsyncSelect label={t('ins.rules.addTest')} value={pick} onChange={(o) => { if (o) { setDraft((d) => (d.some((x) => x.id === o.value) ? d : [...d, { type: 'test', id: o.value, name: o.label, coverage: 'excluded', contract_price: '' }])); setPick(null); } else setPick(null); }} loader={testLoader} placeholder={t('ins.rules.search')} />
                     {draft.length === 0 ? <p className="text-[13px] text-ink-3">{t('ins.rules.none')}</p> : draft.map((d, i) => (

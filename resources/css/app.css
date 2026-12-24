@@ -9,7 +9,9 @@
     --surface: #ffffff;
     --surface-2: #f5f5f7;
     --surface-3: #ebebef;
-    --surface-glass: rgb(255 255 255 / 0.72);
+    --glass: rgb(255 255 255 / 0.72);
+    --glass-strong: rgb(255 255 255 / 0.86);
+    --scrim: rgb(0 0 0 / 0.22);
     --sidebar: #fcfcfd;
     --text: #1d1d1f;
     --text-2: #515154;
@@ -18,27 +20,28 @@
     --border-strong: rgb(0 0 0 / 0.16);
     --hover: rgb(0 0 0 / 0.04);
     --active: rgb(0 0 0 / 0.07);
-    --accent: #005ec2;
-    --accent-solid: #005ec2; /* fills that carry white text */
-    --accent-hover: #004fa8;
-    --accent-soft: rgb(0 103 214 / 0.1);
+    --accent: #0062cc;
+    --accent-solid: #0071e3; /* fills that carry white text */
+    --accent-hover: #0062cc;
+    --accent-soft: rgb(0 113 227 / 0.1);
     --accent-text: #ffffff;
     --success: #116329;
     --success-soft: rgb(26 127 55 / 0.11);
     --warning: #7a4500;
     --warning-soft: rgb(210 130 0 / 0.14);
     --danger: #c4001a;
-    --danger-solid: #c4001a;
+    --danger-solid: #d70015;
     --danger-soft: rgb(215 0 21 / 0.09);
     --info: #4f46c8;
     --info-soft: rgb(94 92 230 / 0.12);
     --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.04), 0 0 0 1px rgb(0 0 0 / 0.04);
     --shadow-md: 0 4px 16px rgb(0 0 0 / 0.07), 0 0 0 1px rgb(0 0 0 / 0.04);
-    --shadow-lg: 0 24px 64px rgb(0 0 0 / 0.18), 0 0 0 1px rgb(0 0 0 / 0.06);
+    --shadow-lg: 0 8px 20px rgb(0 0 0 / 0.08), 0 28px 72px rgb(0 0 0 / 0.18), 0 0 0 1px rgb(0 0 0 / 0.06);
+    --ease-spring: cubic-bezier(0.32, 0.72, 0, 1);
     --radius-sm: 8px;
     --radius-md: 12px;
     --radius-lg: 16px;
-    --ring: 0 0 0 4px rgb(0 103 214 / 0.28);
+    --ring: 0 0 0 4px rgb(0 113 227 / 0.28);
     color-scheme: light;
 }
 
@@ -47,7 +50,9 @@
     --surface: #1c1c1e;
     --surface-2: #2c2c2e;
     --surface-3: #3a3a3c;
-    --surface-glass: rgb(44 44 46 / 0.72);
+    --glass: rgb(36 36 38 / 0.72);
+    --glass-strong: rgb(40 40 42 / 0.86);
+    --scrim: rgb(0 0 0 / 0.5);
     --sidebar: #151517;
     --text: #f5f5f7;
     --text-2: #c7c7cc;
@@ -152,15 +157,35 @@ body {
     to { background-position: -200% 0; }
 }
 
-.anim-fade { animation: fade-in 0.16s ease-out; }
-.anim-pop { animation: pop-in 0.2s cubic-bezier(0.2, 0.8, 0.2, 1); }
-.anim-slide { animation: slide-in-right 0.24s cubic-bezier(0.2, 0.8, 0.2, 1); }
-
-.glass {
-    background: var(--surface-glass);
-    -webkit-backdrop-filter: saturate(180%) blur(24px);
-    backdrop-filter: saturate(180%) blur(24px);
+@keyframes dialog-in {
+    from { opacity: 0; transform: scale(0.94); }
+    to { opacity: 1; transform: none; }
 }
+
+.anim-fade { animation: fade-in 0.18s ease-out; }
+.anim-pop { animation: pop-in 0.22s var(--ease-spring); }
+.anim-dialog { animation: dialog-in 0.28s var(--ease-spring); }
+.anim-slide { animation: slide-in-right 0.3s var(--ease-spring); }
+
+/* Frosted surfaces, the same as in the IMS app: solid fallback without backdrop-filter, flattened in print */
+.glass { background: var(--glass-strong); }
+.glass-scrim { background: rgb(0 0 0 / 0.38); }
+@supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+    .glass {
+        background: var(--glass);
+        -webkit-backdrop-filter: saturate(180%) blur(24px);
+        backdrop-filter: saturate(180%) blur(24px);
+    }
+    .glass-scrim {
+        background: var(--scrim);
+        -webkit-backdrop-filter: blur(8px) saturate(120%);
+        backdrop-filter: blur(8px) saturate(120%);
+    }
+}
+/* A panel inside a frosted one (a menu in the header or in a dialog) cannot blur what lies outside its parent, so it is nearly solid. */
+.glass .glass { background: color-mix(in srgb, var(--surface) 96%, transparent); }
+/* Grey text on a frosted dialog sits on a slightly darker mix than on a white card. */
+:root:not(.dark) .glass-panel { --text-3: #5c5c61; }
 
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
@@ -187,7 +212,7 @@ body {
 }
 
 @keyframes slide-in-bottom {
-    from { transform: translateY(32px); opacity: 0; }
+    from { transform: translateY(100%); }
     to { transform: none; opacity: 1; }
 }
 @keyframes slide-in-start {
@@ -195,8 +220,17 @@ body {
     to { transform: none; opacity: 1; }
 }
 [dir='rtl'] .anim-slide { animation-name: slide-in-start; }
-.anim-sheet { animation: slide-in-bottom 0.24s cubic-bezier(0.2, 0.8, 0.2, 1); }
-.anim-drawer { animation: slide-in-start 0.22s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.anim-sheet { animation: slide-in-bottom 0.34s var(--ease-spring); }
+.anim-drawer { animation: slide-in-start 0.3s var(--ease-spring); }
+/* side sheet: from the edge on wide screens, from the bottom on phones */
+.anim-side { animation: slide-in-bottom 0.34s var(--ease-spring); }
+@media (min-width: 768px) {
+    .anim-side { animation: slide-in-right 0.3s var(--ease-spring); }
+    [dir='rtl'] .anim-side { animation-name: slide-in-start; }
+}
+@media (max-width: 639.98px) {
+    .anim-dialog { animation: slide-in-bottom 0.34s var(--ease-spring); }
+}
 [dir='rtl'] .anim-drawer { animation-name: slide-in-right; }
 
 /* ---------- Print kit ---------- */
@@ -222,7 +256,7 @@ body {
     .print-only { display: block !important; }
     table.print-only { display: table !important; }
     .print-shell-reset { padding: 0 !important; margin: 0 !important; max-width: none !important; }
-    .glass { background: transparent !important; backdrop-filter: none !important; }
+    .glass, .glass-scrim { background: transparent !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 
     /* Mono-laser tables: black hairlines, zebra + shaded totals that still read in B&W, header repeats, rows never split. Structure (borders, bold, caps) carries meaning; fills are a bonus. */
     .print-table {
@@ -330,7 +364,7 @@ body {
 :root {
     --ai-glass: var(--surface);
     --ai-glass-border: var(--border);
-    --ai-tint: rgb(0 94 194 / 0.05);
+    --ai-tint: rgb(0 113 227 / 0.05);
 }
 .dark {
     --ai-glass: var(--surface-2);
@@ -351,16 +385,6 @@ body {
 }
 .ai-panel {
     background-image: linear-gradient(180deg, var(--ai-tint), transparent 140px);
-}
-.ai-backdrop {
-    background: rgb(0 0 0 / 0.38);
-}
-@supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
-    .ai-backdrop {
-        background: rgb(0 0 0 / 0.22);
-        -webkit-backdrop-filter: blur(6px);
-        backdrop-filter: blur(6px);
-    }
 }
 @media print {
     .ai-glass { background: #fff !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; box-shadow: none !important; border: 0.5pt solid #000; }

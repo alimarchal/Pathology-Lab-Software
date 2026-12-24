@@ -64,7 +64,7 @@ export default function InsurersIndex({ insurers, denial_reasons }: { insurers: 
                 />
             )}
             <Sheet open={open} onClose={() => setOpen(false)} title={t('ins.insurers.add')} description={t('ins.insurers.addHint')}
-                footer={<div className="flex gap-2"><Button variant="primary" loading={busy} onClick={() => void save()} data-testid="save-insurer">{t('ins.save')}</Button><Button onClick={() => setOpen(false)}>{t('ins.cancel')}</Button></div>}>
+                footer={<div className="flex gap-2"><Button onClick={() => setOpen(false)}>{t('ins.cancel')}</Button><Button variant="primary" loading={busy} onClick={() => void save()} data-testid="save-insurer">{t('ins.save')}</Button></div>}>
                 <div className="flex flex-col gap-4">
                     <Input label={t('ins.name')} required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} error={errors.name} autoFocus />
                     <Input label={t('ins.code')} required hint={t('ins.codeHint')} value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} error={errors.code} />

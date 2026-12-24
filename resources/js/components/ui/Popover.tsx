@@ -88,7 +88,7 @@ export function Popover({ trigger, label, children, align = 'start', role = 'dia
                     aria-label={label}
                     onKeyDown={onPanelKey}
                     className={cn(
-                        'anim-pop absolute z-40 max-w-[calc(100vw-1.5rem)] rounded-xl bg-surface p-1.5 text-sm shadow-[var(--shadow-md)] ring-1 ring-line',
+                        'glass glass-panel anim-pop absolute z-40 max-w-[calc(100vw-1.5rem)] rounded-[14px] p-1.5 text-sm shadow-[var(--shadow-lg)]',
                         placement === 'bottom' ? 'top-full mt-2' : 'bottom-full mb-2',
                         align === 'end' ? 'end-0' : 'start-0',
                         panelClassName,

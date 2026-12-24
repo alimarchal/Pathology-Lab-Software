@@ -15,6 +15,7 @@ wrote it (2026-12-18); earlier waves were built over the preceding days and are 
 
 ### Changed
 
+- **Dialogs, side sheets, menus and the search box use the frosted look of the IMS app:** blurred, dimmed page behind; translucent panel; larger corners; a bottom sheet on phones; confirmations with an icon and centred text; Cancel before the main button everywhere. The accent blue is the IMS one.
 - **Reports are now one per ordered test by default.** With no `reports.split` setting the lab prints `per_test` (was `combined`): a visit with CBC + Lipid Profile + Ultrasound gives three reports, each with its own number (`{branch}-{order no}-{TEST code}`), signers, QR, release gate, delivery and PDF. A panel or package is one test line, so one report. The invoice and receipt stay one per order, with one online-access login. `combined` and `by_department` remain selectable in Settings (company, branch, per-department overrides); a lab that chose a mode keeps it. `GET /reports-split` also returns `built_in_default`.
 - Report lists for the UI (`reports.groups`, the `bundle` of `reports.show`) now also carry `status`, `signers` (names) and `urls` (`view`, `print`, `download`) per report; report rows carry `urls`.
 - **Result sheet shows one test at a time.** Tabs carry the progress of each test; Enter on the last row moves on to the next test. "Preview PDF" opens a draft of the report that holds the open test.
@@ -25,6 +26,7 @@ wrote it (2026-12-18); earlier waves were built over the preceding days and are 
 
 ### Fixed
 
+- The test suite runs on a checkout that was never installed (GitHub): the installer's temporary session and queue settings no longer reach the tests, and the installer's time limit no longer ends a command-line process.
 - Request limits count each action on its own. All "N per minute" limits of a signed-in person shared one counter, so opening reports quickly could refuse a journal reversal with "Too many attempts". The limits themselves are unchanged; portal account and public pages keep the shared counter.
 - Lab-wide settings are saved for the whole lab whatever branch is open. Before, "block approval while ranges are unreviewed" and the default paper size chosen in the print preview reached only the current branch, and the block could not be switched off again. A migration moves rows already saved on a branch to the lab (the block stays on if any branch had it on).
 - **Earlier results in another unit** are converted to the current unit, or printed with their own unit when no conversion is defined, on the report's previous column, the trend chart and the delta check. Reports issued before this change are not altered.

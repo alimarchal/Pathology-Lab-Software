@@ -112,7 +112,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                     <div
                         key={x.id}
                         role={x.tone === 'error' ? 'alert' : 'status'}
-                        className="anim-pop glass pointer-events-auto flex items-start gap-3 rounded-xl px-4 py-3 text-sm text-ink shadow-[var(--shadow-md)]"
+                        className="anim-pop glass pointer-events-auto flex items-start gap-3 rounded-2xl px-4 py-3 text-sm text-ink shadow-[var(--shadow-lg)]"
                     >
                         <span className="mt-0.5">{icons[x.tone]}</span>
                         <span className="min-w-0 flex-1 break-words">{x.message}</span>

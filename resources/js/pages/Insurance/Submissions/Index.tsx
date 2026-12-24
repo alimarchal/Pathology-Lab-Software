@@ -71,7 +71,7 @@ export default function SubmissionsIndex({ submissions, ready }: { submissions: 
             />
 
             <Sheet open={mk !== null} onClose={() => setMk(null)} title={t('ins.sub.create')} description={mk?.insurer}
-                footer={<div className="flex gap-2"><Button variant="primary" loading={busy} onClick={() => void create()} data-testid="save-batch">{t('ins.sub.create')}</Button><Button onClick={() => setMk(null)}>{t('ins.cancel')}</Button></div>}>
+                footer={<div className="flex gap-2"><Button onClick={() => setMk(null)}>{t('ins.cancel')}</Button><Button variant="primary" loading={busy} onClick={() => void create()} data-testid="save-batch">{t('ins.sub.create')}</Button></div>}>
                 <div className="flex flex-col gap-4">
                     <p className="text-[13px] text-ink-3">{t('ins.sub.createHint')}</p>
                     <Input type="date" label={t('ins.from')} value={f.period_from} onChange={(e) => setF({ ...f, period_from: e.target.value })} error={errors.period_from} />
@@ -80,7 +80,7 @@ export default function SubmissionsIndex({ submissions, ready }: { submissions: 
                 </div>
             </Sheet>
             <Sheet open={send !== null} onClose={() => setSend(null)} title={t('ins.sub.markSent')} description={send?.submission_no}
-                footer={<div className="flex gap-2"><Button variant="primary" loading={busy} onClick={() => void markSent()} data-testid="confirm-send">{t('ins.save')}</Button><Button onClick={() => setSend(null)}>{t('ins.cancel')}</Button></div>}>
+                footer={<div className="flex gap-2"><Button onClick={() => setSend(null)}>{t('ins.cancel')}</Button><Button variant="primary" loading={busy} onClick={() => void markSent()} data-testid="confirm-send">{t('ins.save')}</Button></div>}>
                 <div className="flex flex-col gap-4">
                     <Select label={t('ins.sub.method')} value={s.method} onChange={(e) => setS({ ...s, method: e.target.value })} options={['email', 'portal', 'courier', 'hand'].map((k) => ({ value: k, label: t(`ins.sub.m.${k}` as MessageKey) }))} />
                     <Input label={t('ins.sub.reference')} hint={t('ins.sub.referenceHint')} value={s.reference} onChange={(e) => setS({ ...s, reference: e.target.value })} error={errors.reference} />

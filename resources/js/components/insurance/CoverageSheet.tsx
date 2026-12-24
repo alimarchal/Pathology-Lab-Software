@@ -42,7 +42,7 @@ export function CoverageSheet({ open, patientId, onClose, onSaved }: { open: boo
 
     return (
         <Sheet open={open} onClose={onClose} title={t('ins.cov.add')} description={t('ins.cov.addHint')}
-            footer={<div className="flex gap-2"><Button variant="primary" loading={busy} disabled={!f.plan_id} onClick={() => void save()} data-testid="save-coverage">{t('ins.save')}</Button><Button onClick={onClose}>{t('ins.cancel')}</Button></div>}>
+            footer={<div className="flex gap-2"><Button onClick={onClose}>{t('ins.cancel')}</Button><Button variant="primary" loading={busy} disabled={!f.plan_id} onClick={() => void save()} data-testid="save-coverage">{t('ins.save')}</Button></div>}>
             <div className="grid gap-4 sm:grid-cols-2">
                 {insurers.length === 0 ? <p className="text-[13px] text-warning sm:col-span-2">{t('ins.cov.noInsurers')}</p> : null}
                 <Select label={t('ins.insurer')} required value={f.insurer_id} onChange={(e) => set('insurer_id', e.target.value)} options={[{ value: '', label: t('ins.choose') }, ...insurers.map((i) => ({ value: i.id, label: i.name }))]} data-testid="cov-insurer" />

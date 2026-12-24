@@ -172,7 +172,7 @@ export function AsyncSelect({ label, value, onChange, loader, placeholder, hint,
                         {busy ? <Loader2 className="absolute end-3 top-1/2 size-4 -translate-y-1/2 animate-spin text-ink-3" aria-hidden /> : null}
                         {open && options.length === 0 ? (
                             // no options: a plain status panel (a listbox must contain options, axe aria-required-children)
-                            <div id={listId} role="status" className="anim-pop absolute inset-x-0 top-full z-40 mt-1.5 max-h-64 overflow-auto rounded-xl bg-surface p-1 shadow-[var(--shadow-md)] ring-1 ring-line">
+                            <div id={listId} role="status" className="glass glass-panel anim-pop absolute inset-x-0 top-full z-40 mt-1.5 max-h-64 overflow-auto rounded-[14px] p-1 shadow-[var(--shadow-lg)]">
                                 {tooShort ? (
                                     <p className="px-3 py-2.5 text-[13px] text-ink-3">{t('async.minChars', { n: minChars })}</p>
                                 ) : failed ? (
@@ -190,7 +190,7 @@ export function AsyncSelect({ label, value, onChange, loader, placeholder, hint,
                             </div>
                         ) : null}
                         {open && options.length > 0 ? (
-                            <ul id={listId} role="listbox" aria-label={label} className="anim-pop absolute inset-x-0 top-full z-40 mt-1.5 max-h-64 overflow-auto rounded-xl bg-surface p-1 shadow-[var(--shadow-md)] ring-1 ring-line">
+                            <ul id={listId} role="listbox" aria-label={label} className="glass glass-panel anim-pop absolute inset-x-0 top-full z-40 mt-1.5 max-h-64 overflow-auto rounded-[14px] p-1 shadow-[var(--shadow-lg)]">
                                 {options.map((o, i) => (
                                     <li
                                         key={o.value}
@@ -203,7 +203,7 @@ export function AsyncSelect({ label, value, onChange, loader, placeholder, hint,
                                         className={cn('cursor-pointer rounded-lg px-3 py-2 text-sm', i === active ? 'bg-accent-solid text-white' : 'text-ink')}
                                     >
                                         <span className="block truncate">{o.label}</span>
-                                        {o.description ? <span className={cn('block truncate text-xs', i === active ? 'text-white/80' : 'text-ink-3')}>{o.description}</span> : null}
+                                        {o.description ? <span className={cn('block truncate text-xs', i === active ? 'text-white' : 'text-ink-3')}>{o.description}</span> : null}
                                     </li>
                                 ))}
                                 {footerAction ? (
