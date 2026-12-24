@@ -24,6 +24,7 @@ import { mkdirSync, writeFileSync, existsSync, readdirSync, rmSync, statSync } f
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
+import { choices, choose } from './support/select.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const OUT = process.env.OUT_DIR ?? join(ROOT, 'docs', 'screenshots', 'report-gallery');
@@ -295,14 +296,14 @@ const lab = async (fam, T, O, P1, P2, ctx) => {
 };
 const must = (c, m) => { if (!c) throw new Error(m); };
 
-/** Set one narrative section: a <select> takes the option whose label contains the text, a text / measurement control is filled. Returns what ended up in the control. */
+/** Set one narrative section: a dropdown takes the option whose label contains the text, a text / measurement control is filled. Returns what ended up in the control. */
 const setSection = async (T, key, text) => {
     const el = T.locator(`#sec-${key}`);
-    const tag = await el.evaluate((e) => e.tagName);
-    if (tag === 'SELECT') {
-        const opts = await el.evaluate((e) => [...e.options].map((o) => ({ v: o.value, l: o.textContent ?? '' })).filter((o) => o.v !== ''));
+    const role = await el.getAttribute('role');
+    if (role === 'combobox') {
+        const opts = (await choices(el)).map((o) => ({ v: o.v, l: o.t })).filter((o) => o.v !== '');
         const hit = opts.find((o) => o.l.toLowerCase().includes(String(text).toLowerCase())) ?? opts[0];
-        await el.selectOption(hit.v);
+        await choose(el, hit.v);
         return hit.l;
     }
     await el.fill(text);
@@ -315,7 +316,7 @@ const narrative = async (fam, T, ctx) => {
     const item = psql(`select oi.id from order_items oi join tests t on t.id=oi.test_id where oi.order_id='${ctx.order}' and t.code='${n.code}'`);
     ctx.item = item;
     await T.goto(`${BASE}/lab/narrative/${item}`);
-    await T.locator('textarea[id^=sec-], select[id^=sec-], input[id^=sec-]').first().waitFor();
+    await T.locator('textarea[id^=sec-], button[id^=sec-], input[id^=sec-]').first().waitFor();
     await settle(T);
     const rep = await call(T, 'GET', `/lab/narrative/${item}`);
     const sections = rep.json.report.sections;

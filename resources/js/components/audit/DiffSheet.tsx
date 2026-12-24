@@ -70,7 +70,7 @@ export function DiffSheet({ row, onClose }: { row: AuditRow | null; onClose: () 
     const fact = (label: string, value: ReactNode) => <div className="flex gap-4 py-1.5"><dt className="w-24 shrink-0 text-ink-3">{label}</dt><dd className="min-w-0 break-words text-ink">{value}</dd></div>;
 
     return (
-        <Sheet open={row !== null} onClose={onClose} title={t('pt.audit.detail')} description={row ? `${typeName(row.type_label)} · ${row.event === 'custom' ? fieldLabel(row.action) : t(`pt.audit.ev.${row.event}` as MessageKey)}` : undefined} placement="right">
+        <Sheet open={row !== null} wide onClose={onClose} title={t('pt.audit.detail')} description={row ? `${typeName(row.type_label)} · ${row.event === 'custom' ? fieldLabel(row.action) : t(`pt.audit.ev.${row.event}` as MessageKey)}` : undefined}>
             {row ? (
                 <div className="flex flex-col gap-4" data-testid="audit-detail">
                     <dl className="text-[14px]">

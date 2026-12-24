@@ -16,6 +16,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { choose } from './support/select.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const OUT = join(ROOT, 'docs', 'screenshots', 'lab');
@@ -458,7 +459,7 @@ await step('deliveries', async () => {
     await page.getByTestId('send').click();
     // WhatsApp is offered only while the lab has the feature on; e-mail is always there (local mailer, nothing leaves the machine)
     const channel = (await page.getByLabel('Channel').locator('option[value=whatsapp]').count()) ? 'whatsapp' : 'email';
-    await page.getByLabel('Channel').selectOption(channel);
+    await choose(page.getByLabel('Channel'), channel);
     await page.getByLabel(/Recipient/i).fill(channel === 'whatsapp' ? '0300 1234567' : 'patient@example.test');
     await shot('deliver-sheet-1440');
     await page.getByTestId('deliver-go').click();

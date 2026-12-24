@@ -39,7 +39,7 @@ export function Popover({ trigger, label, children, align = 'start', role = 'dia
     useEffect(() => {
         if (!open) return;
         const onDown = (e: PointerEvent) => {
-            if (root.current && !root.current.contains(e.target as Node)) setOpen(false);
+            if (root.current && !root.current.contains(e.target as Node) && !(e.target as Element).closest('[data-select-panel]')) setOpen(false);
         };
         const onKey = (e: globalThis.KeyboardEvent) => {
             if (e.key === 'Escape') {

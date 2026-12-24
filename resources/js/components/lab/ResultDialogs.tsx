@@ -34,7 +34,7 @@ export function CriticalCallDialog({ target, onClose, onLogged }: { target: Crit
     };
     return (
         <Sheet
-            open={target !== null} onClose={onClose} placement="center" title={t('lab.critical.title')} description={target ? t('lab.critical.desc', { name: target.name }) : undefined}
+            open={target !== null} onClose={onClose} title={t('lab.critical.title')} description={target ? t('lab.critical.desc', { name: target.name }) : undefined}
             footer={<><Button onClick={onClose}>{t('common.cancel')}</Button><Button variant="danger" loading={form.processing} onClick={() => void submit()} data-testid="critical-save">{t('lab.critical.save')}</Button></>}
         >
             <div className="flex flex-col gap-3">
@@ -93,7 +93,7 @@ export function AmendDialog({ target, onClose, onDone }: { target: AmendTarget |
     };
     return (
         <Sheet
-            open={target !== null} onClose={onClose} placement="center" title={t('lab.amend.title')} description={target?.name}
+            open={target !== null} onClose={onClose} title={t('lab.amend.title')} description={target?.name}
             footer={<><Button onClick={onClose}>{t('common.cancel')}</Button><Button variant="primary" loading={busy} onClick={() => void submit()} data-testid="amend-save">{t('lab.amend.save')}</Button></>}
         >
             <div className="flex flex-col gap-3">

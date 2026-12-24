@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { router } from '@inertiajs/react';
 import AppLayout from '@/layouts/AppLayout';
-import { Badge, Button, SettingRow, SettingsGroup, Switch, controlClass, useToast } from '@/components/ui';
+import { Badge, Button, SettingRow, SettingsGroup, Switch, controlClass, useToast, SelectBox } from '@/components/ui';
 import { FormAlert } from '@/components/form';
 import { api, HttpError } from '@/lib/http';
 import { useI18n, type MessageKey } from '@/lib/i18n';
@@ -120,10 +120,10 @@ export default function UrduFontPage({ catalog, sample, default: def, company, m
                     {company.user_override ? (
                         <>
                             <SettingRow label={t('uf.mine.label')} help={t('uf.mineHint')}>
-                                <select aria-label={t('uf.mine.label')} className={controlClass} value={mineChoice} onChange={(e) => { setMineChoice(e.target.value); setShown(e.target.value || company.font); }} data-testid="urdu-font-mine">
+                                <SelectBox aria-label={t('uf.mine.label')} className={controlClass} value={mineChoice} onChange={(e) => { setMineChoice(e.target.value); setShown(e.target.value || company.font); }} data-testid="urdu-font-mine">
                                     <option value="">{t('uf.followLab')}</option>
                                     {catalog.map((c) => <option key={c.id} value={c.id}>{label(c)}</option>)}
-                                </select>
+                                </SelectBox>
                             </SettingRow>
                             {mineChoice !== (mine.choice ?? '') ? (
                                 <div className="flex justify-end px-4 py-3 sm:px-5">

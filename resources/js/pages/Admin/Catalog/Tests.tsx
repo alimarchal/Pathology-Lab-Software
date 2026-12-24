@@ -4,7 +4,7 @@ import { ListChecks, Pencil, Plus, Power, Tag } from 'lucide-react';
 import AppLayout from '@/layouts/AppLayout';
 import { DataList, useFetchList, type DataListColumn, type FilterDef } from '@/components/datalist';
 import { FormAlert, useApiForm } from '@/components/form';
-import { Badge, Button, Sheet, controlClass, useToast } from '@/components/ui';
+import { Badge, Button, Sheet, controlClass, useToast, SelectBox } from '@/components/ui';
 import { CatalogNav } from '@/components/admin/CatalogNav';
 import { SpecField, type FieldSpec } from '@/components/admin/kit';
 import { A, trimNumber, useLookup, type Envelope } from '@/lib/admin/api';
@@ -74,13 +74,13 @@ export default function Tests() {
             <DataList<TestRow>
                 id="catalog-tests" title={t('ad.cat.tests')} list={list} rows={list.rows} meta={list.meta} error={list.error?.message ?? null} rowKey={(r) => r.id} filters={filters} columns={columns}
                 searchKey="search" searchPlaceholder={t('ad.cat.search')} quickKey="is_active" toolbar={
-                    <select
+                    <SelectBox
                         aria-label={t('ad.f.department')} value={list.query.filters.department_id ?? ''} data-testid="tests-department" className={`${controlClass} !h-9 !w-auto max-w-36 sm:max-w-52`}
                         onChange={(e) => { const next = { ...list.query.filters }; if (e.target.value) next.department_id = e.target.value; else delete next.department_id; list.setFilters(next); }}
                     >
                         <option value="">{t('rng.allDepts')}</option>
                         {departments.rows.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-                    </select>
+                    </SelectBox>
                 }
                 rowHref={(r) => `/catalog/tests/${r.id}`}
                 rowActions={(r) => [

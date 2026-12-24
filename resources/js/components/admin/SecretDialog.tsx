@@ -11,7 +11,7 @@ export function SecretDialog({ title, description, secret, onClose }: { title: s
         try { await navigator.clipboard.writeText(secret); setCopied(true); } catch { /* clipboard blocked: the value is selectable */ }
     };
     return (
-        <Sheet open onClose={onClose} title={title} description={description} placement="center" footer={<Button variant="primary" onClick={onClose}>{t('ad.secret.done')}</Button>}>
+        <Sheet open onClose={onClose} title={title} description={description} footer={<Button variant="primary" onClick={onClose}>{t('ad.secret.done')}</Button>}>
             <div className="flex items-center gap-2 rounded-xl bg-active p-3">
                 <code className="min-w-0 flex-1 text-[18px] font-semibold tracking-wide break-all select-all text-ink" data-testid="one-time-secret">{secret}</code>
                 <Button size="sm" icon={copied ? <Check className="size-4" aria-hidden /> : <Copy className="size-4" aria-hidden />} onClick={() => void copy()}>{copied ? t('ad.secret.copied') : t('ad.secret.copy')}</Button>

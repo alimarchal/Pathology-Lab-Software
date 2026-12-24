@@ -187,7 +187,7 @@ export default function SampleTransfers({ transfers, branches, current_branch_id
             <NewTransfer open={formOpen} onClose={() => setFormOpen(false)} branches={branches.filter((b) => b.id !== current_branch_id)} onCreated={(no) => { setFormOpen(false); reload(); void openManifest(no); }} />
 
             <Sheet
-                open={manifest !== null} onClose={() => setManifest(null)} placement="right" title={t('xfer.manifest.title', { no: manifest?.manifest_no ?? '' })}
+                open={manifest !== null} wide onClose={() => setManifest(null)} title={t('xfer.manifest.title', { no: manifest?.manifest_no ?? '' })}
                 description={manifest ? `${manifest.from.name} → ${manifest.to.name}` : undefined}
                 footer={manifest ? (
                     <>
@@ -215,7 +215,7 @@ export default function SampleTransfers({ transfers, branches, current_branch_id
             </Sheet>
 
             <Sheet
-                open={refuse !== null} onClose={() => setRefuse(null)} placement="center" title={t('xfer.reject.title')} description={t('xfer.reject.desc')}
+                open={refuse !== null} onClose={() => setRefuse(null)} title={t('xfer.reject.title')} description={t('xfer.reject.desc')}
                 footer={<><Button onClick={() => setRefuse(null)}>{t('common.cancel')}</Button><Button variant="danger" loading={busy} disabled={refuseNote.trim().length < 3} onClick={async () => { if (refuse && await post(`/lab/transfers/${refuse.id}/reject`, 'xfer.reject.done', { note: refuseNote })) setRefuse(null); }}>{t('xfer.reject')}</Button></>}
             >
                 <Textarea label={t('xfer.reject.note')} value={refuseNote} onChange={(e) => setRefuseNote(e.target.value)} rows={3} maxLength={255} data-autofocus />
@@ -271,7 +271,7 @@ function NewTransfer({ open, onClose, branches, onCreated }: { open: boolean; on
 
     return (
         <Sheet
-            open={open} onClose={onClose} placement="right" title={t('xfer.form.title')} description={t('xfer.form.desc')}
+            open={open} wide onClose={onClose} title={t('xfer.form.title')} description={t('xfer.form.desc')}
             footer={<><Button onClick={onClose}>{t('common.cancel')}</Button><Button variant="primary" loading={busy} disabled={!to || tubes.length === 0 || bad} onClick={() => void submit()} data-testid="transfer-submit">{t('xfer.form.submit')}</Button></>}
         >
             <div className="flex flex-col gap-4">

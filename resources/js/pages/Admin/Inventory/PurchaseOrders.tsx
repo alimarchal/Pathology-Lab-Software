@@ -110,11 +110,11 @@ function PoSheet({ id, onClose, onChanged }: { id: string | null; onClose: () =>
     const canReceive = can('purchase_orders.receive') && po && ['sent', 'partially_received'].includes(po.status);
     const title = id ? (po?.po_no ?? '…') : t('ad.new', { what: t('ad.n.po') });
     return (
-        <Sheet open onClose={onClose} placement="right" title={title} description={po ? t(`ad.po.st.${po.status}` as MessageKey) : undefined}
+        <Sheet open wide onClose={onClose} title={title} description={po ? t(`ad.po.st.${po.status}` as MessageKey) : undefined}
             footer={receiving ? <><Button onClick={() => setReceiving(null)}>{t('common.cancel')}</Button><Button variant="primary" loading={busy} onClick={() => void receive()} data-testid="po-receive-save">{t('ad.po.postReceipt')}</Button></> : <>
                 {po && draft && can('purchase_orders.approve') ? <Button variant="ghost" className="me-auto text-danger" onClick={() => void cancel()}>{t('ad.po.cancel')}</Button> : null}
                 <Button onClick={onClose}>{t('common.close')}</Button>
-                {draft && can('purchase_orders.create') ? <Button loading={busy} onClick={() => void save()} data-testid="po-save">{t('common.save')}</Button> : null}
+                {draft && can('purchase_orders.create') ? <Button variant={po ? 'secondary' : 'primary'} loading={busy} onClick={() => void save()} data-testid="po-save">{t('common.save')}</Button> : null}
                 {po && draft && can('purchase_orders.approve') ? <Button variant="primary" loading={busy} onClick={() => void send()} data-testid="po-send">{t('ad.po.send')}</Button> : null}
                 {canReceive ? <Button variant="primary" onClick={startReceive} data-testid="po-receive">{t('ad.po.receive')}</Button> : null}</>}>
             <div className="flex flex-col gap-4">

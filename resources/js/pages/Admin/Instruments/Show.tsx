@@ -149,7 +149,7 @@ function SecretSheet({ secret, onClose }: { secret: { api_key_id: string; api_se
     const [ack, setAck] = useState(false);
     const copy = async (v: string) => { try { await navigator.clipboard.writeText(v); toast.success(t('ad.copied')); } catch { toast.error(t('common.error')); } };
     return (
-        <Sheet open onClose={() => (ack ? onClose() : toast.error(t('ad.ins.ackFirst')))} placement="center" title={t('ad.ins.secretTitle')} description={t('ad.ins.secretBody')} footer={<Button variant="primary" onClick={() => (ack ? onClose() : toast.error(t('ad.ins.ackFirst')))} data-testid="secret-done">{t('ad.ins.secretDone')}</Button>}>
+        <Sheet open onClose={() => (ack ? onClose() : toast.error(t('ad.ins.ackFirst')))} title={t('ad.ins.secretTitle')} description={t('ad.ins.secretBody')} footer={<Button variant="primary" onClick={() => (ack ? onClose() : toast.error(t('ad.ins.ackFirst')))} data-testid="secret-done">{t('ad.ins.secretDone')}</Button>}>
             <div className="flex w-[min(90vw,520px)] flex-col gap-4">
                 {[[t('ad.ins.keyId'), secret.api_key_id], [t('ad.ins.secret'), secret.api_secret]].map(([label, v]) => (
                     <div key={label}>

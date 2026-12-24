@@ -24,6 +24,7 @@ import { mkdirSync, writeFileSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
+import { choose } from './support/select.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const OUT = join(ROOT, 'docs', 'screenshots', 'critical-path');
@@ -222,7 +223,7 @@ await step('Receptionist registers a patient and a family member on the same pho
     await R().goto(`${BASE}/patients/create`);
     await settle(R());
     await R().getByLabel('Full name').fill('Imran Qureshi');
-    await R().getByLabel('Sex').selectOption('male');
+    await choose(R().getByLabel('Sex'), 'male');
     await R().getByLabel('Age (years)').fill('41');
     await R().getByLabel('Phone').fill(phone);
     await snap(R(), '02-register-patient-filled');
@@ -297,7 +298,7 @@ await step('Receptionist takes the rest, prints invoice and receipt, prints the 
     await R().setViewportSize({ width: 1440, height: 900 });
     await R().getByTestId('take-payment').click();
     await R().getByRole('dialog').waitFor();
-    await R().getByRole('dialog').getByLabel('Method').selectOption('card');
+    await choose(R().getByRole('dialog').getByLabel('Method'), 'card');
     await R().getByRole('dialog').getByLabel('Reference / slip no.').fill('SLIP-CP-1');
     await snap(R(), '08-take-payment-dialog');
     await R().setViewportSize({ width: 1440, height: 900 });

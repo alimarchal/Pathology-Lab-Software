@@ -8,6 +8,10 @@ wrote it (2026-12-18); earlier waves were built over the preceding days and are 
 
 ### Added
 
+- **Searchable dropdowns everywhere.** Every dropdown opens a list with a search box (keyboard: type, arrows, Enter, Escape). Filters that accept several values use the same list with ticks.
+- **Week timetable for appointments.** The calendar opens on the week (one column per day); pressing a free hour books it. The day view with rooms, scanners and routes is one press away.
+- **Centred dialogs instead of side panels.** All forms open in the middle of the screen; the size follows the screen and the form (two columns when a form is long). Booking an appointment shows the patient on one side and the days and times on the other.
+- **Simpler list filters.** Quick ranges (today, this week, this month), one row for search, quick choice and filters; the panel closes after Apply.
 - **Verifier role and approval switch.** A person who verifies may also approve when the lab turns on "Whoever verifies may also approve" (Settings > Approval & signatures, off by default). Approving one's own entries is a separate switch.
 - **Paper choices for invoices and receipts.** A4, A5, thermal 80 mm or 58 mm, portrait or landscape, colour or black and white (Settings > Printing). The lab report layout is unchanged.
 - **Complete demo lab.** `migrate:fresh --seed` creates a login for every role and three months of activity made through the application's own services.

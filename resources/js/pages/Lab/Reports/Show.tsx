@@ -268,7 +268,7 @@ export default function ReportShow({ reportId }: { reportId: string }) {
             </div>
 
             <Sheet
-                open={send && Boolean(r?.released_at)} onClose={() => setSend(false)} placement="right" title={t('lab.delivery.send')} description={t('lab.delivery.sendDesc')}
+                open={send && Boolean(r?.released_at)} onClose={() => setSend(false)} title={t('lab.delivery.send')} description={t('lab.delivery.sendDesc')}
                 footer={<><Button onClick={() => setSend(false)}>{t('common.cancel')}</Button><Button variant="primary" loading={busy === 'deliver'} onClick={() => void deliver()} data-testid="deliver-go">{form.channel === 'whatsapp' && form.via === 'link' ? t('lab.delivery.openWa') : t('lab.delivery.send')}</Button></>}
             >
                 <div className="flex flex-col gap-3">
@@ -287,12 +287,12 @@ export default function ReportShow({ reportId }: { reportId: string }) {
                 </div>
             </Sheet>
             <Sheet
-                open={override !== null} onClose={() => setOverride(null)} placement="center" title={t('lab.reports.unpaidTitle')} description={override ?? undefined}
+                open={override !== null} onClose={() => setOverride(null)} title={t('lab.reports.unpaidTitle')} description={override ?? undefined}
                 footer={<><Button onClick={() => setOverride(null)}>{t('common.cancel')}</Button><Button variant="primary" loading={busy === 'release'} onClick={() => void release(reason)} data-testid="release-override">{t('lab.reports.releaseAnyway')}</Button></>}
             >
                 <Input label={t('lab.reports.overrideReason')} value={reason} onChange={(e) => setReason(e.target.value)} hint={t('lab.amend.reasonHint')} data-autofocus />
             </Sheet>
-            <Sheet open={secret !== null} onClose={() => setSecret(null)} placement="center" title={t('lab.delivery.sentTitle')} footer={<Button variant="primary" onClick={() => setSecret(null)}>{t('common.close')}</Button>}>
+            <Sheet open={secret !== null} onClose={() => setSecret(null)} title={t('lab.delivery.sentTitle')} footer={<Button variant="primary" onClick={() => setSecret(null)}>{t('common.close')}</Button>}>
                 <div className="flex flex-col gap-3 text-sm">
                     {secret?.pin ? <div className="rounded-xl bg-warning-soft p-4"><p className="font-semibold">{t('lab.delivery.pinOnce')}</p><p className="mt-1 text-[28px] font-bold tracking-[0.3em] tabular-nums ltr-iso" data-testid="pin-once">{secret.pin}</p></div> : null}
                     {secret?.wa ? <a href={secret.wa} target="_blank" rel="noopener noreferrer" className={buttonClass('primary')}><MessageCircle className="size-4" aria-hidden />{t('lab.delivery.openWa')}</a> : null}

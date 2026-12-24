@@ -98,7 +98,7 @@ export function useSampleActions(reasons: RejectionReason[], done: () => void, n
 
     const barcodeDialog = (
         <Sheet
-            open={bc !== null} onClose={() => setBc(null)} placement="center" title={bc?.kind === 'edit' ? t('lab.sample.editBarcodeTitle') : t('lab.collect.barcode')}
+            open={bc !== null} onClose={() => setBc(null)} title={bc?.kind === 'edit' ? t('lab.sample.editBarcodeTitle') : t('lab.collect.barcode')}
             footer={<><Button onClick={() => setBc(null)}>{t('common.cancel')}</Button><Button variant="primary" loading={bcBusy} onClick={() => void submitBarcode()} data-testid="barcode-confirm">{bc?.kind === 'edit' ? t('lab.sample.save') : t('lab.collect.withBarcode')}</Button></>}
         >
             <form onSubmit={(e) => { e.preventDefault(); void submitBarcode(); }} className="flex flex-col gap-3">
@@ -113,7 +113,7 @@ export function useSampleActions(reasons: RejectionReason[], done: () => void, n
     );
     const rejectDialog = (
         <Sheet
-            open={target !== null} onClose={() => setTarget(null)} placement="center" title={t('lab.sample.rejectTitle', { code: target?.barcode ?? '' })}
+            open={target !== null} onClose={() => setTarget(null)} title={t('lab.sample.rejectTitle', { code: target?.barcode ?? '' })}
             footer={<><Button onClick={() => setTarget(null)}>{t('common.cancel')}</Button><Button variant="danger" loading={busy} onClick={() => void submitReject()} data-testid="reject-confirm">{t('lab.sample.reject')}</Button></>}
         >
             <div className="flex flex-col gap-3">

@@ -14,6 +14,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { choose } from './support/select.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const OUT = join(ROOT, 'docs', 'screenshots', 'ui');
@@ -158,7 +159,7 @@ await step('datalist behaviour', async () => {
     await page.goto(`${BASE}/ui-kit`);
     await settle();
     await openFilters();
-    await page.getByTestId('filters-panel').getByLabel('Status', { exact: true }).selectOption('completed');
+    await choose(page.getByTestId('filters-panel').getByLabel('Status', { exact: true }), 'completed');
     await page.getByLabel('Unpaid only').check();
     await page.getByRole('checkbox', { name: 'Urgent' }).check();
     await page.getByRole('button', { name: 'Apply filters' }).click();
@@ -218,7 +219,7 @@ await step('datalist behaviour', async () => {
 
     // saved view
     await openFilters();
-    await page.getByTestId('filters-panel').getByLabel('Status', { exact: true }).selectOption('in_progress');
+    await choose(page.getByTestId('filters-panel').getByLabel('Status', { exact: true }), 'in_progress');
     await page.getByRole('button', { name: 'Apply filters' }).click();
     await settle();
     await page.getByRole('button', { name: 'Views' }).click();

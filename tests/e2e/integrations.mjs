@@ -14,6 +14,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { choose } from './support/select.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const OUT = join(ROOT, 'docs', 'screenshots', 'integrations');
@@ -234,7 +235,7 @@ await step(`${MODE}: automatic sending rules`, async () => {
     await page.goto(`${BASE}/settings/integrations`);
     await settle();
     await page.getByRole('tab', { name: 'Automatic sending' }).click();
-    await page.getByLabel('When to send').first().selectOption('on_release_if_paid');
+    await choose(page.getByLabel('When to send').first(), 'on_release_if_paid');
     await settle();
     await page.getByLabel('Also send a copy to the referring doctor').first().waitFor({ state: 'attached' }).catch(() => undefined);
     await shot(`${MODE}-auto-edited`);
@@ -246,7 +247,7 @@ await step(`${MODE}: automatic sending rules`, async () => {
     const v = await page.getByLabel('When to send').first().inputValue();
     record(v === 'on_release_if_paid', 'automatic mode persisted', v);
     // restore so the other mode starts clean
-    await page.getByLabel('When to send').first().selectOption('off');
+    await choose(page.getByLabel('When to send').first(), 'off');
     await page.getByTestId('ig-save').click();
     await page.getByText('Saved').first().waitFor({ state: 'visible', timeout: 8000 });
 });

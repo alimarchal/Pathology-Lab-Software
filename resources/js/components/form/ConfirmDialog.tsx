@@ -68,7 +68,6 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
             <Sheet
                 open={pending !== null}
                 onClose={() => settle({ confirmed: false })}
-                placement="center"
                 title={o?.title ?? ''}
                 description={o?.description ?? (o?.reason ? undefined : t('confirm.sure'))}
                 icon={

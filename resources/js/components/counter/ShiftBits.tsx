@@ -47,7 +47,6 @@ export function OpenShiftSheet({ open, onClose, onOpened }: { open: boolean; onC
         <Sheet
             open={open}
             onClose={onClose}
-            placement="center"
             title={t('cn.shift.openTitle')}
             description={t('cn.shift.openDesc')}
             footer={
@@ -94,7 +93,6 @@ export function CloseShiftSheet({ shift, open, onClose, onClosed }: { shift: Shi
         <Sheet
             open={open}
             onClose={onClose}
-            placement="center"
             title={t('cn.shift.closeTitle')}
             description={t('cn.shift.closeDesc')}
             footer={

@@ -208,7 +208,7 @@ function LimitSheet({ threshold, onClose, onSaved }: { threshold: string | null;
     };
 
     return (
-        <Sheet open onClose={onClose} placement="center" title={t('fin.limit.title')} description={t('fin.limit.hint')}
+        <Sheet open onClose={onClose} title={t('fin.limit.title')} description={t('fin.limit.hint')}
             footer={<><Button onClick={onClose}>{t('fin.cancel')}</Button><Button variant="primary" type="submit" form="limit-form" loading={busy}>{t('fin.limit.save')}</Button></>}>
             <form id="limit-form" className="flex flex-col gap-4" noValidate onSubmit={(e) => { e.preventDefault(); save(); }}>
                 <FormAlert message={problem} />

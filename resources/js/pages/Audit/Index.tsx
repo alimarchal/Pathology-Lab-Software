@@ -3,7 +3,7 @@ import { Download } from 'lucide-react';
 import AppLayout from '@/layouts/AppLayout';
 import { DiffSheet, fieldLabel, typeName, type AuditRow } from '@/components/audit/DiffSheet';
 import { DataList, type DataListColumn, type FilterDef, type ListController } from '@/components/datalist';
-import { Badge, Button, buttonClass, controlClass, type Tone } from '@/components/ui';
+import { Badge, Button, buttonClass, controlClass, type Tone, SelectBox } from '@/components/ui';
 import { api, buildUrl, HttpError } from '@/lib/http';
 import { cn } from '@/lib/cn';
 import { formatDate } from '@/lib/format';
@@ -114,13 +114,13 @@ export default function AuditIndex({ events, export_max }: { events: string[]; e
             title={title}
             actions={
                 <>
-                    <select
+                    <SelectBox
                         aria-label={t('pt.audit.period')} className={cn(controlClass, '!h-9 !w-auto')} value={preset ?? 'custom'} data-testid="audit-period"
                         onChange={(e) => { if (e.target.value !== 'custom') set(presetDates(e.target.value as DatePreset)); }}
                     >
                         {DATE_PRESETS.map((p) => <option key={p} value={p}>{t(`mis.preset.${p}` as MessageKey)}</option>)}
                         {preset ? null : <option value="custom">{t('acc.preset.custom')}</option>}
-                    </select>
+                    </SelectBox>
                     <a href={buildUrl('/audit/export', params)} title={t('pt.audit.exportHint', { n: export_max })} className={buttonClass('secondary', 'md')} data-testid="audit-export"><Download className="size-4" aria-hidden />CSV</a>
                 </>
             }

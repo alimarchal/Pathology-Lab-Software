@@ -82,7 +82,7 @@ function NewUser({ roles, branches, onClose, onCreated }: { roles: Props['roles'
         } catch { /* shown in form */ }
     };
     return (
-        <Sheet open onClose={onClose} title={t('us.new')} placement="right"
+        <Sheet open onClose={onClose} title={t('us.new')}
             footer={<><Button onClick={onClose}>{t('common.cancel')}</Button><Button variant="primary" loading={form.processing} onClick={() => void save()} data-testid="user-save">{t('ad.save')}</Button></>}>
             <form onSubmit={(e) => void save(e)} className="flex flex-col gap-4" noValidate>
                 <FormAlert message={form.formError} />

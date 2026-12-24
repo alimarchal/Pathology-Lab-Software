@@ -16,6 +16,7 @@ import { createServer } from 'node:http';
 import { mkdirSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { choices, choose } from './support/select.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const OUT_PT = join(ROOT, 'docs', 'screenshots', 'platform-tools');
@@ -209,10 +210,10 @@ try {
     await both(p, 'audit viewer', OUT_PT, '10-audit');
     await p.getByRole('button', { name: /^filters/i }).first().click();
     record(await recordType.isVisible(), 'clicking Filters shows them');
-    const types = await recordType.locator('option').evaluateAll((os) => os.map((o) => o.value).filter(Boolean));
+    const types = (await choices(recordType)).map((o) => o.v).filter(Boolean);
     let filteredRows = 0;
     for (const v of types) {
-        await recordType.selectOption(v);
+        await choose(recordType, v);
         await p.getByTestId('filters-panel').getByRole('button', { name: 'Apply' }).click();
         await settle(p);
         await p.waitForTimeout(400);

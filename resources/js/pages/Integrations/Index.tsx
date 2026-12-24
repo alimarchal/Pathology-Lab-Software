@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Copy, ExternalLink, MessageCircle, RefreshCw, Send } from 'lucide-react';
 import AppLayout from '@/layouts/AppLayout';
-import { Badge, Button, Card, EmptyState, Input, Select, SettingRow, SettingsGroup, Skeleton, Switch, Table, Tabs, controlClass, useToast, type Column, type Tone } from '@/components/ui';
+import { Badge, Button, Card, EmptyState, Input, Select, SettingRow, SettingsGroup, Skeleton, Switch, Table, Tabs, controlClass, useToast, type Column, type Tone, SelectBox } from '@/components/ui';
 import { FormAlert } from '@/components/form';
 import { StickyBar } from '@/components/admin/kit';
 import { cn } from '@/lib/cn';
@@ -178,7 +178,7 @@ function ConnectionTab({ status, form, setForm, canEdit, busy, onCheck, errors }
             <SettingsGroup title={t('ig.options.title')} footer={<span data-testid="ig-usage">{usage}{status.opt_outs > 0 ? ` · ${t('ig.optOuts', { n: status.opt_outs })}` : ''}</span>}>
                 <SettingRow inline label={t('ig.options.enabled')} help={t('ig.options.enabledHint')}><Switch checked={form.enabled} disabled={!canEdit} onChange={(v) => setForm({ ...form, enabled: v })} label={t('ig.options.enabled')} /></SettingRow>
                 <SettingRow label={t('ig.options.language')}>
-                    <select aria-label={t('ig.options.language')} className={controlClass} value={form.default_language} disabled={!canEdit} onChange={(e) => setForm({ ...form, default_language: e.target.value as 'en' | 'ur' })}><option value="en">{t('ig.lang.en')}</option><option value="ur">{t('ig.lang.ur')}</option></select>
+                    <SelectBox aria-label={t('ig.options.language')} className={controlClass} value={form.default_language} disabled={!canEdit} onChange={(e) => setForm({ ...form, default_language: e.target.value as 'en' | 'ur' })}><option value="en">{t('ig.lang.en')}</option><option value="ur">{t('ig.lang.ur')}</option></SelectBox>
                 </SettingRow>
                 <SettingRow label={t('ig.options.cap')} help={t('ig.options.capHint', { n: status.settings.effective_cap })} error={errors.daily_cap}>
                     <input aria-label={t('ig.options.cap')} className={controlClass} type="number" min={0} inputMode="numeric" value={form.daily_cap} disabled={!canEdit} onChange={(e) => setForm({ ...form, daily_cap: e.target.value })} />
@@ -276,17 +276,17 @@ function RuleRow({ label, rule, onChange, allowInherit, disabled }: { label: str
     return (
         <div className="grid grid-cols-1 items-center gap-2 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_14rem_10rem] sm:gap-3 sm:px-5">
             <p className="text-[14px] font-medium text-ink">{label}</p>
-            <select
+            <SelectBox
                 aria-label={`${label}: ${t('ig.auto.mode')}`} className={controlClass} value={rule ? rule.mode : 'inherit'} disabled={disabled}
                 onChange={(e) => (e.target.value === 'inherit' ? onChange(null) : onChange({ mode: e.target.value as Mode, content: rule?.content ?? 'pdf', copy_referrer: rule?.copy_referrer ?? false }))}
             >
                 {allowInherit ? <option value="inherit">{t('ig.auto.mode.inherit')}</option> : null}
                 {MODES.map((m) => <option key={m} value={m}>{t(`ig.auto.mode.${m}` as MessageKey)}</option>)}
-            </select>
+            </SelectBox>
             {rule && rule.mode !== 'off' ? (
-                <select aria-label={`${label}: ${t('ig.auto.content')}`} className={controlClass} value={rule.content} disabled={disabled} onChange={(e) => onChange({ ...rule, content: e.target.value as Content })}>
+                <SelectBox aria-label={`${label}: ${t('ig.auto.content')}`} className={controlClass} value={rule.content} disabled={disabled} onChange={(e) => onChange({ ...rule, content: e.target.value as Content })}>
                     <option value="pdf">{t('ig.auto.content.pdf')}</option><option value="link">{t('ig.auto.content.link')}</option>
-                </select>
+                </SelectBox>
             ) : <span className="max-sm:hidden" />}
         </div>
     );
@@ -390,10 +390,10 @@ function MessagesTab({ canRetry }: { canRetry: boolean }) {
     return (
         <Card className="overflow-hidden">
             <div className="border-b border-line px-4 py-3 sm:px-5">
-                <select aria-label={t('ig.log.status')} className={cn(controlClass, '!h-9 !w-auto')} value={st} onChange={(e) => { setSt(e.target.value); setPage(1); }}>
+                <SelectBox aria-label={t('ig.log.status')} className={cn(controlClass, '!h-9 !w-auto')} value={st} onChange={(e) => { setSt(e.target.value); setPage(1); }}>
                     <option value="">{t('ig.log.all')}</option>
                     {statuses.map((s) => <option key={s} value={s}>{t(`ig.msg.${s}` as MessageKey)}</option>)}
-                </select>
+                </SelectBox>
             </div>
             <FormAlert message={err} />
             {!rows ? (err ? null : <Skeleton className="m-4 h-40" />) : rows.length === 0 ? <EmptyState icon={MessageCircle} title={t('ig.log.empty')} description={t('ig.log.emptyHint')} /> : <Table columns={columns} rows={rows} rowKey={(m) => m.id} caption={t('ig.log.title')} />}

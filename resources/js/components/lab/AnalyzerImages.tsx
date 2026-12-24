@@ -77,7 +77,7 @@ export function ImageStrip({ images, canEdit, onChanged, testId = 'image-strip' 
                     );
                 })}
             </ul>
-            <Sheet open={view !== null} onClose={() => setView(null)} placement="center" title={view ? (view.kind === 'other' ? (view.label ?? t('an.kind.other')) : t(`an.kind.${view.kind}` as MessageKey)) : ''} footer={<Button onClick={() => setView(null)}>{t('common.close')}</Button>}>
+            <Sheet open={view !== null} onClose={() => setView(null)} title={view ? (view.kind === 'other' ? (view.label ?? t('an.kind.other')) : t(`an.kind.${view.kind}` as MessageKey)) : ''} footer={<Button onClick={() => setView(null)}>{t('common.close')}</Button>}>
                 {view ? (
                     <div className="flex w-full flex-col items-start gap-2">
                         <img src={view.url} alt={view.kind === 'other' ? (view.label ?? t('an.kind.other')) : t(`an.kind.${view.kind}` as MessageKey)} className="max-h-[52vh] w-full rounded-lg bg-white object-contain" />

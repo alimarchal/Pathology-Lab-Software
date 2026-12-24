@@ -3,7 +3,7 @@ import { router } from '@inertiajs/react';
 import { Ban, CheckCircle2, KeyRound } from 'lucide-react';
 import AppLayout from '@/layouts/AppLayout';
 import { FormAlert } from '@/components/form';
-import { Avatar, Badge, Button, Checkbox, Input, SettingRow, SettingsGroup, Sheet, Tabs, controlClass, useToast } from '@/components/ui';
+import { Avatar, Badge, Button, Checkbox, Input, SettingRow, SettingsGroup, Sheet, Tabs, controlClass, useToast, SelectBox } from '@/components/ui';
 import { StickyBar, useUnsavedGuard } from '@/components/admin/kit';
 import { SecretDialog } from '@/components/admin/SecretDialog';
 import { UserPermissions } from '@/components/admin/UserPermissions';
@@ -146,9 +146,9 @@ function Account({ user, branches, canEdit, canAssign, onSaved }: { user: User; 
                         <input aria-label={t('ad.acc.discountLimit')} className={controlClass} type="number" min={0} max={100} step="0.5" value={f.discount_limit_percent} disabled={!canEdit} onChange={(e) => set('discount_limit_percent', e.target.value)} />
                     </SettingRow>
                     <SettingRow label={t('ad.acc.cashRule')} help={t('us.cashShort')} error={errors.cash_shift_rule}>
-                        <select aria-label={t('ad.acc.cashRule')} className={controlClass} value={f.cash_shift_rule} disabled={!canEdit} onChange={(e) => set('cash_shift_rule', e.target.value)}>
+                        <SelectBox aria-label={t('ad.acc.cashRule')} className={controlClass} value={f.cash_shift_rule} disabled={!canEdit} onChange={(e) => set('cash_shift_rule', e.target.value)}>
                             {(['none', 'optional', 'required'] as const).map((v) => <option key={v} value={v}>{t(`ad.acc.cash.${v}` as MessageKey)}</option>)}
-                        </select>
+                        </SelectBox>
                     </SettingRow>
                 </SettingsGroup>
 
@@ -164,9 +164,9 @@ function Account({ user, branches, canEdit, canAssign, onSaved }: { user: User; 
                     </div>
                     {branchIds.length > 1 ? (
                         <SettingRow label={t('ad.acc.defaultBranch')}>
-                            <select aria-label={t('ad.acc.defaultBranch')} className={controlClass} value={branchIds.includes(def) ? def : (branchIds[0] ?? '')} disabled={!canAssign} onChange={(e) => setDef(e.target.value)}>
+                            <SelectBox aria-label={t('ad.acc.defaultBranch')} className={controlClass} value={branchIds.includes(def) ? def : (branchIds[0] ?? '')} disabled={!canAssign} onChange={(e) => setDef(e.target.value)}>
                                 {branches.filter((b) => branchIds.includes(b.id)).map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-                            </select>
+                            </SelectBox>
                         </SettingRow>
                     ) : null}
                 </SettingsGroup>
@@ -179,7 +179,7 @@ function Account({ user, branches, canEdit, canAssign, onSaved }: { user: User; 
                 </StickyBar>
             ) : null}
 
-            <Sheet open={confirming} onClose={() => setConfirming(false)} title={t('um.accessConfirm', { name: user.name })} placement="center"
+            <Sheet open={confirming} onClose={() => setConfirming(false)} title={t('um.accessConfirm', { name: user.name })}
                 footer={<><Button onClick={() => setConfirming(false)}>{t('common.cancel')}</Button><Button variant="primary" loading={busy} onClick={() => void save()} data-testid="user-access-confirm">{t('ad.save')}</Button></>}>
                 <ul className="flex flex-col gap-2 text-[14px]">
                     {changes.map((c) => <li key={`${c.add}${c.what}${c.name}`} className={c.add ? 'text-success' : 'text-danger'}>{c.add ? '+' : '−'} {c.what}: {c.name}</li>)}

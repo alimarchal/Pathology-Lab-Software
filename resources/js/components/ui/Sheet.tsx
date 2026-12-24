@@ -4,7 +4,7 @@ import { X } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { useI18n } from '@/lib/i18n';
 
-export type SheetPlacement = 'right' | 'start' | 'center' | 'bottom' | 'responsive-bottom';
+export type SheetPlacement = 'center' | 'start' | 'bottom';
 
 interface SheetProps {
     open: boolean;
@@ -12,13 +12,13 @@ interface SheetProps {
     title: string;
     description?: string;
     /**
-     * "right" = side sheet (logical: slides from the end edge; a bottom sheet on phones), "start" = drawer from the start edge, "center" = modal dialog, "bottom" = bottom sheet,
-     * "responsive-bottom" = the same as "right" (kept for filter panels).
+     * "center" (default) = dialog in the middle of the screen, a bottom sheet on phones. Its size follows the screen and the content: a form with
+     * four or more fields gets a broader dialog with two columns (see .dlg in app.css). "start" = the menu drawer, "bottom" = bottom sheet everywhere.
      */
     placement?: SheetPlacement;
     children?: ReactNode;
     footer?: ReactNode;
-    /** Wider dialog (center placement only), for tables inside a dialog. */
+    /** The broadest dialog, for tables, documents and two-part screens. */
     wide?: boolean;
     /** Icon above the title and a centred header: alerts and confirmations. */
     icon?: ReactNode;
@@ -44,7 +44,7 @@ function lockBackground(): () => void {
 
 const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
 
-export function Sheet({ open, onClose, title, description, placement = 'right', children, footer, wide, icon }: SheetProps) {
+export function Sheet({ open, onClose, title, description, placement = 'center', children, footer, wide, icon }: SheetProps) {
     const panel = useRef<HTMLDivElement>(null);
     const titleId = useId();
     const { t } = useI18n();
@@ -87,9 +87,8 @@ export function Sheet({ open, onClose, title, description, placement = 'right', 
     if (!open) return null;
 
     const bottom = placement === 'bottom';
-    const side = placement === 'right' || placement === 'responsive-bottom';
     const center = placement === 'center';
-    const sheetOnPhone = bottom || side || center;
+    const sheetOnPhone = bottom || center;
 
     return createPortal(
         <div
@@ -97,7 +96,6 @@ export function Sheet({ open, onClose, title, description, placement = 'right', 
                 'no-print fixed inset-0 z-50 flex',
                 center && 'items-end justify-center sm:items-center sm:p-6',   // below sm a centred dialog is a bottom sheet
                 bottom && 'items-end justify-center',
-                side && 'items-end justify-center md:items-stretch md:justify-end',
                 placement === 'start' && 'justify-start',
             )}
         >
@@ -111,14 +109,13 @@ export function Sheet({ open, onClose, title, description, placement = 'right', 
                 className={cn(
                     'glass glass-panel relative flex max-h-[92dvh] w-full flex-col overflow-hidden shadow-[var(--shadow-lg)] outline-none',
                     sheetOnPhone && 'rounded-t-[22px] pb-safe',
-                    center && 'anim-dialog max-w-full sm:max-h-[min(88dvh,900px)] sm:rounded-[20px] sm:pb-0',
-                    center && (icon ? 'sm:w-[400px]' : wide ? 'sm:w-[920px]' : 'sm:w-[520px]'),
-                    side && 'anim-side md:h-full md:max-h-full md:w-[440px] md:max-w-full md:rounded-none md:border-s md:border-line md:pb-0',
+                    center && 'dlg anim-dialog sm:rounded-[20px] sm:pb-0',
+                    center && (icon ? 'dlg-alert' : wide && 'dlg-wide'),
                     placement === 'start' && 'anim-drawer h-full max-h-full w-[300px] max-w-[88vw] border-e border-line',
                     bottom && 'anim-sheet max-h-[88dvh]',
                 )}
             >
-                {sheetOnPhone ? <div className={cn('mx-auto mt-2 h-1 w-9 shrink-0 rounded-full bg-line-strong', center && 'sm:hidden', side && 'md:hidden')} aria-hidden /> : null}
+                {sheetOnPhone ? <div className={cn('mx-auto mt-2 h-1 w-9 shrink-0 rounded-full bg-line-strong', center && 'sm:hidden')} aria-hidden /> : null}
                 <div className={cn('flex shrink-0 gap-3 px-5 pt-4 pb-3 sm:px-6 sm:pt-5', icon ? 'flex-col items-center text-center' : 'items-start justify-between')}>
                     {icon}
                     <div className="min-w-0">
@@ -133,7 +130,7 @@ export function Sheet({ open, onClose, title, description, placement = 'right', 
                         </button>
                     )}
                 </div>
-                {children ? <div className="min-h-0 flex-1 overflow-auto overscroll-contain px-5 pb-5 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--accent)] sm:px-6 sm:pb-6" tabIndex={0}>{children}</div> : null}
+                {children ? <div className="dlg-body min-h-0 flex-1 overflow-auto overscroll-contain px-5 pb-5 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--accent)] sm:px-6 sm:pb-6" tabIndex={0}>{children}</div> : null}
                 {footer ? <div className={cn('flex shrink-0 flex-wrap gap-2 border-t border-line px-5 py-3 sm:px-6 sm:py-3.5', icon ? 'justify-center *:flex-1' : 'justify-end')}>{footer}</div> : null}
             </div>
         </div>,

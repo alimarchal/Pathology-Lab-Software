@@ -85,7 +85,7 @@ export default function PortalHome({ patient, orders, reports, invoices = [], du
                 <button type="button" onClick={() => setHelp(true)} className={row} data-testid="portal-help"><HelpCircle className="size-5 text-ink-3" aria-hidden /><span className="flex-1">{t('pt.helpLink')}</span><ChevronRight className="size-4 text-ink-3 rtl:rotate-180" aria-hidden /></button>
                 <Link href="/portal/password" className={row} data-testid="portal-change-password"><KeyRound className="size-5 text-ink-3" aria-hidden /><span className="flex-1">{t('pt.home.change')}</span><ChevronRight className="size-4 text-ink-3 rtl:rotate-180" aria-hidden /></Link>
             </Card>
-            <Sheet open={help} onClose={() => setHelp(false)} title={t('pt.faq.title')} placement="center">
+            <Sheet open={help} onClose={() => setHelp(false)} title={t('pt.faq.title')}>
                 <div className="flex flex-col gap-4">
                     {[1, 2, 3, 4].map((n) => (
                         <div key={n}>

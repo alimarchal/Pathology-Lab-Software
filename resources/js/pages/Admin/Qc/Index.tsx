@@ -3,7 +3,7 @@ import { AlertOctagon, AlertTriangle, CheckCircle2, Gauge, Plus } from 'lucide-r
 import AppLayout from '@/layouts/AppLayout';
 import { DataList, useFetchList, type DataListColumn, type FilterDef } from '@/components/datalist';
 import { FormAlert } from '@/components/form';
-import { Badge, Button, Card, Select, Sheet, Skeleton, Table, Tabs, Textarea, EmptyState, Input, controlClass, useToast, type Tone } from '@/components/ui';
+import { Badge, Button, Card, Select, Sheet, Skeleton, Table, Tabs, Textarea, EmptyState, Input, controlClass, useToast, type Tone, SelectBox } from '@/components/ui';
 import { ChartFrame, DataTable, LeveyJennings, type LjPoint } from '@/components/admin/charts';
 import { MasterList } from '@/components/admin/MasterList';
 import { A, trimNumber, useLookup } from '@/lib/admin/api';
@@ -91,11 +91,11 @@ function Overview() {
                     table={chart ? <DataTable head={[t('ad.f.date'), t('ad.qc.value'), 'z', t('ad.status'), t('ad.qc.rule')]} rows={chart.points.map((p) => [formatDate(p.at, true), trimNumber(p.value), p.z.toFixed(2), t(`ad.qc.st.${p.status}` as MessageKey), p.rule ? p.rule.replace('_', '-') : ''])} /> : null}
                 >
                     <div className="no-print mb-3 flex flex-wrap gap-2">
-                        {mats.length > 1 ? <select aria-label={t('ad.qc.material')} className={pick} value={material.id} onChange={(e) => setSel(e.target.value)}>{mats.map((m) => <option key={m.id} value={m.id}>{m.name} · {m.lot_no}</option>)}</select> : null}
-                        <select aria-label={t('ad.f.parameter')} className={pick} value={param} onChange={(e) => setParam(e.target.value)}>
+                        {mats.length > 1 ? <SelectBox aria-label={t('ad.qc.material')} className={pick} value={material.id} onChange={(e) => setSel(e.target.value)}>{mats.map((m) => <option key={m.id} value={m.id}>{m.name} · {m.lot_no}</option>)}</SelectBox> : null}
+                        <SelectBox aria-label={t('ad.f.parameter')} className={pick} value={param} onChange={(e) => setParam(e.target.value)}>
                             {targets.length ? targets.map((x) => <option key={x.id} value={x.parameter_id}>{x.parameter}{x.instrument ? ` (${x.instrument})` : ''}</option>) : <option value="">–</option>}
-                        </select>
-                        <select aria-label={t('ad.qc.window')} className={pick} value={days} onChange={(e) => setDays(e.target.value)}>{['14', '30', '60', '90'].map((d) => <option key={d} value={d}>{t('ad.qc.days', { n: d })}</option>)}</select>
+                        </SelectBox>
+                        <SelectBox aria-label={t('ad.qc.window')} className={pick} value={days} onChange={(e) => setDays(e.target.value)}>{['14', '30', '60', '90'].map((d) => <option key={d} value={d}>{t('ad.qc.days', { n: d })}</option>)}</SelectBox>
                     </div>
                     {busy && !chart ? <Skeleton className="h-64 w-full" /> : chart && chart.points.length > 0 ? (
                         <>
@@ -166,7 +166,7 @@ function RunSheet({ id, onClose, onReviewed }: { id: string; onClose: () => void
         try { await api.post(`${A}/qc/runs/${id}/review`, { corrective_action: action || null }); toast.success(t('ad.saved')); onReviewed(); onClose(); } catch (e) { setErr(e instanceof HttpError ? e.message : t('common.error')); }
     };
     return (
-        <Sheet open onClose={onClose} title={run ? `${run.material} · ${formatDate(run.run_at, true)}` : t('ad.qc.run')} placement="right"
+        <Sheet open wide onClose={onClose} title={run ? `${run.material} · ${formatDate(run.run_at, true)}` : t('ad.qc.run')}
             footer={run && can('qc.approve') ? <Button variant="primary" onClick={() => void review()}>{run.reviewed_at ? t('ad.qc.updateReview') : t('ad.qc.markReviewed')}</Button> : undefined}>
             <FormAlert message={err} />
             {!run ? <Skeleton className="h-32 w-full" /> : (
@@ -210,7 +210,7 @@ function RecordRun({ onClose, onSaved }: { onClose: () => void; onSaved: () => v
         } catch (e) { setErr(e instanceof HttpError ? (Object.values(e.firstErrors)[0] ?? e.message) : t('common.error')); } finally { setBusy(false); }
     };
     return (
-        <Sheet open onClose={onClose} title={t('ad.qc.record')} placement="right" footer={<Button variant="primary" loading={busy} disabled={!material || Object.values(values).every((v) => v === '')} onClick={() => void save()}>{t('ad.save')}</Button>}>
+        <Sheet open onClose={onClose} title={t('ad.qc.record')} footer={<><Button onClick={onClose}>{t('common.cancel')}</Button><Button variant="primary" loading={busy} disabled={!material || Object.values(values).every((v) => v === '')} onClick={() => void save()}>{t('ad.save')}</Button></>}>
             <div className="flex flex-col gap-4">
                 <FormAlert message={err} />
                 <Select label={t('ad.qc.material')} value={material} onChange={(e) => load(e.target.value)} options={[{ value: '', label: t('ad.choose') }, ...materials.rows.map((m) => ({ value: m.id, label: m.name }))]} />

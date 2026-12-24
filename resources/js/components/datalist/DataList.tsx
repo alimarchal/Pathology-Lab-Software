@@ -6,6 +6,7 @@ import { PrintButton } from '@/components/print/PrintButton';
 import type { TablePdfRequest } from '@/components/print/usePrint';
 import type { AsyncOption } from '@/components/form/AsyncSelect';
 import { useViewport } from '@/hooks/useMediaQuery';
+import { cn } from '@/lib/cn';
 import { useI18n } from '@/lib/i18n';
 import type { PageMeta } from '@/types/shared';
 import { ColumnChooser } from '@/components/datalist/ColumnChooser';
@@ -91,7 +92,7 @@ export function DataList<T>({
             if (def.type === 'async' && draft[def.key] && labels[def.key]) cache.put(def.key, draft[def.key] ?? '', labels[def.key]?.label ?? '');
         }
         list.setFilters(draft);
-        if (phone) setOpen(false);
+        setOpen(false);
     };
 
     const onLabel = (defKey: string, option: AsyncOption | null) => setLabels((l) => {
@@ -141,7 +142,7 @@ export function DataList<T>({
     const filterContent = (
         <div className="flex flex-col gap-4">
             <FilterFields defs={defs} draft={draft} onChange={setDraft} labels={labels} onLabel={onLabel} idPrefix={`${id}-f`} />
-            <div className="flex flex-wrap items-center justify-end gap-2">
+            <div className="flex items-center justify-between gap-2 border-t border-line pt-4">
                 <Button
                     variant="ghost"
                     onClick={() => {
@@ -153,7 +154,7 @@ export function DataList<T>({
                 >
                     {t('filters.clear')}
                 </Button>
-                <Button variant="primary" onClick={apply}>
+                <Button variant="primary" className="min-w-28" onClick={apply} data-testid="filters-apply">
                     {t('filters.apply')}
                 </Button>
             </div>
@@ -180,18 +181,32 @@ export function DataList<T>({
                             />
                         </div>
                     ) : null}
+                    {quick ? (
+                        <div className={cn('order-last w-full overflow-x-auto', quick.options.length <= 4 && 'xl:order-none xl:w-auto')} data-testid="quick-filter">
+                            <Tabs
+                                items={[{ key: '', label: t('list.all') }, ...quick.options.map((o) => ({ key: o.value, label: o.label }))]}
+                                value={list.query.filters[quick.key] ?? ''}
+                                onChange={(value) => {
+                                    const next = { ...list.query.filters };
+                                    if (value === '') delete next[quick.key];
+                                    else next[quick.key] = value;
+                                    list.setFilters(next);
+                                }}
+                            />
+                        </div>
+                    ) : null}
                     {defs.length > 0 ? (
                         <Button
                             onClick={() => setOpen((o) => !o)}
                             aria-expanded={open}
                             aria-controls={phone ? undefined : panelId}
                             icon={<ListFilter className="size-4" aria-hidden />}
-                            variant={panelActive.length > 0 ? 'primary' : 'secondary'}
+                            className={panelActive.length > 0 ? '!bg-accent-soft !text-accent' : undefined}
                             data-testid="filters-toggle"
                         >
                             {t('filters.button')}
                             {panelActive.length > 0 ? (
-                                <span className="ms-0.5 grid min-w-5 place-items-center rounded-full bg-white/25 px-1.5 text-[11px] leading-5 font-semibold" data-testid="filters-count">
+                                <span className="ms-0.5 grid min-w-5 place-items-center rounded-full bg-accent-solid px-1.5 text-[11px] leading-5 font-semibold text-white" data-testid="filters-count">
                                     {panelActive.length}
                                 </span>
                             ) : null}
@@ -220,23 +235,8 @@ export function DataList<T>({
                     </div>
                 </div>
 
-                {quick ? (
-                    <div data-testid="quick-filter">
-                        <Tabs
-                            items={[{ key: '', label: t('list.all') }, ...quick.options.map((o) => ({ key: o.value, label: o.label }))]}
-                            value={list.query.filters[quick.key] ?? ''}
-                            onChange={(value) => {
-                                const next = { ...list.query.filters };
-                                if (value === '') delete next[quick.key];
-                                else next[quick.key] = value;
-                                list.setFilters(next);
-                            }}
-                        />
-                    </div>
-                ) : null}
-
                 {defs.length > 0 && !phone ? (
-                    <section id={panelId} hidden={!open} aria-label={t('filters.panel')} className="rounded-xl bg-surface-2 p-4 ring-1 ring-line" data-testid="filters-panel">
+                    <section id={panelId} hidden={!open} aria-label={t('filters.panel')} className="anim-pop rounded-2xl bg-surface-2 p-4 sm:p-5" data-testid="filters-panel">
                         {open ? filterContent : null}
                     </section>
                 ) : null}
@@ -244,7 +244,7 @@ export function DataList<T>({
                 {panelActive.length > 0 ? (
                     <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t('filters.active')} data-testid="chips">
                         {panelActive.map((a) => (
-                            <span key={a.keys.join('|')} className="inline-flex max-w-full items-center gap-1 rounded-full bg-accent-soft py-1 ps-3 pe-1 text-[12px] font-medium text-accent">
+                            <span key={a.keys.join('|')} className="inline-flex max-w-full items-center gap-1 rounded-full bg-accent-soft py-1 ps-3 pe-1 text-[13px] font-medium text-accent">
                                 <span className="truncate">{a.label}: {a.value}</span>
                                 <button
                                     type="button"

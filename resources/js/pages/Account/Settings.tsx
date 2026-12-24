@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, router, useForm, usePage } from '@inertiajs/react';
 import { ChevronRight, Monitor, Moon, Sun, Trash2 } from 'lucide-react';
 import AppLayout from '@/layouts/AppLayout';
-import { Avatar, Badge, Button, Input, SettingRow, SettingsGroup, Sheet, Switch, controlClass, useToast } from '@/components/ui';
+import { Avatar, Badge, Button, Input, SettingRow, SettingsGroup, Sheet, Switch, controlClass, useToast, SelectBox } from '@/components/ui';
 import { TwoFactorPanel } from '@/components/account/TwoFactorPanel';
 import { api, HttpError } from '@/lib/http';
 import { useI18n, type MessageKey } from '@/lib/i18n';
@@ -134,10 +134,10 @@ export default function AccountSettings(props: Props) {
                     <SettingRow label={t('ms.theme')}><div className="flex sm:justify-end"><Segmented label={t('ms.theme')} value={theme} onChange={(v) => { if (v !== theme) toggle(); }} items={[{ key: 'light', label: t('ms.theme.light'), icon: <Sun className="size-3.5" aria-hidden /> }, { key: 'dark', label: t('ms.theme.dark'), icon: <Moon className="size-3.5" aria-hidden /> }]} /></div></SettingRow>
                     <SettingRow label={t('ms.urduFont')} help={props.urdu_font.company.user_override ? t('ms.urduFontHint') : t('ms.urduFontLocked')}>
                         {props.urdu_font.company.user_override ? (
-                            <select aria-label={t('ms.urduFont')} className={controlClass} value={fontChoice} onChange={(e) => void saveFont(e.target.value)}>
+                            <SelectBox aria-label={t('ms.urduFont')} className={controlClass} value={fontChoice} onChange={(e) => void saveFont(e.target.value)}>
                                 <option value="">{t('ms.urduFontCompany')}</option>
                                 {props.urdu_font.catalog.map((c) => <option key={c.id} value={c.id}>{locale === 'ur' ? c.label_ur : c.label}</option>)}
-                            </select>
+                            </SelectBox>
                         ) : null}
                     </SettingRow>
                 </Group>
@@ -145,9 +145,9 @@ export default function AccountSettings(props: Props) {
                 <Group title={t('ms.g.work')} testId="ms-work">
                     <SettingRow label={t('ms.defaultBranch')} help={t('ms.defaultBranchHint')}>
                         {props.branches.length > 1 ? (
-                            <select aria-label={t('ms.defaultBranch')} className={controlClass} value={defBranch} onChange={(e) => void saveBranch(e.target.value)}>
+                            <SelectBox aria-label={t('ms.defaultBranch')} className={controlClass} value={defBranch} onChange={(e) => void saveBranch(e.target.value)}>
                                 {props.branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-                            </select>
+                            </SelectBox>
                         ) : <p className="text-[14px] text-ink-2 sm:text-end">{props.branches[0]?.name}</p>}
                     </SettingRow>
                     <div data-testid="ms-views" className="px-4 py-3 sm:px-5">
@@ -194,11 +194,11 @@ export default function AccountSettings(props: Props) {
             </div>
 
             <PasswordSheet open={sheet === 'password'} onClose={() => setSheet(null)} minLength={props.password_rules.min_length} />
-            <Sheet open={sheet === 'two_factor'} onClose={() => { setSheet(null); router.reload(); }} title={t('ms.twoFactor')} description={t('ad.tf.hint')} placement="responsive-bottom">
+            <Sheet open={sheet === 'two_factor'} onClose={() => { setSheet(null); router.reload(); }} title={t('ms.twoFactor')} description={t('ad.tf.hint')}>
                 <TwoFactorPanel enabled={props.two_factor.enabled} pending={props.two_factor.pending} />
             </Sheet>
             <SessionsSheet open={sheet === 'sessions'} onClose={() => setSheet(null)} sessions={props.sessions} fmt={dateFmt} />
-            <Sheet open={sheet === 'shortcuts'} onClose={() => setSheet(null)} title={t('ms.shortcuts')} placement="responsive-bottom">
+            <Sheet open={sheet === 'shortcuts'} onClose={() => setSheet(null)} title={t('ms.shortcuts')}>
                 <ul className="divide-y divide-line" data-testid="ms-shortcut-list">
                     {SHORTCUTS.map((s) => (
                         <li key={s.label} className="flex min-h-12 items-center justify-between gap-4 py-2">
@@ -218,7 +218,7 @@ function PasswordSheet({ open, onClose, minLength }: { open: boolean; onClose: (
     transform((d) => ({ ...d, from: 'account-settings' }));
     const submit = (e: FormEvent) => { e.preventDefault(); put('/account/password', { preserveScroll: true, onSuccess: () => { reset(); onClose(); } }); };
     return (
-        <Sheet open={open} onClose={onClose} title={t('ms.password')} description={t('ad.pw.rules', { n: minLength })} placement="responsive-bottom">
+        <Sheet open={open} onClose={onClose} title={t('ms.password')} description={t('ad.pw.rules', { n: minLength })}>
             <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
                 <Input label={t('ad.pw.current')} type="password" autoComplete="current-password" value={data.current_password} onChange={(e) => setData('current_password', e.target.value)} error={errors.current_password} required />
                 <Input label={t('ad.pw.new')} type="password" autoComplete="new-password" value={data.password} onChange={(e) => setData('password', e.target.value)} error={errors.password} required />
@@ -253,7 +253,7 @@ function SessionsSheet({ open, onClose, sessions, fmt }: { open: boolean; onClos
         }
     };
     return (
-        <Sheet open={open} onClose={onClose} title={t('ms.sessions')} description={t('ms.sessionsHint')} placement="responsive-bottom">
+        <Sheet open={open} onClose={onClose} title={t('ms.sessions')} description={t('ms.sessionsHint')}>
             {!sessions.supported ? <p className="text-[14px] text-ink-2">{t('ms.sessionsUnsupported')}</p> : (
                 <ul className="mb-5 divide-y divide-line" data-testid="ms-session-list">
                     {sessions.items.map((s) => (

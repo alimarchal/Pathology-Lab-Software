@@ -39,13 +39,13 @@ export function AptTabs({ current }: { current: 'calendar' | 'list' | 'route' })
 }
 
 /** Previous day, date, next day, today: the same control on the calendar and the route sheet. */
-export function DayNav({ date, onChange }: { date: string; onChange: (date: string) => void }) {
+export function DayNav({ date, onChange, step = 1 }: { date: string; onChange: (date: string) => void; step?: 1 | 7 }) {
     const { t } = useI18n();
     return (
         <div role="group" aria-label={t('apt.day')} className="flex items-end gap-1">
-            <IconButton label={t('apt.prevDay')} onClick={() => onChange(shiftDay(date, -1))} icon={<ChevronLeft className="size-4 rtl:rotate-180" aria-hidden />} />
+            <IconButton label={t(step === 7 ? 'apt.cal.prevWeek' : 'apt.prevDay')} onClick={() => onChange(shiftDay(date, -step))} icon={<ChevronLeft className="size-4 rtl:rotate-180" aria-hidden />} />
             <DateField label={t('apt.field.date')} value={date} onChange={(v) => v && onChange(v)} className="w-40" data-testid="cal-date" />
-            <IconButton label={t('apt.nextDay')} onClick={() => onChange(shiftDay(date, 1))} icon={<ChevronRight className="size-4 rtl:rotate-180" aria-hidden />} />
+            <IconButton label={t(step === 7 ? 'apt.cal.nextWeek' : 'apt.nextDay')} onClick={() => onChange(shiftDay(date, step))} icon={<ChevronRight className="size-4 rtl:rotate-180" aria-hidden />} />
             <Button onClick={() => onChange(today())} disabled={date === today()}>{t('apt.today')}</Button>
         </div>
     );

@@ -17,6 +17,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, existsSync, writeFileSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { choose } from './support/select.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const OUT = join(ROOT, 'docs', 'screenshots', 'appointments');
@@ -233,9 +234,10 @@ await step('double booking is refused', async () => {
     await page.keyboard.press('Alt+B');
     await page.getByTestId('quick-book').waitFor();
     await page.getByRole('radio', { name: 'Imaging' }).click();
-    await page.getByTestId('quick-book-resource').selectOption(state.us);
+    await choose(page.getByTestId('quick-book-resource'), state.us);
     await page.locator('[data-testid=quick-book] input[type=date], [data-testid=quick-book-date]').first().fill(slot.date).catch(() => undefined);
-    await page.waitForFunction((s) => document.querySelector(`[data-testid=slot-grid] [data-start="${s}"]`), slot.start, { timeout: 8000 }).catch(() => undefined);
+    await page.waitForTimeout(400);
+    await page.waitForFunction((s) => document.querySelector(`[data-testid=slot-grid]:not([aria-busy]) [data-start="${s}"]`), slot.start, { timeout: 8000 }).catch(() => undefined);
     const full = page.locator(`[data-testid=slot-grid] [data-start="${slot.start}"]`);
     const isFull = (await full.count()) === 0 ? 'missing' : (await full.isDisabled()) ? 'disabled' : 'enabled';
     record(isFull === 'disabled', 'receptionist cannot pick the full slot in the drawer', isFull);
@@ -257,6 +259,7 @@ await step('double booking is refused', async () => {
 await step('day calendar: click a free slot to book', async () => {
     const slot = state.usSlot;
     await page.goto(`${BASE}/appointments/calendar?date=${slot.date}&channel=imaging`);
+    await page.getByRole('tab', { name: 'Day' }).click();
     await page.getByTestId('cal-grid').waitFor();
     await shot('07-calendar-imaging');
     const free = page.getByTestId('cal-free').first();
@@ -266,7 +269,13 @@ await step('day calendar: click a free slot to book', async () => {
     record(start !== null, 'clicking a free cell opens the drawer with that slot chosen', String(start));
     await page.keyboard.press('Escape');
     await page.goto(`${BASE}/appointments/calendar`);
-    await page.getByTestId('cal-grid').waitFor().catch(() => undefined);
+    await page.getByRole('tab', { name: 'Week' }).click();
+    await page.getByTestId('cal-week').waitFor();
+    await shot('08-calendar-week');
+    await axe('week calendar');
+    await noOverflow('week calendar @1440');
+    await page.getByRole('tab', { name: 'Day' }).click();
+    await page.getByTestId('cal-grid').waitFor();
     await shot('08-calendar-lab');
     await axe('calendar');
     await noOverflow('calendar @1440');
@@ -339,7 +348,7 @@ await step('home collection booking and route sheet', async () => {
     await page.keyboard.press('Enter');
     await page.getByTestId('quick-book-patient').waitFor();
     await page.getByRole('radio', { name: 'Home collection' }).click();
-    await page.getByTestId('quick-book-resource').selectOption(state.route);
+    await choose(page.getByTestId('quick-book-resource'), state.route);
     await page.getByTestId('quick-book-address').fill('House 44, Block C, Model Town, Lahore');
     await page.getByTestId('quick-book-date').fill(slot.date);
     await page.waitForFunction((s) => document.querySelector(`[data-testid=slot-grid] [data-start="${s}"]`), slot.start);

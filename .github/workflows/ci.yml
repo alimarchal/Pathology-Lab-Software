@@ -55,7 +55,7 @@ jobs:
       - name: PostgreSQL client tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y postgresql-common
+          sudo apt-get install -y postgresql-common poppler-utils zbar-tools
           sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
           sudo apt-get install -y postgresql-client-19 || sudo apt-get install -y postgresql-client-18 || sudo apt-get install -y postgresql-client
 

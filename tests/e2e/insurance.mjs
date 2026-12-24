@@ -16,6 +16,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { choose } from './support/select.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const APP_DIR = process.env.APP_DIR ?? ROOT;
@@ -184,7 +185,7 @@ await step('insurer, panel agreement, plan and a pre-authorisation rule', async 
     const d = dialog(page);
     await d.getByLabel('Name', { exact: false }).first().fill('Northern Health Takaful');
     await d.getByLabel('Code', { exact: false }).fill('NHT');
-    await d.getByLabel('Type', { exact: false }).selectOption('takaful');
+    await choose(d.getByLabel('Type', { exact: false }), 'takaful');
     await d.getByLabel('Contact person').fill('Claims desk');
     await shot(page, 'insurer-form-1440');
     await d.getByTestId('save-insurer').click();
@@ -199,9 +200,9 @@ await step('insurer, panel agreement, plan and a pre-authorisation rule', async 
     const p = dialog(page);
     await p.getByLabel('Name', { exact: false }).first().fill('Corporate employees');
     await p.getByLabel('Code', { exact: false }).first().fill('CORP');
-    await p.getByLabel('Patient share (copay) type').selectOption('percent');
+    await choose(p.getByLabel('Patient share (copay) type'), 'percent');
     await p.getByLabel('Amount or percent').fill('20');
-    await p.getByLabel('Pre-authorisation').selectOption('per_test');
+    await choose(p.getByLabel('Pre-authorisation'), 'per_test');
     await shot(page, 'panel-form-1440');
     await p.getByTestId('save-panel').click();
     await page.getByText('Corporate employees (CORP)').waitFor();
@@ -218,7 +219,7 @@ await step('insurer, panel agreement, plan and a pre-authorisation rule', async 
     const r = dialog(page);
     await r.getByRole('combobox').fill('lipid');
     await page.getByRole('listbox').getByRole('option', { name: /Lipid Profile/ }).first().click();
-    await r.getByLabel('Cover').selectOption('preauth');
+    await choose(r.getByLabel('Cover'), 'preauth');
     await shot(page, 'rules-form-1440');
     await r.getByTestId('save-rules').click();
     await page.getByText('needs pre-authorisation', { exact: false }).first().waitFor({ timeout: 15000 }).catch(async () => { await page.getByText('Needs pre-authorisation').first().waitFor(); });
@@ -238,8 +239,8 @@ await step('patient with an insurance card (Coverage tab)', async () => {
     await shot(page, 'coverage-empty-1440');
     await page.getByTestId('add-coverage-tab').click();
     const d = dialog(page);
-    await d.getByTestId('cov-insurer').selectOption({ label: 'Northern Health Takaful' });
-    await d.getByTestId('cov-plan').selectOption({ index: 1 });
+    await choose(d.getByTestId('cov-insurer'), { label: 'Northern Health Takaful' });
+    await choose(d.getByTestId('cov-plan'), { index: 1 });
     await d.getByTestId('cov-policy').fill('NHT-CORP-0042');
     await d.getByTestId('cov-member').fill('M-100234');
     await shot(page, 'coverage-form-1440');
@@ -373,7 +374,7 @@ await step('remittance: insurer payment settles the claim', async () => {
     await looks(page, 'remittances-empty', { phone: false });
     await page.getByTestId('new-remittance').click();
     const d = dialog(page);
-    await d.getByTestId('rem-insurer').selectOption({ label: 'Northern Health Takaful' });
+    await choose(d.getByTestId('rem-insurer'), { label: 'Northern Health Takaful' });
     await d.getByLabel('Reference', { exact: false }).first().fill('CHQ-5521');
     await d.getByTestId('rem-amount').fill('2880');
     await d.getByRole('button', { name: 'Fill oldest first' }).click();
@@ -387,7 +388,7 @@ await step('remittance: insurer payment settles the claim', async () => {
     // the same cheque cannot be entered twice
     await page.getByTestId('new-remittance').click();
     const e = dialog(page);
-    await e.getByTestId('rem-insurer').selectOption({ label: 'Northern Health Takaful' });
+    await choose(e.getByTestId('rem-insurer'), { label: 'Northern Health Takaful' });
     await e.getByLabel('Reference', { exact: false }).first().fill('chq-5521');
     await e.getByTestId('rem-amount').fill('100');
     await e.getByTestId('save-remittance').click();

@@ -124,7 +124,7 @@ export function MoneyForm({ form, options, branchId, onClose, onSaved }: Props) 
     ];
 
     return (
-        <Sheet open onClose={onClose} placement="center" title={t(TITLE[form])} description={t(DESC[form])}
+        <Sheet open onClose={onClose} title={t(TITLE[form])} description={t(DESC[form])}
             footer={<><Button onClick={onClose}>{t('fin.cancel')}</Button><Button variant="primary" size="lg" type="submit" form="money-form" loading={busy} disabled={!ready || planError !== null}>{plan?.needs_approval ? t('fin.saveApproval') : t('fin.save')}</Button></>}>
             <form id="money-form" noValidate onSubmit={submit} className="flex flex-col gap-5" data-testid={`form-${form}`}>
                 <FormAlert message={error} />

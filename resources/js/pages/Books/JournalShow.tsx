@@ -160,7 +160,7 @@ function ReverseSheet({ entry, onClose, onDone }: { entry: JournalEntry; onClose
         f.submit<{ data: JournalEntry }>('POST', `${ACC}/journal-entries/${entry.id}/reverse`).then((r) => onDone(r.data.id)).catch(() => undefined);
     };
     return (
-        <Sheet open onClose={onClose} placement="center" title={t('acc.journal.reverseTitle', { no: entry.voucher_number ?? '' })} description={t('acc.journal.reverseHint')}
+        <Sheet open onClose={onClose} title={t('acc.journal.reverseTitle', { no: entry.voucher_number ?? '' })} description={t('acc.journal.reverseHint')}
             footer={<><Button onClick={onClose}>{t('common.cancel')}</Button><Button variant="danger" type="submit" form="reverse-form" loading={f.processing} data-testid="reverse-confirm">{t('acc.journal.reverse')}</Button></>}>
             <form id="reverse-form" noValidate onSubmit={(ev) => { ev.preventDefault(); submit(); }} className="flex flex-col gap-4">
                 <FormAlert message={f.formError} />

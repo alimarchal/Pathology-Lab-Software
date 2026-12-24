@@ -8,6 +8,12 @@ trait DecodesPdfQr
     /** @return list<string> */
     protected function qrPayloads(string $pdf, int $page = 1): array
     {
+        foreach (['pdftoppm', 'zbarimg'] as $tool) {
+            if (trim((string) shell_exec('command -v '.$tool.' 2>/dev/null')) === '') {
+                $this->markTestSkipped($tool.' is needed to scan the QR (poppler-utils, zbar-tools); not installed here.');
+            }
+        }
+
         $base = tempnam(sys_get_temp_dir(), 'qr');
         file_put_contents($base.'.pdf', $pdf);
         shell_exec('pdftoppm -r 300 -png -f '.$page.' -l '.$page.' '.escapeshellarg($base.'.pdf').' '.escapeshellarg($base).' 2>/dev/null');

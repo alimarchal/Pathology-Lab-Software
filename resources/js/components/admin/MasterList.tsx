@@ -154,7 +154,6 @@ function MasterSheet({ spec, row, initial, readOnly, canDelete, onClose, onSaved
             open
             onClose={onClose}
             title={isNew ? t('ad.new', { what: spec.noun }) : String(row.name ?? row.sku ?? spec.noun)}
-            placement="right"
             footer={
                 <>
                     {canDelete ? <Button variant="ghost" className="me-auto text-danger" icon={<Trash2 className="size-4" aria-hidden />} onClick={onDelete}>{t('ad.delete')}</Button> : null}

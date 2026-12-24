@@ -72,7 +72,7 @@ export function UserMenu({ rail }: { rail: boolean }) {
                 </>
             )}
         </Popover>
-        <Sheet open={naming} onClose={() => setNaming(false)} title={t('ms.viewSave')} placement="center">
+        <Sheet open={naming} onClose={() => setNaming(false)} title={t('ms.viewSave')}>
             <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); if (name.trim() === '') return; saveView(name, window.location.pathname, window.location.search); setNaming(false); toast.success(t('ms.viewSaved')); }}>
                 <Input label={t('ms.viewName')} value={name} onChange={(e) => setName(e.target.value)} maxLength={60} required data-autofocus />
                 <div className="flex justify-end"><Button type="submit" variant="primary">{t('ms.viewSave')}</Button></div>

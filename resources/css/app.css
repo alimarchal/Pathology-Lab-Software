@@ -182,6 +182,25 @@ body {
         backdrop-filter: blur(8px) saturate(120%);
     }
 }
+/* Dialogs: the width and height follow the screen (13" laptop to 27" monitor) and the content, never edge to edge. */
+.dlg { max-height: 92dvh; }
+.dlg-body { container: dlg / inline-size; }
+@media (min-width: 640px) {
+    .dlg { width: clamp(30rem, 40vw, 38rem); max-width: 100%; max-height: min(86dvh, 60rem); }
+    .dlg:has([data-field] ~ [data-field] ~ [data-field] ~ [data-field]) { width: clamp(38rem, 56vw, 54rem); }
+    .dlg.dlg-wide { width: clamp(40rem, 74vw, 76rem); }
+    .dlg.dlg-alert { width: 25rem; }
+}
+/* A long form becomes two columns when there is room; text areas and everything that is not a field keep the full width. */
+@container dlg (min-width: 34rem) {
+    .dlg-body :is(div, form, section).flex-col:has(> [data-field] ~ [data-field] ~ [data-field] ~ [data-field]) {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        align-items: start;
+        column-gap: 1.25rem;
+    }
+    .dlg-body :is(div, form, section).flex-col:has(> [data-field] ~ [data-field] ~ [data-field] ~ [data-field]) > :is(:not([data-field]), [data-field]:has(textarea), [data-field]:first-child:has(+ :not([data-field]))) { grid-column: 1 / -1; }
+}
 /* A panel inside a frosted one (a menu in the header or in a dialog) cannot blur what lies outside its parent, so it is nearly solid. */
 .glass .glass { background: color-mix(in srgb, var(--surface) 96%, transparent); }
 /* Grey text on a frosted dialog sits on a slightly darker mix than on a white card. */
@@ -222,12 +241,6 @@ body {
 [dir='rtl'] .anim-slide { animation-name: slide-in-start; }
 .anim-sheet { animation: slide-in-bottom 0.34s var(--ease-spring); }
 .anim-drawer { animation: slide-in-start 0.3s var(--ease-spring); }
-/* side sheet: from the edge on wide screens, from the bottom on phones */
-.anim-side { animation: slide-in-bottom 0.34s var(--ease-spring); }
-@media (min-width: 768px) {
-    .anim-side { animation: slide-in-right 0.3s var(--ease-spring); }
-    [dir='rtl'] .anim-side { animation-name: slide-in-start; }
-}
 @media (max-width: 639.98px) {
     .anim-dialog { animation: slide-in-bottom 0.34s var(--ease-spring); }
 }

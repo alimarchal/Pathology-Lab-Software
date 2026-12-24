@@ -89,7 +89,7 @@ export default function RemittancesIndex({ remittances, insurers, bank_accounts 
                 emptyTitle={t('ins.rem.empty')} emptyDescription={t('ins.rem.lead')}
             />
 
-            <Sheet open={mode !== null} onClose={() => setMode(null)} title={mode?.kind === 'apply' ? t('ins.rem.apply') : t('ins.rem.new')} description={mode?.kind === 'apply' ? mode.rem.remittance_no : t('ins.rem.newHint')} wide placement="right"
+            <Sheet open={mode !== null} onClose={() => setMode(null)} title={mode?.kind === 'apply' ? t('ins.rem.apply') : t('ins.rem.new')} description={mode?.kind === 'apply' ? mode.rem.remittance_no : t('ins.rem.newHint')} wide
                 footer={<div className="flex flex-1 flex-wrap items-center justify-end gap-2"><span className={left < 0 ? 'me-auto text-[13px] text-danger' : 'me-auto text-[13px] text-ink-3'} role="status">{left < 0 ? t('ins.rem.over') : t('ins.rem.left', { n: amount(left / 100) })}</span><Button onClick={() => setMode(null)}>{t('ins.cancel')}</Button><Button variant="primary" loading={busy} disabled={left < 0} onClick={() => void save()} data-testid="save-remittance">{t('ins.save')}</Button></div>}>
                 <div className="flex flex-col gap-4">
                     {mode?.kind === 'new' ? (

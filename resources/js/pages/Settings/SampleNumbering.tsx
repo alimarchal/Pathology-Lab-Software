@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { router } from '@inertiajs/react';
 import AppLayout from '@/layouts/AppLayout';
-import { Button, controlClass, Input, Select, SettingRow, SettingsGroup, Switch, useToast } from '@/components/ui';
+import { Button, controlClass, Input, Select, SettingRow, SettingsGroup, Switch, useToast, SelectBox } from '@/components/ui';
 import { Choice, RowInput, SaveBar } from '@/components/settings/form';
 import { api, HttpError } from '@/lib/http';
 import { useI18n, type MessageKey } from '@/lib/i18n';
@@ -144,10 +144,10 @@ export default function SampleNumbering(props: Props) {
                             {preview.check.warnings.map((w) => <p key={w} className="mt-2 rounded-lg bg-warning-soft px-3 py-2 text-[13px] text-ink-2" data-testid="sno-warning">{t('sno.analyzerWarning', { n: preview.check.max_length, limit: props.limits.analyzer_limit })}</p>)}
                         </div>
                         <SettingRow stacked label={t('sno.presets')}>
-                            <select aria-label={t('sno.presets')} value={preset} onChange={(e) => { const p = PRESETS.find((x) => x.key === e.target.value); if (p) set(p.rule); }} className={controlClass} data-testid="sno-preset">
+                            <SelectBox aria-label={t('sno.presets')} value={preset} onChange={(e) => { const p = PRESETS.find((x) => x.key === e.target.value); if (p) set(p.rule); }} className={controlClass} data-testid="sno-preset">
                                 {preset === '' ? <option value="">{t('sno.preset.own')}</option> : null}
                                 {PRESETS.map((p) => <option key={p.key} value={p.key}>{t(`sno.preset.${p.key}` as MessageKey)}</option>)}
-                            </select>
+                            </SelectBox>
                         </SettingRow>
                         <SettingRow stacked label={<label htmlFor="sno-format">{t('sno.formatLabel')}</label>} help={t('sno.formatHint')}>
                             <input

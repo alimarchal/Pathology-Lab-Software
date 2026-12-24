@@ -1,3 +1,4 @@
+import { SelectBox } from '@/components/ui';
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react';
 import { useI18n } from '@/lib/i18n';
 import type { PageMeta } from '@/types/shared';
@@ -22,7 +23,7 @@ export function Pagination({ meta, onPage, onPerPage, disabled }: Props) {
             <div className="flex items-center gap-2">
                 <label className="flex items-center gap-2">
                     <span className="max-sm:sr-only">{t('list.perPage')}</span>
-                    <select
+                    <SelectBox
                         value={meta.per_page}
                         onChange={(e) => onPerPage(Number(e.target.value))}
                         disabled={disabled}
@@ -31,7 +32,7 @@ export function Pagination({ meta, onPage, onPerPage, disabled }: Props) {
                         {[...new Set([...SIZES, meta.per_page])].sort((a, b) => a - b).map((n) => (
                             <option key={n} value={n}>{n}</option>
                         ))}
-                    </select>
+                    </SelectBox>
                 </label>
                 <button className={btn} disabled={disabled || meta.current_page <= 1} onClick={() => onPage(1)} aria-label={t('list.first')}><ChevronsLeft className="size-4 rtl:rotate-180" aria-hidden /></button>
                 <button className={btn} disabled={disabled || meta.current_page <= 1} onClick={() => onPage(meta.current_page - 1)} aria-label={t('list.prev')}><ChevronLeft className="size-4 rtl:rotate-180" aria-hidden /></button>

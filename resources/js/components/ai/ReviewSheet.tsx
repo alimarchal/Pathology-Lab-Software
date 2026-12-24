@@ -69,7 +69,6 @@ export function ReviewSheet({ mode, analysis: a, onClose, onDone }: Props) {
     return (
         <Sheet
             open
-            placement="center"
             onClose={onClose}
             title={title}
             description={desc}

@@ -17,6 +17,7 @@ import { mkdirSync, existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { seedBooks } from './support/accounting-seed.mjs';
+import { choices, choose } from './support/select.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const OUT = join(ROOT, 'docs', 'screenshots', 'accounting');
@@ -223,7 +224,7 @@ await step('chart of accounts: tree, add, edit, deactivate, roles', async () => 
     const dlg = page.getByRole('dialog');
     await dlg.waitFor();
     await shot('20-add-account-sheet');
-    await dlg.getByLabel(/^Parent/).selectOption(state.rent.parent_id);
+    await choose(dlg.getByLabel(/^Parent/), state.rent.parent_id);
     await dlg.getByLabel(/^Code/).fill(`${state.rent.code.slice(0, 2)}99`);
     await dlg.getByLabel(/^Name/).first().fill('E2E Test Expense');
     await dlg.getByRole('button', { name: /^(Add|Save|Create)/ }).last().click();
@@ -232,7 +233,7 @@ await step('chart of accounts: tree, add, edit, deactivate, roles', async () => 
     record(got.length === 1 || (await dlg.count()) > 0, 'new account saved (or validated against parent choice)', got.length ? got[0].name : 'sheet still open');
     if (!got.length) {
         // parent / type are required: pick the first option of every select in the sheet
-        for (const sel of await dlg.locator('select').all()) { const opts = await sel.locator('option').all(); if (opts.length > 1) await sel.selectOption({ index: 1 }); }
+        for (const sel of await dlg.locator('[role=combobox][aria-haspopup=listbox]').all()) { if ((await choices(sel)).length > 1) await choose(sel, { index: 1 }); }
         await dlg.getByRole('button', { name: /^(Add|Save|Create)/ }).last().click();
         await page.waitForTimeout(800);
     }

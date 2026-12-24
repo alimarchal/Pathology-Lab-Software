@@ -15,6 +15,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, existsSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { choose } from './support/select.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const OUT = join(ROOT, 'docs', 'screenshots', 'transfers');
@@ -179,7 +180,7 @@ await step('new transfer: scan tubes, refuse a bad one, create manifest', async 
     page = sender;
     await sender.getByTestId('new-transfer').click();
     await sender.getByRole('dialog').waitFor();
-    await sender.getByLabel('Send to branch').selectOption({ label: 'Reference Laboratory (REF)' });
+    await choose(sender.getByLabel('Send to branch'), { label: 'Reference Laboratory (REF)' });
     const picks = state.codes.slice(0, 4);
     for (const c of picks) {
         await scan(sender, c);
