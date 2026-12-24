@@ -4,6 +4,7 @@ namespace App\Services\Reports\Print;
 
 use App\Services\Reports\Pdf\PdfFactory;
 use App\Services\Reports\Pdf\Text;
+use App\Support\Fonts\UrduFonts;
 use App\Support\Qr\QrRenderer;
 use Mpdf\Output\Destination;
 
@@ -31,12 +32,12 @@ class TransferManifestPrinter
     {
         $accent = '#0B5FA5';
         $mpdf = $this->factory->make(['margin_top' => 14, 'margin_bottom' => 18, 'margin_left' => 12, 'margin_right' => 12, 'margin_footer' => 6]);
-        $mpdf->SetHTMLFooter('<table width="100%" style="font-size:7.5pt;color:#555;border-top:0.2mm solid #bbb;"><tr><td>'.Text::e($d['company'] ?? '').' - sample transfer manifest '.Text::e($d['manifest_no'] ?? '').' - patient initials only</td><td align="right">Page {PAGENO} of {nbpg}</td></tr></table>');
+        $mpdf->SetHTMLFooter('<table width="100%" style="font-size:7.5pt;color:#555;border-top:0.2mm solid #bbb;"><tr><td style="border:0;">'.Text::e($d['company'] ?? '').' - sample transfer manifest '.Text::e($d['manifest_no'] ?? '').' - patient initials only</td><td align="right" style="border:0;">Page {PAGENO} of {nbpg}</td></tr></table>');
 
         $party = fn (string $label, array $b) => '<td width="50%" style="border:0.2mm solid #bbb;padding:2.5mm;vertical-align:top;"><span style="font-size:7.5pt;color:#555;">'.$label.'</span><br><b style="font-size:12pt;">'.Text::e($b['name'] ?? '').'</b> <span style="color:#555;">('.Text::e($b['code'] ?? '').')</span><br>'
             .'<span style="font-size:8.5pt;">'.Text::e($b['address'] ?? '').'<br>'.Text::e($b['phone'] ?? '').'</span></td>';
 
-        $h = '<style>body{font-size:9pt;} th{background:#e8f1f9;border-bottom:0.4mm solid '.$accent.';padding:1.5mm;text-align:left;font-size:8.5pt;} td{padding:1.4mm;border-bottom:0.15mm solid #ccc;vertical-align:middle;} tr{page-break-inside:avoid;}</style>'
+        $h = '<style>body{font-size:9pt;} th{background:#e8f1f9;border-bottom:0.4mm solid '.$accent.';padding:1.5mm;text-align:left;font-size:8.5pt;} td{padding:1.4mm;border-bottom:0.15mm solid #ccc;vertical-align:middle;} tr{page-break-inside:avoid;}'.UrduFonts::pdfCss().'</style>'
             .'<table width="100%"><tr><td style="border:0;"><b style="font-size:16pt;color:'.$accent.';">SAMPLE TRANSFER MANIFEST</b><br><span style="font-size:11pt;">No: <b>'.Text::e($d['manifest_no'] ?? '').'</b></span> &nbsp; <span style="font-size:8.5pt;">Status: <b>'.Text::e(strtoupper(str_replace('_', ' ', (string) ($d['status'] ?? '')))).'</b></span><br>'
             .'<span style="font-size:8.5pt;color:#444;">Prepared '.Text::e($d['created_at'] ?? '').' by '.Text::e($d['prepared_by'] ?? '').(! empty($d['dispatched_at']) ? ' - sent '.Text::e($d['dispatched_at']) : '').'</span></td>'
             .'<td width="28mm" align="right" style="border:0;">'.$this->qrCell((string) ($d['manifest_no'] ?? '')).'</td></tr></table><br>'

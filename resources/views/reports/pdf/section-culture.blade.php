@@ -1,4 +1,5 @@
 @use('App\Services\Reports\Pdf\Text')
+@if (($i ?? 0) > 0)<!--keep:block-->@endif
 @if (! empty($s['title']))<div class="title">{!! Text::e($s['title']) !!}</div>@endif
 @if (! empty($s['subtitle']))<div class="sub">{!! Text::e($s['subtitle']) !!}</div>@endif
 <table class="res">
@@ -7,6 +8,7 @@
     @endforeach
 </table>
 @foreach ($s['organisms'] as $org)
+    @if (! $loop->first)<!--keep:block-->@endif
     <div class="org">{!! Text::e($org['name']) !!}@if (! empty($org['colony_count'])) <span style="font-weight:normal; font-size:9pt"> &nbsp;Colony count: <b>{!! Text::e($org['colony_count']) !!}</b></span>@endif</div>
     @if (! empty($org['sensitivity']))
         @php

@@ -15,7 +15,6 @@ use App\Models\Platform\Setting;
 use App\Models\User;
 use App\Services\Appointments\AppointmentAdvanceService;
 use App\Services\Catalog\MissingPrices;
-use App\Services\DiscountAuthority;
 use App\Services\Insurance\InsuranceOrderService;
 use App\Services\NumberSequenceService;
 use App\Support\Lab\LabSettings;
@@ -35,7 +34,7 @@ class OrderService
     public function __construct(
         private PricingService $pricing, private InvoiceService $invoices, private PaymentService $payments, private CouponService $coupons,
         private CommissionService $commissions, private SampleService $samples, private OrderStatusSync $status, private NumberSequenceService $numbers,
-        private DiscountAuthority $authority, private ApprovalRequestService $approvals, private ReceiptBuilder $receipts, private LabAudit $audit,
+        private DiscountPlanner $discounts, private ApprovalRequestService $approvals, private ReceiptBuilder $receipts, private LabAudit $audit,
         private CurrentTenant $tenant, private RepeatTestLookup $repeats, private AppointmentAdvanceService $advances,
         private InsuranceOrderService $insurance,
     ) {}
@@ -78,7 +77,7 @@ class OrderService
                     'lines' => array_map(fn ($l) => ['type' => $l['type'], 'id' => $l['id'], 'price_cents' => $l['price_cents']], $lines),
                 ], lock: true);
             }
-            $manual = $this->planManualDiscount($d['discount'] ?? null, $baseCents - ($couponEval['amount_cents'] ?? 0), $by);
+            $manual = $this->discounts->plan($d['discount'] ?? null, $baseCents - ($couponEval['amount_cents'] ?? 0), $by);
 
             $netCents = $baseCents + $visitCents - ($couponEval['amount_cents'] ?? 0) - ($manual['apply'] ? $manual['amount_cents'] : 0);
             if ($corporate !== null) {
@@ -122,9 +121,9 @@ class OrderService
             }
             if ($manual['amount_cents'] > 0) {
                 if ($manual['apply']) {
-                    $this->invoices->applyDiscount($invoice, $manual['amount_cents'], $manual['mode'], $manual['value'], $manual['reason'], $by, $by);
+                    $this->invoices->applyDiscount($invoice, $manual['amount_cents'], $manual['mode'], $manual['value'], $manual['reason'], $by, $by, $manual['type']);
                 } else {
-                    $pending[] = $this->approvals->open('discount', ['mode' => $manual['mode'], 'value' => $manual['value']], $manual['reason'], $invoice->id, $by);
+                    $pending[] = $this->approvals->open('discount', ['mode' => $manual['mode'], 'value' => $manual['value']] + $manual['type'], $manual['reason'], $invoice->id, $by);
                 }
             }
 
@@ -258,7 +257,7 @@ class OrderService
                 'patient_id' => $patient->id, 'referrer_id' => $referrer?->id, 'corporate_client_id' => $corporate?->id, 'base_cents' => $base,
                 'lines' => array_map(fn ($l) => ['type' => $l['type'], 'id' => $l['id'], 'price_cents' => $l['price_cents']], $basket['lines']),
             ]) : null;
-            $manual = $this->planManualDiscount($d['discount'] ?? null, $base - ($couponEval['amount_cents'] ?? 0), $by);
+            $manual = $this->discounts->plan($d['discount'] ?? null, $base - ($couponEval['amount_cents'] ?? 0), $by);
 
             $disc = ($couponEval['amount_cents'] ?? 0) + ($manual['apply'] ? $manual['amount_cents'] : 0);
 
@@ -425,30 +424,6 @@ class OrderService
     }
 
     // ------------------------------------------------------------------ helpers
-
-    /** @return array{amount_cents: int, mode: string, value: float, reason: string, apply: bool} */
-    private function planManualDiscount(?array $discount, int $remainingCents, User $by): array
-    {
-        $none = ['amount_cents' => 0, 'mode' => 'amount', 'value' => 0.0, 'reason' => '', 'apply' => false];
-        if ($discount === null || (float) ($discount['value'] ?? 0) <= 0) {
-            return $none;
-        }
-        if (! $by->can('discounts.apply')) {
-            throw new LabRuleViolation('You are not allowed to give discounts.', 'discount_forbidden', 403);
-        }
-
-        $mode = $discount['mode'];
-        $value = (float) $discount['value'];
-        $amount = $mode === 'percent' ? (int) round($remainingCents * $value / 100) : Money::cents($value);
-        if ($amount <= 0 || $amount > $remainingCents) {
-            throw new LabRuleViolation('The discount is larger than the order total.', 'discount_exceeds', 422, ['available' => Money::fmt($remainingCents)]);
-        }
-
-        $percent = $remainingCents > 0 ? round($amount / $remainingCents * 100, 2) : 0.0;
-        $needsApproval = ! $by->can('discounts.approve') && $this->authority->needsApproval($by, $percent, $amount / 100);
-
-        return ['amount_cents' => $amount, 'mode' => $mode, 'value' => $value, 'reason' => (string) $discount['reason'], 'apply' => ! $needsApproval];
-    }
 
     private function assertCreditLimit(CorporateClient $corporate, int $newCents): void
     {

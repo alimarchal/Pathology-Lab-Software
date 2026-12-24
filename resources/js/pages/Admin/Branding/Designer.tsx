@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ImagePlus, Paintbrush, Plus, Trash2 } from 'lucide-react';
-import AppLayout from '@/layouts/AppLayout';
+import SettingsLayout from '@/layouts/SettingsLayout';
 import { FormAlert } from '@/components/form';
 import { PrintColourSetting } from '@/components/admin/PrintColourSetting';
 import { SignaturePad } from '@/components/admin/SignaturePad';
@@ -46,14 +46,14 @@ export default function Designer() {
     const tab: Part = design ? chosen : 'signatures';
     const label: Record<Part, string> = { templates: t('ad.br.templates'), header: t('ad.br.header'), footer: t('ad.br.footer'), colours: t('mc.br.colours'), signatures: t('ad.br.tabSignatures'), paper: t('mc.br.paper') };
     return (
-        <AppLayout title={t('ad.settings.i.branding')}>
+        <SettingsLayout wide title={t('ad.settings.i.branding')}>
             {design ? (
                 <>
                     <div className="no-print mb-4"><Tabs items={PARTS.map((k) => ({ key: k, label: label[k] }))} value={tab} onChange={setTab} /></div>
                     <ProfileDesigner part={tab} canManage={can('branding.manage')} />
                 </>
             ) : <div className="max-w-3xl"><Signatures canManage={can('signatures.manage')} /></div>}
-        </AppLayout>
+        </SettingsLayout>
     );
 }
 

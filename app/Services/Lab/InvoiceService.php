@@ -55,7 +55,7 @@ class InvoiceService
      * Apply a discount of $amountCents spread over the not yet discounted test/package lines (or only $onlyInvoiceItemId).
      * Writes the discounts row; the caller records coupon/waiver specifics through $link.
      *
-     * @param  array{source?: string, coupon_id?: ?string, waiver_id?: ?string}  $link
+     * @param  array{source?: string, coupon_id?: ?string, waiver_id?: ?string, type_key?: ?string, type_name?: ?string}  $link
      */
     public function applyDiscount(Invoice $invoice, int $amountCents, string $mode, float $value, string $reason, User $requestedBy, ?User $approvedBy, array $link = [], ?string $onlyInvoiceItemId = null): Discount
     {
@@ -92,6 +92,7 @@ class InvoiceService
             'invoice_id' => $invoice->id, 'invoice_item_id' => $onlyInvoiceItemId, 'mode' => $mode, 'value' => $value, 'amount' => Money::fmt($amountCents),
             'reason' => mb_substr($reason, 0, 255), 'requested_by' => $requestedBy->getKey(), 'approved_by' => $approvedBy?->getKey(), 'approved_at' => $approvedBy ? now() : null,
             'source' => $link['source'] ?? 'manual', 'coupon_id' => $link['coupon_id'] ?? null, 'waiver_id' => $link['waiver_id'] ?? null,
+            'type_key' => $link['type_key'] ?? null, 'type_name' => $link['type_name'] ?? null,
         ]);
 
         $invoice->forceFill(['discount_total' => Money::fmt($newDiscountTotal)])->save();

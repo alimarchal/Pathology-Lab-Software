@@ -1,4 +1,5 @@
-import { useEffect, useRef } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { usePage } from '@inertiajs/react';
 import { BranchSwitcher } from '@/components/shell/BranchSwitcher';
 import { NavMain } from '@/components/shell/NavMain';
 import { useSidebar } from '@/components/shell/SidebarContext';
@@ -8,28 +9,28 @@ import { cn } from '@/lib/cn';
 import { useI18n } from '@/lib/i18n';
 
 const SCROLL_KEY = 'lab.sidebar.scroll';
+/** A little longer than the width transition (200 ms). */
+const MOVE_MS = 240;
 
-/** Lab name + branch switcher / scrollable groups / account. Shared by the desktop sidebar and the phone drawer. */
+/** Lab name + branch switcher / scrollable groups / account. Shared by the desktop sidebar and the drawer. */
 function SidebarBody({ collapsed = false, onNavigate }: { collapsed?: boolean; onNavigate?: () => void }) {
     const scroller = useRef<HTMLDivElement>(null);
+    const { url } = usePage();
 
-    // every page mounts its own layout: keep the menu where the person left it
-    useEffect(() => {
+    // every page mounts its own layout: before the first paint, put the menu back where the person left it, with the current entry in view
+    useLayoutEffect(() => {
         const el = scroller.current;
-        if (!el) return;
+        if (!el || collapsed) return;
         try { el.scrollTop = Number(sessionStorage.getItem(SCROLL_KEY) ?? 0); } catch { /* storage unavailable */ }
-        const active = el.querySelector<HTMLElement>('[aria-current="page"]');
-        if (active) {
-            const a = active.getBoundingClientRect();
-            const box = el.getBoundingClientRect();
-            if (a.top < box.top || a.bottom > box.bottom) active.scrollIntoView({ block: 'center' });
-        }
+        const a = el.querySelector('[aria-current="page"]')?.getBoundingClientRect();
+        const box = el.getBoundingClientRect();
+        if (a && (a.top < box.top || a.bottom > box.bottom)) el.scrollTop += a.top - box.top - (box.height - a.height) / 2;
         const save = () => {
             try { sessionStorage.setItem(SCROLL_KEY, String(el.scrollTop)); } catch { /* storage unavailable */ }
         };
         el.addEventListener('scroll', save, { passive: true });
         return () => el.removeEventListener('scroll', save);
-    }, [collapsed]);
+    }, [collapsed, url]);
 
     return (
         <div className="flex h-full min-h-0 flex-col">
@@ -43,28 +44,43 @@ function SidebarBody({ collapsed = false, onNavigate }: { collapsed?: boolean; o
 }
 
 export function AppSidebar() {
-    const sidebar = useSidebar();
+    const { viewport, state, drawer, setDrawer } = useSidebar();
     const { t } = useI18n();
+    const collapsed = state === 'collapsed';
+    const body = useRef<HTMLDivElement>(null);
 
-    if (sidebar.viewport === 'phone') {
-        return (
-            <Sheet open={sidebar.openMobile} onClose={() => sidebar.setOpenMobile(false)} placement="start" title={t('shell.menu')}>
-                <div className="-mx-3 h-[calc(100dvh-6.5rem)]" data-testid="sidebar"><SidebarBody onNavigate={() => sidebar.setOpenMobile(false)} /></div>
-            </Sheet>
-        );
-    }
+    // Escape first closes a menu opened inside the drawer (branch, account), then the drawer itself
+    const close = useCallback(() => {
+        if (!body.current?.querySelector('[aria-haspopup][aria-expanded="true"]')) setDrawer(false);
+    }, [setDrawer]);
 
-    const collapsed = sidebar.state === 'collapsed';
+    // while the width moves, what does not fit yet is cut off instead of lying over the page
+    const [moving, setMoving] = useState(false);
+    const last = useRef(collapsed);
+    useLayoutEffect(() => {
+        if (last.current === collapsed) return;
+        last.current = collapsed;
+        setMoving(true);
+        const timer = window.setTimeout(() => setMoving(false), MOVE_MS);
+        return () => window.clearTimeout(timer);
+    }, [collapsed]);
+
     return (
         <>
-            {sidebar.floating ? <button type="button" aria-label={t('shell.sidebar.collapse')} className="no-print fixed inset-0 z-30 cursor-default" onClick={() => sidebar.setState('collapsed')} /> : null}
-            <aside
-                className={cn('no-print fixed inset-y-0 start-0 z-40 flex flex-col py-3 transition-[width] duration-200', collapsed ? 'w-16 px-2' : 'w-64 px-1', sidebar.floating && 'glass rounded-e-[20px] shadow-[var(--shadow-lg)]')}
-                data-testid="sidebar"
-                data-state={sidebar.state}
-            >
-                <SidebarBody collapsed={collapsed} />
-            </aside>
+            {viewport === 'phone' ? null : (
+                <aside
+                    className={cn('no-print fixed inset-y-0 start-0 z-40 py-3 transition-[width] duration-200', collapsed ? 'w-16 px-2' : 'w-64 px-1', moving && 'overflow-clip')}
+                    data-testid="sidebar"
+                    data-state={state}
+                >
+                    <div className={cn('h-full', collapsed ? 'w-12' : 'w-62')}><SidebarBody collapsed={collapsed} /></div>
+                </aside>
+            )}
+            {viewport === 'desktop' ? null : (
+                <Sheet open={drawer} onClose={close} placement="start" title={t('shell.drawer')}>
+                    <div ref={body} className="-mx-3 h-full" data-testid={viewport === 'phone' ? 'sidebar' : 'sidebar-drawer'}><SidebarBody onNavigate={() => setDrawer(false)} /></div>
+                </Sheet>
+            )}
         </>
     );
 }

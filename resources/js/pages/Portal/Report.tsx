@@ -112,7 +112,7 @@ export default function PortalReport({ report, sections, smart, current, lab, or
                 </div>
                 <dl className="mt-1 flex flex-wrap gap-x-5 gap-y-0.5 text-[13px]">
                     {r.ref ? <div className="flex gap-1.5"><dt className="text-ink-3">{t('pt.rep.range')}</dt><dd className="ltr-iso text-ink-2">{r.ref}</dd></div> : null}
-                    {r.prev ? <div className="flex gap-1.5"><dt className="text-ink-3">{t('pt.rep.previous')}</dt><dd className="text-ink-2"><span className="ltr-iso">{r.prev.value}</span> <span className="text-ink-3">({r.prev.date})</span></dd></div> : null}
+                    {r.prev ? <div className="flex gap-1.5"><dt className="text-ink-3">{t('pt.rep.previous')}</dt><dd className="text-ink-2"><span className="ltr-iso">{r.prev.value}</span> <span className="ltr-iso text-ink-3">({r.prev.date})</span></dd></div> : null}
                 </dl>
                 {critical ? <p className="mt-3 flex items-start gap-2 rounded-xl bg-danger-soft p-3 text-[14px] leading-5 text-ink" role="alert"><AlertTriangle className="mt-0.5 size-4 shrink-0 text-danger" aria-hidden />{t('pt.rep.critical')}</p> : null}
                 {meaning ? <div className="mt-3 text-[14px] leading-5 text-ink-2"><p className="font-medium text-ink">{t('pt.rep.mean')}</p><p className="mt-0.5">{meaning}</p><p className="mt-1 text-[12px] text-ink-3">{t('pt.rep.meanNote')}</p></div> : null}

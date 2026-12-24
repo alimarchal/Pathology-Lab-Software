@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { Link } from '@inertiajs/react';
 import { BadgeCheck } from 'lucide-react';
-import AppLayout from '@/layouts/AppLayout';
+import SettingsLayout from '@/layouts/SettingsLayout';
 import { DataList, useFetchList, type DataListColumn, type FilterDef } from '@/components/datalist';
 import { useConfirm } from '@/components/form';
 import { Badge, Button, useToast } from '@/components/ui';
@@ -51,12 +51,12 @@ export default function ReviewQueue({ can }: { can: Record<string, boolean> }) {
         { key: 'sign', header: '', card: 'badge', cell: (r) => (canSign ? <Button size="sm" className="whitespace-nowrap" icon={<BadgeCheck className="size-4" aria-hidden />} onClick={() => void sign([r.id])}>{t('ad.range.sign')}</Button> : <Badge tone="warning">{t('ad.range.needsReview')}</Badge>), value: () => '' },
     ];
     return (
-        <AppLayout title={t('ad.settings.i.review')} actions={canSign && list.rows.length > 0 ? <Button variant="primary" icon={<BadgeCheck className="size-4" aria-hidden />} onClick={() => void signPage()} data-testid="sign-page">{t('ad.review.signPage')}</Button> : undefined}>
+        <SettingsLayout wide title={t('ad.settings.i.review')} actions={canSign && list.rows.length > 0 ? <Button variant="primary" icon={<BadgeCheck className="size-4" aria-hidden />} onClick={() => void signPage()} data-testid="sign-page">{t('ad.review.signPage')}</Button> : undefined}>
             <CatalogNav />
             <DataList<Row>
                 id="catalog-review" title={t('ad.settings.i.review')} list={list} rows={list.rows} meta={list.meta} error={list.error?.message ?? null} rowKey={(r) => r.id} filters={filters} columns={columns}
                 searchKey="search" emptyTitle={t('ad.review.empty')} emptyDescription={t('ad.review.emptyHint')}
             />
-        </AppLayout>
+        </SettingsLayout>
     );
 }

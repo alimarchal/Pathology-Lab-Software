@@ -1,55 +1,92 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { router } from '@inertiajs/react';
+import { useUnsavedGuard } from '@/components/admin/kit';
+import { useConfirm } from '@/components/form';
 import { Button, controlClass, useToast } from '@/components/ui';
 import { api, HttpError } from '@/lib/http';
 import { useI18n } from '@/lib/i18n';
 import { cn } from '@/lib/cn';
 
-type Values = Record<string, unknown>;
+type Values = object;
+const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
 
-/** State of one settings page: edits stay local until Save, which sends only the changed keys to `url`. */
-export function useSettingsForm<T extends Values>(url: string, initial: T, pick: (data: Record<string, unknown>) => T, wrap: (changed: Partial<T>) => unknown = (c) => c) {
+/**
+ * State of one settings page: edits stay local until Save, which sends only the changed keys. `send` is the address, or a function for a page
+ * whose values live behind several addresses. `pick` reads the page's values from the answer; without it the values just sent become the saved ones.
+ */
+export function useSettingsForm<T extends Values>(send: string | ((changed: Partial<T>, values: T) => Promise<unknown>), initial: T, pick?: (data: Record<string, unknown>) => T, wrap: (changed: Partial<T>) => unknown = (c) => c) {
     const { t } = useI18n();
     const toast = useToast();
     const [saved, setSaved] = useState(initial);
     const [values, setValues] = useState(initial);
     const [errors, setErrors] = useState<Record<string, string>>({});
+    const [error, setError] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
-    const changed = useMemo(() => Object.fromEntries(Object.entries(values).filter(([k, v]) => v !== saved[k])) as Partial<T>, [values, saved]);
+    const changed = useMemo(() => Object.fromEntries(Object.entries(values).filter(([k, v]) => !same(v, saved[k as keyof T]))) as Partial<T>, [values, saved]);
     const dirty = Object.keys(changed).length > 0;
+    const clear = () => { setErrors({}); setError(null); };
 
-    const save = async () => {
+    const save = async (): Promise<boolean> => {
         setBusy(true);
-        setErrors({});
+        clear();
         try {
-            const r = await api.put<{ data: Record<string, unknown> }>(url, wrap(changed));
-            const next = pick(r.data);
+            const r = typeof send === 'string' ? await api.put<{ data: Record<string, unknown> }>(send, wrap(changed)) : await send(changed, values);
+            const next = pick ? pick((r as { data: Record<string, unknown> }).data) : values;
             setSaved(next);
             setValues(next);
             toast.success(t('st.saved'));
+            return true;
         } catch (e) {
             if (e instanceof HttpError && e.status === 422) setErrors(e.firstErrors);
-            toast.error(e instanceof HttpError ? e.message : t('common.error'));
+            setError(e instanceof HttpError ? e.message : t('common.error'));
+            return false;
         } finally {
             setBusy(false);
         }
     };
 
     return {
-        values, errors, dirty, busy, save,
+        values, errors, error, dirty, busy, save,
         set: <K extends keyof T>(k: K, v: T[K]) => setValues((s) => ({ ...s, [k]: v })),
-        undo: () => { setValues(saved); setErrors({}); },
+        undo: () => { setValues(saved); clear(); },
     };
 }
 
-/** Appears only while something is unsaved. */
-export function SaveBar({ form }: { form: { dirty: boolean; busy: boolean; save: () => Promise<void>; undo: () => void } }) {
+/** Asks before edits are lost: closing the tab, or following a link inside the app. */
+export function useLeaveGuard(dirty: boolean): void {
     const { t } = useI18n();
+    const confirm = useConfirm();
+    const ask = useRef(() => confirm({ title: '' }));
+    ask.current = () => confirm({ title: t('st.leave'), description: t('st.leaveHint'), confirmLabel: t('st.leaveGo'), cancelLabel: t('st.leaveStay'), danger: true });
+    useUnsavedGuard(dirty);
+    useEffect(() => {
+        if (!dirty) return;
+        let go = false;
+        return router.on('before', (event) => {
+            const visit = event.detail.visit;
+            const here = window.location;
+            // sending a form, preloading and refreshing this same page lose nothing
+            if (go || visit.method !== 'get' || visit.prefetch || (visit.url.pathname === here.pathname && visit.url.search === here.search)) return;
+            event.preventDefault();
+            void ask.current().then((r) => {
+                if (!r.confirmed) return;
+                go = true;
+                router.visit(visit.url.href);
+            });
+        });
+    }, [dirty]);
+}
+
+/** The only way to save on a settings page: a bar that appears while something is unsaved and keeps an error in sight until it is solved. */
+export function SaveBar({ form, disabled, testId }: { form: { dirty: boolean; busy: boolean; save: () => Promise<unknown>; undo: () => void; error?: string | null }; disabled?: boolean; testId?: string }) {
+    const { t } = useI18n();
+    useLeaveGuard(form.dirty);
     if (!form.dirty) return null;
     return (
-        <div className="anim-pop sticky bottom-3 z-20 mt-6 flex items-center justify-end gap-2 rounded-xl bg-surface p-3 shadow-[var(--shadow-md)] ring-1 ring-line max-lg:bottom-20" data-testid="save-bar">
-            <span className="me-auto px-1 text-[13px] text-ink-3">{t('st.unsaved')}</span>
-            <Button variant="ghost" onClick={form.undo}>{t('st.undo')}</Button>
-            <Button variant="primary" loading={form.busy} onClick={() => void form.save()}>{t('common.save')}</Button>
+        <div className="no-print anim-pop sticky bottom-3 z-20 mt-6 flex flex-wrap items-center justify-end gap-2 rounded-xl bg-surface p-3 shadow-[var(--shadow-md)] ring-1 ring-line max-md:bottom-20" data-testid="save-bar">
+            {form.error ? <p role="alert" className="me-auto min-w-0 px-1 text-[13px] text-danger">{form.error}</p> : <span className="me-auto px-1 text-[13px] text-ink-3">{t('st.unsaved')}</span>}
+            <Button variant="ghost" disabled={form.busy} onClick={form.undo}>{t('st.undo')}</Button>
+            <Button variant="primary" loading={form.busy} disabled={disabled} onClick={() => void form.save()} data-testid={testId}>{t('common.save')}</Button>
         </div>
     );
 }

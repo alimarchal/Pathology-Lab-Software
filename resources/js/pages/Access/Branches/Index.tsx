@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { router } from '@inertiajs/react';
 import { Pencil, Plus } from 'lucide-react';
-import AppLayout from '@/layouts/AppLayout';
+import SettingsLayout from '@/layouts/SettingsLayout';
 import { DataList, type DataListColumn, type FilterDef } from '@/components/datalist';
 import { FormAlert, useApiForm } from '@/components/form';
 import { Badge, Button, Input, Select, Sheet, useToast } from '@/components/ui';
@@ -37,7 +37,7 @@ export default function BranchesIndex({ branches, price_lists, plan }: Props) {
         { key: 'st', header: t('ad.status'), card: 'badge', cell: (b) => <Badge dot tone={b.closed_at ? 'warning' : 'success'}>{b.closed_at ? t('ad.acc.closed') : t('ad.acc.open')}</Badge>, value: (b) => (b.closed_at ? t('ad.acc.closed') : t('ad.acc.open')) },
     ];
     return (
-        <AppLayout
+        <SettingsLayout wide
             title={t('ad.settings.i.branches')}
             subtitle={plan.branches.max === null ? t('br.count', { n: plan.branches.used }) : t('ad.acc.planBranches', { used: plan.branches.used, max: plan.branches.max })}
             actions={can('branches.manage') ? <Button variant="primary" icon={<Plus className="size-4" aria-hidden />} disabled={full} title={full ? t('ad.acc.planFull') : undefined} onClick={() => setCreating(true)} data-testid="branch-new">{t('br.new')}</Button> : undefined}
@@ -48,7 +48,7 @@ export default function BranchesIndex({ branches, price_lists, plan }: Props) {
                 rowActions={(b) => [{ key: 'open', label: can('branches.manage') ? t('ad.edit') : t('us.open'), icon: <Pencil className="size-4 text-ink-3" aria-hidden />, href: `/access/branches/${b.id}` }]}
             />
             {creating ? <BranchForm priceLists={price_lists} onClose={() => setCreating(false)} onSaved={() => { setCreating(false); router.reload(); }} /> : null}
-        </AppLayout>
+        </SettingsLayout>
     );
 }
 

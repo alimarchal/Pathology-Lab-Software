@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { ShieldCheck, ShieldAlert } from 'lucide-react';
-import AppLayout from '@/layouts/AppLayout';
+import SettingsLayout from '@/layouts/SettingsLayout';
 import { Badge, Button, Card, SettingRow, SettingsGroup, Sheet, Stat, Switch, Textarea, useToast } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { api, HttpError } from '@/lib/http';
+import { SaveBar, useSettingsForm } from '@/components/settings/form';
 import { formatDate } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
 
@@ -46,16 +47,7 @@ export default function ClinicalSignoffPage(initial: Props) {
         }
     };
 
-    const flipBlock = async (enabled: boolean) => {
-        setP((x) => ({ ...x, block_unreviewed_ranges: enabled }));
-        try {
-            setP(await api.put<Props>('/settings/clinical-signoff/block', { enabled }));
-            toast.success(t('ft.saved'));
-        } catch {
-            setP((x) => ({ ...x, block_unreviewed_ranges: !enabled }));
-            toast.error(t('common.error'));
-        }
-    };
+    const block = useSettingsForm(async ({ block: enabled }) => setP(await api.put<Props>('/settings/clinical-signoff/block', { enabled })), { block: initial.block_unreviewed_ranges });
 
     const stats = [
         { key: 'ranges', label: t('cso.s.ranges'), n: p.totals.ranges_unreviewed },
@@ -64,7 +56,7 @@ export default function ClinicalSignoffPage(initial: Props) {
     ];
 
     return (
-        <AppLayout
+        <SettingsLayout
             title={t('cso.title')}
             subtitle={
                 <span role="status" data-testid="cso-status" className={`flex items-center gap-1.5 ${pending > 0 ? 'text-warning' : 'text-success'}`}>
@@ -111,10 +103,12 @@ export default function ClinicalSignoffPage(initial: Props) {
                 <div data-testid="cso-block">
                     <SettingsGroup>
                         <SettingRow inline label={t('cso.block.title')} help={t('cso.block.hint')} error={!p.can_block ? t('ft.ownerOnly') : undefined}>
-                            <Switch checked={p.block_unreviewed_ranges} onChange={(v) => void flipBlock(v)} label={t('cso.block.title')} disabled={!p.can_block} data-testid="cso-block-switch" />
+                            <Switch checked={block.values.block} onChange={(v) => block.set('block', v)} label={t('cso.block.title')} disabled={!p.can_block} data-testid="cso-block-switch" />
                         </SettingRow>
                     </SettingsGroup>
                 </div>
+
+                <SaveBar form={block} />
 
                 <div data-testid="cso-history">
                     <SettingsGroup
@@ -139,7 +133,7 @@ export default function ClinicalSignoffPage(initial: Props) {
                     {err ? <p role="alert" className="text-[14px] text-danger">{err}</p> : null}
                 </div>
             </Sheet>
-        </AppLayout>
+        </SettingsLayout>
     );
 }
 

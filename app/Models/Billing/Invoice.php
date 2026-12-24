@@ -100,6 +100,12 @@ class Invoice extends Model
         return $this;
     }
 
+    /** SQL for the day an invoice should be paid by: its due date, or `invoice.due_days` after it was issued when none was agreed (patients at the counter). */
+    public static function dueDaySql(string $table = 'invoices'): string
+    {
+        return "COALESCE({$table}.due_date, {$table}.issued_at::date + ".max(0, (int) (config('lab.defaults')['invoice.due_days'] ?? 7)).')';
+    }
+
     /** Called by the payment service inside its transaction with the recomputed paid total. */
     public function syncAmountPaid(string $amountPaid): static
     {
@@ -107,7 +113,9 @@ class Invoice extends Model
         // integer cents: no float drift, no bcmath dependency
         $cents = fn ($v): int => (int) round(((float) $v) * 100);
         $due = $cents($this->subtotal) - $cents($this->discount_total) + $cents($this->tax_total) - $cents($this->insurer_share) - $cents($amountPaid);
-        $status = $cents($amountPaid) === 0 ? 'issued' : ($due <= 0 ? 'paid' : 'partially_paid');
+        // free of charge: a discount took the whole amount, so nothing is left to pay (an invoice the insurer covers stays open until the claim is settled)
+        $free = $due <= 0 && $cents($this->discount_total) > 0 && $cents($this->insurer_share) === 0;
+        $status = $free ? 'paid' : ($cents($amountPaid) === 0 ? 'issued' : ($due <= 0 ? 'paid' : 'partially_paid'));
         $this->forceFill(['amount_paid' => $amountPaid, 'status' => $status])->save();
 
         return $this;
@@ -115,7 +123,7 @@ class Invoice extends Model
 
     public function void(User $by, string $reason): static
     {
-        $this->assertStatus(['draft', 'issued', 'partially_paid'], 'void');
+        $this->assertStatus((float) $this->amount_paid === 0.0 ? ['draft', 'issued', 'partially_paid', 'paid'] : ['draft', 'issued', 'partially_paid'], 'void');
         $this->forceFill(['status' => 'void', 'voided_at' => now(), 'voided_by' => $by->getKey(), 'void_reason' => $reason])->save();
 
         return $this;

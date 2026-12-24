@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { BarList, ChartFrame, DataTable } from '@/components/admin/charts';
+import { OrdersChart } from '@/components/dashboard/Charts';
 import { Donut } from '@/components/dashboard/Donut';
 import { formatCount, useCompactMoney } from '@/components/dashboard/format';
 import type { DashboardStats, Insights as InsightData } from '@/components/dashboard/types';
@@ -11,12 +12,13 @@ import { useI18n, type MessageKey } from '@/lib/i18n';
 
 const STAGES = ['collected', 'received', 'resulted', 'approved', 'released'] as const;
 
-/** The charts beyond the everyday two. Closed by default and loaded only when opened, so the dashboard stays short and quick. */
+/** The charts beyond the everyday one. Closed by default and loaded only when opened, so the dashboard stays short and quick. */
 export function Insights({ stats }: { stats: DashboardStats }) {
     const { t } = useI18n();
     const [open, setOpen] = useState(false);
     const [data, setData] = useState<InsightData | null>(null);
     const [failed, setFailed] = useState(false);
+    const { activity, revenue } = stats.sections;
 
     const load = () => {
         setFailed(false);
@@ -33,7 +35,8 @@ export function Insights({ stats }: { stats: DashboardStats }) {
         <section aria-label={t('nd.dash.more')}>
             <Button variant="ghost" size="sm" aria-expanded={open} onClick={toggle} icon={<ChevronDown className={open ? 'size-4 rotate-180' : 'size-4'} aria-hidden />} data-testid="dash-more">{t('nd.dash.more')}</Button>
             {open ? (
-                <div className="mt-3" data-testid="dash-insights">
+                <div className="mt-3 flex flex-col gap-4" data-testid="dash-insights">
+                    {revenue && activity?.orders ? <OrdersChart activity={activity} total={activity.orders} /> : null}
                     {failed ? <p role="alert" className="flex items-center gap-3 text-[14px] text-danger">{t('common.loadError')}<Button size="sm" onClick={load}>{t('common.retry')}</Button></p>
                         : data === null ? <div className="grid gap-4 xl:grid-cols-2"><Skeleton className="h-60 w-full" /><Skeleton className="h-60 w-full" /></div>
                             : <Charts data={data} />}

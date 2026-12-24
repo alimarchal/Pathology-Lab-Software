@@ -69,7 +69,15 @@ return [
         'results.block_unreviewed_ranges' => false, // refuse approval / report issue while a range used by a result is not clinically reviewed (the installer turns it on in production)
         'results.require_sample_collected' => false,
         'orders.edit_hours' => 24,
-        'invoice.due_days' => 7,
+        'invoice.due_days' => 7, // an invoice without an agreed date counts as overdue this many days after it was issued (one value for every lab: lists and dashboard read it inside their SQL)
+        // kinds of discount offered at the counter (Settings > Discounts): usual size and the most that type may ever give; who may give it without approval = discount_policies / the user's own limit
+        'billing.discount_types' => [
+            ['key' => 'senior', 'name' => 'Senior citizen', 'name_ur' => 'بزرگ شہری', 'mode' => 'percent', 'value' => 10, 'max_percent' => 20, 'active' => true],
+            ['key' => 'staff', 'name' => 'Staff and family', 'name_ur' => 'عملہ اور خاندان', 'mode' => 'percent', 'value' => 20, 'max_percent' => 50, 'active' => true],
+            ['key' => 'doctor', 'name' => 'Doctor\'s request', 'name_ur' => 'ڈاکٹر کی سفارش', 'mode' => 'percent', 'value' => 10, 'max_percent' => 30, 'active' => true],
+            ['key' => 'needy', 'name' => 'Needy patient', 'name_ur' => 'مستحق مریض', 'mode' => 'percent', 'value' => 50, 'max_percent' => 100, 'active' => true],
+            ['key' => 'free', 'name' => 'Free of charge', 'name_ur' => 'مفت', 'mode' => 'percent', 'value' => 100, 'max_percent' => 100, 'active' => true],
+        ],
         'shift.max_open_hours' => 14,
         'home_collection.charge' => '0.00',
     ],

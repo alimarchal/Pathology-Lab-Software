@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { router } from '@inertiajs/react';
 import { Download, FileCheck2, FileUp } from 'lucide-react';
-import AppLayout from '@/layouts/AppLayout';
+import SettingsLayout from '@/layouts/SettingsLayout';
 import { FormAlert } from '@/components/form';
 import { Badge, Button, SettingRow, SettingsGroup, buttonClass, useToast, type Tone } from '@/components/ui';
 import { CatalogNav } from '@/components/admin/CatalogNav';
@@ -75,7 +75,7 @@ export default function RangeImport({ coverage: initial }: { coverage: Coverage 
     const canApply = result !== null && result.dry_run && result.ok && writable > 0;
 
     return (
-        <AppLayout title={t('rng.title')} subtitle={t('rng.intro')}>
+        <SettingsLayout wide title={t('rng.title')} subtitle={t('rng.intro')}>
             <CatalogNav />
             <SettingsGroup>
                 <div className="flex flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3.5 sm:px-5" data-testid="rng-coverage">
@@ -149,6 +149,6 @@ export default function RangeImport({ coverage: initial }: { coverage: Coverage 
                     ) : null}
                 </section>
             ) : null}
-        </AppLayout>
+        </SettingsLayout>
     );
 }

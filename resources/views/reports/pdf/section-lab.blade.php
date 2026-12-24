@@ -23,7 +23,7 @@
         default => [37, 0, 11, 15, 21, 16, 0],
     };
     // the earlier-visit columns must not make the report longer: a method shared by every row prints once, above the table's rows
-    $methods = $visits === [] || $mcol || ! $b['show_method_line'] || $dense ? [] : collect($s['rows'])->where('type', 'param')->pluck('method')->unique()->values()->all();
+    $methods = ($visits === [] && empty($b['one_method'])) || $mcol || ! $b['show_method_line'] || $dense ? [] : collect($s['rows'])->where('type', 'param')->pluck('method')->unique()->values()->all();
     $oneMethod = count($methods) === 1 && ! empty($methods[0]) ? $methods[0] : null;
     $cols = 4 + ($mcol ? 1 : 0) + ($trend ? 1 : 0) + 1 + count($visits) + ($graph ? 1 : 0);
     // Orphan guard (renderer, second pass): the last rows of the final table move to a fresh page together with the end block and the signatures.
@@ -34,6 +34,7 @@
         $chunks = [array_slice($s['rows'], 0, $cut), array_slice($s['rows'], $cut)];
     }
 @endphp
+@if (($i ?? 0) > 0)<!--keep:{{ ($dense ? 22 : ($trend ? 36 : 28)) + (($s['rows'][0]['type'] ?? '') === 'heading' ? 7 : 0) }}-->@endif
 @if (! empty($s['title']))<div class="title">{!! Text::e($s['title']) !!}</div>@endif
 @if (! empty($s['subtitle']))<div class="sub">{!! Text::e($s['subtitle']) !!}</div>@endif
 @foreach ($chunks as $ci => $chunk)
@@ -66,4 +67,5 @@
     </tbody>
 </table>
 @endforeach
+@if (! empty($doc['_chart']) && ! empty($s['charts']))@include('reports.pdf.result-chart', ['charts' => $s['charts'], 'chartH' => $doc['_chart']])@endif
 @include('reports.pdf.notes')

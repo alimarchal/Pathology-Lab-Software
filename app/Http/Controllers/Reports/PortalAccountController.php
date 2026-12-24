@@ -40,7 +40,7 @@ class PortalAccountController extends Controller
 
         $this->audit->custom((string) $p->company_id, null, 'portal_account_issued', $p->getMorphClass(), (string) $p->getKey());
 
-        return response()->json(['data' => $this->state($p, $out['account']) + ['username' => $out['user']->email], 'temp_password' => $out['temp_password']], 201);
+        return response()->json(['data' => $this->state($p, $out['account']) + ['username' => $out['user']->email], 'login' => $this->portal->loginCode($out['user']), 'temp_password' => $out['temp_password']], 201);
     }
 
     public function reset(Request $request, string $patient): JsonResponse
@@ -50,7 +50,7 @@ class PortalAccountController extends Controller
         $password = $this->portal->resetPassword($account);
         $this->audit->custom((string) $p->company_id, null, 'portal_password_reset', $p->getMorphClass(), (string) $p->getKey());
 
-        return response()->json(['data' => $this->state($p, $account->refresh()), 'temp_password' => $password]);
+        return response()->json(['data' => $this->state($p, $account->refresh()), 'login' => $this->portal->loginCode(app(CurrentTenant::class)->withoutTenancy(fn () => User::query()->findOrFail($account->user_id))), 'temp_password' => $password]);
     }
 
     public function toggle(Request $request, string $patient): JsonResponse

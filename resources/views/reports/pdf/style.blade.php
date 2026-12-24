@@ -5,7 +5,7 @@
     $k = max(0.7, min(1.4, $b['font_size'] / 10));
     $pt = fn ($v) => rtrim(rtrim(number_format($v * $k, 2, '.', ''), '0'), '.').'pt';
     // dense = the Compact preset, and pre-printed paper (its blank header/footer areas leave less room, so the rows tighten up to keep one page)
-    $dense = $preset === 'compact' || $b['letterhead_mode'] === 'blank_preprinted';
+    $dense = $preset === 'compact' || $b['letterhead_mode'] === 'blank_preprinted' || ! empty($b['tight']); // tight: see ReportRenderer::render()
     $rowFs = $dense ? 8.5 : ($preset === 'modern' ? 9.4 : 9.2);
     $rowPad = $dense ? '0.15mm 1mm' : ($preset === 'modern' ? '0.25mm 1.2mm' : '0.22mm 1mm');
     $tint = \App\Services\Reports\Pdf\Text::tint($b['accent'], 0.10);
@@ -92,6 +92,11 @@ td, th { vertical-align: top; padding: 0; }
 .nar-h { font-weight: bold; font-size: {{ $pt($preset === 'compact' ? 9 : 9.5) }}; padding-top: {{ $preset === 'compact' ? '1.2mm' : '2mm' }}; @if ($preset === 'modern') color: {{ $b['accent'] }}; @endif }
 .nar-t { font-size: {{ $pt($preset === 'compact' ? 8.8 : 9.5) }}; padding-top: 0.3mm; text-align: justify; }
 .impr { margin-top: 2.5mm; border-top: 0.3mm solid #333333; border-bottom: 0.3mm solid #333333; padding: 1.4mm 0; page-break-inside: avoid; }
+@if (! empty($b['tight']))
+.nar-h { padding-top: 1.1mm; }
+.nar-t { font-size: {{ $pt(9) }}; line-height: 1.15; }
+.impr { margin-top: 1.5mm; padding: 0.9mm 0; }
+@endif
 @if ($preset === 'modern')
 .impr { background-color: {{ $tint }}; border-top: 0; border-bottom: 0; border-left: 1mm solid {{ $b['accent'] }}; padding: 1.8mm 2.5mm; }
 @elseif ($preset === 'compact')

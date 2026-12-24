@@ -58,6 +58,31 @@ class DocumentPrinter
     }
 
     /**
+     * Code 128 with runs of digits packed two by two (set C), the rest in set B: the same number in fewer, wider bars.
+     *
+     * @return array{0: string, 1: int} the codes for mPDF's C128RAW (start first; it adds check and stop) and the width in modules
+     */
+    private static function code128(string $text): array
+    {
+        $codes = [];
+        $set = '';
+
+        foreach (preg_split('/((?:\d\d){2,})(?!\d)/', $text, -1, PREG_SPLIT_DELIM_CAPTURE | PREG_SPLIT_NO_EMPTY) ?: [] as $part) {
+            $c = preg_match('/^(?:\d\d){2,}$/', $part) === 1;
+            $want = $c ? 'C' : 'B';
+
+            if ($set !== $want) {
+                $codes[] = $set === '' ? ($c ? 105 : 104) : ($c ? 99 : 100);
+                $set = $want;
+            }
+
+            array_push($codes, ...($c ? array_map(intval(...), str_split($part, 2)) : array_map(fn (string $ch) => ord($ch) - 32, str_split($part))));
+        }
+
+        return [implode(' ', $codes), (count($codes) + 1) * 11 + 13];
+    }
+
+    /**
      * One label per sample, 50 x 25 mm, Code 128 of the sample barcode.
      *
      * @param  list<array{barcode: string, patient: string, order_no: string, sample_type: string, collected?: string, mrn?: string}>  $labels
@@ -73,9 +98,21 @@ class DocumentPrinter
             }
 
             $code = preg_replace('/[^\x20-\x7E]/', '', (string) $l['barcode']);
-            $mpdf->WriteHTML('<style>'.UrduFonts::pdfCss().' .ur{font-size:1.15em;line-height:1.5;}</style><div style="font-size:7pt;"><b>'.Text::e(mb_strimwidth((string) $l['patient'], 0, 26, '…')).'</b>'.(isset($l['mrn']) ? ' &nbsp;'.Text::e($l['mrn']) : '').'<br>'
-                .Text::e($l['order_no']).' &nbsp; <b>'.Text::e($l['sample_type']).'</b>'.(isset($l['collected']) ? ' &nbsp;'.Text::e($l['collected']) : '').'</div>'
-                .'<div style="text-align:center;"><barcode code="'.htmlspecialchars($code).'" type="C128B" size="0.6" height="0.55" /><br><span style="font-size:6pt;">'.Text::e($code).'</span></div>');
+            $cut = fn (mixed $v, int $n) => Text::e(mb_strimwidth((string) $v, 0, $n, '…'));
+            [$name, $mrn, $order, $type, $at] = [(string) $l['patient'], (string) ($l['mrn'] ?? ''), (string) $l['order_no'], (string) $l['sample_type'], (string) ($l['collected'] ?? '')];
+
+            // two lines when everything fits; a long name or tube type gets a third line instead of pushing the barcode off the label
+            $three = mb_strlen($name) + mb_strlen($mrn) > 31 || mb_strlen($order.$type.$at) > 31;
+            $text = $three
+                ? '<b>'.$cut($name, 27).'</b><br>'.$cut($mrn, 14).' &nbsp;<b>'.$cut($type, 17).'</b><br>'.$cut($order, 20).' &nbsp;'.$cut($at, 14)
+                : '<b>'.Text::e($name).'</b>'.($mrn !== '' ? ' &nbsp;'.Text::e($mrn) : '').'<br>'.Text::e($order).' &nbsp; <b>'.Text::e($type).'</b>'.($at !== '' ? ' &nbsp;'.Text::e($at) : '');
+
+            // Bars of 0.25 mm (two dots of a 203 dpi label printer) when they fit; a very long number gets thinner bars but keeps its quiet zone.
+            [$codes, $modules] = self::code128($code);
+            $size = round(min(0.25, 45 / $modules) / 0.381, 3);
+            $mpdf->SetAutoPageBreak(false); // one tube, one label
+            $mpdf->WriteHTML('<style>'.UrduFonts::pdfCss().' .ur{font-size:1.15em;line-height:1.3;}</style><div style="font-size:7pt;line-height:1.2;">'.$text.'</div>'
+                .'<div style="text-align:center;margin-top:0.6mm;"><barcode code="'.$codes.'" type="C128RAW" size="'.$size.'" height="'.round(($three ? 0.95 : 1.2) * 0.6 / $size, 2).'" /><br><span style="font-size:6.5pt;">'.Text::e($code).'</span></div>');
         }
 
         return ['pdf' => $mpdf->Output('', Destination::STRING_RETURN), 'pages' => $mpdf->page];

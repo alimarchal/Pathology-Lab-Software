@@ -11,6 +11,7 @@ use App\Services\Reports\ReportAudit;
 use App\Services\Reports\ReportEngine;
 use App\Services\Reports\ReportLifecycleService;
 use App\Services\Reports\VerificationLinks;
+use App\Support\Lab\LabDay;
 use App\Support\Lab\LabSettings;
 use App\Support\Perf\Pagination;
 use Illuminate\Http\JsonResponse;
@@ -43,8 +44,8 @@ class ReportsController extends Controller
                 AllowedFilter::callback('patient', fn ($q, $v) => $q->whereHas('order.patient', fn ($p) => $p->where('name', 'ilike', '%'.addcslashes((string) $v, '%_\\').'%')->orWhere('mrn', 'ilike', addcslashes((string) $v, '%_\\').'%'))),
                 AllowedFilter::callback('released', fn ($q, $v) => filter_var($v, FILTER_VALIDATE_BOOLEAN) ? $q->whereNotNull('released_at') : $q->whereNull('released_at')),
                 AllowedFilter::callback('held', fn ($q, $v) => filter_var($v, FILTER_VALIDATE_BOOLEAN) ? $q->where('status', 'final')->whereNull('released_at') : $q),
-                AllowedFilter::callback('from', fn ($q, $v) => $q->whereDate('generated_at', '>=', $v)),
-                AllowedFilter::callback('to', fn ($q, $v) => $q->whereDate('generated_at', '<=', $v)),
+                AllowedFilter::callback('from', fn ($q, $v) => $q->where('generated_at', '>=', LabDay::start($v))),
+                AllowedFilter::callback('to', fn ($q, $v) => $q->where('generated_at', '<', LabDay::after($v))),
             )
             ->allowedSorts('generated_at', 'report_no', 'status', 'version', 'released_at')
             ->defaultSort('-generated_at');

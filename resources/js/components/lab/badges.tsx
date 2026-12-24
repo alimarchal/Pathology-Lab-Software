@@ -54,7 +54,8 @@ export function TatBadge({ due, overdue, done }: { due: string | null; overdue?:
     const ms = new Date(due).getTime() - Date.now();
     const late = Boolean(Number(overdue)) || ms < 0;
     const mins = Math.round(Math.abs(ms) / 60000);
-    const span = mins >= 120 ? `${Math.round(mins / 60)} h` : `${mins} min`;
+    // isolated left-to-right: inside an Urdu sentence "18 h" would turn into "h 18"
+    const span = `\u2066${mins >= 120 ? `${Math.round(mins / 60)} h` : `${mins} min`}\u2069`;
     if (late) return <Badge tone="danger" dot>{t('lab.tat.overdue', { span })}</Badge>;
     return <Badge tone={ms < 3600000 ? 'warning' : 'neutral'}>{t('lab.tat.due', { span })}</Badge>;
 }

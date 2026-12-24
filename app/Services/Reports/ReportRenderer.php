@@ -27,6 +27,14 @@ class ReportRenderer
     /** clear space between the signature block and the footer line */
     private const SIGNATURE_GAP_MM = 1.0;
 
+    /** a last page filled less than this is worth saving */
+    private const SHORT_TAIL = 0.3;
+
+    /** height of the line chart under a test with few results */
+    private const CHART_MAX_MM = 46.0;
+
+    private const CHART_MIN_MM = 26.0;
+
     /** clear space between a ready-made letterhead and the patient block */
     private const DESIGN_GAP_MM = 2.0;
 
@@ -49,7 +57,43 @@ class ReportRenderer
     public function render(array $doc, array $b): array
     {
         NastaliqText::$pictures = []; // a queue worker renders many reports: keep only this one's drawings
+        $out = $this->settled($doc, $b);
+
+        // Earlier visits beside today's result must never cost a page: when the same report is shorter without them, the rows are set a little tighter.
+        if ($out['pages'] > 1 && ! ($b['show_trend'] ?? false) && array_filter($doc['sections'] ?? [], fn ($s) => ! empty($s['visits'])) !== []) {
+            $plain = ['sections' => array_map(fn ($s) => ['visits' => []] + $s, $doc['sections'])] + $doc;
+
+            if ($this->settled($plain, $b)['pages'] < $out['pages']) {
+                $tight = $this->settled($doc, ['tight' => true, 'one_method' => true] + $b);
+                $out = $tight['pages'] < $out['pages'] ? $tight : $out;
+            }
+        }
+
+        $out = $this->withChart($doc, $b, $out);
+
+        return ['pdf' => $out['pdf'], 'pages' => $out['pages']];
+    }
+
+    /**
+     * @param  array<string, mixed>  $doc
+     * @param  array<string, mixed>  $b
+     * @return array{pdf: string, pages: int, orphan: bool, tail: float, room: float}
+     */
+    private function settled(array $doc, array $b): array
+    {
         $out = $this->renderOnce($doc, $b);
+
+        // A last page with only the signatures or a few rows on it is wasted paper: first print a method shared by all rows once instead of under
+        // every row, then set the rows a little tighter. Reports that fit as they are (and long ones with a well filled last page) are not touched.
+        if ($out['pages'] > 1 && ($out['orphan'] || $out['tail'] < self::SHORT_TAIL)) {
+            foreach ([['one_method' => true], ['one_method' => true, 'tight' => true]] as $save) {
+                $packed = $this->renderOnce($doc, $save + $b);
+
+                if ($packed['pages'] < $out['pages'] && ! $packed['orphan']) {
+                    return $packed;
+                }
+            }
+        }
 
         // Orphan guard: when "End of Report" + the signatures would sit alone on a last page (no result row above them), render again with
         // the last rows of the final section moved to that page, so the signature block always has results on its page.
@@ -65,13 +109,79 @@ class ReportRenderer
             }
         }
 
-        return ['pdf' => $out['pdf'], 'pages' => $out['pages']];
+        return $out;
+    }
+
+    /**
+     * The line chart under a test with few results goes into room that is free anyway: as tall as fits (38 to 46 mm, at least 26), and not at all when it
+     * would push the report to another page.
+     *
+     * @param  array<string, mixed>  $doc
+     * @param  array<string, mixed>  $b
+     * @param  array{pdf: string, pages: int, orphan: bool, tail: float, room: float}  $out  the report without a chart
+     * @return array{pdf: string, pages: int, orphan: bool, tail: float, room: float}
+     */
+    private function withChart(array $doc, array $b, array $out): array
+    {
+        $with = count(array_filter($doc['sections'] ?? [], fn ($s) => ! empty($s['charts'])));
+
+        if ($with === 0) {
+            return $out;
+        }
+
+        // title line and margins of one chart take 9 mm
+        $height = min(self::CHART_MAX_MM, floor($out['room'] / $with - 9));
+
+        foreach (array_unique([$height, min($height, self::CHART_MIN_MM)]) as $mm) {
+            if ($mm < self::CHART_MIN_MM) {
+                break;
+            }
+
+            $drawn = $this->settled(['_chart' => $mm] + $doc, $b);
+
+            if ($drawn['pages'] <= $out['pages'] && ! $drawn['orphan']) {
+                return $drawn;
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * Writes the body piece by piece. A template marks where a new page may be needed, as mPDF cannot keep a block with the table after it:
+     *   <!--keep:27-->     start on a fresh page when fewer mm than this are left (a test's title never stands alone at the foot of a page)
+     *   <!--keep:block-->  start on a fresh page when the piece does not fit here but does fit on one page (an antibiogram, a reference table)
+     */
+    private function flow(Mpdf $mpdf, string $html): void
+    {
+        $parts = preg_split('/<!--keep:(\w+)-->/', $html, -1, PREG_SPLIT_DELIM_CAPTURE) ?: [$html];
+        $mpdf->WriteHTML($parts[0], HTMLParserMode::DEFAULT_MODE);
+
+        for ($i = 1; $i < count($parts); $i += 2) {
+            [$rule, $piece] = [$parts[$i], $parts[$i + 1]];
+            $left = $mpdf->PageBreakTrigger - $mpdf->y;
+            $page = $mpdf->PageBreakTrigger - $mpdf->tMargin;
+
+            if ($mpdf->y > $mpdf->tMargin + 1 && ! str_contains($piece, '<pagebreak') && ($rule === 'block' || $left < (float) $rule)) {
+                // measured without page breaks: a long table would otherwise leave a blank page behind
+                [$auto, $trigger] = [$mpdf->autoPageBreak, $mpdf->PageBreakTrigger];
+                [$mpdf->autoPageBreak, $mpdf->PageBreakTrigger] = [false, 100000.0];
+                $height = (float) $mpdf->_getHtmlHeight($piece);
+                [$mpdf->autoPageBreak, $mpdf->PageBreakTrigger] = [$auto, $trigger];
+
+                if ($height > $left && ($rule !== 'block' || $height <= $page)) {
+                    $mpdf->AddPage();
+                }
+            }
+
+            $mpdf->WriteHTML($piece, HTMLParserMode::HTML_BODY);
+        }
     }
 
     /**
      * @param  array<string, mixed>  $doc
      * @param  array<string, mixed>  $b
-     * @return array{pdf: string, pages: int, orphan: bool}
+     * @return array{pdf: string, pages: int, orphan: bool, tail: float, room: float} room = free mm on the last page; tail = how far down the results reach on their last page (0..1; 1 when they need one page)
      */
     private function renderOnce(array $doc, array $b): array
     {
@@ -116,7 +226,9 @@ class ReportRenderer
             'doc' => $doc, 'b' => $b, 'css' => $css, 'qr' => $qr, 'headerHeight' => $geo['image_header_h'],
         ])->render();
 
-        $mpdf->WriteHTML($html, HTMLParserMode::DEFAULT_MODE);
+        $this->flow($mpdf, $html);
+
+        $tail = $mpdf->page > 1 ? ($mpdf->y - $mpdf->tMargin) / max(1.0, $mpdf->PageBreakTrigger - $mpdf->tMargin) : 1.0;
 
         // "End of Report" flows after the last row. Normally the signature block is pinned to the bottom of the LAST page; when an AI
         // interpretation is printed, signatures flow right after it and the AI block closes the document (addendum 20: nothing in it can
@@ -157,11 +269,15 @@ class ReportRenderer
                 $mpdf->WriteHTML($portalHtml(), HTMLParserMode::HTML_BODY);
             }
 
+            [$signedOn, $signedY] = [$mpdf->page, $mpdf->y];
             $mpdf->WriteHTML(view('reports.pdf.ai-block', ['doc' => $doc, 'ai' => $ai, 'b' => $b])->render(), HTMLParserMode::HTML_BODY);
+            // free space for a chart: what is left under the AI text, or under the signatures when the AI text needed a new page
+            $room = $trigger - ($mpdf->page === $signedOn ? $mpdf->y : $signedY) - 1;
         } else {
             if ($portal !== null) {
                 $mpdf->WriteHTML($portalHtml(), HTMLParserMode::HTML_BODY);
             }
+            $room = $trigger - $sigH - $mpdf->y - 2;
             if ($sig !== null) {
                 $mpdf->WriteFixedPosHTML($sig, 10, $trigger - $sigH, 190, $sigH, 'visible');
             }
@@ -185,7 +301,7 @@ class ReportRenderer
             @unlink($tmpImage);
         }
 
-        return ['pdf' => $pdf, 'pages' => $pages, 'orphan' => $orphan && ($doc['sections'] ?? []) !== []];
+        return ['pdf' => $pdf, 'pages' => $pages, 'orphan' => $orphan && ($doc['sections'] ?? []) !== [], 'tail' => $tail, 'room' => $room];
     }
 
     /** @param  array<string, mixed>  $portal */

@@ -1,7 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { router } from '@inertiajs/react';
 import { Ban, CheckCircle2, KeyRound, Pencil, Plus } from 'lucide-react';
-import AppLayout from '@/layouts/AppLayout';
+import SettingsLayout from '@/layouts/SettingsLayout';
 import { DataList, useInertiaList, type DataListColumn, type FilterDef } from '@/components/datalist';
 import { FormAlert, useApiForm } from '@/components/form';
 import { Avatar, Badge, Button, Input, Select, Sheet, useToast } from '@/components/ui';
@@ -41,7 +41,7 @@ export default function UsersIndex({ users, roles, branches, plan }: Props) {
         { key: 'st', header: t('ad.status'), card: 'badge', cell: (u) => (u.is_active ? <Badge dot tone={u.must_change_password ? 'warning' : 'success'}>{u.must_change_password ? t('ad.acc.pending') : t('ad.active')}</Badge> : <Badge dot>{t('ad.inactive')}</Badge>), value: (u) => (u.is_active ? t('ad.active') : t('ad.inactive')) },
     ];
     return (
-        <AppLayout
+        <SettingsLayout wide
             title={t('ad.settings.i.users')}
             subtitle={<span data-testid="plan-usage">{plan.users.max === null ? t('us.count', { n: plan.users.used }) : t('ad.acc.planUsers', { used: plan.users.used, max: plan.users.max })}</span>}
             actions={can('users.create') ? <Button variant="primary" icon={<Plus className="size-4" aria-hidden />} disabled={full} title={full ? t('ad.acc.planFull') : undefined} onClick={() => setCreating(true)} data-testid="user-new">{t('us.new')}</Button> : undefined}
@@ -57,7 +57,7 @@ export default function UsersIndex({ users, roles, branches, plan }: Props) {
             />
             {creating ? <NewUser roles={roles} branches={branches} onClose={() => setCreating(false)} onCreated={(pw) => { setCreating(false); setSecret(pw); refresh(); }} /> : null}
             {secret ? <SecretDialog title={t('ad.acc.tempTitle')} description={t('ad.acc.tempBody')} secret={secret} onClose={() => setSecret(null)} /> : null}
-        </AppLayout>
+        </SettingsLayout>
     );
 }
 

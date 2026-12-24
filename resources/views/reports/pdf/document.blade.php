@@ -6,7 +6,7 @@
 <htmlpagefooter name="pfooter">@include('reports.pdf.footer')</htmlpagefooter>
 @if ($b['letterhead_mode'] !== 'blank_preprinted')@include('reports.pdf.patient')@endif
 @foreach ($doc['sections'] as $i => $s)
-    @if ($i > 0 && (! empty($s['page_break_before']) || ($b['page_break_per_department'] && ($doc['sections'][$i - 1]['department'] ?? null) !== ($s['department'] ?? null))))<pagebreak />@endif
+    @if ($i > 0 && (! empty($s['page_break_before']) || ($b['page_break_per_department'] && ($doc['sections'][$i - 1]['department'] ?? null) !== ($s['department'] ?? null))))<!--keep:0--><pagebreak />@endif
     @php $layout = $s['layout'] ?? 'lab'; $tailK = $loop->last ? (int) ($doc['_tail'] ?? 0) : 0; @endphp
     @if (in_array($layout, ['lab', 'semen'], true))@include('reports.pdf.section-lab')
         @if (! empty($s['analyzer_images']))<div style="page-break-inside:avoid">@include('reports.pdf.partials.analyzer-images', ['images' => $s['analyzer_images']])</div>@endif

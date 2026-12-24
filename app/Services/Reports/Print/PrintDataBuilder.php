@@ -89,6 +89,8 @@ class PrintDataBuilder
             'order_no' => $order->order_no ?? null, 'referrer' => $order->referrer ?? null, 'ready_at' => $ready ? $this->local($ready, (string) $inv->company_id, 'd-M-Y H:i') : null, 'methods' => $methods, 'payments' => $payments, 'paid_on' => $paidOn,
             'samples' => $this->sampleIds($inv),
             'items' => $items->map(fn ($i) => ['description' => $i->description, 'code' => $i->code, 'qty' => $i->quantity, 'unit_price' => $i->unit_price, 'discount' => $i->discount_amount, 'total' => $i->line_total])->all(),
+            'discount_kinds' => (float) $inv->discount_total > 0 ? DB::table('discounts')->where('company_id', $inv->company_id)->where('invoice_id', $inv->getKey())->whereNotNull('type_name')->distinct()->orderBy('type_name')->pluck('type_name')->all() : [],
+            'insurer_share' => $inv->insurer_share, 'insurer' => (float) $inv->insurer_share > 0 ? DB::table('insurers')->where('company_id', $inv->company_id)->where('id', $inv->insurer_id)->value('name') : null,
             'subtotal' => $inv->subtotal, 'discount' => $inv->discount_total, 'tax' => $inv->tax_total, 'total' => $inv->total, 'paid' => $inv->amount_paid, 'balance' => $inv->balance, 'notes' => $inv->notes ?? '',
             'portal' => $portal, 'qr_url' => rtrim((string) config('app.url'), '/').'/portal/login',
         ];

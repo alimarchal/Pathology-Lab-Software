@@ -23,7 +23,7 @@ class ApprovalRequestService
 
     public const MAKER_PERMISSION = ['discount' => 'discounts.apply', 'waiver' => 'waivers.request', 'refund' => 'payments.create'];
 
-    public function __construct(private InvoiceService $invoices, private PaymentService $payments, private LabNotifier $notifier) {}
+    public function __construct(private InvoiceService $invoices, private PaymentService $payments, private LabNotifier $notifier, private DiscountPlanner $discounts) {}
 
     /** @param  array<string, mixed>  $payload  discount: mode,value | waiver: category,amount | refund: amount,method */
     public function open(string $kind, array $payload, string $reason, string $subjectId, User $by): ApprovalRequest
@@ -71,6 +71,10 @@ class ApprovalRequestService
                 'refund' => $this->runRefund($request, $maker, $approver),
             };
 
+            if ($request->kind !== 'refund') {   // nothing left to pay: reports held for the balance go out
+                $this->payments->releaseHeldReports(Invoice::query()->findOrFail($request->subject_id));
+            }
+
             $request->forceFill(['status' => 'approved', 'decided_by' => $approver->getKey(), 'decided_at' => now(), 'decision_note' => $note, 'result_id' => $resultId])->save();
             $this->notifier->toUsers([$maker], new ApprovalDecided($request->id, $request->kind, 'approved'));
 
@@ -110,6 +114,36 @@ class ApprovalRequestService
     }
 
     /**
+     * Discount on an invoice that already exists: given at once within the person's limit, otherwise filed for approval.
+     *
+     * @param  array{mode: string, value: mixed, reason?: ?string, type?: ?string}  $discount
+     * @return array{applied: bool, approval: ?ApprovalRequest}
+     */
+    public function discountInvoice(Invoice $invoice, array $discount, User $by): array
+    {
+        return DB::transaction(function () use ($invoice, $discount, $by) {
+            $invoice = Invoice::query()->whereKey($invoice->id)->lockForUpdate()->firstOrFail();
+            if (Money::cents($invoice->insurer_share) > 0) {
+                throw new LabRuleViolation('Discounts and coupons cannot be combined with insurance; the contract price is the price.', 'insurance_discount', 422);
+            }
+            if (! in_array($invoice->status, ['issued', 'partially_paid', 'paid'], true)) {
+                throw new LabRuleViolation("A {$invoice->status} invoice cannot be discounted.", 'invoice_not_open');
+            }
+
+            $given = Money::cents(DB::table('discounts')->forCompany()->where('invoice_id', $invoice->id)->where('source', 'manual')->sum('amount'));
+            $plan = $this->discounts->plan($discount, $this->discountBase($invoice), $by, $given);
+            if ($plan['apply']) {
+                $this->invoices->applyDiscount($invoice, $plan['amount_cents'], $plan['mode'], $plan['value'], $plan['reason'], $by, $by, $plan['type']);
+                $this->payments->releaseHeldReports($invoice->refresh());
+
+                return ['applied' => true, 'approval' => null];
+            }
+
+            return ['applied' => false, 'approval' => $this->open('discount', ['mode' => $plan['mode'], 'value' => $plan['value']] + $plan['type'], $plan['reason'], $invoice->id, $by)];
+        });
+    }
+
+    /**
      * A user holding waivers.approve waives an amount in one step. Only category `owner` may be self-approved (DB rule); everything
      * else must come through a request. Also used by the approval path.
      */
@@ -132,7 +166,7 @@ class ApprovalRequestService
         $base = $this->discountBase($invoice);
         $amount = $p['mode'] === 'percent' ? (int) round($base * (float) $p['value'] / 100) : Money::cents($p['value']);
 
-        return $this->invoices->applyDiscount($invoice, $amount, $p['mode'], (float) $p['value'], $r->reason, $maker, $approver)->id;
+        return $this->invoices->applyDiscount($invoice, $amount, $p['mode'], (float) $p['value'], $r->reason, $maker, $approver, array_intersect_key($p, ['type_key' => 1, 'type_name' => 1]))->id;
     }
 
     private function runWaiver(ApprovalRequest $r, User $maker, User $approver): string

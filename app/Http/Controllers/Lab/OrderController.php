@@ -10,11 +10,11 @@ use App\Models\Order\Order;
 use App\Models\Order\OrderItem;
 use App\Services\Lab\OrderService;
 use App\Services\Lab\ReceiptBuilder;
+use App\Support\Lab\LabDay;
 use App\Support\Perf\Pagination;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Inertia\Response;
 use Spatie\QueryBuilder\AllowedFilter;
@@ -42,8 +42,8 @@ class OrderController extends LabController
                 AllowedFilter::exact('patient_id', 'orders.patient_id'), AllowedFilter::exact('referrer_id', 'orders.referrer_id'), AllowedFilter::exact('corporate_client_id', 'orders.corporate_client_id'),
                 AllowedFilter::exact('collection_centre_id', 'orders.collection_centre_id'), AllowedFilter::exact('branch_id', 'orders.branch_id'), AllowedFilter::exact('created_by', 'orders.created_by'),
                 AllowedFilter::partial('order_no', 'orders.order_no'), AllowedFilter::partial('patient_name', 'patients.name'), AllowedFilter::partial('mrn', 'patients.mrn'),
-                AllowedFilter::callback('from', fn ($q, $v) => $q->where('orders.ordered_at', '>=', $v)),
-                AllowedFilter::callback('to', fn ($q, $v) => $q->where('orders.ordered_at', '<', Carbon::parse($v)->addDay()->startOfDay())),
+                AllowedFilter::callback('from', fn ($q, $v) => $q->where('orders.ordered_at', '>=', LabDay::start($v))),
+                AllowedFilter::callback('to', fn ($q, $v) => $q->where('orders.ordered_at', '<', LabDay::after($v))),
                 AllowedFilter::callback('department_id', fn ($q, $v) => $q->whereExists(fn ($e) => $e->select(DB::raw(1))->from('order_items as oi')->join('tests as t', 't.id', '=', 'oi.test_id')->whereColumn('oi.company_id', 'orders.company_id')->whereColumn('oi.order_id', 'orders.id')->where('t.department_id', $v))),
                 AllowedFilter::callback('test_id', fn ($q, $v) => $q->whereExists(fn ($e) => $e->select(DB::raw(1))->from('order_items as oi')->whereColumn('oi.company_id', 'orders.company_id')->whereColumn('oi.order_id', 'orders.id')->where('oi.test_id', $v))),
                 AllowedFilter::callback('unpaid', fn ($q, $v) => filter_var($v, FILTER_VALIDATE_BOOLEAN) ? $q->whereExists(fn ($e) => $e->select(DB::raw(1))->from('invoices as i')->whereColumn('i.company_id', 'orders.company_id')->whereColumn('i.order_id', 'orders.id')->where('i.status', '<>', 'void')->whereRaw('i.balance > 0')) : $q),
@@ -98,7 +98,7 @@ class OrderController extends LabController
             'order' => $this->orderRow($model) + ['patient' => $model->patient?->only(['id', 'mrn', 'name', 'sex', 'dob']), 'referrer' => $model->referrer?->only(['id', 'name']), 'corporate' => $model->corporateClient?->only(['id', 'name']), 'centre' => $model->collectionCentre?->only(['id', 'name']), 'home_visit' => $model->homeCollectionVisits->first()],
             'items' => $items,
             'samples' => DB::table('samples')->where('company_id', $model->company_id)->where('order_id', $model->id)->orderBy('created_at')->get(['id', 'barcode', 'status', 'sample_type_id', 'container_id', 'collected_at', 'received_at']),
-            'invoice' => $invoice === null ? null : $this->invoiceRow($invoice) + ['payments' => $invoice->payments->map->only(['id', 'receipt_no', 'method', 'amount', 'status', 'received_at'])->values(), 'discounts' => $invoice->discounts->map->only(['id', 'amount', 'mode', 'reason', 'source'])->values()],
+            'invoice' => $invoice === null ? null : $this->invoiceRow($invoice) + ['payments' => $invoice->payments->map->only(['id', 'receipt_no', 'method', 'amount', 'status', 'received_at'])->values(), 'discounts' => $invoice->discounts->map->only(['id', 'amount', 'mode', 'reason', 'source', 'type_key', 'type_name'])->values()],
         ]);
     }
 

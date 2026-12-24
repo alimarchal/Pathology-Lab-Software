@@ -25,3 +25,7 @@ An extra page in English and Urdu (RTL) with: items worth discussing with the do
 
 ## Patient feedback
 Off by default. Staff generate a single-use link per order (anonymous token, expires after 14 days by default); the patient gives a rating 1-5 and optional comment. Staff see the average, trend and low scores at Feedback (permission `feedback.view`).
+
+## Large graph under the result
+
+`reports.result_chart` (on by default; off by default when a lab has set earlier results to 0). For a test with one to three numeric values and at least one earlier released result: a line chart with up to five earlier values and today's, the lab's own limits as dashed lines and the normal range hatched. Bands with a name (for example "Prediabetes") appear only when the lab's reference text defines them. It gets smaller, then disappears, rather than add a page.

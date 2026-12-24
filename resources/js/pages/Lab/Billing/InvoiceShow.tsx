@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, router } from '@inertiajs/react';
-import { Banknote, FileText, Gift, ListChecks, Printer, Receipt, Tags, Undo2 } from 'lucide-react';
+import { Percent, Banknote, FileText, Gift, ListChecks, Printer, Receipt, Tags, Undo2 } from 'lucide-react';
+import { DiscountFields, NO_DISCOUNT, discountBody } from '@/components/counter/DiscountFields';
 import AppLayout from '@/layouts/AppLayout';
 import { Badge, Button, Input, Select, Sheet, Textarea, useToast } from '@/components/ui';
 import { RowActions } from '@/components/datalist/RowActions';
@@ -26,6 +27,7 @@ interface Props {
         status: string;
         subtotal: string;
         discount_total: string;
+        insurer_share?: string;
         tax_total: string;
         total: string;
         amount_paid: string;
@@ -49,6 +51,7 @@ export default function InvoiceShow({ invoice, patient, refunds, approvals }: Pr
     const [payOpen, setPayOpen] = useState(false);
     const [refundFor, setRefundFor] = useState<Props['invoice']['payments'][number] | null>(null);
     const [waiveOpen, setWaiveOpen] = useState(false);
+    const [discOpen, setDiscOpen] = useState(false);
     const [receipt, setReceipt] = useState(false);
     const due = Number(invoice.balance) > 0 && invoice.status !== 'void';
     const reload = () => router.reload();
@@ -73,6 +76,7 @@ export default function InvoiceShow({ invoice, patient, refunds, approvals }: Pr
                     { key: 'labels', label: t('cn.print.labels'), icon: <Tags className="size-4 text-ink-3" aria-hidden />, onClick: () => window.open(`/print/labels?order_id=${invoice.order_id}`, '_blank', 'noopener'), hidden: !can('samples.print_label') },
                     { key: 'page', label: t('fin.printPage'), icon: <Printer className="size-4 text-ink-3" aria-hidden />, onClick: () => print({ orientation: 'auto', title: invoice.invoice_no }) },
                     { key: 'order', label: t('cn.invoice.order'), icon: <ListChecks className="size-4 text-ink-3" aria-hidden />, href: `/orders/${invoice.order_id}`, hidden: !can('orders.view') },
+                    { key: 'discount', label: t('dsc.give'), icon: <Percent className="size-4 text-ink-3" aria-hidden />, onClick: () => setDiscOpen(true), hidden: !due || !can('discounts.apply') || Number(invoice.insurer_share ?? 0) > 0 },
                     { key: 'waive', label: t('cn.waive.title'), icon: <Gift className="size-4 text-ink-3" aria-hidden />, onClick: () => setWaiveOpen(true), hidden: !due || !can('waivers.request') },
                 ]}
             />
@@ -187,6 +191,7 @@ export default function InvoiceShow({ invoice, patient, refunds, approvals }: Pr
             {receipt ? <PrintPreviewSheet open onClose={() => setReceipt(false)} url={`/print/receipt?invoice_id=${invoice.id}`} kind="receipt" /> : null}
             <PaySheet open={payOpen} onClose={() => setPayOpen(false)} invoice={{ id: invoice.id, invoice_no: invoice.invoice_no, balance: invoice.balance }} onPaid={reload} />
             {refundFor ? <RefundSheet payment={refundFor} refundedSoFar={refundedOf(refundFor.id)} onClose={() => setRefundFor(null)} onDone={reload} /> : null}
+            {discOpen ? <DiscountSheet onClose={() => setDiscOpen(false)} invoiceId={invoice.id} balance={invoice.balance} onDone={reload} /> : null}
             <WaiveSheet open={waiveOpen} onClose={() => setWaiveOpen(false)} invoiceId={invoice.id} balance={invoice.balance} onDone={reload} />
         </AppLayout>
     );
@@ -219,6 +224,34 @@ function RefundSheet({ payment, refundedSoFar, onClose, onDone }: { payment: Pro
                 <p className="text-xs text-ink-3">{t('cn.refund.makerChecker')}</p>
                 <button type="submit" className="hidden" tabIndex={-1} aria-hidden />
             </form>
+        </Sheet>
+    );
+}
+
+function DiscountSheet({ onClose, invoiceId, balance, onDone }: { onClose: () => void; invoiceId: string; balance: string; onDone: () => void }) {
+    const { t } = useI18n();
+    const toast = useToast();
+    const money = useMoney();
+    const form = useApiForm({});
+    const [value, setValue] = useState(NO_DISCOUNT);
+    const body = discountBody(value);
+    const save = async () => {
+        if (!body) return;
+        try {
+            const r = await form.submit<{ data: { applied: boolean } }>('POST', `/lab/invoices/${invoiceId}/discount`, body);
+            toast.success(t(r.data.applied ? 'dsc.given' : 'dsc.sent'));
+            onDone();
+            onClose();
+        } catch {
+            /* in form */
+        }
+    };
+    return (
+        <Sheet open onClose={onClose} title={t('dsc.give')} description={t('dsc.giveDesc', { amount: money(balance) })} footer={<><Button onClick={onClose}>{t('common.cancel')}</Button><Button variant="primary" loading={form.processing} disabled={!body} onClick={() => void save()} data-testid="disc-save">{t('dsc.give')}</Button></>}>
+            <div className="flex flex-col gap-4">
+                <FormAlert message={form.formError ? reasonText(form.reason, form.formError) : null} />
+                <DiscountFields value={value} onChange={setValue} />
+            </div>
         </Sheet>
     );
 }

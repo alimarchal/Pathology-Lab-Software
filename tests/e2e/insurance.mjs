@@ -169,7 +169,8 @@ await step('settings: the owner switches insurance on', async () => {
     await looks(page, 'settings-off');
     await axe(page, 'insurance settings');
     await page.getByTestId('insurance-switch').click();
-    await page.getByText('Insurance is on', { exact: false }).first().waitFor({ timeout: 15000 });
+    await page.getByTestId('insurance-save').click();
+    await page.getByTestId('save-bar').waitFor({ state: 'detached', timeout: 15000 });
     await settle(page);
     record((await page.locator('nav').getByText('Insurance', { exact: true }).count()) > 0, 'Insurance group appears in the sidebar once on');
     await looks(page, 'settings-on', { phone: false });
@@ -439,7 +440,8 @@ await step('switch off again: data stays, screens disappear', async () => {
     const page = people.owner.page;
     await go(page, '/settings/insurance');
     await page.getByTestId('insurance-switch').click();
-    await page.getByText('Insurance is off', { exact: false }).first().waitFor({ timeout: 15000 });
+    await page.getByTestId('insurance-save').click();
+    await page.getByTestId('save-bar').waitFor({ state: 'detached', timeout: 15000 });
     await settle(page);
     record((await page.locator('nav').getByText('Insurance', { exact: true }).count()) === 0, 'sidebar entry gone after switching off');
     global.__expect4xx = true;

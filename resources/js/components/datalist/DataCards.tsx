@@ -42,7 +42,7 @@ export function DataCards<T>({ title, columns, rows, rowKey, rowHref, onActivate
                     <li key={rowKey(row)} className="relative rounded-xl bg-surface-2 p-4 ring-1 ring-line">
                         <div className="flex items-start justify-between gap-3">
                             <div className="min-w-0">
-                                <p className="truncate text-[15px] font-semibold text-ink">
+                                <p className="text-[15px] font-semibold break-words text-ink">
                                     {href ? (
                                         <Link href={href} className="after:absolute after:inset-0 after:content-['']">{heading}</Link>
                                     ) : onActivate ? (
@@ -51,7 +51,7 @@ export function DataCards<T>({ title, columns, rows, rowKey, rowHref, onActivate
                                         heading
                                     )}
                                 </p>
-                                {subtitle ? <p className="mt-0.5 truncate text-[13px] text-ink-3">{subtitle.cell(row)}</p> : null}
+                                {subtitle ? <p className="mt-0.5 text-[13px] break-words text-ink-3">{subtitle.cell(row)}</p> : null}
                             </div>
                             {badge || rowActions ? (
                                 <div className="flex shrink-0 items-center gap-1">
@@ -65,7 +65,7 @@ export function DataCards<T>({ title, columns, rows, rowKey, rowHref, onActivate
                                 {meta.map((c) => (
                                     <div key={c.key} className="min-w-0">
                                         <dt className="text-[11px] text-ink-3">{c.header}</dt>
-                                        <dd className="truncate text-ink">{c.cell(row)}</dd>
+                                        <dd className="break-words text-ink">{c.cell(row)}</dd>
                                     </div>
                                 ))}
                             </dl>

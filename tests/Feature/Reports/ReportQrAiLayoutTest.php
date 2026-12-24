@@ -5,6 +5,7 @@ namespace Tests\Feature\Reports;
 use App\Models\Ai\AiAnalysis;
 use App\Models\Result\Result;
 use App\Services\Ai\AiAnalysisService;
+use App\Services\Ai\AiSettings;
 use App\Services\Reports\Pdf\NastaliqText;
 use App\Services\Reports\Pdf\Text;
 use App\Services\Reports\ReportEngine;
@@ -235,6 +236,15 @@ class ReportQrAiLayoutTest extends TestCase
         $this->assertSame(['en' => true, 'ur' => true], $doc());
         $this->getJson("/reports/{$report->id}")->assertJsonPath('data.ai.language', 'both');
         $this->getJson('/settings/report-extras')->assertJsonPath('ai_language', 'en');
+        // also when the AI itself is set to one language: the choice on the report wins
+        $this->inLab($lab, function () use ($a, $lab) {
+            $settings = app(AiSettings::class);
+            $settings->update(['language' => 'ur'], $lab['owner']);
+            app(AiAnalysisService::class)->setPrint($a->refresh(), $lab['owner'], true, 'en');
+            app(AiAnalysisService::class)->setPrint($a->refresh(), $lab['owner'], true, 'both');
+            $settings->update(['language' => 'both'], $lab['owner']);
+        });
+        $this->assertSame(['en' => true, 'ur' => true], $doc());
         $this->putJson('/settings/report-extras', ['ai_language' => 'both'])->assertOk();
 
         $print(false);

@@ -1,6 +1,6 @@
 import { router } from '@inertiajs/react';
 import { MessageSquareHeart, Star } from 'lucide-react';
-import AppLayout from '@/layouts/AppLayout';
+import SettingsLayout from '@/layouts/SettingsLayout';
 import { Badge, Card, EmptyState, Select, Stat } from '@/components/ui';
 import { useI18n } from '@/lib/i18n';
 import { formatDate } from '@/lib/format';
@@ -15,7 +15,7 @@ export default function FeedbackIndex({ enabled, summary, branches, filters }: P
     const max = Math.max(1, ...summary.distribution);
     const wmax = 5;
     return (
-        <AppLayout
+        <SettingsLayout wide
             title={t('fb.staff.title')}
             subtitle={t('fb.staff.subtitle')}
             actions={
@@ -62,6 +62,6 @@ export default function FeedbackIndex({ enabled, summary, branches, filters }: P
                     )}
                 </Card>
             </div>
-        </AppLayout>
+        </SettingsLayout>
     );
 }

@@ -99,7 +99,10 @@ class AiAnalysisPresenter
             return null;
         }
 
-        $langs = $this->settings->languages();
+        // the choice made on this report beats the lab's own language
+        $langs = match ($a->print_language) {
+            'both' => ['en', 'ur'], 'en' => ['en'], 'ur' => ['ur'], default => $this->settings->languages(),
+        };
         $hidden = $a->urdu_status === 'hidden';
         $en = in_array('en', $langs, true);
         $ur = in_array('ur', $langs, true) && ! $hidden;

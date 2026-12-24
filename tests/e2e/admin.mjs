@@ -171,9 +171,9 @@ await step('behaviour: dashboard tiles, chart period + table view', async () => 
     await page.setViewportSize({ width: 1366, height: 768 });
     await page.goto(`${BASE}/dashboard`);
     await settle();
-    record((await page.getByTestId('dash-tiles').locator('a').count()) <= 8, 'at most eight tiles, each a link');
+    record((await page.getByTestId('dash-tiles').locator('a').count()) <= 4, 'at most four tiles, each a link');
     await page.getByRole('tab', { name: '12 months' }).first().click();
-    record((await page.locator('figure').count()) >= 2, 'dashboard shows charts');
+    record((await page.locator('figure').count()) === 1, 'dashboard shows one chart');
     await page.getByRole('button', { name: 'Show as table' }).first().click();
     record((await page.locator('figure table').count()) >= 1, 'chart has a table view');
 });

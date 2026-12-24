@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import AppLayout from '@/layouts/AppLayout';
+import SettingsLayout from '@/layouts/SettingsLayout';
 import { Badge, SettingRow, SettingsGroup } from '@/components/ui';
 import { useI18n, type MessageKey } from '@/lib/i18n';
 import type { PlanUsage } from '@/types/access';
@@ -15,7 +15,7 @@ export default function Plan({ plan, company }: Props) {
     const usage = (u: { used: number; max: number | null }) => t('ia.plan.usage', { used: u.used, max: u.max ?? t('ia.plan.unlimited') });
     const row = (label: string, value: ReactNode) => <SettingRow label={label}><p className="text-[14px] text-ink-2 sm:text-end">{value}</p></SettingRow>;
     return (
-        <AppLayout title={t('ad.settings.i.plan')} narrow>
+        <SettingsLayout title={t('ad.settings.i.plan')} narrow>
             <div className="flex flex-col gap-6">
                 <SettingsGroup title={t('ia.plan.company')}>
                     {row(t('ad.f.name'), company.name)}
@@ -30,6 +30,6 @@ export default function Plan({ plan, company }: Props) {
                     </SettingRow>
                 </SettingsGroup>
             </div>
-        </AppLayout>
+        </SettingsLayout>
     );
 }

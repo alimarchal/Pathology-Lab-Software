@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { router } from '@inertiajs/react';
 import { Copy, Lock, Pencil, Plus } from 'lucide-react';
-import AppLayout from '@/layouts/AppLayout';
+import SettingsLayout from '@/layouts/SettingsLayout';
 import { DataList, type DataListColumn, type FilterDef } from '@/components/datalist';
 import { RoleSheet, type Landing } from '@/components/admin/RoleSheet';
 import { Badge, Button } from '@/components/ui';
@@ -33,7 +33,7 @@ export default function RolesIndex({ roles = [], landings }: { roles?: RoleRow[]
     ];
     const described = roles.some((r) => r.description);
     return (
-        <AppLayout
+        <SettingsLayout wide
             title={t('ad.settings.i.roles')}
             actions={manage ? <Button variant="primary" icon={<Plus className="size-4" aria-hidden />} onClick={() => setCreating('blank')} data-testid="role-new">{t('ro.new')}</Button> : undefined}
         >
@@ -46,6 +46,6 @@ export default function RolesIndex({ roles = [], landings }: { roles?: RoleRow[]
                 ]}
             />
             {creating ? <RoleSheet base={creating === 'blank' ? null : creating} landings={landings} onClose={() => setCreating(null)} onSaved={(id) => router.visit(id ? `/access/roles/${id}` : '/access/roles')} /> : null}
-        </AppLayout>
+        </SettingsLayout>
     );
 }

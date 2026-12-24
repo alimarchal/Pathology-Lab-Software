@@ -1,8 +1,9 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, router } from '@inertiajs/react';
-import { AlertTriangle, BellOff, CircleDollarSign, FileText, GitMerge, ListChecks, Pencil, Plus, Receipt } from 'lucide-react';
+import { AlertTriangle, BellOff, CircleDollarSign, FileText, GitMerge, ListChecks, Pencil, Plus, Receipt, KeyRound } from 'lucide-react';
 import AppLayout from '@/layouts/AppLayout';
 import { Badge, Button, Card, Checkbox, EmptyState, LinkButton, Select, Sheet, Switch, Tabs, useToast } from '@/components/ui';
+import { PortalLoginSheet } from '@/components/counter/PortalLoginSheet';
 import { RowActions } from '@/components/datalist/RowActions';
 import { AsyncSelect, FormAlert, patientLoader, useApiForm, type AsyncOption } from '@/components/form';
 import { FlagBadges, KeyValue, SectionTitle } from '@/components/counter/CounterBits';
@@ -37,6 +38,7 @@ export default function PatientShow({ patient, timeline, family: initialFamily }
     const money = useMoney();
     const [summary, setSummary] = useState<PatientSummary | null>(null);
     const [mergeOpen, setMergeOpen] = useState(false);
+    const [portalOpen, setPortalOpen] = useState(false);
     const [tab, setTab] = useState<Tab>(() => { const q = new URLSearchParams(window.location.search).get('tab'); return q && TABS.includes(q) ? (q as Tab) : 'overview'; });
     const [family, setFamily] = useState<FamilyPayload | undefined>(initialFamily);
     const [addFor, setAddFor] = useState<Pick<PatientCard, 'id' | 'name' | 'phone_hint'> | null>(null);
@@ -124,12 +126,13 @@ export default function PatientShow({ patient, timeline, family: initialFamily }
             actions={
                 <div className="no-print flex items-center gap-2">
                     <PrintButton title={patient.name} iconOnly />
-                    <RowActions actions={[{ key: 'merge', label: t('cn.patient.merge'), icon: <GitMerge className="size-4 text-ink-3" aria-hidden />, onClick: () => setMergeOpen(true), hidden: !can('patients.merge') }]} />
+                    <RowActions actions={[{ key: 'portal', label: t('pl.title'), icon: <KeyRound className="size-4 text-ink-3" aria-hidden />, onClick: () => setPortalOpen(true), hidden: !can('portal.manage_accounts') }, { key: 'merge', label: t('cn.patient.merge'), icon: <GitMerge className="size-4 text-ink-3" aria-hidden />, onClick: () => setMergeOpen(true), hidden: !can('patients.merge') }]} />
                     <Can perm="patients.update"><LinkButton href={`/patients/${patient.id}/edit`} icon={<Pencil className="size-4" aria-hidden />}>{t('cn.edit')}</LinkButton></Can>
                     <Can perm="orders.create"><LinkButton href={`/orders/create?patient=${patient.id}`} variant="primary" icon={<Plus className="size-4" aria-hidden />}>{t('cn.order.new')}</LinkButton></Can>
                 </div>
             }
         >
+            {portalOpen ? <PortalLoginSheet patientId={patient.id} name={patient.name} onClose={() => setPortalOpen(false)} /> : null}
             <PrintHeader title={`${t('cn.patient.sheet')}: ${patient.name}`} />
             {patient.alert_note ? (
                 <p role="note" className="mb-4 flex items-start gap-2 rounded-xl bg-warning-soft px-4 py-3 text-[14px] text-warning">

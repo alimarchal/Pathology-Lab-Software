@@ -39,6 +39,11 @@ class InvoiceLayout
         $format = in_array($format, self::FORMATS, true) ? $format : 'a4';
         $p = $this->palette($d, $mono);
 
+        if ($format === 'thermal') {
+            // a receipt printer only knows black: a tint or a grey text comes out as loose dots
+            $p = ['tint' => '#FFFFFF', 'tint2' => '#FFFFFF', 'mute' => '#222222'] + $p;
+        }
+
         return $format === 'thermal' ? $this->thermal($d, $p, $title) : $this->paged($d, $p, $format, $title);
     }
 
@@ -67,7 +72,7 @@ class InvoiceLayout
         return $f == floor($f) ? (string) (int) $f : rtrim(rtrim(number_format($f, 2), '0'), '.');
     }
 
-    /** @return array{0: string, 1: string} PAID|PARTIAL|DUE|VOID and its colour */
+    /** @return array{0: string, 1: string} PAID|FREE|INSURANCE|PARTIAL|DUE|VOID and its colour */
     private function status(array $d, array $p): array
     {
         $total = (float) ($d['total'] ?? 0);
@@ -77,6 +82,8 @@ class InvoiceLayout
 
         [$word, $col] = match (true) {
             in_array($raw, ['void', 'cancelled', 'canceled'], true) => ['VOID', '#6B7280'],
+            $total <= 0.004 && (float) ($d['discount'] ?? 0) > 0 => ['FREE', '#1B7F3B'],
+            $paid <= 0.004 && $balance <= 0.004 && (float) ($d['insurer_share'] ?? 0) > 0 => ['INSURANCE', '#1B7F3B'],   // nothing taken at the counter: not "paid"
             $total > 0 && $balance <= 0.004 => ['PAID', '#1B7F3B'],
             $paid > 0.004 => ['PARTIAL', '#B26A00'],
             default => ['DUE', '#B3261E'],
@@ -153,6 +160,27 @@ class InvoiceLayout
         return '<table width="100%" cellspacing="0" style="'.$box.'page-break-inside:avoid;"><tr><td style="width:'.($big ? 36 : 29).'mm;text-align:center;vertical-align:middle;padding:2.5mm;">'.$qr.'</td><td style="vertical-align:middle;padding:2.5mm 3mm 2.5mm 0;">'.$head.'<div style="font-size:1pt;line-height:1.5mm;">&nbsp;</div>'.$kv.$noteHtml.'</td></tr></table>';
     }
 
+    /** The same login in about half the height, for a page that is nearly full. */
+    private function portalSmall(array $d, array $p, string $fallback): string
+    {
+        $portal = $d['portal'];
+        $url = (string) $portal['url'];
+        $pass = match ($portal['state'] ?? '') {
+            'temp' => ' &nbsp; '.(($portal['forced'] ?? true) ? 'Temporary password' : 'Password').': <b style="font-size:9pt;">'.Text::e($portal['password'] ?? '').'</b>',
+            'own' => '',
+            default => '<br>Your password has expired. Ask at the counter for a new one.',
+        };
+        $note = match ($portal['state'] ?? '') {
+            'temp' => '<br><span style="font-size:6.6pt;color:'.$p['mute'].';">First sign-in asks for your date of birth (or last 4 digits of your phone)'.(! empty($portal['expires_at']) ? '. Valid until '.Text::e($portal['expires_at']) : '').'.</span>',
+            'own' => '<br><span style="font-size:6.6pt;color:'.$p['mute'].';">Use your own password. If you forgot it, ask at the counter to reset it.</span>',
+            default => '',
+        };
+        $qr = $this->qrImg($url, 17.0);
+
+        return $qr === '' ? $fallback : '<table width="100%" cellspacing="0" style="border:0.3mm solid '.($p['mono'] ? '#000' : $p['accent']).';background:'.$p['tint'].';page-break-inside:avoid;"><tr><td style="width:20mm;text-align:center;vertical-align:middle;padding:0.8mm;">'.$qr.'</td>'
+            .'<td style="vertical-align:middle;padding:0.8mm 1.5mm 0.8mm 0.5mm;font-size:7.4pt;line-height:1.3;"><b style="color:'.$p['accent'].';">Online access to your reports</b><br><b>'.Text::e($url).'</b><br>Login ID: <b>'.Text::e($portal['login'] ?? '').'</b>'.$pass.$note.'</td></tr></table>';
+    }
+
     private function isVoid(array $d): bool
     {
         return in_array(strtolower((string) ($d['status'] ?? '')), ['void', 'cancelled', 'canceled'], true);
@@ -171,10 +199,10 @@ class InvoiceLayout
         $by = $big && (bool) array_filter($rows, fn ($r) => ! empty($r['by']));
         $th = 'font-size:'.($big ? '7.5pt' : '6.8pt').';color:'.$p['mute'].';text-transform:uppercase;text-align:left;padding:0.8mm 1mm;border-bottom:0.3mm solid '.$p['accent'].';';
         $td = 'padding:1mm;border-bottom:0.15mm solid '.$p['line'].';font-size:'.($big ? '8.5pt' : '7.6pt').';';
-        $h = '<div class="lbl" style="font-weight:bold;color:'.$p['ink'].';margin-bottom:1mm;">Payments received</div><table width="100%" cellspacing="0"><tr><th style="'.$th.'">Date</th><th style="'.$th.'">Method</th><th style="'.$th.'">Receipt</th>'.($by ? '<th style="'.$th.'">By</th>' : '').'<th style="'.$th.'text-align:right;">Amount</th></tr>';
+        $h = '<div class="lbl" style="font-weight:bold;color:'.$p['ink'].';margin-bottom:1mm;">Payments received</div><table width="100%" cellspacing="0"><tr><th style="'.$th.($by ? 'width:19mm;' : '').'">Date</th><th style="'.$th.'">Method</th><th style="'.$th.($by ? 'width:25mm;' : '').'">Receipt</th>'.($by ? '<th style="'.$th.'">By</th>' : '').'<th style="'.$th.'text-align:right;">Amount</th></tr>';
 
         foreach ($rows as $r) {
-            $h .= '<tr><td nowrap="nowrap" style="'.$td.'white-space:nowrap;">'.Text::e($r['date'] ?? '').'</td><td nowrap="nowrap" style="'.$td.'white-space:nowrap;">'.Text::e($r['method'] ?? '').'</td><td nowrap="nowrap" style="'.$td.'white-space:nowrap;">'.Text::e($r['receipt_no'] ?? '').'</td>'.($by ? '<td nowrap="nowrap" style="'.$td.'white-space:nowrap;">'.Text::e(mb_strimwidth((string) ($r['by'] ?? ''), 0, 9, '.')).'</td>' : '').'<td style="'.$td.'text-align:right;"><b>'.self::money($r['amount'] ?? 0).'</b></td></tr>';
+            $h .= '<tr><td nowrap="nowrap" style="'.$td.'white-space:nowrap;">'.Text::e($r['date'] ?? '').'</td><td nowrap="nowrap" style="'.$td.'white-space:nowrap;">'.Text::e($r['method'] ?? '').'</td><td nowrap="nowrap" style="'.$td.'white-space:nowrap;">'.Text::e($r['receipt_no'] ?? '').'</td>'.($by ? '<td style="'.$td.'font-size:7pt;line-height:1.1;">'.Text::e(mb_strimwidth((string) ($r['by'] ?? ''), 0, 26, '…')).'</td>' : '').'<td style="'.$td.'text-align:right;"><b>'.self::money($r['amount'] ?? 0).'</b></td></tr>';
         }
 
         return $h.'</table>';
@@ -232,10 +260,13 @@ class InvoiceLayout
     }
 
     /** Slim header for pages 2+ (repeated). */
-    private function contHeader(array $d, array $p, string $title): string
+    private function contHeader(array $d, array $p, string $title, bool $narrow = false): string
     {
-        return '<table width="100%" style="border-bottom:0.5mm solid '.$p['accent'].';font-size:8.5pt;"><tr><td><b style="color:'.$p['accent'].';">'.Text::e($p['name']).'</b></td>'
-            .'<td class="r"><b>'.Text::e($title).' '.Text::e($d['invoice_no'] ?? '').'</b> &nbsp;<span class="mute">'.Text::e($d['patient']['name'] ?? '').' &middot; '.Text::e($d['date'] ?? '').' &middot; continued</span></td></tr></table>';
+        // always one line: its room is fixed, a second line would run into the table below it
+        $cut = fn (mixed $v, int $n) => Text::e(mb_strimwidth((string) $v, 0, $n, '…'));
+
+        return '<table width="100%" style="border-bottom:0.5mm solid '.$p['accent'].';font-size:'.($narrow ? '7.4pt' : '8.5pt').';"><tr><td style="white-space:nowrap;"><b style="color:'.$p['accent'].';">'.$cut($p['name'], $narrow ? 30 : 44).'</b></td>'
+            .'<td class="r" style="white-space:nowrap;"><b>'.Text::e($title).' '.Text::e($d['invoice_no'] ?? '').'</b> &nbsp;<span class="mute">'.$cut($d['patient']['name'] ?? '', $narrow ? 24 : 34).($narrow ? '' : ' &middot; '.Text::e($d['date'] ?? '')).' &middot; continued</span></td></tr></table>';
     }
 
     private function info(array $d, array $p, string $format): string
@@ -275,15 +306,29 @@ class InvoiceLayout
         return $h.'</tbody></table>';
     }
 
+    /** "Discount (Staff and family)": the kind of discount, when all of it was of one or two kinds. */
+    private static function discountLabel(array $d): string
+    {
+        $kinds = (array) ($d['discount_kinds'] ?? []);
+
+        return $kinds === [] || count($kinds) > 2 ? 'Discount' : 'Discount ('.Text::e(mb_strimwidth(implode(', ', $kinds), 0, 40, '…')).')';
+    }
+
+    private static function insurerLabel(array $d): string
+    {
+        return empty($d['insurer']) ? 'Paid by insurance' : 'Insurance ('.Text::e(mb_strimwidth((string) $d['insurer'], 0, 30, '…')).')';
+    }
+
     private function totals(array $d, array $p, string $format): string
     {
         [$word, $col] = $this->status($d, $p);
+        $void = in_array($d['status'] ?? '', ['void', 'cancelled'], true);   // a cancelled invoice asks for nothing
         $big = $format === 'a4';
         $row = fn (string $l, string $v, bool $b = false, string $extra = '') => '<tr><td style="padding:0.8mm 1.5mm;'.$extra.'">'.($b ? '<b>'.$l.'</b>' : $l).'</td><td class="r" style="padding:0.8mm 1.5mm;'.$extra.'">'.($b ? '<b>'.$v.'</b>' : $v).'</td></tr>';
         $t = '<table width="100%" cellspacing="0">'.$row('Subtotal', self::money($d['subtotal'] ?? 0));
 
         if ((float) ($d['discount'] ?? 0) > 0) {
-            $t .= $row('Discount', '-'.self::money($d['discount']));
+            $t .= $row(self::discountLabel($d), '-'.self::money($d['discount']));
         }
 
         if ((float) ($d['tax'] ?? 0) > 0) {
@@ -292,8 +337,9 @@ class InvoiceLayout
 
         $t .= '<tr><td colspan="2" style="border-top:0.5mm solid '.$p['accent'].';font-size:1pt;line-height:1pt;">&nbsp;</td></tr>'
             .$row('Total', self::money($d['total'] ?? 0), true, 'font-size:'.($big ? '12pt' : '10.5pt').';')
+            .((float) ($d['insurer_share'] ?? 0) > 0 ? $row(self::insurerLabel($d), '-'.self::money($d['insurer_share'])) : '')
             .$row('Paid', self::money($d['paid'] ?? 0))
-            .$row('Balance due', self::money($d['balance'] ?? 0), true, 'background:'.$p['tint2'].';');
+            .$row('Balance due', self::money($void ? 0 : $d['balance'] ?? 0), true, 'background:'.$p['tint2'].';');
 
         $paidOn = $word === 'PAID' && ! empty($d['paid_on']) ? '<div style="font-size:'.($big ? '8.3pt' : '7.5pt').';color:'.$p['mute'].';margin-top:1mm;text-align:right;">Paid in full on <b style="color:'.$p['ink'].';">'.Text::e($d['paid_on']).'</b></div>' : '';
         $t .= '<tr><td colspan="2" style="padding:2.5mm 0 0 0;text-align:right;"><table align="right" style="border:0.7mm solid '.$col.';"><tr><td style="color:'.$col.';font-size:'.($big ? '14pt' : '12pt').';font-weight:bold;letter-spacing:0.8mm;padding:0.8mm 5mm;">'.$word.'</td></tr></table>'.$paidOn.'</td></tr></table>';
@@ -324,7 +370,7 @@ class InvoiceLayout
 
         // pages 2+ carry the slim header (set after page 1 is already started, so page 1 keeps its full letterhead and tight margin)
         $mpdf->SetTopMargin($a4 ? 20 : 17);
-        $mpdf->SetHTMLHeader($this->contHeader($d, $p, $title));
+        $mpdf->SetHTMLHeader($this->contHeader($d, $p, $title, ! $a4 && ($d['look']['orientation'] ?? 'portrait') !== 'landscape'));
 
         $mpdf->WriteHTML($this->itemsTable($d, $p, $format));
 
@@ -336,14 +382,33 @@ class InvoiceLayout
             $left .= '<div style="font-size:7.8pt;margin-top:2mm;" class="mute"><b>Notes:</b> '.Text::nl2br($d['notes']).'</div>';
         }
 
-        $bottom = '<table width="100%" style="margin-top:4mm;page-break-inside:avoid;" cellspacing="0"><tr><td style="width:'.($left === '' ? '1' : ($format === 'a4' ? '56' : '60')).'%;vertical-align:top;padding-right:'.($left === '' ? '0' : ($format === 'a4' ? '5mm' : '4mm')).';">'.$left.'</td><td style="vertical-align:top;">'.$this->totals($d, $p, $format).'</td></tr></table>';
-        $mpdf->WriteHTML($bottom);
-
+        $bottom = fn (string $left) => '<table width="100%" style="margin-top:4mm;page-break-inside:avoid;" cellspacing="0"><tr><td style="width:'.($left === '' ? '1' : ($format === 'a4' ? '56' : '60')).'%;vertical-align:top;padding-right:'.($left === '' ? '0' : ($format === 'a4' ? '5mm' : '4mm')).';">'.$left.'</td><td style="vertical-align:top;">'.$this->totals($d, $p, $format).'</td></tr></table>';
+        $body = $bottom($left);
         $portal = $this->portal($d, $p, $format);
 
         if ($portal !== '') {
-            $mpdf->WriteHTML('<div style="margin-top:4mm;">'.$portal.'</div>');
+            $below = fn (string $box) => '<div style="margin-top:4mm;">'.$box.'</div>';
+            $room = $mpdf->PageBreakTrigger - $mpdf->y - 0.5;
+            $need = fn (string $html) => (float) $mpdf->_getHtmlHeight($html);
+            $total = $need($body);
+            $page = $body.$below($portal);
+
+            // the login box never goes to a page of its own while there is room for it here: first smaller, then beside the totals
+            if ($total <= $room && $total + $need($below($portal)) > $room) {
+                $small = $this->portalSmall($d, $p, $portal);
+                $beside = $bottom(($left === '' ? '' : $left.'<div style="font-size:1pt;line-height:3mm;">&nbsp;</div>').$small);
+
+                $page = match (true) {
+                    $total + $need($below($small)) <= $room => $body.$below($small),
+                    $need($beside) <= $room => $beside,
+                    default => $page,
+                };
+            }
+
+            $body = $page;
         }
+
+        $mpdf->WriteHTML($body);
 
         return ['pdf' => $mpdf->Output('', Destination::STRING_RETURN), 'pages' => $mpdf->page];
     }
@@ -409,10 +474,11 @@ class InvoiceLayout
             $body .= '<tr><td style="padding:0.5mm 0;border-bottom:0.1mm dotted #777;">'.Text::e($i['description'] ?? $i['name'] ?? '').$sub.'</td><td class="r" style="width:20mm;padding:0.5mm 0;border-bottom:0.1mm dotted #777;"><b>'.self::money($i['total'] ?? 0).'</b></td></tr>';
         }
 
-        $body .= '</table>'.$sep.'<table width="100%">'.$kv('Subtotal', self::money($d['subtotal'] ?? 0)).((float) ($d['discount'] ?? 0) > 0 ? $kv('Discount', '-'.self::money($d['discount'])) : '').((float) ($d['tax'] ?? 0) > 0 ? $kv('Tax', self::money($d['tax'])) : '')
+        $body .= '</table>'.$sep.'<table width="100%">'.$kv('Subtotal', self::money($d['subtotal'] ?? 0)).((float) ($d['discount'] ?? 0) > 0 ? $kv(self::discountLabel($d), '-'.self::money($d['discount'])) : '').((float) ($d['tax'] ?? 0) > 0 ? $kv('Tax', self::money($d['tax'])) : '')
             .'<tr><td style="font-size:10.5pt;"><b>TOTAL</b></td><td class="r" style="font-size:10.5pt;"><b>'.self::money($d['total'] ?? 0).'</b></td></tr>'
+            .((float) ($d['insurer_share'] ?? 0) > 0 ? $kv(self::insurerLabel($d), '-'.self::money($d['insurer_share'])) : '')
             .$kv('Paid', self::money($d['paid'] ?? 0))
-            .'<tr><td><b>Balance</b></td><td class="r"><b>'.self::money($d['balance'] ?? 0).'</b></td></tr></table>'
+            .'<tr><td><b>Balance</b></td><td class="r"><b>'.self::money(in_array($d['status'] ?? '', ['void', 'cancelled'], true) ? 0 : $d['balance'] ?? 0).'</b></td></tr></table>'
             .'<table align="center" style="margin-top:1.5mm;border:0.6mm solid '.$col.';"><tr><td style="color:'.$col.';font-size:11pt;font-weight:bold;letter-spacing:0.7mm;padding:0.5mm 4mm;">'.$word.'</td></tr></table>'
             .($word === 'PAID' && ! empty($d['paid_on']) ? '<div class="c" style="font-size:7.3pt;margin-top:0.8mm;">Paid in full on <b>'.Text::e($d['paid_on']).'</b></div>' : '')
             .$this->thermalPayments($d, $p)

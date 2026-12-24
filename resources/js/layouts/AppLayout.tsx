@@ -76,7 +76,7 @@ function Shell({ title, subtitle, actions, narrow, crumbs, children }: Props) {
     }, [props.auth?.user.id]);
 
     const phone = sidebar.viewport === 'phone';
-    const collapsed = sidebar.state === 'collapsed' || sidebar.floating;
+    const collapsed = sidebar.state === 'collapsed';
     const trail = crumbs ?? crumbsFor(url.split('?')[0] ?? '', props.nav, t, title);
 
     return (
@@ -88,7 +88,7 @@ function Shell({ title, subtitle, actions, narrow, crumbs, children }: Props) {
             </a>
 
             <AppSidebar />
-            {phone ? <BottomTabs onMore={() => sidebar.setOpenMobile(true)} /> : null}
+            {phone ? <BottomTabs onMore={() => sidebar.setDrawer(true)} /> : null}
 
             <div className={cn('print-shell-reset transition-[padding] duration-200', phone ? '' : collapsed ? 'ps-16' : 'ps-64')}>
                 <div className={cn('print-shell-reset flex min-w-0 flex-col bg-bg', phone ? 'min-h-dvh' : 'm-2 ms-0 min-h-[calc(100dvh-1rem)] rounded-[18px] shadow-sm')}>

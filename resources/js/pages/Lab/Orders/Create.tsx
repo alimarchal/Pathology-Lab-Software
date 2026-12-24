@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { usePage } from '@inertiajs/react';
 import { AlertTriangle, Check, ChevronDown, ListChecks, Lock, Plus, Tag, Unlock, UserPlus, X } from 'lucide-react';
+import { DiscountFields, NO_DISCOUNT, discountBody } from '@/components/counter/DiscountFields';
 import AppLayout from '@/layouts/AppLayout';
 import { Avatar, Badge, Button, Card, Checkbox, IconButton, Input, LinkButton, Select, Textarea, useToast } from '@/components/ui';
 import {
@@ -68,7 +69,6 @@ export default function OrderCreate() {
     const { can } = usePermission();
     const { props } = usePage<SharedProps>();
     const userId = props.auth?.user.id ?? 'anon';
-    const discountLimit = props.auth?.limits.discount_limit_percent ?? null;
     const { shift, set: setShift } = useCurrentShift();
 
     const [patient, setPatient] = useState<AsyncOption | null>(null);
@@ -94,7 +94,7 @@ export default function OrderCreate() {
     const [coupon, setCoupon] = useState('');
     const [appliedCoupon, setAppliedCoupon] = useState('');
     const [couponError, setCouponError] = useState<string | null>(null);
-    const [disc, setDisc] = useState({ mode: 'percent', value: '', reason: '' });
+    const [disc, setDisc] = useState(NO_DISCOUNT);
     const [quote, setQuote] = useState<Quote | null>(null);
     const [ins, setIns] = useState<InsSel>(NO_INSURANCE); // optional Insurance module: bill the order to the patient's coverage
     const [pay, setPay] = useState<PayRow[]>([{ method: 'cash', amount: '', reference: '' }]);
@@ -170,7 +170,8 @@ export default function OrderCreate() {
         };
         if (notes.trim()) b.clinical_notes = notes.trim();
         if (ins.on && ins.coverage) b.insurance = { patient_coverage_id: ins.coverage, preauth_id: ins.preauth || null };
-        if (disc.value && Number(disc.value) > 0 && disc.reason.trim().length >= 3) b.discount = { mode: disc.mode, value: Number(disc.value), reason: disc.reason.trim() };
+        const d = discountBody(disc);
+        if (d) b.discount = d;
         if (home && hc.address.trim() && hc.date) {
             b.home_collection = { address: hc.address.trim(), scheduled_date: hc.date, slot_start: hc.slot_start || null, slot_end: hc.slot_end || null, contact_phone: hc.phone || null, visit_charge: hc.charge ? Number(hc.charge) : 0, notes: hc.notes || null };
         }
@@ -290,7 +291,7 @@ export default function OrderCreate() {
         setCoupon('');
         setAppliedCoupon('');
         setCouponError(null);
-        setDisc({ mode: 'percent', value: '', reason: '' });
+        setDisc(NO_DISCOUNT);
         setDiscOpen(false);
         setPay([{ method: 'cash', amount: '', reference: '' }]);
         setPayTouched(false);
@@ -498,13 +499,7 @@ export default function OrderCreate() {
                                                     <button type="button" className="ms-auto text-ink-3 hover:text-danger" aria-label={t('cn.disc.removeCoupon')} onClick={() => { setAppliedCoupon(''); setCoupon(''); setCouponError(null); }}><X className="size-4" aria-hidden /></button>
                                                 </p>
                                             ) : null}
-                                            <div className="grid grid-cols-[6rem_minmax(0,1fr)] gap-2">
-                                                <Select label={t('cn.disc.mode')} value={disc.mode} onChange={(e) => setDisc({ ...disc, mode: e.target.value })} options={[{ value: 'percent', label: '%' }, { value: 'amount', label: t('cn.disc.amount') }]} />
-                                                <Input label={t('cn.disc.value')} inputMode="decimal" dir="ltr" value={disc.value} onChange={(e) => setDisc({ ...disc, value: e.target.value.replace(/[^\d.]/g, '') })} error={errFor('discount.value')} />
-                                            </div>
-                                            <Input label={t('cn.disc.reason')} required={Number(disc.value) > 0} value={disc.reason} onChange={(e) => setDisc({ ...disc, reason: e.target.value })} error={errFor('discount.reason')} />
-                                            {can('discounts.approve') ? <p className="text-xs text-ink-3">{t('cn.disc.selfApprove')}</p> : discountLimit !== null ? <p className="text-xs text-ink-3">{t('cn.disc.limit', { pct: discountLimit })}</p> : null}
-                                            {quote?.discount_needs_approval ? <p role="status" className="rounded-lg bg-warning-soft px-3 py-2 text-[13px] text-warning" data-testid="needs-approval">{t('cn.disc.needsApproval')}</p> : null}
+                                            {can('discounts.apply') ? <DiscountFields value={disc} onChange={setDisc} errors={{ value: errFor('discount.value'), reason: errFor('discount.reason') }} needsApproval={quote?.discount_needs_approval} /> : null}
                                         </div>
                                     ) : null}
 

@@ -2,7 +2,7 @@
  * AI analysis UI gate (Playwright, plain node script). Never touches a real provider: a local fake endpoint answers.
  *
  *   node tests/e2e/support/fake-ai-provider.mjs 9808 &
- *   DB_DATABASE=pathlab_aiui AI_ENABLED=true AI_DEFAULT_PROVIDERS=openai,deepseek AI_HTTP_TRIES=1 QUEUE_CONNECTION=sync CACHE_STORE=array \
+ *   DB_DATABASE=pathlab_aiui AI_ENABLED=true AI_DEFAULT_PROVIDERS=openai,deepseek AI_DEFAULT_ENSEMBLE_SIZE=2 AI_HTTP_TRIES=1 QUEUE_CONNECTION=sync CACHE_STORE=array \
  *     OPENAI_API_KEY=sk-fake OPENAI_BASE_URL=http://127.0.0.1:9808/openai DEEPSEEK_API_KEY=sk-fake2 DEEPSEEK_BASE_URL=http://127.0.0.1:9808/deepseek \
  *     php artisan serve --port=8808      (on a migrate:fresh --seed DB, `npm run build` done)
  *   BASE_URL=http://127.0.0.1:8808 DB_URL=postgresql://lab:lab@127.0.0.1/pathlab_aiui node tests/e2e/ai.mjs
@@ -188,7 +188,7 @@ await step('settings: accept, save, advanced collapsed', async () => {
     record(await owner.getByTestId('ai-advanced').count() === 0, 'advanced options are collapsed by default');
     await owner.getByTestId('ai-consent').check();
     await owner.getByTestId('ai-save').click();
-    await owner.getByText('AI settings saved.').first().waitFor({ timeout: 8000 });
+    await owner.getByText('Saved', { exact: true }).first().waitFor({ timeout: 8000 });
     await owner.waitForLoadState('networkidle');
     const s = JSON.parse(psql("select value from settings where key='ai.settings'"));
     record(s.enabled === true && !!s.consent?.accepted_at, 'enabled + consent stored with who/when', JSON.stringify(s.consent));

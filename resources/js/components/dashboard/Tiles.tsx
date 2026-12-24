@@ -32,7 +32,7 @@ const LOOK: Record<TileKey, { icon: LucideIcon; tone: Tone; alarm?: boolean }> =
     repeat_tests_today: { icon: Repeat2, tone: 'neutral' },
 };
 
-/** Up to four numbers (eight for owners and managers), each opening the list it counts. */
+/** Up to four numbers, each opening the list it counts. */
 export function Tiles({ tiles }: { tiles: Tile[] }) {
     const { t } = useI18n();
     const amount = useCompactMoney();
@@ -40,6 +40,7 @@ export function Tiles({ tiles }: { tiles: Tile[] }) {
 
     const hint = (tile: Tile): string | undefined => {
         if (tile.hint === null) return undefined;
+        if (tile.key === 'orders_today') return Number(tile.hint) > 0 ? t('dash.hint.patients', { n: formatCount(Number(tile.hint)) }) : undefined;
         if (tile.key === 'collected_today') return t('dash.hint.billed', { amount: isolate(amount(tile.hint)) });
         return Number(tile.hint) > 0 ? t('dash.hint.overdue', { n: formatCount(Number(tile.hint)) }) : undefined;
     };

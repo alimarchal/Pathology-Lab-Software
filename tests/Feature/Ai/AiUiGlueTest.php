@@ -106,8 +106,8 @@ class AiUiGlueTest extends TestCase
     public function test_the_settings_hub_links_to_ai_for_the_configurator(): void
     {
         $res = $this->inertia('owner', route('settings'))->assertOk();
-        $group = collect($res->json('props.groups'))->firstWhere('key', 'ai');
-        $this->assertNotNull($group);
-        $this->assertSame('/lab/ai/settings', $group['items'][0]['href']);
+        $this->assertSame('/lab/ai/settings', collect($res->json('props.groups'))->flatMap(fn ($g) => $g['items'])->firstWhere('key', 'ai')['href'] ?? null);
+        $manager = $this->inertia('manager', route('settings'))->assertOk();
+        $this->assertNull(collect($manager->json('props.groups'))->flatMap(fn ($g) => $g['items'])->firstWhere('key', 'ai'), 'not for somebody without the permission');
     }
 }

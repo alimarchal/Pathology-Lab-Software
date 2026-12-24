@@ -4,12 +4,12 @@ namespace App\Http\Controllers\Lab;
 
 use App\Models\Billing\Coupon;
 use App\Models\Billing\Discount;
+use App\Support\Lab\LabDay;
 use App\Support\Lab\Money;
 use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Inertia\Response;
@@ -126,12 +126,12 @@ class CouponController extends LabController
         $list = QueryBuilder::for(Discount::query()->join('invoices as i', 'i.id', '=', 'discounts.invoice_id')->leftJoin('patients as p', 'p.id', '=', 'i.patient_id')
             ->leftJoin('users as rq', 'rq.id', '=', 'discounts.requested_by')->leftJoin('users as ap', 'ap.id', '=', 'discounts.approved_by')->leftJoin('coupons as c', 'c.id', '=', 'discounts.coupon_id')
             ->where('discounts.company_id', (string) $this->tenant->companyId())
-            ->select(['discounts.id', 'discounts.mode', 'discounts.value', 'discounts.amount', 'discounts.reason', 'discounts.source', 'discounts.created_at', 'discounts.approved_at', 'i.id as invoice_id', 'i.invoice_no', 'p.name as patient_name', 'p.mrn as patient_mrn', 'rq.name as requested_by_name', 'ap.name as approved_by_name', 'c.code as coupon_code']))
+            ->select(['discounts.id', 'discounts.mode', 'discounts.value', 'discounts.amount', 'discounts.reason', 'discounts.source', 'discounts.type_key', 'discounts.type_name', 'discounts.created_at', 'discounts.approved_at', 'i.id as invoice_id', 'i.invoice_no', 'p.name as patient_name', 'p.mrn as patient_mrn', 'rq.name as requested_by_name', 'ap.name as approved_by_name', 'c.code as coupon_code']))
             ->allowedFilters(
-                AllowedFilter::exact('source', 'discounts.source'), AllowedFilter::exact('mode', 'discounts.mode'), AllowedFilter::exact('requested_by', 'discounts.requested_by'), AllowedFilter::exact('approved_by', 'discounts.approved_by'),
+                AllowedFilter::exact('source', 'discounts.source'), AllowedFilter::exact('type', 'discounts.type_key'), AllowedFilter::exact('mode', 'discounts.mode'), AllowedFilter::exact('requested_by', 'discounts.requested_by'), AllowedFilter::exact('approved_by', 'discounts.approved_by'),
                 AllowedFilter::exact('coupon_id', 'discounts.coupon_id'), AllowedFilter::partial('invoice_no', 'i.invoice_no'), AllowedFilter::partial('patient_name', 'p.name'), AllowedFilter::partial('reason', 'discounts.reason'),
-                AllowedFilter::callback('from', fn ($q, $v) => $q->where('discounts.created_at', '>=', $v)),
-                AllowedFilter::callback('to', fn ($q, $v) => $q->where('discounts.created_at', '<', Carbon::parse($v)->addDay()->startOfDay())),
+                AllowedFilter::callback('from', fn ($q, $v) => $q->where('discounts.created_at', '>=', LabDay::start($v))),
+                AllowedFilter::callback('to', fn ($q, $v) => $q->where('discounts.created_at', '<', LabDay::after($v))),
                 AllowedFilter::callback('min_amount', fn ($q, $v) => $q->where('discounts.amount', '>=', (float) $v)),
                 AllowedFilter::callback('max_amount', fn ($q, $v) => $q->where('discounts.amount', '<=', (float) $v)),
                 AllowedFilter::callback('needs_approval', fn ($q, $v) => filter_var($v, FILTER_VALIDATE_BOOLEAN) ? $q->whereNull('discounts.approved_by') : $q),

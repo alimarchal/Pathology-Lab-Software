@@ -65,7 +65,7 @@ class ReportExtrasPrintTest extends TestCase
         $this->history(['9.0', '10.0']);
         [$pdf, $doc] = $this->render();
 
-        $this->assertSame(['range_bar' => false, 'trend_chart' => false, 'smart_page' => false, 'previous_results' => 2, 'previous_graph' => true], $doc['meta']['extras']);
+        $this->assertSame(['range_bar' => false, 'trend_chart' => false, 'smart_page' => false, 'previous_results' => 2, 'previous_graph' => true, 'result_chart' => true], $doc['meta']['extras']);
         $this->assertSame([], $doc['trends']);
         $this->assertNull($doc['smart']);
         $this->assertSame(1, $this->pdfPages($pdf));

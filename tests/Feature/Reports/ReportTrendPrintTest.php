@@ -132,6 +132,7 @@ class ReportTrendPrintTest extends TestCase
     public function test_the_last_two_visits_stand_beside_todays_result_and_the_lab_chooses_how_many(): void
     {
         $this->history(['9.1', '10.3', '11.4']);
+        app(ReportExtras::class)->put($this->lab['company']->id, null, 'result_chart', false); // the line chart shows more visits than the columns (ReportResultChartTest)
         $x = $this->visit($this->lab, $this->patient, ['hb' => '12.5', 'radiology' => null]);
         $section = function () use ($x) {
             $doc = $this->inLab($this->lab, fn () => app(ReportDataBuilder::class)->build($x['order']));

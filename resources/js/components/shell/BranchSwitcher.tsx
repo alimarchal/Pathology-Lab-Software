@@ -26,13 +26,13 @@ export function BranchSwitcher({ rail }: { rail: boolean }) {
             <span className="grid size-9 shrink-0 place-items-center rounded-[10px] bg-gradient-to-br from-[#0a84ff] to-[#5e5ce6] text-white shadow-sm"><FlaskConical className="size-5" aria-hidden /></span>
             {rail ? null : (
                 <span className="grid min-w-0 flex-1 text-start leading-tight">
-                    <span dir="auto" className="truncate text-[14px] font-semibold text-ink">{lab}</span>{' '}
-                    <span dir="auto" className="truncate text-[12px] text-ink-3">{label}</span>
+                    <span className="truncate text-[14px] font-semibold text-ink"><bdi>{lab}</bdi></span>{' '}
+                    <span className="truncate text-[12px] text-ink-3"><bdi>{label}</bdi></span>
                 </span>
             )}
         </>
     );
-    const shell = cn('flex items-center gap-2.5 rounded-[12px]', rail ? 'size-10 justify-center' : 'h-12 w-full px-1.5');
+    const shell = cn('flex items-center gap-2.5 rounded-[12px]', rail ? 'size-10 justify-center' : 'min-h-12 w-full px-1.5 py-1');
 
     if (available.length <= 1 && !canAll) {
         return (

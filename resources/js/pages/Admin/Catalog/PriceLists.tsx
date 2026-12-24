@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { router, usePage } from '@inertiajs/react';
 import { Copy, FileUp, ListChecks } from 'lucide-react';
 import AppLayout from '@/layouts/AppLayout';
+import SettingsLayout from '@/layouts/SettingsLayout';
 import { DataList, useFetchList, type DataListColumn, type FilterDef } from '@/components/datalist';
 import { FormAlert, sanitizeDecimal } from '@/components/form';
 import { Button, Input, Select, Sheet, Tabs, controlClass, useToast } from '@/components/ui';
@@ -34,10 +35,10 @@ export default function PriceLists() {
             onOpen={(r) => router.visit(prices(r))}
             rowActions={(r) => [{ key: 'prices', label: t('ad.pl.prices'), icon: <ListChecks className="size-4 text-ink-3" aria-hidden />, href: prices(r) }]}
             page={({ action, list }) => (
-                <AppLayout title={t('ad.settings.i.price_lists')} actions={action}>
+                <SettingsLayout wide title={t('ad.settings.i.price_lists')} actions={action}>
                     <CatalogNav />
                     {list}
-                </AppLayout>
+                </SettingsLayout>
             )}
         />
     );

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { router } from '@inertiajs/react';
 import { Plus } from 'lucide-react';
-import AppLayout from '@/layouts/AppLayout';
+import SettingsLayout from '@/layouts/SettingsLayout';
 import { DataList, useFetchList, type DataListColumn, type FilterDef } from '@/components/datalist';
 import { FormAlert, useApiForm } from '@/components/form';
 import { Badge, Button, Sheet, Tabs, useToast } from '@/components/ui';
@@ -27,7 +27,7 @@ export default function InstrumentsIndex() {
     const [creating, setCreating] = useState(false);
     const tabs = [{ key: 'list' as const, label: t('ad.ins.title') }, { key: 'defaults' as const, label: t('an.mode.deptTitle') }, ...(can('analyzer.view') ? [{ key: 'log' as const, label: t('ad.ins.log') }] : [])];
     return (
-        <AppLayout
+        <SettingsLayout wide
             title={t('ad.settings.i.instruments')}
             actions={tab === 'list' && can('instruments.manage') ? (
                 <>
@@ -39,7 +39,7 @@ export default function InstrumentsIndex() {
             {tabs.length > 1 ? <div className="no-print mb-4"><Tabs items={tabs} value={tab} onChange={setTab} /></div> : null}
             {tab === 'list' ? <InstrumentList /> : tab === 'defaults' ? <Defaults manage={can('instruments.manage')} /> : <MessageLog />}
             {creating ? <NewInstrument onClose={() => setCreating(false)} /> : null}
-        </AppLayout>
+        </SettingsLayout>
     );
 }
 
@@ -56,6 +56,7 @@ function InstrumentList() {
     const columns: DataListColumn<Inst>[] = [
         { key: 'name', header: t('ad.f.name'), sortKey: 'name', required: true, card: 'title', cell: (r) => <span className="font-medium">{r.name}</span>, value: (r) => r.name },
         { key: 'code', header: t('ad.f.code'), sortKey: 'code', required: true, card: 'subtitle', cell: (r) => <span className="ltr-iso">{r.code}</span>, value: (r) => r.code },
+        { key: 'branch', header: t('ad.f.branch'), show: 'lg', cell: (r) => r.branch ?? '', value: (r) => r.branch ?? '' },
         { key: 'dept', header: t('ad.f.department'), show: 'lg', cell: (r) => r.department ?? '', value: (r) => r.department ?? '' },
         { key: 'if', header: t('ad.ins.iface'), show: 'lg', cell: (r) => t(`ad.ins.if.${r.interface_type}` as MessageKey), value: (r) => r.interface_type },
         { key: 'maps', header: t('ad.ins.maps'), align: 'end', show: 'xl', cell: (r) => r.maps_count ?? 0, value: (r) => r.maps_count ?? 0 },

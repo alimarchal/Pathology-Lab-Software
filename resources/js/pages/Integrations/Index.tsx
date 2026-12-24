@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Copy, ExternalLink, MessageCircle, RefreshCw, Send } from 'lucide-react';
-import AppLayout from '@/layouts/AppLayout';
+import SettingsLayout from '@/layouts/SettingsLayout';
 import { Badge, Button, Card, EmptyState, Input, Select, SettingRow, SettingsGroup, Skeleton, Switch, Table, Tabs, controlClass, useToast, type Column, type Tone, SelectBox } from '@/components/ui';
 import { FormAlert } from '@/components/form';
-import { StickyBar } from '@/components/admin/kit';
+import { useUrlTab } from '@/components/admin/kit';
+import { SaveBar } from '@/components/settings/form';
 import { cn } from '@/lib/cn';
 import { api, HttpError } from '@/lib/http';
 import { formatDate } from '@/lib/format';
@@ -46,7 +47,7 @@ export default function IntegrationsIndex() {
     const { can } = usePermission();
     const toast = useToast();
     const canEdit = can('settings.update');
-    const [tab, setTab] = useState<'connection' | 'auto' | 'templates' | 'messages'>('connection');
+    const [tab, setTab] = useUrlTab(['connection', 'auto', 'templates', 'messages'] as const, 'connection');
     const [status, setStatus] = useState<Status | null>(null);
     const [form, setForm] = useState<Form | null>(null);
     const [saved, setSaved] = useState<Form | null>(null);
@@ -101,7 +102,7 @@ export default function IntegrationsIndex() {
             const r = await api.put<{ data: Status }>(`${W}/auto-send`, body);
             adopt(r.data);
         }
-        toast.success(t('ig.saved'));
+        toast.success(t('st.saved'));
     });
     const check = () => run('check', async () => {
         const r = await api.post<{ data: Status }>(`${W}/check`);
@@ -114,7 +115,7 @@ export default function IntegrationsIndex() {
     ], [t]);
 
     return (
-        <AppLayout title={t('ad.settings.i.integrations')}>
+        <SettingsLayout title={t('ad.settings.i.integrations')}>
             {error ? <FormAlert message={error} /> : null}
             {!status || !form || !auto ? (error ? null : <Skeleton className="h-64 w-full" />) : (
                 <div className="flex flex-col gap-5">
@@ -125,15 +126,10 @@ export default function IntegrationsIndex() {
                     {tab === 'auto' ? <AutoTab status={status} auto={auto} setAuto={setAuto} canEdit={canEdit} /> : null}
                     {tab === 'templates' ? <TemplatesTab status={status} form={form} setForm={setForm} canEdit={canEdit} errors={errors} /> : null}
                     {tab === 'messages' ? <MessagesTab canRetry={can('reports.deliver')} /> : null}
-                    {canEdit && dirty ? (
-                        <StickyBar note={t('ig.unsaved')}>
-                            <Button onClick={() => { setForm(saved); setAuto(JSON.parse(autoSaved) as Status['auto_send']); }}>{t('common.cancel')}</Button>
-                            <Button variant="primary" loading={busy === 'save'} onClick={() => void save()} data-testid="ig-save">{t('ig.save')}</Button>
-                        </StickyBar>
-                    ) : null}
+                    <SaveBar testId="ig-save" form={{ dirty: canEdit && dirty, busy: busy === 'save', save, error: Object.values(errors)[0], undo: () => { setForm(saved); setAuto(JSON.parse(autoSaved) as Status['auto_send']); setErrors({}); } }} />
                 </div>
             )}
-        </AppLayout>
+        </SettingsLayout>
     );
 }
 

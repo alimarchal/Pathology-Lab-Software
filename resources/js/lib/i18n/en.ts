@@ -1,4 +1,5 @@
 import { shellEn } from '@/lib/i18n/shell.en';
+import { stgEn } from '@/lib/i18n/stg.en';
 import { dashEn } from '@/lib/i18n/dash.en';
 import { accEn } from '@/lib/i18n/acc.en';
 import { finEn } from '@/lib/i18n/fin.en';
@@ -17,6 +18,8 @@ import { xferEn } from '@/lib/i18n/xfer.en';
 import { misEn } from '@/lib/i18n/mis.en';
 import { ptEn } from '@/lib/i18n/pt.en';
 import { dpEn } from '@/lib/i18n/dp.en';
+import { dscEn } from '@/lib/i18n/dsc.en';
+import { helpEn } from '@/lib/i18n/help.en';
 import { rxEn } from '@/lib/i18n/rx.en';
 import { snoEn } from '@/lib/i18n/sno.en';
 import { qaEn } from '@/lib/i18n/qa.en';
@@ -103,6 +106,9 @@ export const en = {
     'notif.event.result_ready_to_verify': 'Ready to verify',
     'notif.event.result_ready_to_approve': 'Ready to approve',
     'notif.event.sample_rejected': 'Sample rejected',
+    'notif.event.sample_transfer_sent': 'Samples on the way to my branch',
+    'notif.event.sample_transfer_refused': 'Sample transfer refused',
+    'notif.event.result_ready_processing': 'Result ready at the other branch',
     'notif.event.stock_alert': 'Stock alert',
     'notif.event.invoice_due': 'Invoice due',
     'notif.event.shift_reminder': 'Shift reminder',
@@ -223,6 +229,8 @@ export const en = {
     ...ptEn,
     ...dpEn,
     ...rxEn,
+    ...dscEn,
+    ...helpEn,
     ...snoEn,
     ...qaEn,
     ...rngEn,
@@ -239,6 +247,7 @@ export const en = {
     ...insEn,
     ...setEn,
     ...shellEn,
+    ...stgEn,
     ...dashEn,
 } as const;
 

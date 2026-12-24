@@ -111,3 +111,6 @@ require __DIR__.'/doctor_portal.php';
 
 // Patient feedback and Settings > Report extras (see routes/feedback.php).
 require __DIR__.'/feedback.php';
+
+// Help dialog: topics, pictures, printable manual (see routes/help.php).
+require __DIR__.'/help.php';

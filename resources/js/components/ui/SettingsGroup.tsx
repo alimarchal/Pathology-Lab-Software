@@ -23,12 +23,12 @@ export function SettingsGroup({ title, description, actions, footer, children, c
     );
 }
 
-/** One setting: label and help at the start, control at the end. `inline` keeps a switch beside the text on phones; `stacked` puts the control below. */
-export function SettingRow({ label, help, error, children, stacked, inline }: {
-    label: ReactNode; help?: ReactNode; error?: string; children: ReactNode; stacked?: boolean; inline?: boolean;
+/** One setting: label and help at the start, control at the end. `inline` keeps a switch beside the text on phones; `stacked` puts the control below; `id` lets the settings search land on the row. */
+export function SettingRow({ label, help, error, children, stacked, inline, id }: {
+    label: ReactNode; help?: ReactNode; error?: string; children: ReactNode; stacked?: boolean; inline?: boolean; id?: string;
 }) {
     return (
-        <div className={cn('grid gap-x-6 gap-y-2.5 px-4 py-3 sm:px-5', inline ? 'grid-cols-[minmax(0,1fr)_auto] items-center' : !stacked && 'sm:grid-cols-[minmax(0,1fr)_minmax(9rem,15rem)] sm:items-center')}>
+        <div id={id} className={cn('grid gap-x-6 gap-y-2.5 px-4 py-3 transition-colors duration-500 data-[found]:bg-accent-soft sm:px-5', inline ? 'grid-cols-[minmax(0,1fr)_auto] items-center' : !stacked && 'sm:grid-cols-[minmax(0,1fr)_minmax(9rem,15rem)] sm:items-center')}>
             <div className="min-w-0">
                 <p className="text-[14px] font-medium text-ink">{label}</p>
                 {help ? <p className="mt-0.5 text-[12.5px] text-ink-3">{help}</p> : null}

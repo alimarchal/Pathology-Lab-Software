@@ -1,6 +1,7 @@
 import { Link, usePage } from '@inertiajs/react';
 import { ChevronRight, Languages, Menu, Moon, PanelLeft, Search, Sun } from 'lucide-react';
 import { QuickBookLauncher } from '@/components/appointments/QuickBook';
+import { HelpButton } from '@/components/shell/Help';
 import { NotificationBell } from '@/components/shell/NotificationBell';
 import { useSidebar } from '@/components/shell/SidebarContext';
 import { IconButton } from '@/components/ui';
@@ -35,15 +36,17 @@ export function AppHeader({ crumbs, onSearch, isDark, onToggleTheme }: { crumbs:
     const { t, locale, setLocale } = useI18n();
     const { props } = usePage<SharedProps>();
     const phone = sidebar.viewport === 'phone';
-    const label = phone ? t('shell.menu') : sidebar.state === 'expanded' ? t('shell.sidebar.collapse') : t('shell.sidebar.expand');
+    const drawer = sidebar.viewport !== 'desktop';
+    const label = drawer ? t('shell.menu') : sidebar.state === 'expanded' ? t('shell.sidebar.collapse') : t('shell.sidebar.expand');
 
     return (
         <header className={cn('glass no-print sticky top-0 z-20 flex h-14 items-center gap-1 border-b border-line px-2 sm:gap-1.5 sm:px-4', !phone && 'rounded-t-[18px]')} data-testid="app-header">
             <IconButton
                 label={label}
-                title={phone ? label : `${label} (Ctrl B)`}
+                title={drawer ? label : `${label} (Ctrl B)`}
                 icon={phone ? <Menu className="size-5" aria-hidden /> : <PanelLeft className="size-[18px] rtl:-scale-x-100" aria-hidden />}
-                aria-expanded={phone ? sidebar.openMobile : sidebar.state === 'expanded'}
+                aria-haspopup={drawer ? 'dialog' : undefined}
+                aria-expanded={drawer ? sidebar.drawer : sidebar.state === 'expanded'}
                 onClick={sidebar.toggle}
                 data-testid="sidebar-trigger"
             />
@@ -69,6 +72,7 @@ export function AppHeader({ crumbs, onSearch, isDark, onToggleTheme }: { crumbs:
                 <kbd className="hidden rounded-md bg-surface px-1.5 py-0.5 text-[11px] font-medium shadow-sm lg:block" dir="ltr">Ctrl K</kbd>
             </button>
             <QuickBookLauncher />
+            <HelpButton />
             <button
                 type="button"
                 onClick={() => setLocale(locale === 'en' ? 'ur' : 'en')}

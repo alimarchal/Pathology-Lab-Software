@@ -40,13 +40,15 @@ class PrintableTable
         $lab = Text::e($opts['lab_name'] ?? config('app.name'));
         $now = now()->format('d-M-Y H:i');
 
-        $mpdf = $this->factory->make(['orientation' => $orientation, 'margin_top' => 22, 'margin_bottom' => 14, 'margin_header' => 8, 'margin_footer' => 6, 'default_font_size' => 9]);
+        $mpdf = $this->factory->make(['orientation' => $orientation, 'margin_top' => preg_match('/\p{Arabic}/u', $title.($opts['lab_name'] ?? '')) ? 26 : 22, 'margin_bottom' => 14, 'margin_header' => 8, 'margin_footer' => 6, 'default_font_size' => 9]);
         $mpdf->SetHTMLHeader('<div style="border-bottom:0.4mm solid '.$accent.';font-size:8pt;color:#555;"><b style="font-size:11pt;color:#000;">'.Text::e($title).'</b><br>'.$lab.'</div>');
         $mpdf->SetHTMLFooter('<table width="100%" style="font-size:7.5pt;color:#555;border-top:0.2mm solid #bbb;"><tr><td>Printed '.$now.(isset($opts['generated_by']) ? ' by '.Text::e($opts['generated_by']) : '').'</td><td align="right">Page {PAGENO} of {nbpg}</td></tr></table>');
 
         $total = array_sum(array_map(fn ($c) => (float) ($c['width'] ?? 1), $columns)) ?: 1;
-        $html = '<style>body{font-size:8.5pt;} table.t{border-collapse:collapse;width:100%;} table.t th{background:'.Text::tint($accent, 0.12).';border-bottom:0.4mm solid '.$accent.';text-align:left;padding:1.2mm;font-size:8pt;}'
-            .' table.t td{border-bottom:0.15mm solid #ccc;padding:1mm 1.2mm;vertical-align:top;} tr{page-break-inside:avoid;} '.UrduFonts::pdfCss().'</style>';
+        [$widths, $fs] = $this->widths($columns, $rows, $total, $orientation === 'L' ? 277.0 : 190.0);
+        $sums = array_map(fn ($row) => $this->isTotal($columns, $row), $rows);
+        $html = '<style>body{font-size:'.$fs.'pt;} table.t{border-collapse:collapse;width:100%;} table.t th{background:'.Text::tint($accent, 0.12).';border-bottom:0.4mm solid '.$accent.';text-align:left;padding:1.2mm;font-size:8pt;}'
+            .' table.t td{border-bottom:0.15mm solid #ccc;padding:1mm 1.2mm;vertical-align:top;font-size:'.$fs.'pt;} table.t tr.sum td{font-weight:bold;border-top:0.3mm solid #333;border-bottom:0.3mm solid #333;} tr{page-break-inside:avoid;} '.UrduFonts::pdfCss().'</style>';
 
         $summary = [];
         foreach ($filters as $label => $value) {
@@ -54,16 +56,16 @@ class PrintableTable
                 $summary[] = '<b>'.Text::e($label).':</b> '.Text::e(is_array($value) ? implode(', ', $value) : $value);
             }
         }
-        $html .= '<div style="font-size:8pt;margin-bottom:2mm;color:#333;">'.($summary === [] ? 'Filters: none (all records)' : 'Filters: '.implode(' &nbsp;|&nbsp; ', $summary)).' &nbsp;|&nbsp; <b>'.count($rows).'</b> row(s)</div>';
+        $html .= '<div style="font-size:8pt;margin-bottom:2mm;color:#333;">'.($summary === [] ? 'Filters: none (all records)' : 'Filters: '.implode(' &nbsp;|&nbsp; ', $summary)).' &nbsp;|&nbsp; <b>'.(count($rows) - count(array_filter($sums))).'</b> row(s)</div>';
 
         $html .= '<table class="t"><thead><tr>';
-        foreach ($columns as $c) {
-            $html .= '<th width="'.round(((float) ($c['width'] ?? 1)) / $total * 100, 1).'%" align="'.$this->align($c).'">'.Text::e($c['label'] ?? $c['key']).'</th>';
+        foreach ($columns as $k => $c) {
+            $html .= '<th width="'.$widths[$k].'%" align="'.$this->align($c).'">'.Text::e($c['label'] ?? $c['key']).'</th>';
         }
         $html .= '</tr></thead><tbody>';
 
-        foreach ($rows as $row) {
-            $html .= '<tr>';
+        foreach ($rows as $n => $row) {
+            $html .= $sums[$n] ? '<tr class="sum">' : '<tr>';
             foreach ($columns as $c) {
                 $v = $row[$c['key']] ?? '';
                 $html .= '<td align="'.$this->align($c).'">'.Text::e(is_scalar($v) || $v === null ? $v : json_encode($v)).'</td>';
@@ -78,6 +80,59 @@ class PrintableTable
         $mpdf->WriteHTML($html.'</tbody></table>');
 
         return ['pdf' => $mpdf->Output('', Destination::STRING_RETURN), 'pages' => $mpdf->page, 'orientation' => $orientation];
+    }
+
+    /** A totals line that the screen sends as its last kind of row ("Total", "Subtotal", "Grand total"): printed bold between two rules and not counted. */
+    private function isTotal(array $columns, array $row): bool
+    {
+        foreach ($columns as $c) {
+            $v = trim((string) (is_scalar($row[$c['key']] ?? null) ? $row[$c['key']] : ''));
+
+            if ($v !== '') {
+                return (bool) preg_match('/^(?:(?:grand |sub-?)?totals?|میزان|کل میزان|کل)\b/iu', $v);
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Column widths in % and the text size. The asked widths are kept unless a number or code would be cut in the middle; then every column first gets
+     * what its longest word needs (with smaller text when there are many columns) and shares the rest.
+     *
+     * @return array{0: list<float>, 1: float}
+     */
+    private function widths(array $columns, array $rows, float $total, float $mm): array
+    {
+        $asked = array_map(fn ($c) => (float) ($c['width'] ?? 1) / $total, $columns);
+        $chars = [];
+
+        foreach ($columns as $k => $c) {
+            $words = preg_split('/\s+/u', (string) ($c['label'] ?? $c['key'])) ?: [];
+
+            foreach ($rows as $row) {
+                $v = $row[$c['key']] ?? '';
+                array_push($words, ...(is_scalar($v) ? (preg_split('/\s+/u', (string) $v) ?: []) : []));
+            }
+
+            $chars[$k] = min(24, max(array_map('mb_strlen', $words) ?: [1]));
+        }
+
+        $need = fn (float $fs) => array_map(fn (int $n) => $n * 0.215 * $fs + 2.8, $chars);
+        $fs = 8.5;
+
+        if (array_filter($need($fs), fn ($w, $k) => $w > $asked[$k] * $mm, ARRAY_FILTER_USE_BOTH) === []) {
+            return [array_map(fn ($a) => round($a * 100, 1), $asked), $fs];
+        }
+
+        while (array_sum($need($fs)) > $mm && $fs > 6.5) {
+            $fs -= 0.5;
+        }
+
+        $least = $need($fs);
+        $left = max(0.0, $mm - array_sum($least));
+
+        return [array_map(fn ($w, $a) => round(($w + $left * $a) / max($mm, array_sum($least)) * 100, 1), $least, $asked), $fs];
     }
 
     private function orientation(array $columns, string $want): string

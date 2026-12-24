@@ -63,7 +63,10 @@ function apply(p: ServerPreferences, userId: string | number | undefined): void 
         try { localStorage.setItem('theme', p.theme); } catch { /* storage unavailable */ }
         window.dispatchEvent(new Event('lab:theme'));
     }
-    if (Object.keys(p.sidebar).length > 0) writeJson(sidebarKey(userId), p.sidebar);
+    if (Object.keys(p.sidebar).length > 0) {
+        writeJson(sidebarKey(userId), p.sidebar);
+        window.dispatchEvent(new Event('lab:nav')); // the menu on screen follows at once
+    }
     writeJson('lab.savedViews', p.saved_views);
     window.dispatchEvent(new Event('lab:views'));
 }

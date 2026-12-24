@@ -73,6 +73,9 @@ class NavBuilder
         ['key' => 'ai', 'label' => 'AI analysis', 'route' => 'ai.analyses.index', 'permission' => 'ai.view', 'group' => 'lab'],
 
         ['key' => 'billing', 'label' => 'Billing', 'route' => 'billing', 'permission' => 'invoices.view', 'group' => 'money'],
+        ['key' => 'dues', 'label' => 'Dues', 'route' => 'billing.dues', 'permission' => 'invoices.view', 'group' => 'money'],
+        // who approves waivers or discounts without seeing the invoices (a pathologist) still needs a way to the requests
+        ['key' => 'money_approvals', 'label' => 'Discount approvals', 'route' => 'billing.approvals', 'permission' => 'discounts.approve|waivers.approve|payments.refund', 'group' => 'money', 'unless' => 'billing'],
         ['key' => 'shifts', 'label' => 'Shifts and day close', 'route' => 'shifts.index', 'permission' => 'shifts.open', 'group' => 'money'],
         ['key' => 'day_close', 'label' => 'Day close', 'route' => 'billing.day-close', 'permission' => 'shifts.view_all', 'group' => 'money', 'unless' => 'shifts'],
         ['key' => 'money', 'label' => 'Money in / out', 'route' => 'finance.money', 'permission' => 'finance.view|finance.expense_create|finance.income_create|finance.supplier_pay|finance.client_receive|finance.cash_transfer|finance.expense_approve', 'group' => 'money'],

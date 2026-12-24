@@ -118,6 +118,35 @@ final class NastaliqText
     }
 
     /**
+     * One short word or phrase as a bare outline to place inside another drawing.
+     *
+     * @return array{0: string, 1: float, 2: float}|null path data in 1/10 mm from its top left corner, width and height; null when it cannot be drawn
+     */
+    public static function path(string $text, string $font, float $pt): ?array
+    {
+        if (trim($text) === '' || ! self::handles($font) || ! self::available()) {
+            return null;
+        }
+
+        try {
+            [$d, $height] = self::paragraph(trim($text), $font, 40.0, $pt, false, 1.0, 0.0, false);
+        } catch (Throwable $e) {
+            report($e);
+
+            return null;
+        }
+
+        // set from the right edge of a 40 mm line: move the ink to the left edge
+        preg_match_all('/-?\d+(?:\.\d+)?/', $d, $m);
+        $left = INF;
+        foreach ($m[0] as $n => $v) {
+            $left = $n % 2 === 0 ? min($left, (float) $v) : $left;
+        }
+
+        return is_finite($left) ? [trim(self::place($d, -$left / 10, 0.0, 0.1)), 400.0 - $left, $height * 10] : null;
+    }
+
+    /**
      * Words are set by their ink, not by the widths in the font: a Nastaliq word leans over its neighbours and climbs far above its line, so the space
      * between two words and between two lines is measured from what is really drawn. Nothing is cut off and nothing touches.
      *
