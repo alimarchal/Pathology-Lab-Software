@@ -17,6 +17,8 @@ wrote it (2026-12-18); earlier waves were built over the preceding days and are 
 
 - **Reports are now one per ordered test by default.** With no `reports.split` setting the lab prints `per_test` (was `combined`): a visit with CBC + Lipid Profile + Ultrasound gives three reports, each with its own number (`{branch}-{order no}-{TEST code}`), signers, QR, release gate, delivery and PDF. A panel or package is one test line, so one report. The invoice and receipt stay one per order, with one online-access login. `combined` and `by_department` remain selectable in Settings (company, branch, per-department overrides); a lab that chose a mode keeps it. `GET /reports-split` also returns `built_in_default`.
 - Report lists for the UI (`reports.groups`, the `bundle` of `reports.show`) now also carry `status`, `signers` (names) and `urls` (`view`, `print`, `download`) per report; report rows carry `urls`.
+- **Result sheet shows one test at a time.** Tabs carry the progress of each test; Enter on the last row moves on to the next test. "Preview PDF" opens a draft of the report that holds the open test.
+- The dashboard keeps two charts in view; payment mix, top tests, sample journey and branch comparison open under "More charts" and are loaded only then.
 - **Every screen follows one simple style:** left menu by area, plain lists with quick filters, one main action per page, less used actions behind "...". Settings are grouped on one page.
 - The orders list filters by one status at a time.
 - Links to a patient or an invoice are shown only to people who may open them.
