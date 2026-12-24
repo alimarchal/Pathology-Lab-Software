@@ -261,6 +261,8 @@ async function rolePass(r, locale) {
         await reveal(p, 'settings');
         await p.locator('[data-testid=sidebar] a[data-nav-key="settings"]').click();
         await settle(p);
+        await p.waitForURL((u) => u.pathname === '/settings', { timeout: 15000 }).catch(() => undefined);
+        await p.locator('main ul li a[href]').first().waitFor({ timeout: 15000 }).catch(() => undefined);
         const cards = await hubCards(p);
         const group = await p.locator('main h2').allTextContents();
         record(cards.length > 0 && group.length > 0, `${r.role} [${locale}] Settings hub is grouped (${group.length} groups, ${cards.length} cards)`, group.join(' | '));

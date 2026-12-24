@@ -202,11 +202,11 @@ await step('seed + sign in as every persona', async () => {
     await snap(personas.reception.page, '01-reception-home');
     state.day0 = await dayTotals();   // the demo lab already took money today: compare what this run adds
 });
-const dayTotals = async () => {
+async function dayTotals() {
     const today = psql("select (now() at time zone coalesce((select timezone from companies limit 1),'UTC'))::date");
     const by = (await call(personas.owner.page, 'GET', `/lab/day-close?date=${today}`)).json?.data?.collections_by_method ?? {};
     return { cash: Number(by.cash?.total ?? 0), card: Number(by.card?.total ?? 0) };
-};
+}
 const R = () => personas.reception.page;
 const F = () => personas.phleb.page;
 const T = () => personas.tech.page;
