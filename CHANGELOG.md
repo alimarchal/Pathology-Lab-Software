@@ -34,6 +34,8 @@ wrote it (2026-12-18); earlier waves were built over the preceding days and are 
 
 ### Fixed
 
+- **Counter: Enter adds the best match.** A mouse resting over the test list no longer changes which row Enter adds.
+- **A package without a price is no longer sold for 0.** It shows "Price needed", like a test; a manager may type the price.
 - The test suite runs on a checkout that was never installed (GitHub): the installer's temporary session and queue settings no longer reach the tests, and the installer's time limit no longer ends a command-line process.
 - Request limits count each action on its own. All "N per minute" limits of a signed-in person shared one counter, so opening reports quickly could refuse a journal reversal with "Too many attempts". The limits themselves are unchanged; portal account and public pages keep the shared counter.
 - Lab-wide settings are saved for the whole lab whatever branch is open. Before, "block approval while ranges are unreviewed" and the default paper size chosen in the print preview reached only the current branch, and the block could not be switched off again. A migration moves rows already saved on a branch to the lab (the block stays on if any branch had it on).

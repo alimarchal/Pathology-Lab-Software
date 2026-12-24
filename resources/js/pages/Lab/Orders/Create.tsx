@@ -456,7 +456,7 @@ export default function OrderCreate() {
                                                                 value={prices[k]?.price ?? ''}
                                                                 onChange={(v) => setPrices((p) => ({ ...p, [k]: { price: v, save: p[k]?.save ?? false } }))}
                                                             />
-                                                            {canSavePrice ? (
+                                                            {canSavePrice && i.type === 'test' ? (
                                                                 <Checkbox label={t('qa.price.save')} checked={prices[k]?.save ?? false} data-testid="price-override-save"
                                                                     onChange={(e) => setPrices((p) => ({ ...p, [k]: { price: p[k]?.price ?? '', save: e.target.checked } }))} />
                                                             ) : null}

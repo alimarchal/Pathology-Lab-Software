@@ -10,7 +10,7 @@ export async function choose(field, want) {
     const options = list.locator('[role=option]');
     if (typeof want === 'object' && 'index' in want) await options.nth(want.index).click();
     else if (typeof want === 'object') await options.filter({ hasText: want.label }).first().click();
-    else await list.locator(`[role=option][data-value="${want}"]`).click();
+    else await list.locator(`[role=option][data-value="${String(want).replace(/["\\]/g, '\\$&')}"]`).click();
     await list.waitFor({ state: 'detached' });
 }
 

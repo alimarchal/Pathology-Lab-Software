@@ -122,14 +122,15 @@ class PricingService
                 $children[] = $child;
                 $leaf->put($child->id, $child);
             }
-            $lines[] = ['type' => 'package', 'id' => $p->id, 'code' => $p->code, 'name' => $p->name, 'price_cents' => $prices['package'][$p->id] ?? Money::cents($p->price), 'package' => $p, 'children' => $children];
+            $line = ['type' => 'package', 'id' => $p->id, 'code' => $p->code, 'name' => $p->name, 'price_cents' => $prices['package'][$p->id] ?? Money::cents($p->price), 'package' => $p, 'children' => $children, 'price_needed' => false, 'price_source' => 'list'];
+            $lines[] = $line['price_cents'] <= 0 ? $this->resolveUnpriced($line, $item, $by, $strict) : $line; // never sold for nothing by accident
         }
 
         return ['lines' => $lines, 'tests' => $leaf, 'warnings' => $warnings];
     }
 
     /**
-     * A test with no price. Holders of orders.price_override may price it on the spot (item `price`, optional `save_as_price`); everybody else is
+     * A test or package with no price. Holders of orders.price_override may price it on the spot (item `price`, optional `save_as_price`); everybody else is
      * stopped when the basket is written, with a message that says what to do. Quotes (strict = false) only flag the line.
      *
      * @param  array<string, mixed>  $line
@@ -142,7 +143,7 @@ class PricingService
         $typed = isset($item['price']) && is_numeric($item['price']) ? Money::cents($item['price']) : 0;
 
         if ($allowed && $typed > 0) {
-            return ['price_cents' => $typed, 'price_needed' => false, 'price_source' => 'override', 'list_price_cents' => 0, 'save_as_price' => (bool) ($item['save_as_price'] ?? false)] + $line;
+            return ['price_cents' => $typed, 'price_needed' => false, 'price_source' => 'override', 'list_price_cents' => 0, 'save_as_price' => $line['type'] === 'test' && ($item['save_as_price'] ?? false)] + $line;
         }
 
         $line['price_needed'] = true;
@@ -152,10 +153,10 @@ class PricingService
             return $line;
         }
         if ($allowed) {
-            throw new LabRuleViolation("{$line['name']} has no price yet. Enter the price for this order.", 'price_needed', 422, ['test_id' => $line['id'], 'code' => $line['code'], 'can_override' => true]);
+            throw new LabRuleViolation("{$line['name']} has no price yet. Enter the price for this order.", 'price_needed', 422, [$line['type'].'_id' => $line['id'], 'code' => $line['code'], 'can_override' => true]);
         }
 
-        throw new LabRuleViolation("{$line['name']} has no price yet, so it cannot be added to an order. Ask a manager to set its price (Catalog > Missing prices).", 'price_needed', 422, ['test_id' => $line['id'], 'code' => $line['code'], 'can_override' => false]);
+        throw new LabRuleViolation("{$line['name']} has no price yet, so it cannot be added to an order. Ask a manager to set its price (".($line['type'] === 'package' ? 'Catalog > Packages' : 'Catalog > Missing prices').').', 'price_needed', 422, [$line['type'].'_id' => $line['id'], 'code' => $line['code'], 'can_override' => false]);
     }
 
     /** @return array{test: array<string, int>, package: array<string, int>} */

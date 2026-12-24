@@ -244,7 +244,7 @@ await step(`${MODE}: automatic sending rules`, async () => {
     await page.reload();
     await settle();
     await page.getByRole('tab', { name: 'Automatic sending' }).click();
-    const v = await page.getByLabel('When to send').first().inputValue();
+    const v = await page.getByLabel('When to send').first().getAttribute('data-value');
     record(v === 'on_release_if_paid', 'automatic mode persisted', v);
     // restore so the other mode starts clean
     await choose(page.getByLabel('When to send').first(), 'off');

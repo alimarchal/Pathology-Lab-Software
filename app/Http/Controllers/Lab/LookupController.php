@@ -102,6 +102,7 @@ class LookupController extends LabController
             foreach ($packages as $p) {
                 $items->push([
                     'type' => 'package', 'id' => $p->id, 'code' => $p->code, 'name' => $p->name, 'price' => Money::fmt(Money::cents($p->list_price ?? $p->price)),
+                    'price_needed' => Money::cents($p->list_price ?? $p->price) <= 0,
                     'department' => null, 'sample_type' => null, 'tat_hours' => null, 'fasting' => false, 'sex' => 'any', 'aliases' => [],
                     'includes' => ($children[$p->id] ?? collect())->pluck('name')->take(12)->values()->all(),
                 ]);

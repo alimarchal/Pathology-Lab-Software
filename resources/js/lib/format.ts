@@ -1,6 +1,6 @@
 import { getLocale } from '@/lib/i18n';
 
-const intlLocale = (): string => (getLocale() === 'ur' ? 'ur-PK-u-nu-latn' : 'en-GB');
+export const intlLocale = (): string => (getLocale() === 'ur' ? 'ur-PK-u-nu-latn' : 'en-GB');
 
 /** Money from a decimal string/number in the company currency, e.g. `PKR 1,250.00`. Amounts stay Latin digits for lab clarity. */
 export function formatMoney(value: string | number | null | undefined, currency = 'PKR'): string {

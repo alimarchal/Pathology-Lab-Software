@@ -82,6 +82,25 @@ class OrderCreationTest extends TestCase
         $this->assertSame(0.0, (float) $children->sum('list_price'), 'children carry no price of their own; the package line does');
     }
 
+    public function test_a_package_without_a_price_is_flagged_and_never_sold_for_nothing(): void
+    {
+        $id = $this->lab['pkg']->id;
+        $this->asSystem(function () use ($id) {
+            DB::table('price_list_items')->where('package_id', $id)->delete();
+            DB::table('packages')->where('id', $id)->update(['price' => 0]);
+        });
+        $items = ['items' => [['type' => 'package', 'id' => $id]]];
+
+        $row = collect($this->as($this->lab['reception'])->getJson('/lab/lookup/catalog?kind=package')->assertOk()->json('data'))->firstWhere('id', $id);
+        $this->assertTrue($row['price_needed']);
+        $this->postJson('/lab/orders', $this->body($items))->assertStatus(422);
+
+        $items['items'][0]['price'] = 700;
+        $this->postJson('/lab/orders', $this->body($items))->assertStatus(422);
+        $r = $this->as($this->lab['owner'])->postJson('/lab/orders', $this->body($items))->assertCreated()->json('data');
+        $this->assertSame('700.00', $r['invoice']['total']);
+    }
+
     public function test_price_is_snapshotted_so_a_later_price_change_does_not_touch_old_orders(): void
     {
         $r = $this->as($this->lab['reception'])->postJson('/lab/orders', $this->body())->assertCreated()->json('data');

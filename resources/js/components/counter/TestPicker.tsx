@@ -177,7 +177,8 @@ export function TestPicker({ selected, onAdd, priceListId, patientSex, userId, o
                             key={key(i)}
                             data-active={idx === active || undefined}
                             className={cn('flex items-center gap-2 rounded-lg px-2 py-1.5', idx === active && 'bg-hover', bad && 'opacity-50')}
-                            onMouseEnter={() => setActive(idx)}
+                            // a real movement only: the list also changes under a resting mouse, and Enter must then still add the best match
+                            onMouseMove={(e) => { if (e.movementX !== 0 || e.movementY !== 0) setActive(idx); }}
                         >
                             <button type="button" tabIndex={-1} aria-label={favs.includes(key(i)) ? t('cn.picker.unfav', { name: i.name }) : t('cn.picker.favAdd', { name: i.name })} onClick={() => toggleFav(i)} className="grid size-8 shrink-0 place-items-center rounded-full text-ink-3 hover:bg-hover">
                                 <Star className={cn('size-4', favs.includes(key(i)) && 'fill-warning text-warning')} aria-hidden />

@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { router } from '@inertiajs/react';
 import { t, type MessageKey } from '@/lib/i18n';
+import { intlLocale } from '@/lib/format';
 import type { Tone } from '@/components/ui';
 import type { AptStatus, AptType, AptSource } from '@/types/appointments';
 
@@ -32,7 +33,7 @@ export function shiftDay(date: string, days: number): string {
 }
 
 export function dayLabel(date: string): string {
-    return new Intl.DateTimeFormat(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(`${ymd(date)}T00:00:00`));
+    return new Intl.DateTimeFormat(intlLocale(), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(`${ymd(date)}T00:00:00`));
 }
 
 /** Event name used by the global launcher: any screen can open the quick-book drawer, optionally prefilled. */

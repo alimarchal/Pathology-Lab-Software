@@ -204,7 +204,7 @@ class OrderService
             }
 
             $this->audit->custom($order->company_id, $order->branch_id, 'price_override', $order->getMorphClass(), $order->id, ['price' => '0.00'], [
-                'test_id' => $line['id'], 'test_code' => $line['code'], 'price' => Money::fmt($line['price_cents']), 'saved_as_test_price' => $saved, 'by' => $by->getKey(), 'order_no' => $order->order_no,
+                $line['type'].'_id' => $line['id'], $line['type'].'_code' => $line['code'], 'price' => Money::fmt($line['price_cents']), 'saved_as_test_price' => $saved, 'by' => $by->getKey(), 'order_no' => $order->order_no,
             ]);
         }
     }

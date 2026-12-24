@@ -454,6 +454,7 @@ html[lang='ur'] :is(input, select, textarea, button, optgroup) {
 }
 html[lang='ur'] body { line-height: var(--ur-lh-body); }
 html[lang='ur'] :is(h1, h2, h3, h4, h5, h6) { line-height: var(--ur-lh-head); }
+html[lang='ur'] h1 { padding-top: var(--ur-pad); } /* the highest letters of a page heading stay clear of the top bar */
 html[lang='ur'] :is(table, th, td, li) { line-height: var(--ur-lh-table); }
 html[lang='ur'] :is(input, select, textarea) { line-height: var(--ur-lh-input); }
 html[lang='ur'] input::placeholder { line-height: inherit; font-size: 0.93em; }

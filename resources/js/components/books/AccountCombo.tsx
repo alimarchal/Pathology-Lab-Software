@@ -97,7 +97,7 @@ export const AccountCombo = forwardRef<ComboHandle, Props>(function AccountCombo
                             role="option"
                             aria-selected={i === active}
                             onMouseDown={(e) => { e.preventDefault(); pick(a); }}
-                            onMouseEnter={() => setActive(i)}
+                            onMouseMove={(e) => { if (e.movementX !== 0 || e.movementY !== 0) setActive(i); /* not when the list changes under a resting mouse */ }}
                             className={cn('flex cursor-pointer items-center gap-3 rounded-lg px-3 py-1.5 text-sm', i === active ? 'bg-accent-solid text-white' : 'text-ink')}
                         >
                             <bdi dir="ltr" className={cn('font-mono text-[12px]', i === active ? 'text-white' : 'text-ink-3')}>{a.code}</bdi>
