@@ -219,7 +219,7 @@ await step('analyse -> accept (+ print)', async () => {
     record(true, 'progress then result card');
     const card = path.getByTestId('ai-card');
     const txt = await card.innerText();
-    record(/AI-assisted analysis — may be wrong\. It is not a diagnosis\./.test(txt) && /مصنوعی ذہانت کا تجزیہ/.test(txt), 'warning shows English and Urdu text');
+    record(/may be wrong\. It is not a diagnosis\./.test(txt) && /مستند ڈاکٹر/.test(txt), 'warning shows English and Urdu text');
     record(await path.getByTestId('ai-pending').isVisible(), '"AI-generated, pending doctor review" label shown until accepted');
     record(await path.getByTestId('ai-also-consider').isVisible() && await path.getByTestId('ai-could-be-wrong').isVisible(), '"Also consider" and "What could make this wrong" both present');
     record(/High|Medium|Low/.test(await path.getByTestId('ai-confidence').innerText()) && /answered/.test(await path.getByTestId('ai-confidence').innerText()), 'confidence label with reasons and model agreement');

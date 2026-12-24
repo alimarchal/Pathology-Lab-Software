@@ -11,6 +11,7 @@ use App\Services\Reports\ReportEngine;
 use App\Services\Reports\ReportLifecycleService;
 use App\Services\Reports\ReportRenderer;
 use App\Services\Reports\SampleReports;
+use App\Support\Ai\AiWarning;
 use App\Support\Fonts\UrduFonts;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
@@ -87,7 +88,8 @@ class ReportQrAiLayoutTest extends TestCase
 
         $this->assertStringContainsString('AI interpretation', $text);
         $this->assertStringContainsString('AI confidence for this report: 68%', $text);
-        $this->assertStringContainsString('AI-assisted analysis', $text, 'the fixed warning travels with it');
+        $this->assertStringContainsString('It is not a diagnosis', $text, 'the warning travels with it');
+        $this->assertStringContainsString('show this report to a qualified doctor', (string) preg_replace('/\s+/', ' ', $text));
         $this->assertStringContainsString('Also consider', $text);
         $this->assertStringNotContainsString('Accepted by', $text);
         $this->assertStringNotContainsString('What could make this wrong', $text);
@@ -105,6 +107,26 @@ class ReportQrAiLayoutTest extends TestCase
         $this->assertStringContainsString('AI interpretation', $english['text']);
     }
 
+    /** One language takes the whole width, and a long text never stops the report (mPDF refuses very large HTML). */
+    public function test_a_long_urdu_only_text_prints_with_the_city_line(): void
+    {
+        config(['reports.hb_view' => '']);
+        NastaliqText::reset();
+        $r = $this->render('cbc', ['urdu_font' => 'nastaliq'], function ($d) {
+            $d = SampleReports::withAi($d);
+            $d['ai']['languages'] = ['en' => false, 'ur' => true];
+            $d['ai']['text']['ur'] = trim(str_repeat('جگر کا پروفائل اب نارمل ہے اور پہلے کی خرابی میں واضح بہتری آئی ہے۔ ', 25));
+            $d['ai']['note'] = 'اب مظفرآباد میں پہلی بار: مصنوعی ذہانت بھی آپ کی میڈیکل رپورٹ کا جائزہ لیتی ہے۔';
+
+            return $d;
+        });
+        config(['reports.hb_view' => 'off']);
+        NastaliqText::reset();
+
+        $this->assertGreaterThanOrEqual(1, $r['pages']);
+        $this->assertStringNotContainsString('AI confidence for this report', $r['text'], 'no English column');
+    }
+
     public function test_real_nastaliq_is_drawn_as_outlines_where_the_shaper_is_installed_and_never_blocks_a_report(): void
     {
         $lines = [['خلاصہ', 8.0, true], ['HB 9.2، 10.8، اب 12.3 g/dL (کم) ہے۔', 8.0, false]];
@@ -118,7 +140,7 @@ class ReportQrAiLayoutTest extends TestCase
         }
         foreach (UrduFonts::PRINT_SHAPED as $font) {
             $img = (string) NastaliqText::img($lines, $font, 90);
-            $svg = base64_decode((string) preg_replace('/^.*base64,([^"]+)".*$/s', '$1', $img));
+            $svg = NastaliqText::$pictures[(string) preg_replace('/^.*var:([^"]+)".*$/s', '$1', $img)] ?? '';
             $this->assertStringContainsString('<path', $svg);
             $this->assertGreaterThan(5000, strlen($svg), $font);
         }
@@ -189,6 +211,14 @@ class ReportQrAiLayoutTest extends TestCase
         $this->assertStringNotContainsString('AMENDED', $text());
         $this->assertSame(1, DB::table('reports')->where('order_id', $x['order']->id)->count());
         $this->assertSame(1, DB::table('audit_logs')->whereRaw("new_values->>'action' = ?", ['report_ai_added'])->count());
+
+        // the lab's own wording of the advice; it can be changed, never emptied
+        $this->flushSession();
+        $this->app['auth']->forgetGuards();
+        $this->actingAs($lab['owner'])->putJson('/settings/report-extras', ['ai_warning' => ['en' => 'May be wrong. See Dr. Rauf for a diagnosis.', 'ur' => '']])->assertOk()->assertJsonPath('data.ai_warning.ur', AiWarning::UR);
+        $this->inLab($lab, fn () => $svc()->regenerate($report->refresh()));
+        $this->assertStringContainsString('See Dr. Rauf for a diagnosis', (string) preg_replace('/\s+/', ' ', $text()));
+        $this->putJson('/settings/report-extras', ['ai_warning' => ['en' => '', 'ur' => '']])->assertOk()->assertJsonPath('data.ai_warning.en', AiWarning::EN);
 
         // one language on paper: the other column is gone (Settings > Report extras)
         $this->flushSession();

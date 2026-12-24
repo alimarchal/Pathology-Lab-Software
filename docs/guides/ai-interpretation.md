@@ -1,6 +1,6 @@
 # Guide: AI interpretation (decision support, off by default)
 
-The AI never enters, verifies, approves or releases a result and never changes a flag. It writes a suggested interpretation that a doctor must Accept, Edit or Reject. Only an accepted analysis can be switched on to print on the report, always under a fixed, non-removable warning ("AI-assisted analysis, may be wrong, not a diagnosis"). Design notes: [../ai-analysis.md](../ai-analysis.md).
+The AI never enters, verifies, approves or releases a result and never changes a flag. It writes a suggested interpretation that a doctor must Accept, Edit or Reject. Only an accepted analysis can be switched on to print on the report, always with the advice that it may be wrong, is not a diagnosis, and that the report must be shown to a qualified doctor (a lab may word it differently at Settings > Report extras, never leave it out). Design notes: [../ai-analysis.md](../ai-analysis.md).
 
 ## Three switches, all must be on
 
@@ -40,11 +40,19 @@ Only an allow-listed, de-identified payload: age band, sex, pregnancy flag, scru
 
 ## Day-to-day use
 
-1. A user with `ai.request` (Owner, Branch Manager, Pathologist and Radiologist by default) opens Lab > AI analysis > (order) and requests an analysis. When more than one test was ordered, choose one test or all together: the analysis of one test prints on that test's report. It takes a few seconds and keeps running when the page is closed. Automatic analysis (as soon as the results of a test are entered) is off; only the super admin can switch it on, inside the company at AI settings. Either way the same values are never sent twice: the stored answer is used. A corrected value is analysed once more.
+1. A user with `ai.request` (Owner, Pathologist and Radiologist by default) opens Lab > AI analysis > (order) and requests an analysis. When more than one test was ordered, choose one test or all together: the analysis of one test prints on that test's report. It takes a few seconds and keeps running when the page is closed. Automatic analysis (as soon as the results of a test are entered) is off; only the super admin can switch it on, inside the company at AI settings. Either way the same values are never sent twice: the stored answer is used. A corrected value is analysed once more.
    The model works as the specialist of the test's department: haematologist, chemical pathologist, endocrinologist, microbiologist, immunologist, molecular pathologist, or clinical pathologist for the rest and for mixed visits (`App\Services\Ai\Specialist`).
 2. A user with `ai.review` (Owner, Pathologist, Radiologist by default) reads the summary, "also consider", "what could make this wrong", the doctor note and the confidence, then Accepts, Edits (English required, Urdu optional) or Rejects. Every decision is audited.
-3. "Print on report" adds the accepted block to the end of the report, after the signatures. If the report is already issued, the block is put into it (or taken out) at once, in the same version, and this is written to the audit log. At Settings > Report extras > AI analysis the lab switches the block on or off and picks its language on paper: both, Urdu only or English only (one language uses the full width). The block is short and white: summary, two other possibilities, suggested tests, the confidence and the fixed warning; who accepted it stays in the system. If a value is corrected later, the old text no longer prints. English is left-to-right; Urdu is right-to-left with English terms, values and units kept readable inline.
+3. An accepted or edited analysis goes on the report (and its preview) by itself; "Print on report" takes it off or puts it back. It is the block to the end of the report, after the signatures. If the report is already issued, the block is put into it (or taken out) at once, in the same version, and this is written to the audit log. At Settings > Report extras > AI analysis the lab switches the block on or off and picks its language on paper: both, Urdu only or English only (one language uses the full width). The block is short and white: summary, two other possibilities, suggested tests, the confidence and the fixed warning; who accepted it stays in the system. If a value is corrected later, the old text no longer prints. English is left-to-right; Urdu is right-to-left with English terms, values and units kept readable inline.
 4. Optional plain-language patient summary (English or Urdu) is shown to the patient only after staff approval.
+
+## Who can see it
+
+Four permissions: `ai.view`, `ai.request`, `ai.review`, `ai.configure`. Without them there is no menu entry, button, panel, settings card or page, and the addresses answer "forbidden", for an administrator or owner too. Give or take them per role (Roles & permissions) or per person (Users > a person > Permissions). A manager role does not include them.
+
+## Short line under the analysis
+
+Settings > Report extras > "Short Urdu line": off by default. `{city}` becomes the city of the branch. Say only what is true for your lab.
 
 ## Confidence
 

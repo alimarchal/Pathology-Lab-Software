@@ -46,12 +46,16 @@ class ReportDataBuilder
 
     public function __construct(private readonly ReportStorage $storage, private readonly PreviousResultLookup $history, private readonly UnitConverter $units, private readonly ReportExtras $reportExtras, private readonly SmartReportBuilder $smart) {}
 
+    /** @var array<string, array<string, string>> the two note switches of the report being built */
+    private array $switches = [];
+
     /**
      * @param  array<string, mixed>  $opts
      * @return array<string, mixed>
      */
     public function build(Order $order, array $opts = []): array
     {
+        $this->switches = [];
         $cid = (string) $order->company_id;
         $approvedOnly = ! ($opts['include_unapproved'] ?? false);
 
@@ -552,10 +556,11 @@ class ReportDataBuilder
     /** A yes/no setting by explicit company id (reports are also made outside a signed-in request); the branch row wins, then the stock default. */
     private function switchedOn(string $cid, ?string $branchId, string $key): bool
     {
-        $row = DB::table('settings')->where('company_id', $cid)->where('key', $key)
-            ->where(fn ($q) => $q->whereNull('branch_id')->when($branchId, fn ($w) => $w->orWhere('branch_id', $branchId)))->orderByRaw('branch_id IS NULL')->value('value');
+        $keys = ['reports.show_range_source', 'reports.show_unreviewed_note'];
+        $rows = $this->switches[$cid.$branchId] ??= DB::table('settings')->where('company_id', $cid)->whereIn('key', $keys)
+            ->where(fn ($q) => $q->whereNull('branch_id')->when($branchId, fn ($w) => $w->orWhere('branch_id', $branchId)))->orderByRaw('branch_id IS NULL DESC')->pluck('value', 'key')->all();
 
-        return $row === null ? (bool) ((config('lab.defaults') ?? [])[$key] ?? false) : (bool) json_decode((string) $row, true);
+        return isset($rows[$key]) ? (bool) json_decode((string) $rows[$key], true) : (bool) ((config('lab.defaults') ?? [])[$key] ?? false);
     }
 
     private function refText(object $r): string

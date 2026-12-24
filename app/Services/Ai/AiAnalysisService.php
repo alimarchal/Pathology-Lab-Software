@@ -168,7 +168,8 @@ class AiAnalysisService
 
         $this->audit->custom((string) $a->company_id, $a->branch_id, 'ai_analysis_reviewed', $a->getMorphClass(), (string) $a->getKey(), $old, ['decision' => $decision, 'by' => $by->getKey()]);
 
-        return $a;
+        // what the doctor accepted goes on the report by itself (and out again when it is rejected); the switch beside it can still take it off
+        return $this->setPrint($a, $by, $decision !== 'rejected');
     }
 
     /** @param  string|null  $language  both|ur|en for this report only; null leaves it as it is (at first: the lab's setting) */

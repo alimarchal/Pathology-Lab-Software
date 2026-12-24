@@ -291,7 +291,9 @@ class AiAnalysisFlowTest extends TestCase
         $this->assertNull($this->inLab($this->lab, fn () => $this->order['order']->fresh()->ai_summary), 'nothing prints before acceptance');
 
         $this->ai($this->lab)->postJson(route('ai.analyses.review', $id), ['decision' => 'accepted'])->assertOk();
-        $this->assertNull($this->inLab($this->lab, fn () => $this->order['order']->fresh()->ai_summary), 'accepted but not switched on for print');
+        $this->assertNotNull($this->inLab($this->lab, fn () => $this->order['order']->fresh()->ai_summary), 'what the doctor accepts prints by itself');
+        $this->ai($this->lab)->postJson(route('ai.analyses.print', $id), ['print' => false])->assertOk();
+        $this->assertNull($this->inLab($this->lab, fn () => $this->order['order']->fresh()->ai_summary), 'the switch takes it off');
         $this->ai($this->lab)->postJson(route('ai.analyses.print', $id), ['print' => true])->assertOk();
 
         $s = $this->inLab($this->lab, fn () => $this->order['order']->fresh()->ai_summary);

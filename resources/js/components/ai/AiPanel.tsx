@@ -15,6 +15,9 @@ import { cn } from '@/lib/cn';
 const POLL_MS = 1500;
 const GIVE_UP_MS = 5 * 60 * 1000;
 
+/** What the bar above the results needs to know: nothing yet, being written, waiting for the doctor, or accepted (it prints on the report). */
+export type AiStatus = 'off' | 'none' | 'running' | 'waiting' | 'accepted';
+
 interface RequestFailure {
     reason: string | null;
     text: string;
@@ -24,7 +27,7 @@ interface RequestFailure {
  * "Analyse with AI" panel for one order: approval/result screen and order view. Self-contained (fetches its own data), renders nothing for users
  * without ai.view, and tells the truth when AI is off, lacks consent, has no key or the network is down.
  */
-export function AiPanel({ orderId }: { orderId: string }) {
+export function AiPanel({ orderId, onStatus }: { orderId: string; onStatus?: (s: AiStatus) => void }) {
     const { t, locale } = useI18n();
     const { can } = usePermission();
     const [data, setData] = useState<OrderAiPayload | null>(null);
@@ -132,6 +135,12 @@ export function AiPanel({ orderId }: { orderId: string }) {
         }
     };
 
+    const status: AiStatus = !allowed || data === null || !data.ai.active ? 'off'
+        : running !== null ? 'running'
+            : data.analyses.some((a) => a.status === 'done' && a.review_decision === null) ? 'waiting'
+                : data.analyses.some((a) => a.printed_on_report) ? 'accepted' : 'none';
+    useEffect(() => { onStatus?.(status); }, [status, onStatus]);
+
     const replace = (a: AiAnalysis) => setData((d) => (d ? { ...d, analyses: d.analyses.map((x) => (x.id === a.id ? { ...x, ...a } : x)) } : d));
 
     if (!allowed) return null;
@@ -139,7 +148,7 @@ export function AiPanel({ orderId }: { orderId: string }) {
     const shell = (children: React.ReactNode, aside?: React.ReactNode) => (
         <section aria-labelledby="ai-panel-title" className="ai-panel ai-glass no-print rounded-2xl" data-testid="ai-panel">
             <div className="flex flex-wrap items-center gap-3 px-5 py-4 sm:px-6">
-                <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-controls="ai-panel-body" className="flex min-w-0 flex-1 items-center gap-3 text-start">
+                <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-controls="ai-panel-body" className="flex min-w-0 flex-1 basis-72 items-center gap-3 text-start">
                     <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent"><Sparkles className="size-[18px]" aria-hidden /></span>
                     <span className="min-w-0">
                         <h2 id="ai-panel-title" className="text-[16px] font-semibold tracking-tight text-ink">{t('ai.panel.title')}</h2>
@@ -231,7 +240,7 @@ export function AiPanel({ orderId }: { orderId: string }) {
             {!current && !running && !noModels ? (
                 <div className="flex flex-col gap-4" data-testid="ai-empty">
                     <p className="text-[14px] text-ink-2">{t('ai.empty')}</p>
-                    <AiWarningBox warning={data.ai_warning} />
+                    <AiWarningBox warning={data.ai_warning} languages={data.ai.languages} />
                 </div>
             ) : null}
 

@@ -91,7 +91,7 @@ class ReportLifecycleService
                 }
             }
 
-            $reports[] = $this->finalizeGroup($order, $signer, $group, $opts + ['_primary' => $group->key === $all[0]->key]);
+            $reports[] = $this->finalizeGroup($order, $signer, $group, $opts);
         }
 
         if ($reports === []) {
@@ -132,7 +132,7 @@ class ReportLifecycleService
                 'group_key' => $group->key, 'group_label' => $group->label, 'department_id' => $group->departmentId,
                 'generated_by' => $signer->getKey(), 'generated_at' => now(),
             ]);
-            $ai = $this->aiPayload($order, $group, (bool) ($opts['_primary'] ?? true), $opts);
+            $ai = $this->aiPayload($order, $group, $opts);
             $report->forceFill(['ai_print' => $ai]);
             $report->save();
 
@@ -172,15 +172,15 @@ class ReportLifecycleService
     /**
      * The accepted AI interpretation to print at the very end of THIS report, frozen into the report (reports.ai_print) so a re-render never
      * swaps in a newer analysis. Printed when the doctor accepted it with 'Print on report'; the company / branch setting `reports.print_ai_interpretation` can switch it off (default on) and opts['print_ai'] overrides;
-     * an analysis tied to one test prints on the report that carries that test, an order-level one on the first report of the visit.
+     * an analysis tied to one test prints on the report that carries that test, one of the whole visit on every report of the visit that has none of its own.
      *
      * @return array<string, mixed>|null
      */
-    private function aiPayload(Order $order, ReportGroup $group, bool $primary, array $opts): ?array
+    private function aiPayload(Order $order, ReportGroup $group, array $opts): ?array
     {
         $on = $opts['print_ai'] ?? $this->settingOn((string) $order->company_id, $order->branch_id, 'reports.print_ai_interpretation', true);
 
-        return $on ? app(AiAnalysisPresenter::class)->printable($order, $group->itemIds, $primary) : null;
+        return $on ? app(AiAnalysisPresenter::class)->printable($order, $group->itemIds) : null;
     }
 
     /**
@@ -195,9 +195,9 @@ class ReportLifecycleService
         $on = $this->settingOn((string) $order->company_id, $order->branch_id, 'reports.print_ai_interpretation', true);
         $done = 0;
 
-        foreach (Report::query()->where('order_id', $order->getKey())->where('status', 'final')->orderBy('created_at')->orderBy('id')->get()->values() as $n => $report) {
+        foreach (Report::query()->where('order_id', $order->getKey())->where('status', 'final')->orderBy('created_at')->orderBy('id')->get() as $report) {
             $items = $this->itemIdsOf($report);
-            $payload = $on ? app(AiAnalysisPresenter::class)->printable($order, $items, $n === 0) : null;
+            $payload = $on ? app(AiAnalysisPresenter::class)->printable($order, $items) : null;
             $latest = $this->approvalStamp($order, $items ?? OrderItem::query()->where('order_id', $order->getKey())->pluck('id')->all())['latest'];
             $corrected = $latest !== null && CarbonImmutable::parse($latest)->startOfSecond()->greaterThan($report->generated_at);
 
@@ -284,7 +284,11 @@ class ReportLifecycleService
             $extra = ['item_ids' => $group->itemIds, 'group_label' => $group->label];
         }
 
-        return $this->engine->render($order, ['status' => 'draft', 'include_unapproved' => true, 'verify_url' => null, 'colour_mode' => $colourMode] + $extra)['pdf'];
+        // the accepted AI text shows in the preview as it will on the report
+        $on = $this->settingOn((string) $order->company_id, $order->branch_id, 'reports.print_ai_interpretation', true);
+        $ai = $on ? app(AiAnalysisPresenter::class)->printable($order, $extra['item_ids'] ?? null) : null;
+
+        return $this->engine->render($order, ['status' => 'draft', 'include_unapproved' => true, 'verify_url' => null, 'colour_mode' => $colourMode, 'ai' => $ai] + $extra)['pdf'];
     }
 
     /** PDF bytes of a stored version (decrypted). Self-healing: missing or altered files are re-rendered. */

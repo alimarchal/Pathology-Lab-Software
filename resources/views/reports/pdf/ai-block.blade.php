@@ -32,10 +32,11 @@
 </tr>
 @endif
 @endforeach
-@if ($follow !== '')<tr><td class="aib-c" colspan="2"><b>Suggested tests:</b> {!! Text::e($follow) !!}</td></tr>@endif
+@if ($follow !== '')<tr>@if ($en)<td class="aib-c" colspan="{{ $ur ? 2 : 1 }}"><b>Suggested tests:</b> {!! Text::e($follow) !!}</td>@else<td class="aib-c" dir="rtl" style="text-align:right">{!! Text::urduBlock([['تجویز کردہ ٹیسٹ: '.$follow, 7.8, false]], $b, $w) !!}</td>@endif</tr>@endif
 <tr>
     @if ($en)<td class="aib-c" style="font-size:7pt; border-top:0.2mm solid #999999">{!! Text::e($ai['warning']['en']) !!}</td>@endif
     @if ($ur)<td class="aib-c" dir="rtl" style="text-align:right; font-size:7pt; border-top:0.2mm solid #999999">{!! Text::urduBlock([[$ai['warning']['ur'], 6.8, false]], $b, $w) !!}</td>@endif
 </tr>
+@if (! empty($ai['note']))<tr><td class="aib-c" dir="rtl" colspan="{{ $en && $ur ? 2 : 1 }}" style="text-align:center; border-top:0.2mm solid #999999">{!! Text::urduBlock([[$ai['note'], 8.0, true]], $b, 181.0, 'center') !!}</td></tr>@endif
 </table>
 </td></tr></table>

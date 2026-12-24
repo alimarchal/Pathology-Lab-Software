@@ -84,16 +84,15 @@ class AiAnalysisPresenter
      * Print payload for the report renderer: the latest accepted/edited analysis of the order that was switched on for printing.
      * Bilingual: English LTR, Urdu RTL (render each block in its own `dir`), the fixed warning always travels with it.
      *
-     * With $itemIds (the lines of one report) an analysis of one of those tests wins; an analysis of the whole visit prints only on the visit's
-     * first report ($primary), so nothing prints twice.
+     * With $itemIds (the lines of one report) an analysis of one of those tests wins; else an analysis of the whole visit prints on each of its reports.
      *
      * @param  list<string>|null  $itemIds
      * @return array<string, mixed>|null
      */
-    public function printable(Order $order, ?array $itemIds = null, bool $primary = true): ?array
+    public function printable(Order $order, ?array $itemIds = null): ?array
     {
         $a = AiAnalysis::query()->where('order_id', $order->getKey())->where('printed_on_report', true)->whereIn('review_decision', ['accepted', 'edited'])->where('status', 'done')
-            ->when($itemIds !== null, fn ($q) => $q->where(fn ($w) => $w->whereIn('order_item_id', $itemIds)->when($primary, fn ($p) => $p->orWhereNull('order_item_id')))->orderByRaw('order_item_id IS NULL'))
+            ->when($itemIds !== null, fn ($q) => $q->where(fn ($w) => $w->whereIn('order_item_id', $itemIds)->orWhereNull('order_item_id'))->orderByRaw('order_item_id IS NULL'))
             ->with('reviewedBy:id,name')->latest('reviewed_at')->first();
 
         if ($a === null) {

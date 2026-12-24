@@ -162,8 +162,9 @@ final class PermissionCatalog
 
         return [
             'Owner' => $all,
+            // AI costs money and sends data out: the owner gives it to whoever should have it, nobody gets it with a manager role
             // managers read the books of their branch (accounting.view / .reports); keeping the books is the Accountant's job
-            'Branch Manager' => array_values(array_diff($all, ['catalog.clinical_signoff', 'roles.manage', 'branches.manage', 'branches.view_all', 'ai.review', 'ai.configure', 'referrer_portal.view', 'backups.manage', ...self::accounting(except: ['view', 'reports'])])),
+            'Branch Manager' => array_values(array_diff($all, ['catalog.clinical_signoff', 'roles.manage', 'branches.manage', 'branches.view_all', ...self::INTRODUCED_AI, 'referrer_portal.view', 'backups.manage', ...self::accounting(except: ['view', 'reports'])])),
             'Receptionist' => [
                 'dashboard.view', 'patients.view', 'patients.create', 'patients.update',
                 ...$view('referrers', 'collection_centres', 'corporate_clients', 'tests', 'packages', 'price_lists', 'samples', 'payments'),

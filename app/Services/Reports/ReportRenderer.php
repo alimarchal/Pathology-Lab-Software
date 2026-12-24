@@ -3,6 +3,7 @@
 namespace App\Services\Reports;
 
 use App\Services\Reports\Pdf\HeaderFit;
+use App\Services\Reports\Pdf\NastaliqText;
 use App\Services\Reports\Pdf\PdfFactory;
 use App\Support\Qr\QrImage;
 use App\Support\Qr\QrRenderer;
@@ -26,6 +27,9 @@ class ReportRenderer
     /** clear space between the signature block and the footer line */
     private const SIGNATURE_GAP_MM = 1.0;
 
+    /** clear space between a ready-made letterhead and the patient block */
+    private const DESIGN_GAP_MM = 2.0;
+
     /** boxed "Online access" block (login code + temporary password + QR) */
     private const PORTAL_BLOCK_MM = 28;
 
@@ -44,6 +48,7 @@ class ReportRenderer
      */
     public function render(array $doc, array $b): array
     {
+        NastaliqText::$pictures = []; // a queue worker renders many reports: keep only this one's drawings
         $out = $this->renderOnce($doc, $b);
 
         // Orphan guard: when "End of Report" + the signatures would sit alone on a last page (no result row above them), render again with
@@ -91,6 +96,16 @@ class ReportRenderer
         $mpdf->SetKeywords(($doc['meta']['report_no'] ?? '').' v'.($doc['meta']['version'] ?? 1));
 
         $tmpImage = $this->watermarks($mpdf, $doc, $b);
+
+        if (($b['design'] ?? ReportDesigns::DEFAULT) !== ReportDesigns::DEFAULT) {
+            // a ready-made template is as tall as the lab's own words make it: measure it, so the body always starts just below it
+            $probe = fn (array $g) => view('reports.pdf.style', ['b' => $b, 'marginTopFirst' => $g['top_first'], 'marginTopCont' => $g['top_cont'], 'marginBottom' => $g['bottom'], 'marginHeader' => $g['header'], 'marginFooter' => $g['footer']])->render();
+            $measure = $this->factory->make(['margin_top' => 10, 'margin_header' => 10, 'default_font' => $b['font'], 'default_font_size' => $b['font_size'], 'urdu_font' => $b['urdu_font'] ?? null]);
+            $measure->WriteHTML($probe($geo), HTMLParserMode::HEADER_CSS);
+            $height = (float) $measure->_getHtmlHeight(view('reports.pdf.header-first', ['doc' => $doc, 'b' => $b, 'qr' => $qr, 'headerHeight' => 0])->render());
+            $geo['bottom'] = 16.0; // the footer grows this by itself (setAutoBottomMargin); a short one gives its room to the results
+            $geo['top_first'] = $geo['top_cont'] = $geo['header'] + $height + self::DESIGN_GAP_MM;
+        }
 
         $css = view('reports.pdf.style', [
             'b' => $b, 'marginTopFirst' => $geo['top_first'], 'marginTopCont' => $geo['top_cont'], 'marginBottom' => $geo['bottom'],

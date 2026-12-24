@@ -77,7 +77,7 @@ export function AnalysisCard({ analysis: a, warning, languages, canReview, canRe
                 ) : null}
             </div>
 
-            <AiWarningBox warning={warning} />
+            <AiWarningBox warning={warning} languages={languages} />
 
             {a.urdu?.hidden ? (
                 <p className="flex items-start gap-2 rounded-lg bg-active px-3 py-2 text-[13px] text-ink-2" data-testid="ai-urdu-hidden">

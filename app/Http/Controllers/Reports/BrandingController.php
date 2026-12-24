@@ -7,6 +7,7 @@ use App\Models\Platform\BrandingProfile;
 use App\Models\Result\UserSignature;
 use App\Services\Reports\BrandingResolver;
 use App\Services\Reports\ImageTools;
+use App\Services\Reports\ReportDesigns;
 use App\Services\Reports\ReportRenderer;
 use App\Services\Reports\ReportStorage;
 use App\Services\Reports\SampleReports;
@@ -124,6 +125,7 @@ class BrandingController extends Controller
         // ?preset= previews a preset before it is saved; ?history=1 shows a repeat visit (previous values, dates and trend next to the new ones)
         $history = $request->boolean('history');
         $layout = ['show_trend' => $history] + (in_array($request->query('preset'), BrandingProfile::PRESETS, true) ? ['kind' => (string) $request->query('preset')] : [])
+            + (isset(ReportDesigns::ALL[(string) $request->query('design')]) ? ['design' => (string) $request->query('design')] : [])
             + (UrduFonts::valid($request->query('urdu_font')) ? ['urdu_font' => (string) $request->query('urdu_font')] : []);
         $style = $this->resolver->resolve($p, $lab, $layout);
 
@@ -189,7 +191,7 @@ class BrandingController extends Controller
             'name' => [$req, 'string', 'max:120'],
             'branch_id' => ['nullable', 'uuid', Rule::exists('branches', 'id')->where('company_id', app(CurrentTenant::class)->companyId())],
             'header_mode' => ['sometimes', 'in:image,text,none'], 'footer_mode' => ['sometimes', 'in:image,text,none'],
-            'letterhead_mode' => ['sometimes', 'in:full,compact,blank_preprinted'], 'layout_preset' => ['sometimes', Rule::in(BrandingProfile::PRESETS)],
+            'letterhead_mode' => ['sometimes', 'in:full,compact,blank_preprinted'], 'layout_preset' => ['sometimes', Rule::in(BrandingProfile::PRESETS)], 'design' => ['sometimes', Rule::in(array_keys(ReportDesigns::ALL))],
             'margin_top_mm' => ['sometimes', 'integer', 'between:10,120'], 'margin_bottom_mm' => ['sometimes', 'integer', 'between:10,120'],
             'accent_color' => ['sometimes', 'regex:/^#[0-9A-Fa-f]{6}$/'],
             'font_family' => ['sometimes', 'in:sans,serif,mono,urdu_nastaliq,urdu_naskh'],
@@ -225,7 +227,7 @@ class BrandingController extends Controller
     /** @return array<string, mixed> */
     private function row(BrandingProfile $p): array
     {
-        return $p->only(['id', 'branch_id', 'name', 'header_mode', 'footer_mode', 'letterhead_mode', 'layout_preset', 'margin_top_mm', 'margin_bottom_mm', 'accent_color', 'font_family', 'urdu_font', 'base_font_size', 'signature_layout', 'watermark_text', 'watermark_opacity', 'footer_cta_text', 'disclaimer', 'show_qr', 'show_barcode', 'show_page_numbers', 'is_active'])
+        return $p->only(['id', 'branch_id', 'name', 'header_mode', 'footer_mode', 'letterhead_mode', 'layout_preset', 'design', 'margin_top_mm', 'margin_bottom_mm', 'accent_color', 'font_family', 'urdu_font', 'base_font_size', 'signature_layout', 'watermark_text', 'watermark_opacity', 'footer_cta_text', 'disclaimer', 'show_qr', 'show_barcode', 'show_page_numbers', 'is_active'])
             + ['has_logo' => $p->logo_path !== null, 'has_header_image' => $p->header_image_path !== null, 'has_footer_image' => $p->footer_image_path !== null, 'has_watermark_logo' => $p->watermark_logo_path !== null];
     }
 

@@ -194,4 +194,18 @@ class VerifierMayApproveTest extends TestCase
         $last = $this->entered();
         $this->as($this->lab['owner'])->postJson("/lab/orders/{$last}/results/approve")->assertStatus(422);
     }
+
+    public function test_a_one_person_lab_may_verify_and_approve_its_own_entry_only_when_both_switches_are_on(): void
+    {
+        $me = $this->lab['owner'];
+        $o = $this->entered($me);
+        $this->as($me)->postJson("/lab/orders/{$o}/results/verify")->assertForbidden();
+
+        $this->allow(true, 'allow_self_verification');
+        $this->as($me)->postJson("/lab/orders/{$o}/results/verify")->assertOk()->assertJsonPath('data.verified', 1);
+        $this->as($me)->postJson("/lab/orders/{$o}/results/approve")->assertForbidden();   // the second switch is its own decision
+
+        $this->allow(true, 'allow_self_approval');
+        $this->as($me)->postJson("/lab/orders/{$o}/results/approve")->assertOk()->assertJsonPath('data.approved', 1);
+    }
 }

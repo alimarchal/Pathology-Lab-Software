@@ -33,7 +33,7 @@ class LabSettingsController extends Controller
         'require_sample_collected' => 'results.require_sample_collected', 'portal_auto_issue' => 'portal.auto_issue_on_report', 'print_portal_credentials' => 'reports.print_portal_credentials', 'invoice_portal_credentials' => 'invoices.print_portal_credentials', 'force_password_change' => 'portal.force_password_change',
     ];
 
-    private const APPROVAL = ['verifier_can_approve' => EffectivePermissions::VERIFIER_SETTING, 'allow_self_approval' => 'results.allow_self_approval', 'one_step_approval' => 'results.one_step_approval'];
+    private const APPROVAL = ['verifier_can_approve' => EffectivePermissions::VERIFIER_SETTING, 'allow_self_approval' => 'results.allow_self_approval', 'one_step_approval' => 'results.one_step_approval', 'allow_self_verification' => 'results.allow_self_verification'];
 
     private const PRINTING = [
         'format' => 'print.default_format', 'orientation' => 'print.orientation', 'thermal_width' => 'print.thermal_width', 'colour_mode' => 'print.colour_mode',
@@ -86,7 +86,7 @@ class LabSettingsController extends Controller
     /** Who may approve is a workflow decision (workflow.manage, checked by the route); the signature switch keeps its own endpoint and permission. */
     public function updateResults(Request $request): JsonResponse|RedirectResponse
     {
-        $d = $request->validate(['verifier_can_approve' => ['sometimes', 'boolean'], 'allow_self_approval' => ['sometimes', 'boolean'], 'one_step_approval' => ['sometimes', 'boolean']]);
+        $d = $request->validate(['verifier_can_approve' => ['sometimes', 'boolean'], 'allow_self_approval' => ['sometimes', 'boolean'], 'one_step_approval' => ['sometimes', 'boolean'], 'allow_self_verification' => ['sometimes', 'boolean']]);
         $this->save('results', self::APPROVAL, $d);
         $this->effective->flush();   // changes what everybody may do, right now
 

@@ -62,6 +62,7 @@ return [
         'portal.auto_issue_on_report' => true, // create the patient's portal login when their first report is issued
         'reports.show_unreviewed_note' => true, // print "Some reference ranges in this report have not been clinically reviewed" (English and Urdu) while that is so
         'reports.show_range_source' => false, // print "Reference ranges: <source>" footnote (addendum 18)
+        'results.allow_self_verification' => false, // on = the person who typed a result may also verify it (labs with one or two people)
         'results.allow_self_approval' => false, // on = the person who typed a result may also approve it
         'results.one_step_approval' => false, // on = no separate verify step anywhere: Approve verifies and approves in one act (WorkflowResolver)
         'results.verifier_can_approve' => false, // on = whoever holds results.verify (imaging.verify) may also approve; see EffectivePermissions::delegatedFrom()

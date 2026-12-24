@@ -10,7 +10,7 @@ import { useI18n, type MessageKey } from '@/lib/i18n';
 interface Signer { id: string; name: string; designation: string | null; has_image: boolean; auto: boolean; active: boolean; mine: boolean }
 interface Slot { signature_id: string; active: boolean }
 interface Props {
-    settings: { one_step_approval: boolean; verifier_can_approve: boolean; allow_self_approval: boolean };
+    settings: { one_step_approval: boolean; verifier_can_approve: boolean; allow_self_verification: boolean; allow_self_approval: boolean };
     signature: { allowed: boolean };
     signers: Signer[];
     slots: Slot[];
@@ -71,6 +71,7 @@ export default function Approval(props: Props) {
                 <SettingsGroup title={t('st.app.rules')} footer={props.can.workflow ? undefined : t('st.app.readOnly')}>
                     {rule('one_step_approval')}
                     {rule('verifier_can_approve')}
+                    {rule('allow_self_verification')}
                     {rule('allow_self_approval')}
                     {props.can.workflow ? more('/catalog/workflow', t('st.app.dept'), t('st.app.dept.help')) : null}
                     {props.can.signoff ? more('/settings/clinical-signoff', t('ad.settings.i.signoff'), t('st.app.signoff.help')) : null}

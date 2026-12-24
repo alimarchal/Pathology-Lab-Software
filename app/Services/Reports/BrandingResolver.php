@@ -15,7 +15,7 @@ use App\Support\Fonts\UrduFonts;
  * header_blocks / footer_blocks JSON (all optional, plain text, escaped on render):
  *   header_blocks: {style: classic|band|centered|plain, name, tagline, left: [lines under the name], center: [lines], right: [contact lines]}
  *   footer_blocks: {style: classic|band|plain, left: [..], center: [..], right: [..], accreditation: "ISO 15189 ...", branch_line: "..."}
- * template layout JSON: {kind (classic|modern|compact, overrides the profile's layout_preset), show_trend, show_method_line, show_method_column, page_break_per_department, show_range_flag_column}
+ * template layout JSON: {kind (classic|modern|compact, overrides the profile's layout_preset), show_trend, show_method_line, show_method_column, page_break_per_department, show_range_flag_column, design (ReportDesigns id, overrides the profile's)}
  */
 class BrandingResolver
 {
@@ -130,6 +130,8 @@ class BrandingResolver
             'page_break_per_department' => (bool) ($layout['page_break_per_department'] ?? false),
             'layout_kind' => $layout['kind'] ?? null,
             'preset' => $preset,
+            // the ready-made letterhead + footer; a picture letterhead, no letterhead or pre-printed paper leaves nothing for it to arrange
+            'design' => $mode === 'blank_preprinted' || $headerImage !== null || $get('header_mode') === 'none' ? ReportDesigns::DEFAULT : ReportDesigns::normalise($layout['design'] ?? $profile?->design),
             'colour_mode' => 'colour',
         ];
     }

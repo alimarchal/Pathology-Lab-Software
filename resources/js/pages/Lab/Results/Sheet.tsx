@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { router } from '@inertiajs/react';
-import { Check, ChevronDown, ChevronLeft, ChevronRight, CheckCheck, ClipboardList, Copy, FileText, History, PhoneCall, Save, Send, ShieldCheck, Stamp, TriangleAlert } from 'lucide-react';
+import { Check, ChevronDown, ChevronLeft, ChevronRight, CheckCheck, ClipboardList, Copy, FileText, History, PhoneCall, Save, Send, ShieldCheck, Stamp, TriangleAlert, Sparkles } from 'lucide-react';
 import AppLayout from '@/layouts/AppLayout';
 import { Badge, Button, Card, IconButton, LinkButton, useToast } from '@/components/ui';
 import { RowActions } from '@/components/datalist/RowActions';
@@ -12,7 +12,7 @@ import { PatientBanner } from '@/components/lab/PatientBanner';
 import { NotPerformedStrip } from '@/components/lab/NotPerformed';
 import { ImageStrip } from '@/components/lab/AnalyzerImages';
 import { AmendDialog, CriticalCallDialog, type AmendTarget, type CriticalTarget } from '@/components/lab/ResultDialogs';
-import { AiPanel } from '@/components/ai/AiPanel';
+import { AiPanel, type AiStatus } from '@/components/ai/AiPanel';
 import { IssueReport } from '@/components/lab/IssueReport';
 import { usePermission } from '@/lib/permissions';
 import { useI18n } from '@/lib/i18n';
@@ -39,6 +39,7 @@ export default function ResultSheet({ sheet }: Props) {
     const store = storeRef.current;
     const lastSheet = useRef(sheet);
     const [critical, setCritical] = useState<CriticalTarget | null>(null);
+    const [ai, setAi] = useState<AiStatus>('off');
     const [amend, setAmend] = useState<AmendTarget | null>(null);
     const [closed, setClosed] = useState<Record<string, boolean>>({});
     const [busy, setBusy] = useState<string | null>(null);
@@ -245,6 +246,7 @@ export default function ResultSheet({ sheet }: Props) {
                         {anyEnter ? <span aria-live="polite" data-testid="save-state" className={cn('text-[12px]', store.saveState === 'error' ? 'font-semibold text-danger' : 'text-ink-3 max-md:sr-only')}>{saveLabel}</span> : null}
                         {anyEnter && showEntry ? <Button size="sm" icon={<Save className="size-4" aria-hidden />} loading={busy === 'draft'} onClick={() => void saveDraft()} data-testid="save-draft">{t('lab.sheet.saveDraft')}</Button> : null}
                         {mayEnter && showEntry ? <Button id="sheet-submit" size="sm" variant={primary === 'submit' ? 'primary' : 'secondary'} icon={<Send className="size-4" aria-hidden />} loading={busy === 'submit'} onClick={() => void submit()} data-testid="submit-results">{t('lab.sheet.submit')}</Button> : null}
+                        {ai !== 'off' && anyFilled ? <Button size="sm" variant="ghost" icon={<Sparkles className={cn('size-4', ai === 'waiting' ? 'text-warning' : ai === 'accepted' ? 'text-success' : '')} aria-hidden />} onClick={() => document.getElementById('ai-panel-title')?.scrollIntoView({ behavior: 'smooth', block: 'center' })} data-testid="sheet-ai" data-status={ai}>{t(`lab.sheet.ai.${ai}` as 'lab.sheet.ai.none')}</Button> : null}
                         {anyVerify ? <Button size="sm" variant={primary === 'verify' ? 'primary' : 'secondary'} icon={<ShieldCheck className="size-4" aria-hidden />} loading={busy === 'verify'} onClick={() => void workflow('verify')} data-testid="verify-all">{t('lab.sheet.verify')}</Button> : null}
                         {anyApprove ? <Button size="sm" variant={primary === 'approve' ? 'primary' : 'secondary'} icon={<Stamp className="size-4" aria-hidden />} loading={busy === 'approve'} onClick={() => void workflow('approve')} data-testid="approve-all">{t('lab.sheet.approve')}</Button> : null}
                         {!anyApprove && !anyVerify ? <IssueReport orderId={sheet.order.id} version={sheet.order.status} showOpen /> : null}
@@ -296,7 +298,7 @@ export default function ResultSheet({ sheet }: Props) {
                 ))}
             </div>
 
-            <div className="mt-6"><AiPanel orderId={sheet.order.id} /></div>
+            <div className="mt-6"><AiPanel orderId={sheet.order.id} onStatus={setAi} /></div>
 
             <CriticalCallDialog target={critical} onClose={() => setCritical(null)} onLogged={(id) => { store.markCalled(id); reload(); }} />
             <AmendDialog target={amend} onClose={() => setAmend(null)} onDone={reload} />

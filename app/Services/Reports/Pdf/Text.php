@@ -47,7 +47,7 @@ final class Text
      * @param  list<array{0: string, 1: float, 2: bool}>  $paragraphs  text (line breaks start a new paragraph), size in pt, bold
      * @param  array<string, mixed>  $style
      */
-    public static function urduBlock(array $paragraphs, array $style, float $widthMm): string
+    public static function urduBlock(array $paragraphs, array $style, float $widthMm, string $align = 'right'): string
     {
         $lines = [];
         foreach ($paragraphs as [$text, $pt, $bold]) {
@@ -56,8 +56,8 @@ final class Text
             }
         }
 
-        return NastaliqText::img($lines, (string) ($style['urdu_font'] ?? ''), $widthMm, UrduFonts::spacing())
-            ?? implode('', array_map(fn (array $l) => '<div style="text-align:right">'.($l[2] ? '<b>'.self::urdu($l[0]).'</b>' : self::urdu($l[0])).'</div>', $lines));
+        return NastaliqText::img($lines, (string) ($style['urdu_font'] ?? ''), $widthMm, UrduFonts::spacing(), $align === 'center')
+            ?? implode('', array_map(fn (array $l) => '<div style="text-align:'.$align.'">'.($l[2] ? '<b>'.self::urdu($l[0]).'</b>' : self::urdu($l[0])).'</div>', $lines));
     }
 
     /** A unit for a narrow table cell: escaped, with a zero-width break opportunity after "/" so "million/ejaculate" wraps instead of running into the next column. */

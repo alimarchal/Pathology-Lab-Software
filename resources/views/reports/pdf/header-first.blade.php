@@ -18,14 +18,15 @@
         if ($b['header_mode'] === 'image' && $b['header_image']) { return ''; }
         if ($style === 'band') { return ''; }
         if ($style === 'plain' || $preset === 'compact') { return '<div style="border-bottom:0.3mm solid '.($preset === 'compact' ? $b['accent'] : '#B6B4BE').'; height:0.8mm"></div>'; }
-        if ($preset === 'modern') { return '<div style="background-color:'.$b['accent'].'; height:0.7mm; margin-top:0.8mm"></div>'; }
-        return '<div class="bar-a"></div><div class="bar-b"></div>';
+        return '<div style="border-bottom:0.35mm solid '.$b['accent'].'; height:0.6mm; font-size:1pt"></div>'; // one thin line, as on a printed letterhead
     };
 @endphp
 @if ($b['letterhead_mode'] === 'blank_preprinted' && ! empty($cont))
     &nbsp;
 @elseif ($b['letterhead_mode'] === 'blank_preprinted')
     <table style="width:190mm"><tr><td style="vertical-align:top; width:{{ 190 - $qrW }}mm;">@include('reports.pdf.patient')</td>@if ($qr)<td style="width:{{ $qrW }}mm; vertical-align:top; text-align:center;">@include('reports.pdf.qr-cell')</td>@endif</tr></table>
+@elseif (($b['design'] ?? 'standard') !== 'standard')
+    @include('reports.pdf.designs.'.$b['design'].'-header')
 @elseif ($b['header_mode'] === 'none')
     @if ($qr && empty($cont))@include('reports.pdf.qr-corner')@else&nbsp;@endif
 @else

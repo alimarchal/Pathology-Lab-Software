@@ -42,6 +42,14 @@ final class NastaliqText
         'gulzar' => ['file' => 'gulzar-regular.ttf', 'size' => 1.12, 'line' => 2.0],
     ];
 
+    /**
+     * The drawn blocks by name; PdfFactory hands them to mPDF as image variables. Written into the HTML they would pass its size limit
+     * (pcre.backtrack_limit) and a long Urdu text would stop the whole report.
+     *
+     * @var array<string, string>
+     */
+    public static array $pictures = [];
+
     private static ?string $command = null;
 
     private static bool $looked = false;
@@ -65,7 +73,7 @@ final class NastaliqText
     {
         self::$looked = false;
         self::$command = null;
-        self::$words = [];
+        self::$words = self::$pictures = [];
     }
 
     public static function handles(string $font): bool
@@ -74,11 +82,11 @@ final class NastaliqText
     }
 
     /**
-     * Paragraphs under each other as ONE <img>, right aligned in $widthMm; null when this font is not a Nastaliq one or the shaper is missing.
+     * Paragraphs under each other as ONE <img>, right aligned (or centred) in $widthMm; null when this font is not a Nastaliq one or the shaper is missing.
      *
      * @param  list<array{0: string, 1: float, 2: bool}>  $paragraphs  text, size in pt, bold
      */
-    public static function img(array $paragraphs, string $font, float $widthMm, float $spacing = 1.0): ?string
+    public static function img(array $paragraphs, string $font, float $widthMm, float $spacing = 1.0, bool $centre = false): ?string
     {
         $paragraphs = array_values(array_filter(array_map(fn (array $p) => [trim((string) preg_replace('/\s+/u', ' ', $p[0])), $p[1], $p[2]], $paragraphs), fn (array $p) => $p[0] !== ''));
 
@@ -90,7 +98,7 @@ final class NastaliqText
             $paths = '';
             $y = 0.0;
             foreach ($paragraphs as [$text, $pt, $bold]) {
-                [$d, $height] = self::paragraph($text, $font, $widthMm - 2 * self::PAD, $pt, $bold, $spacing, $y);
+                [$d, $height] = self::paragraph($text, $font, $widthMm - 2 * self::PAD, $pt, $bold, $spacing, $y, $centre);
                 $paths .= $d;
                 $y += $height;
             }
@@ -103,7 +111,10 @@ final class NastaliqText
         $y += self::PAD; // room for the letters that hang below the last line
         $svg = sprintf('<svg xmlns="http://www.w3.org/2000/svg" width="%1$.2Fmm" height="%2$.2Fmm" viewBox="0 0 %3$.1F %4$.1F"><path fill="#000000" d="%5$s"/></svg>', $widthMm, $y, $widthMm * 10, $y * 10, trim($paths));
 
-        return sprintf('<img src="data:image/svg+xml;base64,%s" style="width:%.2Fmm; height:%.2Fmm" />', base64_encode($svg), $widthMm, $y);
+        $name = 'urdu_'.md5($svg);
+        self::$pictures[$name] = $svg;
+
+        return sprintf('<img src="var:%s" style="width:%.2Fmm; height:%.2Fmm" />', $name, $widthMm, $y);
     }
 
     /**
@@ -112,7 +123,7 @@ final class NastaliqText
      *
      * @return array{0: string, 1: float} outlines (first line at $top) and height in mm
      */
-    private static function paragraph(string $text, string $font, float $widthMm, float $pt, bool $bold, float $spacing, float $top): array
+    private static function paragraph(string $text, string $font, float $widthMm, float $pt, bool $bold, float $spacing, float $top, bool $centre): array
     {
         $face = self::FACES[$font];
         $items = self::items($text);
@@ -163,7 +174,8 @@ final class NastaliqText
             // the lab's line spacing, and more where a tall word needs it
             $base += max($n === 0 ? self::FIRST_LINE * $em : $face['line'] * $em * $spacing, $below + $up + self::LINE_GAP * $em);
             $below = max(array_column($line, 'down'));
-            $right = self::PAD + $widthMm;
+            $free = $widthMm - array_sum(array_column($line, 'w')) - $space * (count($line) - 1);
+            $right = self::PAD + $widthMm - ($centre ? max(0.0, $free) / 2 : 0.0);
             foreach ($line as $item) {
                 foreach ($item['runs'] as [$glyphs, $x, $k]) {
                     foreach ($glyphs as [$d, $gx, $gy]) {
@@ -316,7 +328,7 @@ final class NastaliqText
         return preg_replace_callback('/-?\d+(?:\.\d+)?/', function (array $m) use (&$n, $x, $y, $k): string {
             $v = ((float) $m[0] * $k + ($n++ % 2 === 0 ? $x : $y)) * 10;
 
-            return rtrim(rtrim(number_format($v, 2, '.', ''), '0'), '.');
+            return rtrim(rtrim(number_format($v, 1, '.', ''), '0'), '.');
         }, $d).' ';
     }
 }

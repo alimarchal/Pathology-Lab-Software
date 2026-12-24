@@ -6,7 +6,9 @@
     $ver = $doc['meta']['version'] > 1 ? ' (Amended, v'.$doc['meta']['version'].')' : '';
 @endphp
 {{-- The verification QR lives in the page header; the footer is text + page numbers only. --}}
-@if ($preset === 'compact')
+@if (($b['design'] ?? 'standard') !== 'standard' && ! $pre && $b['footer_mode'] === 'text')
+@include('reports.pdf.designs.'.$b['design'].'-footer')
+@elseif ($preset === 'compact')
 <table class="ft" style="border-top:0.2mm solid #B6B4BE; margin-top:0.5mm"><tr>
     <td style="width:150mm; padding-top:0.8mm; font-size:6.8pt">Report No: <b>{{ $doc['meta']['report_no'] }}</b>{{ $ver }}@if (! $pre) &nbsp;|&nbsp; <span class="grey">{!! Text::e($b['disclaimer']) !!}</span>@endif</td>
     <td style="width:40mm; text-align:right; padding-top:0.8mm; font-size:7pt">@if ($b['show_page_numbers'])<b>Page {PAGENO} of {nbpg}</b>@endif</td>

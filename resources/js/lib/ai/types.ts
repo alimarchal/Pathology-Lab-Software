@@ -181,8 +181,8 @@ export interface AiUsage {
 /** Fixed bilingual warning (mirror of App\Support\Ai\AiWarning). The UI renders the server copy when present and this one otherwise: never hidden, never configurable. */
 export const FIXED_WARNING: AiWarningData = {
     version: 1,
-    en: 'AI-assisted analysis — may be wrong. It is not a diagnosis. Please consider other possibilities and clinical context.',
-    ur: 'مصنوعی ذہانت کا تجزیہ — غلط بھی ہو سکتا ہے۔ یہ تشخیص نہیں ہے۔ براہِ کرم دیگر امکانات اور مریض کی طبی صورتِ حال کو بھی مدِ نظر رکھیں۔',
+    en: 'This analysis was prepared by artificial intelligence and may be wrong. It is not a diagnosis. For a complete diagnosis and treatment, please show this report to a qualified doctor.',
+    ur: 'یہ تجزیہ مصنوعی ذہانت نے تیار کیا ہے اور غلط بھی ہو سکتا ہے۔ یہ تشخیص نہیں ہے۔ مکمل تشخیص اور علاج کے لیے یہ رپورٹ اپنے مستند ڈاکٹر کو ضرور دکھائیں۔',
     pending: { en: 'AI-generated, pending doctor review', ur: 'مصنوعی ذہانت سے تیار کردہ، ڈاکٹر کے جائزے کا منتظر' },
     dir: { en: 'ltr', ur: 'rtl' },
     removable: false,

@@ -9,9 +9,11 @@ use App\Models\Order\Order;
 use App\Models\Platform\Setting;
 use App\Models\Result\Result;
 use App\Models\User;
+use App\Services\Access\EffectivePermissions;
 use App\Services\Ai\AiAnalysisService;
 use App\Services\Ai\AiPayloadBuilder;
 use App\Services\Ai\AiSettings;
+use App\Support\Access\NavBuilder;
 use App\Support\Access\NavBuilder;
 use App\Support\Ai\AiWarning;
 use App\Support\Rbac\PermissionCatalog;
@@ -21,6 +23,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
+use Spatie\Permission\PermissionRegistrar;
 use Tests\Support\BuildsAiFixtures;
 use Tests\TestCase;
 
@@ -207,8 +210,8 @@ class AiGatingTest extends TestCase
         $this->ai($this->lab, 'path')->getJson(route('ai.usage'))->assertForbidden();
         $this->ai($this->lab, 'path')->postJson(route('ai.analyses.review', $id), ['decision' => 'accepted'])->assertOk();
 
-        // branch manager can look and request, but neither review nor configure
-        $this->ai($this->lab, 'manager')->getJson(route('ai.analyses.index'))->assertOk();
+        // a branch manager gets nothing of it unless the owner gives it
+        $this->ai($this->lab, 'manager')->getJson(route('ai.analyses.index'))->assertForbidden();
         $this->ai($this->lab, 'manager')->postJson(route('ai.analyses.review', $id), ['decision' => 'rejected'])->assertForbidden();
         $this->ai($this->lab, 'manager')->getJson(route('ai.settings.show'))->assertForbidden();
 
@@ -227,11 +230,9 @@ class AiGatingTest extends TestCase
         foreach (['Pathologist', 'Radiologist'] as $role) {
             $this->assertEqualsCanonicalizing(['ai.view', 'ai.request', 'ai.review'], array_values(array_filter($roles[$role], fn ($p) => str_starts_with($p, 'ai.'))));
         }
-        foreach (['Receptionist', 'Technician', 'Phlebotomist', 'Accountant', 'Store Keeper', 'Patient'] as $role) {
+        foreach (['Branch Manager', 'Receptionist', 'Technician', 'Phlebotomist', 'Accountant', 'Store Keeper', 'Patient'] as $role) {
             $this->assertSame([], array_values(array_filter($roles[$role], fn ($p) => str_starts_with($p, 'ai.'))), $role);
         }
-        $this->assertNotContains('ai.configure', $roles['Branch Manager']);
-        $this->assertNotContains('ai.review', $roles['Branch Manager']);
     }
 
     public function test_the_nav_entry_appears_only_with_ai_view(): void
@@ -380,6 +381,41 @@ class AiGatingTest extends TestCase
         }
         // the note travels inside an explicit untrusted block
         $this->assertStringContainsString('<clinical_note>', Http::recorded()->first()[0]->data()['messages'][0]['content']);
+    }
+
+    /** Whoever was not given an AI permission, an owner included, sees nothing of it: no menu, no settings card, no page, no data. */
+    public function test_without_the_permission_nobody_sees_or_reaches_anything_of_the_ai(): void
+    {
+        $this->fakeEnsemble();
+        $id = $this->ai($this->lab)->postJson(route('ai.orders.analyses.store', $this->order['order']->id))->assertStatus(202)->json('data.analysis.id');
+        $owner = $this->lab['owner'];
+        $this->ai($this->lab, 'owner')->get(route('ai.settings.show'))->assertOk();
+
+        foreach (PermissionCatalog::INTRODUCED_AI as $p) {
+            $this->asSystem(fn () => $this->ins('user_permission_denies', ['company_id' => $owner->company_id, 'user_id' => $owner->id, 'permission_id' => DB::table('permissions')->where('name', $p)->value('id')]));
+        }
+        app(EffectivePermissions::class)->flush();
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+        foreach ([$owner, $this->staff($this->lab, 'Branch Manager'), $this->staff($this->lab, 'Receptionist')] as $user) {
+            $as = fn () => $this->as($user);
+            foreach ([route('ai.settings.show'), route('ai.usage'), route('ai.analyses.index'), route('ai.analyses.show', $id), route('ai.orders.analyses', $this->order['order']->id)] as $url) {
+                $this->assertContains($as()->get($url)->status(), [403, 404], $url);
+                $this->assertContains($as()->getJson($url)->status(), [403, 404], $url);
+            }
+            $as()->postJson(route('ai.orders.analyses.store', $this->order['order']->id))->assertForbidden();
+            $as()->postJson(route('ai.analyses.review', $id), ['decision' => 'accepted'])->assertForbidden();
+            $as()->postJson(route('ai.analyses.print', $id), ['print' => true])->assertForbidden();
+            $as()->putJson(route('ai.settings.update'), ['enabled' => true])->assertForbidden();
+            $as()->postJson(route('ai.settings.consent'), ['accept' => true])->assertForbidden();
+            $nav = json_encode($this->inLab($this->lab, fn () => app(NavBuilder::class)->forUser($user->fresh())), JSON_UNESCAPED_SLASHES);
+            $this->assertStringNotContainsString('lab/ai', (string) $nav, 'no menu entry');
+        }
+
+        // report settings stay open to the owner, without the AI part
+        $this->as($owner)->getJson('/settings/report-extras')->assertOk()->assertJsonMissingPath('ai_warning')->assertJsonMissingPath('print_ai')->assertJsonPath('previous_results', 2);
+        $this->as($owner)->putJson('/settings/report-extras', ['print_ai' => false])->assertForbidden();
+        $this->as($owner)->putJson('/settings/report-extras', ['previous_results' => 1])->assertOk();
     }
 
     public function test_only_the_super_admin_may_switch_the_automatic_analysis(): void

@@ -3,6 +3,7 @@
 namespace App\Services\Results;
 
 use App\Support\Lab\LabSettings;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -42,10 +43,14 @@ class WorkflowResolver
             ->leftJoin('department_workflow_settings as s', fn ($j) => $j->on('s.department_id', '=', 'd.id')->on('s.company_id', '=', 'd.company_id')
                 ->where(fn ($q) => $q->whereNull('s.branch_id')->when($branchId, fn ($w) => $w->orWhere('s.branch_id', $branchId))))
             ->where('d.company_id', $companyId)->whereIn('d.id', $departmentIds)
-            ->selectRaw('d.id as department_id, '.self::IMAGING_SQL.' as is_imaging, s.id as sid, s.branch_id, s.enter_permission, s.verify_permission, s.approve_permission, s.requires_verification, s.allow_self_verification, s.critical_call_required, s.auto_verify_enabled, s.auto_verify_rules')->get()->groupBy('department_id');
+            ->selectRaw('d.id as department_id, '.self::IMAGING_SQL.' as is_imaging, s.id as sid, s.branch_id, s.enter_permission, s.verify_permission, s.approve_permission, s.requires_verification, s.allow_self_verification, s.critical_call_required, s.auto_verify_enabled, s.auto_verify_rules')
+            ->selectSub(self::labSwitch('results.one_step_approval', $companyId), 'one_step')->selectSub(self::labSwitch('results.allow_self_verification', $companyId), 'self_verify')->get()->groupBy('department_id');
 
-        // lab-wide switch: verify and approve are one act in every department, whatever the department row says
-        $oneStep = (bool) LabSettings::get('results.one_step_approval', false) ? ['requires_verification' => false, 'auto_verify_enabled' => false] : [];
+        // lab-wide switches beat the department rows: verify + approve as one act, and "whoever typed a result may also verify it" (one-person labs)
+        $first = $rows->first()?->first();
+        $on = fn (?string $v, string $key) => $v === null ? (bool) ((config('lab.defaults') ?? [])[$key] ?? false) : json_decode($v, true) === true;
+        $labWide = ($on($first?->one_step, 'results.one_step_approval') ? ['requires_verification' => false, 'auto_verify_enabled' => false] : [])
+            + ($on($first?->self_verify, 'results.allow_self_verification') ? ['allow_self_verification' => true] : []);
 
         $out = [];
         foreach ($departmentIds as $id) {
@@ -54,13 +59,13 @@ class WorkflowResolver
             $row = $group->filter(fn ($r) => $r->sid !== null)->sortByDesc(fn ($r) => $r->branch_id === null ? 0 : 1)->first();
             $defaults = $imaging ? self::IMAGING + self::DEFAULTS : self::DEFAULTS;
             if ($row === null) {
-                $out[$id] = $oneStep + $defaults + ['imaging' => $imaging];
+                $out[$id] = $labWide + $defaults + ['imaging' => $imaging];
 
                 continue;
             }
             // a row that still names the stock results.* permission means "default": imaging departments then use the imaging permissions
             $perm = fn (string $col) => $imaging && $row->{$col} === self::DEFAULTS[$col] ? self::IMAGING[$col] : $row->{$col};
-            $out[$id] = $oneStep + [
+            $out[$id] = $labWide + [
                 'enter_permission' => $perm('enter_permission'), 'verify_permission' => $perm('verify_permission'), 'approve_permission' => $perm('approve_permission'),
                 'requires_verification' => (bool) $row->requires_verification, 'allow_self_verification' => (bool) $row->allow_self_verification,
                 'critical_call_required' => (bool) $row->critical_call_required, 'auto_verify_enabled' => (bool) $row->auto_verify_enabled,
@@ -69,6 +74,11 @@ class WorkflowResolver
         }
 
         return $out;
+    }
+
+    private static function labSwitch(string $key, string $companyId): Builder
+    {
+        return DB::table('settings')->selectRaw('value::text')->where('company_id', $companyId)->where('key', $key)->whereNull('branch_id')->limit(1);
     }
 
     /** Amending / second-signing a released result: imaging lines need imaging.*, everything else results.*. @return 'imaging'|'results' */

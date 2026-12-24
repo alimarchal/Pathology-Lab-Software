@@ -12,7 +12,7 @@ import { usePermission } from '@/lib/permissions';
 import { cn } from '@/lib/cn';
 
 interface Profile {
-    id: string; branch_id: string | null; name: string; header_mode: 'image' | 'text' | 'none'; footer_mode: 'image' | 'text' | 'none'; letterhead_mode: 'full' | 'compact' | 'blank_preprinted'; layout_preset: Preset;
+    id: string; branch_id: string | null; name: string; header_mode: 'image' | 'text' | 'none'; footer_mode: 'image' | 'text' | 'none'; letterhead_mode: 'full' | 'compact' | 'blank_preprinted'; layout_preset: Preset; design: string;
     margin_top_mm: number; margin_bottom_mm: number; accent_color: string; font_family: string; urdu_font: string | null; base_font_size: number; signature_layout: 'left' | 'center' | 'right' | 'split';
     watermark_text: string | null; watermark_opacity: number | string; footer_cta_text: string | null; disclaimer: string | null; show_qr: boolean; show_barcode: boolean; show_page_numbers: boolean; is_active: boolean;
     has_logo: boolean; has_header_image: boolean; has_footer_image: boolean; has_watermark_logo: boolean;
@@ -30,7 +30,10 @@ const FONTS = ['sans', 'serif', 'mono', 'urdu_nastaliq', 'urdu_naskh'];
 const lines = (v?: string[]) => (v ?? []).join('\n');
 const toLines = (v: string) => v.split('\n').map((s) => s.trim()).filter(Boolean).slice(0, 4);
 
-const PARTS = ['header', 'footer', 'colours', 'signatures', 'paper'] as const;
+/** ReportDesigns::ALL (the pictures are drawn by `php artisan lab:reports:designs` with an invented lab). */
+const DESIGNS = ['standard', 'centered', 'corporate', 'elegant', 'split', 'boxed', 'hospital', 'slim'] as const;
+
+const PARTS = ['templates', 'header', 'footer', 'colours', 'signatures', 'paper'] as const;
 type Part = (typeof PARTS)[number];
 
 /** Settings at the start (one group per tab, kept in the address as `?tab=`), the sample report always beside them. */
@@ -39,9 +42,9 @@ export default function Designer() {
     const { can } = usePermission();
     // a signer without letterhead rights (a pathologist) sees only the signatures, where he sets up his own digital signature
     const design = can('branding.view');
-    const [chosen, setTab] = useUrlTab<Part>(PARTS, 'header');
+    const [chosen, setTab] = useUrlTab<Part>(PARTS, 'templates');
     const tab: Part = design ? chosen : 'signatures';
-    const label: Record<Part, string> = { header: t('ad.br.header'), footer: t('ad.br.footer'), colours: t('mc.br.colours'), signatures: t('ad.br.tabSignatures'), paper: t('mc.br.paper') };
+    const label: Record<Part, string> = { templates: t('ad.br.templates'), header: t('ad.br.header'), footer: t('ad.br.footer'), colours: t('mc.br.colours'), signatures: t('ad.br.tabSignatures'), paper: t('mc.br.paper') };
     return (
         <AppLayout title={t('ad.settings.i.branding')}>
             {design ? (
@@ -170,7 +173,7 @@ function ProfileDesigner({ part, canManage }: { part: Part; canManage: boolean }
     const dis = !canManage;
     const accent = p && /^#[0-9A-Fa-f]{6}$/.test(p.accent_color) ? p.accent_color : '#0B5FA5';
     const modes = (['text', 'image', 'none'] as const).map((m) => ({ value: m, label: t(`ad.br.mode.${m}` as MessageKey) }));
-    const previewSrc = id ? `/branding/profiles/${id}/preview?kind=${kind}${prelim ? '&watermark=PRELIMINARY' : ''}${history ? '&history=1' : ''}${draft ? `&preset=${draft.layout_preset}` : ''}&_=${stamp}#toolbar=0&navpanes=0` : null;
+    const previewSrc = id ? `/branding/profiles/${id}/preview?kind=${kind}${prelim ? '&watermark=PRELIMINARY' : ''}${history ? '&history=1' : ''}${draft ? `&preset=${draft.layout_preset}&design=${draft.design}` : ''}&_=${stamp}#toolbar=0&navpanes=0` : null;
 
     return (
         <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
@@ -182,6 +185,19 @@ function ProfileDesigner({ part, canManage }: { part: Part; canManage: boolean }
                     </SettingsGroup>
                 ) : null}
                 {!p ? <Skeleton className="h-64 w-full" /> : null}
+
+                {p && part === 'templates' ? (
+                    <SettingsGroup title={t('ad.br.templates')} description={t('ad.br.templatesHint')} footer={p.header_mode !== 'text' || p.letterhead_mode === 'blank_preprinted' ? t('ad.br.templatesText') : undefined}>
+                        <fieldset className="grid grid-cols-2 gap-3 p-3 sm:grid-cols-3 sm:p-4 2xl:grid-cols-4" data-testid="report-designs">
+                            <legend className="sr-only">{t('ad.br.templates')}</legend>
+                            {DESIGNS.map((d) => (
+                                <Choice key={d} name="design" label={t(`ad.br.design.${d}` as MessageKey)} checked={(p.design ?? 'standard') === d} disabled={dis} onChange={() => set('design', d)}>
+                                    <img src={`/images/report-designs/${d}.png`} alt="" loading="lazy" width={420} height={594} className="aspect-[210/297] w-full rounded-md border border-line bg-white object-cover object-top" />
+                                </Choice>
+                            ))}
+                        </fieldset>
+                    </SettingsGroup>
+                ) : null}
 
                 {p && part === 'header' ? (
                     <SettingsGroup title={t('ad.br.header')}>
