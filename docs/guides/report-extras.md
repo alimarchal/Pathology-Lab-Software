@@ -8,6 +8,11 @@ When the patient had the same test before, the report gets one narrow column per
 ## AI analysis
 Prints an AI analysis that a doctor accepted and marked with "Print on report"; on by default, and nothing prints until AI is switched on for the lab. See [ai-interpretation.md](ai-interpretation.md).
 
+## Other switches
+- Settings > Printing > **Note about ranges not reviewed**: the English and Urdu note under the results (on by default).
+- Settings > General settings > Patient portal: print the login on invoices (on) and on lab reports (off); **Patient must choose an own password** (off: the printed 6-digit password keeps working).
+- Every page carries the same letterhead and footer; the patient's details and the QR are on page 1 only.
+
 ## Range bar
 A horizontal bar in the reference cell showing where the value sits relative to low/high. Only for numeric parameters with a range.
 

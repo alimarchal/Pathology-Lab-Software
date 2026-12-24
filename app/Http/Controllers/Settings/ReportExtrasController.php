@@ -8,6 +8,7 @@ use App\Services\Ai\AiSettings;
 use App\Services\Feedback\FeedbackService;
 use App\Services\Lab\LabAudit;
 use App\Services\Reports\BrandingResolver;
+use App\Services\Reports\ReportEngine;
 use App\Services\Reports\ReportExtras;
 use App\Support\Lab\LabSettings;
 use App\Support\Reports\ParameterGlossary;
@@ -35,7 +36,7 @@ class ReportExtrasController extends Controller
     {
         $d = $request->validate([
             'range_bar' => ['sometimes', 'boolean'], 'trend_chart' => ['sometimes', 'boolean'], 'smart_page' => ['sometimes', 'boolean'],
-            'previous_results' => ['sometimes', 'integer', 'between:0,2'], 'previous_graph' => ['sometimes', 'boolean'], 'print_ai' => ['sometimes', 'boolean'],
+            'previous_results' => ['sometimes', 'integer', 'between:0,2'], 'previous_graph' => ['sometimes', 'boolean'], 'print_ai' => ['sometimes', 'boolean'], 'ai_language' => ['sometimes', Rule::in(ReportEngine::AI_LANGUAGES)],
             'glossary_reviewed' => ['sometimes', 'boolean'], 'feedback_enabled' => ['sometimes', 'boolean'], 'feedback_days' => ['sometimes', 'integer', 'between:1,90'],
         ]);
         $cid = (string) $tenant->companyId();
@@ -58,6 +59,10 @@ class ReportExtrasController extends Controller
 
         if (array_key_exists('print_ai', $d)) {
             $tenant->runAs($cid, null, fn () => Setting::put('reports', self::PRINT_AI, (bool) $d['print_ai'])); // company-wide row whatever branch the person is working in
+        }
+
+        if (array_key_exists('ai_language', $d)) {
+            $tenant->runAs($cid, null, fn () => Setting::put('reports', ReportEngine::AI_LANGUAGE, $d['ai_language']));
         }
 
         if (array_key_exists('feedback_enabled', $d) || array_key_exists('feedback_days', $d)) {
@@ -104,7 +109,7 @@ class ReportExtrasController extends Controller
             'print_sample_ids' => (bool) LabSettings::get('invoices.print_sample_ids', false),
             'range_bar' => (bool) ($s['range_bar'] ?? false), 'trend_chart' => (bool) ($s['trend_chart'] ?? false), 'smart_page' => (bool) ($s['smart_page'] ?? false),
             'previous_results' => $s['previous_results'] ?? ReportExtras::PREVIOUS_DEFAULT, 'previous_graph' => $s['previous_graph'] ?? true,
-            'print_ai' => (bool) (Setting::query()->withoutGlobalScopes()->where('company_id', $cid)->whereNull('branch_id')->where('key', self::PRINT_AI)->first()?->value ?? true), 'ai_active' => app(AiSettings::class)->isActive(),
+            'print_ai' => (bool) (Setting::query()->withoutGlobalScopes()->where('company_id', $cid)->whereNull('branch_id')->where('key', self::PRINT_AI)->first()?->value ?? true), 'ai_language' => app(ReportEngine::class)->aiLanguage($cid), 'ai_active' => app(AiSettings::class)->isActive(),
             'feedback' => ['enabled' => $feedback->enabled($cid), 'days' => $feedback->expiryDays($cid)],
             'glossary' => ParameterGlossary::status() + ['count' => ParameterGlossary::count()],
         ];

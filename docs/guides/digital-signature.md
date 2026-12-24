@@ -23,6 +23,10 @@ Settings > Approval & signatures > **Signatures on the report** has three places
 - When the approver is not among the printed names, the line under the signatures says "Results approved by <name>", and the approver stays on record (`report_signers.printed = false`).
 - Needs `branding.manage`; every change is in the audit log (`report_signatories_changed`).
 
+## Verify and approve in one step
+
+Settings > Approval & signatures > **Verify and approve in one step** removes the separate Verify button in every department: Approve does both. Who may approve, the own-entry rule and the call for critical values stay as they are.
+
 ## When a stamp prints
 
 All of these must be true when the report is issued: lab switch on; profile active with an image; the signer's switch on with his own recorded consent; and the signer approved results that appear on this report. A user who only issues the report, or a co-signer who approved nothing on it, gets no stamp.

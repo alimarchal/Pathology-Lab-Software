@@ -22,10 +22,12 @@
         return '<div class="bar-a"></div><div class="bar-b"></div>';
     };
 @endphp
-@if ($b['letterhead_mode'] === 'blank_preprinted')
+@if ($b['letterhead_mode'] === 'blank_preprinted' && ! empty($cont))
+    &nbsp;
+@elseif ($b['letterhead_mode'] === 'blank_preprinted')
     <table style="width:190mm"><tr><td style="vertical-align:top; width:{{ 190 - $qrW }}mm;">@include('reports.pdf.patient')</td>@if ($qr)<td style="width:{{ $qrW }}mm; vertical-align:top; text-align:center;">@include('reports.pdf.qr-cell')</td>@endif</tr></table>
 @elseif ($b['header_mode'] === 'none')
-    @if ($qr)@include('reports.pdf.qr-corner')@else&nbsp;@endif
+    @if ($qr && empty($cont))@include('reports.pdf.qr-corner')@else&nbsp;@endif
 @else
 <table style="width:190mm"><tr><td style="vertical-align:top; width:{{ 190 - $qrW }}mm;">
 @if ($b['header_mode'] === 'image' && $b['header_image'])
@@ -50,6 +52,6 @@
         </td>@endif
     </tr></table>
 @endif
-</td>@if ($qr)<td style="width:{{ $qrW }}mm; vertical-align:top; text-align:center;">@include('reports.pdf.qr-cell')</td>@endif</tr></table>
+</td>@if ($qr)<td style="width:{{ $qrW }}mm; vertical-align:top; text-align:center;">@if (empty($cont))@include('reports.pdf.qr-cell')@else<img src="{{ \App\Services\Reports\Pdf\Text::BLANK }}" style="width:1mm; height:{{ round($qr->sizeMm + 4.3, 1) }}mm" />@endif</td>@endif</tr></table>
 {!! $rule() !!}
 @endif

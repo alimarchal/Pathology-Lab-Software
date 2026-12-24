@@ -3,6 +3,7 @@
 namespace App\Services\Access;
 
 use App\Models\User;
+use App\Services\PatientPortalService;
 use Illuminate\Support\Facades\DB;
 
 /** Is a (temporary) password change pending for this account, and has the temporary password expired? Works for staff and patient logins. */
@@ -14,7 +15,7 @@ class PasswordState
         if ($user->isPortalUser()) {
             $account = DB::table('patient_portal_accounts')->forCompany((string) $user->company_id)->where('user_id', $user->getKey())->whereNull('deleted_at')->first(['must_change_password', 'temp_password_expires_at']);
 
-            if ($account === null || ! $account->must_change_password) {
+            if ($account === null || ! $account->must_change_password || ! app(PatientPortalService::class)->forcesChange((string) $user->company_id)) {
                 return null;
             }
 

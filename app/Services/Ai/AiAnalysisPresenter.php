@@ -20,11 +20,12 @@ class AiAnalysisPresenter
 
         $base = [
             'id' => $a->id, 'order_id' => $a->order_id, 'order_item_id' => $a->order_item_id, 'status' => $a->status, 'source' => $a->source,
+            'specialist' => Specialist::label(((array) $a->payload)['specialist'] ?? null),
             'created_at' => $a->created_at?->toIso8601String(), 'finished_at' => $a->finished_at?->toIso8601String(),
             'pending_review' => $a->status === 'done' && $a->review_decision === null,
             'label' => $reviewed ? null : ['en' => AiWarning::PENDING_EN, 'ur' => AiWarning::PENDING_UR],
             'confidence' => $a->confidence_score === null ? null : ['score' => (float) $a->confidence_score, 'percent' => (int) round((float) $a->confidence_score * 100), 'label' => $a->confidence_label, 'models_disagree' => $a->models_disagree],
-            'urgency' => $a->urgency, 'review_decision' => $a->review_decision, 'printed_on_report' => $a->printed_on_report,
+            'urgency' => $a->urgency, 'review_decision' => $a->review_decision, 'printed_on_report' => $a->printed_on_report, 'print_language' => $a->print_language,
             'error' => $a->error,
         ];
 
@@ -106,6 +107,7 @@ class AiAnalysisPresenter
 
         return [
             'analysis_id' => $a->id,
+            'print_language' => $a->print_language,
             'warning' => AiWarning::payload(),
             'title' => ['en' => 'AI-assisted analysis (not a diagnosis)', 'ur' => 'مصنوعی ذہانت کی مدد سے تجزیہ (تشخیص نہیں)'],
             'languages' => ['en' => $en, 'ur' => $ur],
@@ -117,6 +119,7 @@ class AiAnalysisPresenter
             'doctor_note' => ['en' => $en ? $a->doctor_note_en : null, 'ur' => $ur ? $a->doctor_note_ur : null],
             'also_consider' => $this->pairs($a->also_consider ?? [], $en, $ur),
             'could_be_wrong' => $this->pairs($a->could_be_wrong ?? [], $en, $ur),
+            'follow_up' => array_values(array_filter(array_map(fn ($f) => $f['name'] ?? $f['code'] ?? null, array_slice($a->followup_tests ?? [], 0, 4)))),
             'confidence' => ['percent' => (int) round((float) $a->confidence_score * 100), 'label' => $a->confidence_label, 'models_disagree' => $a->models_disagree, 'models' => count((array) $a->providers)],
             'urgency' => $a->urgency,
             'reviewed_by' => $a->reviewedBy?->name, 'reviewed_at' => $a->reviewed_at?->toIso8601String(), 'decision' => $a->review_decision,

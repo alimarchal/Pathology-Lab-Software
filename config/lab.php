@@ -56,10 +56,14 @@ return [
         'print.orientation' => 'portrait', // portrait|landscape: A4 / A5 invoices and receipts
         'print.thermal_width' => 80, // 80|58 mm receipt roll
         'invoices.print_sample_ids' => false, // optional "Samples" list (tube type + barcode) on the printed invoice
-        'reports.print_portal_credentials' => true, // boxed "Online access" block on every printed report (addendum 19)
+        'invoices.print_portal_credentials' => true, // "Online access" block (portal address, login, password) on invoices and receipts
+        'reports.print_portal_credentials' => false, // the same block on the lab report too
+        'portal.force_password_change' => false, // on = the printed password expires and the patient must choose an own one at first sign-in
         'portal.auto_issue_on_report' => true, // create the patient's portal login when their first report is issued
+        'reports.show_unreviewed_note' => true, // print "Some reference ranges in this report have not been clinically reviewed" (English and Urdu) while that is so
         'reports.show_range_source' => false, // print "Reference ranges: <source>" footnote (addendum 18)
         'results.allow_self_approval' => false, // on = the person who typed a result may also approve it
+        'results.one_step_approval' => false, // on = no separate verify step anywhere: Approve verifies and approves in one act (WorkflowResolver)
         'results.verifier_can_approve' => false, // on = whoever holds results.verify (imaging.verify) may also approve; see EffectivePermissions::delegatedFrom()
         'results.block_unreviewed_ranges' => false, // refuse approval / report issue while a range used by a result is not clinically reviewed (the installer turns it on in production)
         'results.require_sample_collected' => false,

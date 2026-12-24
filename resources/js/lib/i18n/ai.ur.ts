@@ -79,9 +79,12 @@ export const aiUr: Record<keyof typeof aiEn, string> = {
     'ai.printOnReport': 'رپورٹ پر پرنٹ کریں',
     'ai.scope': 'کس کا تجزیہ کریں',
     'ai.scope.all': 'تمام ٹیسٹ اکٹھے',
+    'ai.specialist': 'AI بطور {name}',
     'ai.printsOnReport': 'رپورٹ پر پرنٹ ہوگا',
     'ai.print.on': 'AI حصہ رپورٹ پر چھپتا ہے، پہلے سے جاری رپورٹ پر بھی۔',
     'ai.print.off': 'AI حصہ پرنٹ نہیں ہوگا۔',
+    'ai.print.lang': 'اس رپورٹ پر AI متن کی زبان',
+    'ai.print.langSaved': 'اس رپورٹ کی زبان بدل گئی',
 
     'ai.review.acceptTitle': 'کیا یہ AI تجزیہ منظور کریں؟',
     'ai.review.acceptDesc': 'آپ تصدیق کرتے ہیں کہ ڈاکٹر کی حیثیت سے آپ نے اسے دیکھ لیا ہے۔ متن پر AI کی مدد کا لیبل برقرار رہے گا۔',
@@ -99,7 +102,7 @@ export const aiUr: Record<keyof typeof aiEn, string> = {
 
     'ai.progress.queued': 'قطار میں ہے، ورکر کا انتظار...',
     'ai.progress.running': 'AI ماڈلز سے پوچھا جا رہا ہے اور جوابات کی جانچ ہو رہی ہے...',
-    'ai.progress.hint': 'عموماً 10 سے 40 سیکنڈ لگتے ہیں۔ آپ اپنا کام جاری رکھ سکتے ہیں۔',
+    'ai.progress.hint': 'اس میں تقریباً آدھا منٹ لگتا ہے۔ آپ یہ صفحہ بند کر کے اپنا کام کر سکتے ہیں: تجزیہ چلتا رہے گا اور آپ کو یہیں ملے گا۔',
 
     'ai.unavailable': 'AI دستیاب نہیں (آف لائن)',
     'ai.unavailable.hintKey': 'اس سرور پر کسی AI ماڈل کی key نہیں ہے یا اس تک رسائی نہیں۔ باقی سسٹم معمول کے مطابق چلتا ہے۔',
@@ -164,7 +167,7 @@ export const aiUr: Record<keyof typeof aiEn, string> = {
     'ai.settings.customUrlHint': 'اپنے سرور پر چلنے والے یا طبی ماڈل کا عوامی https پتہ۔ Key: .env میں AI_CUSTOM_KEY۔',
     'ai.settings.customModel': 'کسٹم ماڈل کا نام',
     'ai.settings.auto': 'نتائج درج ہوتے ہی خودکار تجزیہ',
-    'ai.settings.autoHint': 'نتائج محفوظ ہوتے ہی ہر ٹیسٹ کے لیے ایک بار۔ وہی نتائج دوبارہ نہیں بھیجے جاتے۔ لاگت اوپر دیے گئے بجٹ کے تابع ہے۔',
+    'ai.settings.autoHint': 'ڈیفالٹ میں بند: تجزیہ تبھی شروع ہوتا ہے جب کوئی بٹن دبائے۔ چالو: نتائج محفوظ ہوتے ہی ہر ٹیسٹ کے لیے ایک بار۔',
     'ai.settings.saved': 'AI سیٹنگز محفوظ ہو گئیں۔',
     'ai.consent.tick': 'میں اس لیب کے لیے AI کی شرائط قبول کرتا/کرتی ہوں',
     'ai.consent.required': 'AI چالو کرنے سے پہلے شرائط قبول کرنے کے لیے خانے پر نشان لگائیں۔',

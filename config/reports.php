@@ -12,6 +12,9 @@ return [
     /* mPDF scratch directory (compiled font metrics, image cache). Must be writable by the PHP user. */
     'temp_dir' => env('REPORTS_PDF_TEMP', storage_path('framework/mpdf')),
 
+    /* HarfBuzz `hb-view`, which joins the letters of Noto Nastaliq Urdu and Gulzar for PDFs (package libharfbuzz-bin). Empty = look for it; `off` = never use it. */
+    'hb_view' => env('REPORTS_HB_VIEW', ''),
+
     'verify' => [
         /* A QR code on a printed report must stay scannable for years. */
         'ttl_years' => (int) env('REPORTS_VERIFY_TTL_YEARS', 10),

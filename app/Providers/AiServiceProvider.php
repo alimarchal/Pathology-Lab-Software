@@ -22,7 +22,7 @@ class AiServiceProvider extends ServiceProvider
                 return;
             }
 
-            $order = DB::table('order_items')->join('orders', 'orders.id', '=', 'order_items.order_id')->where('order_items.id', $result->order_item_id)->first(['orders.id', 'orders.branch_id']);
+            $order = DB::table('order_items')->join('orders', 'orders.id', '=', 'order_items.order_id')->where('order_items.company_id', $result->company_id)->where('order_items.id', $result->order_item_id)->first(['orders.id', 'orders.branch_id']);
 
             if ($order === null || ! Cache::add(AutoAnalyseOrderJob::key((string) $order->id), 1, 120)) {
                 return;
@@ -40,7 +40,7 @@ class AiServiceProvider extends ServiceProvider
             if ($corrected) {
                 AiAnalysis::query()->where('printed_on_report', true)
                     ->where(fn ($q) => $q->where('order_item_id', $r->order_item_id)->orWhere(fn ($w) => $w->whereNull('order_item_id')
-                        ->whereIn('order_id', DB::table('order_items')->where('id', $r->order_item_id)->select('order_id'))))
+                        ->whereIn('order_id', DB::table('order_items')->where('company_id', $r->company_id)->where('id', $r->order_item_id)->select('order_id'))))
                     ->update(['printed_on_report' => false]);
             }
 

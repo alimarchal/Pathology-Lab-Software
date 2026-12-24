@@ -4,8 +4,8 @@ import { RowInput, SaveBar, useSettingsForm } from '@/components/settings/form';
 import { useI18n, type MessageKey } from '@/lib/i18n';
 
 const PROFILE = ['name', 'legal_name', 'phone', 'email', 'address', 'city', 'ntn'] as const;
-const RULES = ['edit_hours', 'max_open_hours', 'home_collection_charge', 'require_sample_collected', 'portal_auto_issue', 'print_portal_credentials'] as const;
-type Values = Record<(typeof PROFILE)[number] | 'edit_hours' | 'max_open_hours' | 'home_collection_charge', string> & Record<'require_sample_collected' | 'portal_auto_issue' | 'print_portal_credentials', boolean>;
+const RULES = ['edit_hours', 'max_open_hours', 'home_collection_charge', 'require_sample_collected', 'portal_auto_issue', 'invoice_portal_credentials', 'print_portal_credentials', 'force_password_change'] as const;
+type Values = Record<(typeof PROFILE)[number] | 'edit_hours' | 'max_open_hours' | 'home_collection_charge', string> & Record<'require_sample_collected' | 'portal_auto_issue' | 'invoice_portal_credentials' | 'print_portal_credentials' | 'force_password_change', boolean>;
 
 interface Props {
     profile: Record<string, string | null>;
@@ -30,7 +30,7 @@ export default function General({ profile, settings, region }: Props) {
         const label = t(`st.gen.${k}` as MessageKey);
         return <SettingRow key={k} label={label} error={errors[`profile.${k}`]}><RowInput label={label} value={v[k]} onChange={(x) => set(k, x)} invalid={Boolean(errors[`profile.${k}`])} {...extra} /></SettingRow>;
     };
-    const toggle = (k: 'require_sample_collected' | 'portal_auto_issue' | 'print_portal_credentials') => {
+    const toggle = (k: 'require_sample_collected' | 'portal_auto_issue' | 'invoice_portal_credentials' | 'print_portal_credentials' | 'force_password_change') => {
         const label = t(`st.gen.${k}` as MessageKey);
         return <SettingRow key={k} inline label={label} help={t(`st.gen.${k}.help` as MessageKey)}><Switch label={label} checked={v[k]} onChange={(x) => set(k, x)} data-testid={`st-${k}`} /></SettingRow>;
     };
@@ -57,7 +57,9 @@ export default function General({ profile, settings, region }: Props) {
                     </SettingsGroup>
                     <SettingsGroup title={t('st.gen.portal')}>
                         {toggle('portal_auto_issue')}
+                        {toggle('invoice_portal_credentials')}
                         {toggle('print_portal_credentials')}
+                        {toggle('force_password_change')}
                     </SettingsGroup>
                 </div>
             </div>

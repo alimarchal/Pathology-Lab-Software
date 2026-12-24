@@ -50,7 +50,7 @@ After a release: `docker compose up -d --build` (migrations run on the `app` con
 ## 3. Option B: bare metal (Ubuntu/Debian)
 
 ```
-apt install nginx php8.4-fpm php8.4-{pgsql,mbstring,xml,zip,gd,intl,bcmath,curl} postgresql supervisor git unzip nodejs npm composer
+apt install libharfbuzz-bin nginx php8.4-fpm php8.4-{pgsql,mbstring,xml,zip,gd,intl,bcmath,curl} postgresql supervisor git unzip nodejs npm composer
 git clone <repo> /var/www/pathlab && cd /var/www/pathlab
 composer install --no-dev --optimize-autoloader
 npm ci && npm run build

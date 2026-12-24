@@ -400,7 +400,7 @@ export const labEn = {
     'portal.login.password': 'Password',
     'portal.login.otp': 'Two-factor code',
     'portal.login.submit': 'Sign in',
-    'portal.login.help': 'Your username and temporary password are printed on your report or given by the lab.',
+    'portal.login.help': 'Your login and password are printed on your invoice, or the lab desk gives them to you.',
     'portal.password.title': 'Set a new password',
     'portal.password.forced': 'Choose your own password before you continue.',
     'portal.password.voluntary': 'Change your password.',

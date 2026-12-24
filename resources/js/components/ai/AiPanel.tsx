@@ -25,7 +25,7 @@ interface RequestFailure {
  * without ai.view, and tells the truth when AI is off, lacks consent, has no key or the network is down.
  */
 export function AiPanel({ orderId }: { orderId: string }) {
-    const { t } = useI18n();
+    const { t, locale } = useI18n();
     const { can } = usePermission();
     const [data, setData] = useState<OrderAiPayload | null>(null);
     const [loadFailed, setLoadFailed] = useState(false);
@@ -223,9 +223,9 @@ export function AiPanel({ orderId }: { orderId: string }) {
                 </div>
             ) : null}
 
-            {current && !running && nameOf(current) ? <p className="text-[13px] font-medium text-ink-2" data-testid="ai-scope-name">{nameOf(current)}</p> : null}
+            {current && !running ? <p className="text-[13px] font-medium text-ink-2" data-testid="ai-scope-name">{[nameOf(current), current.specialist ? t('ai.specialist', { name: locale === 'ur' ? current.specialist.ur : current.specialist.en }) : null].filter(Boolean).join(' · ')}</p> : null}
             {current && !running ? (
-                <AnalysisCard key={current.id} analysis={current} warning={data.ai_warning} languages={data.ai.languages} canReview={data.can.review} canRequest={data.can.request && !noModels} onChange={replace} onAgain={() => void analyse()} />
+                <AnalysisCard key={current.id} analysis={current} warning={data.ai_warning} languages={data.ai.languages} printLanguage={data.ai.print_language} canReview={data.can.review} canRequest={data.can.request && !noModels} onChange={replace} onAgain={() => void analyse()} />
             ) : null}
 
             {!current && !running && !noModels ? (

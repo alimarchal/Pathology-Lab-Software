@@ -174,4 +174,24 @@ class VerifierMayApproveTest extends TestCase
         $section = $this->as($this->lab['path'])->getJson("/lab/orders/{$order}/results")->assertOk()->json('sheet.departments.0.sections.0');
         $this->assertTrue($section['verify_first']);
     }
+
+    public function test_one_step_approval_verifies_and_approves_in_one_act_and_switches_back(): void
+    {
+        $o = $this->entered();
+        $this->as($this->lab['owner'])->postJson("/lab/orders/{$o}/results/approve")->assertStatus(422);   // the stock rule: verify first
+
+        $this->allow(true, 'one_step_approval');
+        $this->as($this->lab['owner'])->postJson("/lab/orders/{$o}/results/approve")->assertOk()->assertJsonPath('data.approved', 1);
+        $r = $this->asSystem(fn () => DB::table('results as r')->join('order_items as i', 'i.id', '=', 'r.order_item_id')->where('i.order_id', $o)->first(['r.status', 'r.verified_by', 'r.approved_by']));
+        $this->assertSame(['approved', $this->lab['owner']->id, $this->lab['owner']->id], [$r->status, $r->verified_by, $r->approved_by]);
+
+        // it does not loosen who may approve, nor the own-entry rule
+        $mine = $this->entered($this->lab['owner']);
+        $this->as($this->lab['owner'])->postJson("/lab/orders/{$mine}/results/approve")->assertForbidden();
+        $this->as($this->lab['reception'])->postJson("/lab/orders/{$mine}/results/approve")->assertForbidden();
+
+        $this->allow(false, 'one_step_approval');
+        $last = $this->entered();
+        $this->as($this->lab['owner'])->postJson("/lab/orders/{$last}/results/approve")->assertStatus(422);
+    }
 }

@@ -201,7 +201,7 @@ class ReportLifecycleService
             $latest = $this->approvalStamp($order, $items ?? OrderItem::query()->where('order_id', $order->getKey())->pluck('id')->all())['latest'];
             $corrected = $latest !== null && CarbonImmutable::parse($latest)->startOfSecond()->greaterThan($report->generated_at);
 
-            if ($corrected || ($payload['analysis_id'] ?? null) === ($report->ai_print['analysis_id'] ?? null)) {
+            if ($corrected || [$payload['analysis_id'] ?? null, $payload['print_language'] ?? null] === [$report->ai_print['analysis_id'] ?? null, $report->ai_print['print_language'] ?? null]) {
                 continue;
             }
 
@@ -222,21 +222,20 @@ class ReportLifecycleService
      */
     private function portalBlock(Order $order, bool $issue): ?array
     {
-        if (! LabSettings::get('reports.print_portal_credentials', true)) {
+        $print = (bool) LabSettings::get('reports.print_portal_credentials', false);
+        $create = $issue && LabSettings::get('portal.auto_issue_on_report', true);
+
+        if ((! $print && ! $create) || ($patient = Patient::query()->find($order->patient_id)) === null) {
             return null;
         }
 
         $portal = app(PatientPortalService::class);
-        $patient = Patient::query()->find($order->patient_id);
 
-        if ($patient === null) {
-            return null;
-        }
-        if ($issue && LabSettings::get('portal.auto_issue_on_report', true)) {
+        if ($create) {
             $portal->ensureAccount($patient);
         }
 
-        return $portal->printBlock($patient);
+        return $print ? $portal->printBlock($patient) : null;
     }
 
     private function settingOn(string $companyId, ?string $branchId, string $key, bool $default = false): bool

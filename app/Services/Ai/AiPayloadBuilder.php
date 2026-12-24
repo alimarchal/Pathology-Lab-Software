@@ -70,7 +70,7 @@ class AiPayloadBuilder
         $counts = array_count_values(array_map(fn ($x) => strtoupper($x['r']->parameter->code), $rows));
         usort($rows, fn ($a, $b) => [$a['test']->code, $a['r']->parameter->sort_order, $a['r']->parameter->code] <=> [$b['test']->code, $b['r']->parameter->sort_order, $b['r']->parameter->code]);
 
-        $earlier = $this->history->historyForPatient((string) $order->patient_id, array_values(array_unique(array_map(fn ($x) => (string) $x['r']->parameter_id, $rows))), (string) $order->getKey(), 2, $order->ordered_at);
+        $earlier = $this->history->historyForPatient((string) $order->patient_id, array_values(array_unique(array_map(fn ($x) => (string) $x['r']->parameter_id, $rows))), (string) $order->getKey(), 2, $order->ordered_at, releasedOnly: true); // the same earlier values the printed report shows
         $out = [];
         $index = [];
 
@@ -114,7 +114,9 @@ class AiPayloadBuilder
 
         $ordered = $items->map(fn ($i) => strtoupper((string) $i->test?->code))->filter()->unique()->values()->all();
 
-        return new DeidentifiedPayload($data, hash('sha256', $this->canonical($data)), $index, $ordered);
+        $departments = collect($rows)->map(fn ($x) => trim($x['test']->department?->code.' '.$x['test']->department?->name))->filter()->unique()->values()->all();
+
+        return new DeidentifiedPayload($data, hash('sha256', $this->canonical($data)), $index, $ordered, Specialist::keyFor($departments));
     }
 
     /** Hash input: stable key order so the same results always give the same hash. */

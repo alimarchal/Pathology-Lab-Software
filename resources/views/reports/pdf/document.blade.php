@@ -18,7 +18,7 @@
 @if (! empty($doc['ranges_unreviewed']))
 <table style="width:100%; margin-top:1.5mm" data-footer="ranges-unreviewed"><tr>
     <td style="width:50%; font-size:6.5pt; color:#555555; vertical-align:top">{{ \App\Services\Catalog\ClinicalSignoffService::FOOTER_EN }}.</td>
-    <td dir="rtl" class="ur" style="width:50%; font-size:7.5pt; color:#555555; text-align:right; vertical-align:top">{!! \App\Services\Reports\Pdf\Text::e(\App\Services\Catalog\ClinicalSignoffService::FOOTER_UR.'۔') !!}</td>
+    <td dir="rtl" class="ur" style="width:50%; font-size:7.5pt; color:#555555; text-align:right; vertical-align:top">{!! \App\Services\Reports\Pdf\Text::urduBlock([[\App\Services\Catalog\ClinicalSignoffService::FOOTER_UR.'۔', 7.0, false]], $b, 92.0) !!}</td>
 </tr></table>
 @endif
 </body>

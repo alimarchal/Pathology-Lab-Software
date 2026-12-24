@@ -88,7 +88,7 @@ class UrduFontTest extends AccessTestCase
     {
         $lab = $this->createLab();
         $props = $this->signIn($this->staff($lab, 'Receptionist'))->get('/settings/urdu-font')->assertOk()->viewData('page')['props'];
-        $this->assertCount(8, $props['catalog']);
+        $this->assertCount(9, $props['catalog']);
         $this->assertFalse($props['can_company']);
     }
 }

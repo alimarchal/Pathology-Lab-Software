@@ -35,6 +35,8 @@ class PatientPortalTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        // the strict mode: the printed password expires and an own one must be chosen (the stock default is covered by EasyPortalPasswordTest)
+        config(['lab.defaults' => ['portal.force_password_change' => true, 'reports.print_portal_credentials' => true] + config('lab.defaults')]);
         $this->lab = $this->createLab('Portal Lab');
         $this->ayesha = $this->asSystem(fn () => Patient::factory()->forBranch($this->lab['branch'])->create(['name' => 'Ayesha', 'dob' => '1990-05-17']));
         $this->bilal = $this->asSystem(fn () => Patient::factory()->forBranch($this->lab['branch'])->create(['name' => 'Bilal']));

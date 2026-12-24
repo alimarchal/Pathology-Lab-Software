@@ -113,7 +113,7 @@ td, th { vertical-align: top; padding: 0; }
 
 /* end of report / signatures */
 .end td { font-size: 8.5pt; padding-top: 2mm; }
-.sig td { text-align: center; font-size: 8pt; vertical-align: bottom; padding: 0 2mm; }
+.sig td { text-align: center; line-height: 1.15; font-size: 8pt; vertical-align: bottom; padding: 0 2mm; }
 .sig .sname { font-weight: bold; font-size: 9pt; }
 .sig .sline { border-top: 0.2mm solid #888888; }
 

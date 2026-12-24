@@ -37,6 +37,8 @@ class PortalCredentialsTest extends TestCase
         parent::setUp();
         Storage::fake(config('lab.phi_disk', 'phi'));
         config(['inertia.testing.ensure_pages_exist' => false]);
+        // the strict mode: the printed password expires and an own one must be chosen (the stock default is covered by EasyPortalPasswordTest)
+        config(['lab.defaults' => ['portal.force_password_change' => true, 'reports.print_portal_credentials' => true] + config('lab.defaults')]);
         $this->lab = $this->createLab('Cred Lab');
         $this->signatureProfile($this->lab, $this->lab['owner']);
     }
@@ -145,7 +147,7 @@ class PortalCredentialsTest extends TestCase
         $this->asSystem(fn () => DB::table('settings')->insert(['id' => (string) Str::uuid7(), 'company_id' => $this->lab['company']->id, 'branch_id' => null, 'group' => 'reports', 'key' => 'reports.print_portal_credentials', 'value' => 'false', 'created_at' => now(), 'updated_at' => now()]));
         $x = $this->issued();
         $this->assertStringNotContainsString('Online access', $this->pdf($x['report']));
-        $this->assertSame(0, DB::table('patient_portal_accounts')->where('patient_id', $x['patient']->id)->count(), 'no block, no login created');
+        $this->assertSame(1, DB::table('patient_portal_accounts')->where('patient_id', $x['patient']->id)->count(), 'the login exists (portal.auto_issue_on_report), it is just not printed');
     }
 
     public function test_another_company_never_gets_this_patients_credentials(): void

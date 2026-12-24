@@ -7,6 +7,7 @@ import { RowActions } from '@/components/datalist/RowActions';
 import { Badge, Button, buttonClass, Card, Checkbox, Input, Select, Sheet, Skeleton, useToast } from '@/components/ui';
 import { StatusBadge, useLabError } from '@/components/lab/badges';
 import { ReportPrintMenu } from '@/components/print/ReportPrintMenu';
+import { PrintLanguage } from '@/components/ai/PrintLanguage';
 import { ReleaseBadge } from '@/components/lab/ReleaseBadge';
 import type { ReportRow } from '@/lib/lab/types';
 import { useFeature, usePermission } from '@/lib/permissions';
@@ -18,6 +19,8 @@ interface Detail extends ReportRow {
     amendment_reason: string | null;
     release_note: string | null;
     verification_url: string | null;
+    /** the AI text printed on this report, for a doctor who may change its language */
+    ai?: { analysis_id: string; language: string } | null;
     /** every final report of the same visit (one per report group), this one included */
     bundle: Array<{ id: string; report_no: string; group_label: string | null; released: boolean; is_partial: boolean; pages: number | null }>;
     versions: Array<{ id: string; version: number; status: string; report_no: string; generated_at: string | null }>;
@@ -215,6 +218,11 @@ export default function ReportShow({ reportId }: { reportId: string }) {
                     ) : <p className="p-6 text-ink-3">{t(can('reports.print') ? 'lab.reports.heldPreview' : 'lab.reports.noPreview')}</p>}
                 </Card>
                 <Card className="h-fit divide-y divide-line">
+                    {r.ai && r.status === 'final' ? (
+                        <Part title={t('ai.print.lang')}>
+                            <PrintLanguage analysisId={r.ai.analysis_id} value={r.ai.language} onSaved={() => { setPdfKey((k) => k + 1); load(); }} className="w-full" />
+                        </Part>
+                    ) : null}
                     <Part title={t('lab.delivery.title')}>
                         {wa && wa.auto_mode !== 'off' && !wa.cloud ? <p role="status" className="mb-2 rounded-lg bg-warning-soft px-3 py-2 text-[13px] text-ink" data-testid="wa-offline">{t('ig.rep.notConnected')}</p> : null}
                         {wa && wa.waiting > 0 ? <p role="status" className="mb-2 rounded-lg bg-warning-soft px-3 py-2 text-[13px] text-ink" data-testid="wa-waiting">{t('ig.rep.waiting', { n: wa.waiting })}</p> : null}

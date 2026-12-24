@@ -5,16 +5,16 @@ import { useI18n } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme';
 
 /** Minimal mobile-first frame for the patient-facing pages (login, forced password change, own reports). No staff chrome. */
-export function PortalShell({ title, children, logout, width = 'max-w-[440px]' }: { title: string; children: ReactNode; logout?: boolean; width?: string }) {
+export function PortalShell({ title, children, logout, brand, width = 'max-w-[440px]' }: { title: string; brand?: string; children: ReactNode; logout?: boolean; width?: string }) {
     const { t, locale, setLocale } = useI18n();
     const { theme, toggle } = useTheme();
     return (
         <div className="min-h-dvh bg-bg">
             <Head title={title} />
-            <header className="flex h-16 items-center gap-1 px-3 sm:px-6">
-                <div className="flex items-center gap-2.5">
-                    <div className="grid size-8 place-items-center rounded-[10px] bg-accent-solid text-sm font-semibold text-white" aria-hidden>P</div>
-                    <span className="whitespace-nowrap text-[15px] font-semibold text-ink">{t('portal.brand')}</span>
+            <header className={`flex h-16 items-center gap-1 px-3 sm:px-6 ${logout ? 'sticky top-0 z-20 border-b border-line bg-surface' : ''}`}>
+                <div className="flex min-w-0 items-center gap-2.5">
+                    <div className="grid size-8 place-items-center rounded-[10px] bg-accent-solid text-sm font-semibold text-white" aria-hidden>{(brand ?? 'P').slice(0, 1)}</div>
+                    <span className="min-w-0 leading-tight"><span className="block truncate text-[15px] font-semibold text-ink">{brand ?? t('portal.brand')}</span>{brand ? <span className="block text-[12px] text-ink-3">{t('portal.brand')}</span> : null}</span>
                 </div>
                 <div className="flex-1" />
                 <button onClick={() => setLocale(locale === 'ur' ? 'en' : 'ur')} className="inline-flex h-11 items-center gap-1.5 rounded-full px-3 text-[14px] font-medium text-ink-2 hover:bg-hover">

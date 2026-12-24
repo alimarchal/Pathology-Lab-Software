@@ -15,7 +15,7 @@ use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Support\Facades\Cache;
 
 /**
- * Automatic trigger (setting auto_on_entered, on by default once a lab switched AI on): one analysis per test whose results are all entered, so each
+ * Automatic trigger (setting auto_on_entered, off by default: a person presses "Analyse with AI"): one analysis per test whose results are all entered, so each
  * test's own report carries its own text. The same values are never sent twice (AiAnalysisService::request); corrected values are, once.
  * Same gates, budget and rate limit as a manual request.
  */

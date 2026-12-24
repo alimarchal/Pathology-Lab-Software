@@ -22,7 +22,7 @@ class OpenAiCompatibleProvider extends HttpAiProvider
         $mode = $this->jsonMode();
         $system = $request->system;
 
-        if ($mode !== 'json_schema') {
+        if ($mode !== 'json_schema' && ! str_contains($system, 'OUTPUT SCHEMA')) { // our own prompts already describe the answer: do not pay for it twice
             $system .= "\n\nThe JSON object must validate against this JSON Schema:\n".json_encode($request->schema, JSON_UNESCAPED_UNICODE);
         }
 

@@ -70,11 +70,10 @@ class ReportPackedLayoutTest extends TestCase
             $pages = explode("\f", rtrim($r['text'], "\f"));
 
             $this->assertLessThanOrEqual(2, $r['pages'], $preset);
-            $with = array_values(array_filter(array_keys($pages), fn ($i) => str_contains($pages[$i], 'AI-generated interpretation')));
+            $with = array_values(array_filter(array_keys($pages), fn ($i) => str_contains($pages[$i], 'AI interpretation')));
             $this->assertCount(1, $with, "$preset: the AI heading is on one page");
-            // the block's first and last lines (warning ... acceptance) sit on that same page: it is never cut across a page break
-            $this->assertStringContainsString('Accepted by', $pages[$with[0]], $preset);
-            $this->assertStringContainsString('Interpretation', $pages[$with[0]], $preset);
+            // the block's first and last lines (heading ... warning) sit on that same page: it is never cut across a page break
+            $this->assertStringContainsString('It is not a diagnosis', $pages[$with[0]], $preset);
         }
     }
 

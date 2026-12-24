@@ -77,9 +77,12 @@ export const aiEn = {
     'ai.printOnReport': 'Print on report',
     'ai.scope': 'What to analyse',
     'ai.scope.all': 'All tests together',
+    'ai.specialist': 'AI as {name}',
     'ai.printsOnReport': 'Prints on report',
     'ai.print.on': 'The AI section prints on the report, also on one that is already issued.',
     'ai.print.off': 'The AI section does not print.',
+    'ai.print.lang': 'Language of the AI text on this report',
+    'ai.print.langSaved': 'Language changed on this report',
 
     'ai.review.acceptTitle': 'Accept this AI analysis?',
     'ai.review.acceptDesc': 'You confirm that you have reviewed it as a doctor. The text stays labelled as AI-assisted.',
@@ -97,7 +100,7 @@ export const aiEn = {
 
     'ai.progress.queued': 'Queued, waiting for a worker...',
     'ai.progress.running': 'Asking the AI models and checking their answers...',
-    'ai.progress.hint': 'This usually takes 10 to 40 seconds. You can keep working.',
+    'ai.progress.hint': 'This takes about half a minute. You can close this page and go on with your work: the analysis keeps running and waits for you here.',
 
     'ai.unavailable': 'AI unavailable (offline)',
     'ai.unavailable.hintKey': 'No AI model has a key on this server, or it cannot be reached. Everything else in the system works normally.',
@@ -162,7 +165,7 @@ export const aiEn = {
     'ai.settings.customUrlHint': 'Public https address of a self-hosted or medical model. Key: AI_CUSTOM_KEY in .env.',
     'ai.settings.customModel': 'Custom model name',
     'ai.settings.auto': 'Analyse automatically when results are entered',
-    'ai.settings.autoHint': 'Once per test, right after the results are saved. The same values are never sent twice. Costs follow the budget above.',
+    'ai.settings.autoHint': 'Off by default: the analysis starts only when somebody presses Analyse with AI. On: once per test, right after the results are saved.',
     'ai.settings.saved': 'AI settings saved.',
     'ai.consent.tick': 'I accept the AI terms for this lab',
     'ai.consent.required': 'Tick the box to accept the AI terms before switching AI on.',

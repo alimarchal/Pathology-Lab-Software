@@ -17,7 +17,7 @@
 <table class="sig" style="width:190mm">
 <tr>@foreach ($slots as $k => $sg)@if ($k > 0)<td style="width:6mm">&nbsp;</td>@endif
     {{-- a stamped signature image only exists for the approver who switched auto-sign on; everyone else gets a blank line for a wet signature --}}
-    <td style="width:{{ $w }}mm; height:9mm; vertical-align:bottom">@if ($sg && ! empty($sg['signature']))<img src="{{ $sg['signature'] }}" style="height:8mm" />@else&nbsp;@endif</td>
+    <td style="width:{{ $w }}mm; height:8.2mm; vertical-align:bottom">@if ($sg && ! empty($sg['signature']))<img src="{{ $sg['signature'] }}" style="height:8mm" />@else&nbsp;@endif</td>
 @endforeach</tr>
 <tr>@foreach ($slots as $k => $sg)@if ($k > 0)<td></td>@endif
     <td class="sname" style="@if ($sg) border-top:0.25mm solid #666666; @endif padding-top:0.8mm; vertical-align:top">{!! $sg ? Text::e($sg['name']) : '&nbsp;' !!}</td>
@@ -37,7 +37,7 @@
     $at = ! empty($doc['signers'][0]['signed_at']) ? ' on '.$doc['signers'][0]['signed_at'] : '';
     $by = ($doc['approved_by'] ?? []) !== [] ? 'Results approved by '.implode(', ', $doc['approved_by']).'. ' : '';
 @endphp
-<div class="grey" style="text-align:center; font-size:7pt; padding-top:1.5mm">{!! Text::e($by) !!}
+<div class="grey" style="text-align:center; font-size:7pt; padding-top:1mm">{!! Text::e($by) !!}
 @if ($stampedN === count($doc['signers']))Electronically verified and signed{{ $at }}. No physical signature is required.
 @elseif ($stampedN > 0)Electronically verified{{ $at }}. Signatories without a digital stamp sign above where required.
 @else Electronically verified{{ $at }}. The authorised signatory signs above where required.

@@ -44,6 +44,9 @@ class WorkflowResolver
             ->where('d.company_id', $companyId)->whereIn('d.id', $departmentIds)
             ->selectRaw('d.id as department_id, '.self::IMAGING_SQL.' as is_imaging, s.id as sid, s.branch_id, s.enter_permission, s.verify_permission, s.approve_permission, s.requires_verification, s.allow_self_verification, s.critical_call_required, s.auto_verify_enabled, s.auto_verify_rules')->get()->groupBy('department_id');
 
+        // lab-wide switch: verify and approve are one act in every department, whatever the department row says
+        $oneStep = (bool) LabSettings::get('results.one_step_approval', false) ? ['requires_verification' => false, 'auto_verify_enabled' => false] : [];
+
         $out = [];
         foreach ($departmentIds as $id) {
             $group = $rows->get($id, collect());
@@ -51,13 +54,13 @@ class WorkflowResolver
             $row = $group->filter(fn ($r) => $r->sid !== null)->sortByDesc(fn ($r) => $r->branch_id === null ? 0 : 1)->first();
             $defaults = $imaging ? self::IMAGING + self::DEFAULTS : self::DEFAULTS;
             if ($row === null) {
-                $out[$id] = $defaults + ['imaging' => $imaging];
+                $out[$id] = $oneStep + $defaults + ['imaging' => $imaging];
 
                 continue;
             }
             // a row that still names the stock results.* permission means "default": imaging departments then use the imaging permissions
             $perm = fn (string $col) => $imaging && $row->{$col} === self::DEFAULTS[$col] ? self::IMAGING[$col] : $row->{$col};
-            $out[$id] = [
+            $out[$id] = $oneStep + [
                 'enter_permission' => $perm('enter_permission'), 'verify_permission' => $perm('verify_permission'), 'approve_permission' => $perm('approve_permission'),
                 'requires_verification' => (bool) $row->requires_verification, 'allow_self_verification' => (bool) $row->allow_self_verification,
                 'critical_call_required' => (bool) $row->critical_call_required, 'auto_verify_enabled' => (bool) $row->auto_verify_enabled,

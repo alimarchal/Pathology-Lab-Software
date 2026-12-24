@@ -3,7 +3,7 @@
  * OFL). Nothing is requested until the Urdu language is on (or an Urdu text block such as the AI summary asks for it), and only the
  * chosen font is downloaded. The CSS in app.css maps `html[data-urdu-font=<id>]` to the family and its line-height set.
  */
-export const URDU_FONT_IDS = ['nastaliq', 'naskh', 'notosans', 'amiri', 'lateef', 'scheherazade', 'harmattan', 'vazirmatn'] as const;
+export const URDU_FONT_IDS = ['nastaliq', 'gulzar', 'naskh', 'notosans', 'amiri', 'lateef', 'scheherazade', 'harmattan', 'vazirmatn'] as const;
 /** 'system' = the lab font is switched off: the device's own Urdu font, nothing is downloaded. */
 export type UrduFontId = (typeof URDU_FONT_IDS)[number] | 'system';
 export const DEFAULT_URDU_FONT: UrduFontId = 'nastaliq';
@@ -16,6 +16,9 @@ const SIZE_ADJUST: Partial<Record<UrduFontId, string>> = { lateef: '125%', harma
  * space in the line, so words sat 0.2em too low beside icons, digits and Latin names. These values centre the visible words instead.
  */
 const METRICS: Partial<Record<UrduFontId, Pick<FontFaceDescriptors, 'ascentOverride' | 'descentOverride'>>> = { nastaliq: { ascentOverride: '140%', descentOverride: '56%' } };
+
+/** Google publishes these in one weight only: the browser thickens it for bold text. */
+const SINGLE_WEIGHT = new Set<UrduFontId>(['gulzar']);
 
 const requested = new Map<UrduFontId, Promise<void>>();
 /** The server writes the person's font on <html data-urdu-font> (root view), so the right file is fetched the first time. */
@@ -40,7 +43,7 @@ export function loadUrduFont(id: UrduFontId): Promise<void> {
     if (known) return known;
     const job = (async () => {
         if (typeof document === 'undefined' || typeof FontFace === 'undefined') return;
-        const faces = (['400', '700'] as const).map((weight) => {
+        const faces = (SINGLE_WEIGHT.has(id) ? (['400'] as const) : (['400', '700'] as const)).map((weight) => {
             const face = new FontFace(`UrduUI-${id}`, `url(/fonts/urdu/${id}/${id}-${weight}.woff2) format('woff2')`, {
                 weight,
                 display: 'swap',

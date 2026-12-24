@@ -23,7 +23,7 @@ class AiSettingsController extends LabController
     {
         $this->allow('configure', AiAnalysis::class);
 
-        return $this->page($request, 'Lab/Ai/Settings', ['settings' => $this->settings->publicView(), 'terms' => $this->terms(), 'ai_warning' => AiWarning::payload()]);
+        return $this->page($request, 'Lab/Ai/Settings', ['settings' => $this->settings->publicView(), 'terms' => $this->terms(), 'can_auto' => $request->user()->isPlatformAdmin(), 'ai_warning' => AiWarning::payload()]);
     }
 
     public function update(UpdateAiSettingsRequest $request): JsonResponse|RedirectResponse
@@ -55,8 +55,8 @@ class AiSettingsController extends LabController
     {
         return [
             'version' => config('ai.terms_version'),
-            'en' => 'AI analysis is decision support only. De-identified results (age band, sex, scrubbed note, values and ranges) are sent to the AI providers selected for your lab; no name, CNIC, phone, address, MRN or order number is sent. The output can be wrong and must be reviewed by a doctor before use. You are responsible for your use of it.',
-            'ur' => 'AI تجزیہ صرف فیصلہ سازی میں مدد کے لیے ہے۔ شناخت ہٹائے گئے نتائج (عمر کا گروپ، جنس، صاف کیا گیا نوٹ، ویلیوز اور رینجز) منتخب AI فراہم کنندگان کو بھیجے جاتے ہیں؛ نام، CNIC، فون، پتہ، MRN یا آرڈر نمبر نہیں بھیجا جاتا۔ نتیجہ غلط ہو سکتا ہے اور استعمال سے پہلے ڈاکٹر کا جائزہ ضروری ہے۔',
+            'en' => 'AI analysis is decision support only. De-identified results (age band, sex, scrubbed note, values, ranges and up to two earlier values of the same tests) are sent to the AI providers selected for your lab; no name, CNIC, phone, address, MRN or order number is sent. The output can be wrong and must be reviewed by a doctor before use. You are responsible for your use of it.',
+            'ur' => 'AI تجزیہ صرف فیصلہ سازی میں مدد کے لیے ہے۔ شناخت ہٹائے گئے نتائج (عمر کا گروپ، جنس، صاف کیا گیا نوٹ، ویلیوز، رینجز اور انہی ٹیسٹوں کی پچھلی دو ویلیوز) منتخب AI فراہم کنندگان کو بھیجے جاتے ہیں؛ نام، CNIC، فون، پتہ، MRN یا آرڈر نمبر نہیں بھیجا جاتا۔ نتیجہ غلط ہو سکتا ہے اور استعمال سے پہلے ڈاکٹر کا جائزہ ضروری ہے۔',
         ];
     }
 

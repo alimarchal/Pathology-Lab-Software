@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Services\Catalog\ClinicalSignoffService;
 use App\Services\Lab\LabAudit;
 use App\Support\Lab\FlagCalculator;
+use App\Support\Lab\LabSettings;
 use App\Support\Lab\ReferenceRangeSelector;
 use App\Support\Lab\UnitConverter;
 use Illuminate\Support\Facades\DB;
@@ -58,7 +59,7 @@ class ResultSheetService
 
         return [
             // reference ranges in use that no clinician has signed off (the setting is read only when there is something to say)
-            'range_review' => ['unreviewed' => $unreviewed, 'blocking' => $unreviewed > 0 && ClinicalSignoffService::blockEnabled()],
+            'range_review' => ['unreviewed' => $unreviewed, 'printed' => (bool) LabSettings::get('reports.show_unreviewed_note', true), 'blocking' => $unreviewed > 0 && ClinicalSignoffService::blockEnabled()],
             'order' => ['id' => $ctx->order->id, 'order_no' => $ctx->order->order_no, 'status' => $ctx->order->status, 'priority' => $ctx->order->priority, 'ordered_at' => $ctx->order->ordered_at?->toIso8601String()],
             'patient' => ['id' => $ctx->order->patient_id, 'mrn' => $ctx->order->mrn, 'name' => $ctx->order->patient_name, 'dob' => $ctx->order->dob === null ? null : substr((string) $ctx->order->dob, 0, 10), 'sex' => $ctx->order->sex, 'age_days' => $ctx->ageDays, 'age' => self::ageLabel($ctx->ageDays), 'is_pregnant' => (bool) $ctx->order->is_pregnant],
             'unit_system' => $this->system($ctx),

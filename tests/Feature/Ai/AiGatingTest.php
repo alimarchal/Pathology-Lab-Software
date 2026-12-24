@@ -8,6 +8,7 @@ use App\Models\Ai\AiAnalysisRun;
 use App\Models\Order\Order;
 use App\Models\Platform\Setting;
 use App\Models\Result\Result;
+use App\Models\User;
 use App\Services\Ai\AiAnalysisService;
 use App\Services\Ai\AiPayloadBuilder;
 use App\Services\Ai\AiSettings;
@@ -47,7 +48,7 @@ class AiGatingTest extends TestCase
 
     private function settings(array $change): void
     {
-        $this->inLab($this->lab, fn () => app(AiSettings::class)->update($change, $this->lab['owner']));
+        $this->inLab($this->lab, fn () => app(AiSettings::class)->update($change, isset($change['advanced']['auto_on_entered']) ? (new User)->forceFill(['id' => $this->lab['owner']->id, 'company_id' => null]) : $this->lab['owner']));
     }
 
     // ---- consent / switches -------------------------------------------------------------------------------------------------
@@ -282,7 +283,7 @@ class AiGatingTest extends TestCase
         $this->assertEqualsWithDelta(25.0, $s['monthly_budget_usd'], 0.001);
         $this->assertSame(2, $s['advanced']['ensemble_size']);
         $this->assertNull($s['advanced']['allowed_departments'], 'all departments unless restricted');
-        $this->assertTrue($s['advanced']['auto_on_entered']);
+        $this->assertFalse($s['advanced']['auto_on_entered']);
         $this->assertSame(['anthropic', 'openai'], array_column($s['effective_models'], 'provider'), 'recommended models need no configuration beyond .env keys');
         $this->assertSame(['platform_enabled', 'enabled', 'active', 'consent', 'use_recommended_models', 'language', 'monthly_budget_usd', 'advanced', 'effective_models'], array_keys($s));
     }
@@ -381,6 +382,25 @@ class AiGatingTest extends TestCase
         $this->assertStringContainsString('<clinical_note>', Http::recorded()->first()[0]->data()['messages'][0]['content']);
     }
 
+    public function test_only_the_super_admin_may_switch_the_automatic_analysis(): void
+    {
+        $put = fn (bool $on) => $this->ai($this->lab, 'owner')->putJson(route('ai.settings.update'), ['advanced' => ['auto_on_entered' => $on]]);
+        $put(true)->assertForbidden();
+        $put(false)->assertOk(); // unchanged: the owner can save the other settings
+        $this->assertFalse($this->inLab($this->lab, fn () => app(AiSettings::class)->autoOnEntered()));
+
+        $this->ai($this->lab, 'owner')->getJson(route('ai.settings.show'))->assertOk()->assertJsonPath('can_auto', false);
+
+        // the platform's super admin, after entering the lab
+        $super = User::factory()->create(['company_id' => null, 'default_branch_id' => null]);
+        $this->flushSession();
+        $this->app['auth']->forgetGuards();
+        $this->actingAs($super)->post(route('platform.acting-company.store'), ['company_id' => $this->lab['company']->id])->assertRedirect();
+        $this->getJson(route('ai.settings.show'))->assertOk()->assertJsonPath('can_auto', true);
+        $this->putJson(route('ai.settings.update'), ['advanced' => ['auto_on_entered' => true]])->assertOk();
+        $this->assertTrue($this->inLab($this->lab, fn () => app(AiSettings::class)->autoOnEntered()));
+    }
+
     // ---- auto trigger ------------------------------------------------------------------------------------------------------
 
     public function test_auto_analysis_is_queued_once_per_order_when_results_reach_entered(): void
@@ -437,6 +457,7 @@ class AiGatingTest extends TestCase
         $this->assertSame('done', $this->theAnalysis()->status);
         $this->assertSame(0, DB::table('jobs')->count());
 
+        $this->settings(['advanced' => ['auto_on_entered' => true]]);
         // the automatic round too: results reach entered -> both tests are analysed, nothing waits on a queue
         $this->asSystem(fn () => DB::table('order_items')->whereIn('id', $this->order['items'])->update(['status' => 'resulted']));
         $this->asSystem(fn () => DB::table('results')->where('id', $this->order['results']['hb'])->update(['status' => 'draft']));

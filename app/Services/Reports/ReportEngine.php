@@ -34,6 +34,7 @@ class ReportEngine
 
         if (is_array($doc['ai'] ?? null)) {
             $doc['ai']['timezone'] = $tz;
+            $doc['ai']['languages'] = $this->printedLanguages($doc['ai'], $doc['ai']['print_language'] ?? $this->aiLanguage($companyId));
         }
 
         if (! array_key_exists('signers', $opts)) {
@@ -57,6 +58,31 @@ class ReportEngine
         $out = $this->renderer->render($doc, $style);
 
         return $out + ['doc' => $doc];
+    }
+
+    /** Language of the AI block on paper: both side by side, or one of them over the full width. */
+    public const AI_LANGUAGE = 'reports.ai_language';
+
+    public const AI_LANGUAGES = ['both', 'ur', 'en'];
+
+    public function aiLanguage(string $companyId): string
+    {
+        $v = json_decode((string) DB::table('settings')->where('company_id', $companyId)->where('key', self::AI_LANGUAGE)->whereNull('branch_id')->value('value'), true);
+
+        return in_array($v, ['ur', 'en'], true) ? $v : 'both';
+    }
+
+    /**
+     * The lab's choice, as far as the text exists: an analysis without usable Urdu still prints in English, and the other way round.
+     *
+     * @param  array<string, mixed>  $ai
+     * @return array{en: bool, ur: bool}
+     */
+    private function printedLanguages(array $ai, string $choice): array
+    {
+        $has = ['en' => ! empty($ai['text']['en']) && ($ai['languages']['en'] ?? true), 'ur' => ! empty($ai['text']['ur']) && ($ai['languages']['ur'] ?? false)];
+
+        return $choice !== 'both' && $has[$choice] ? ['en' => $choice === 'en', 'ur' => $choice === 'ur'] : $has;
     }
 
     public function previewStyleFor(?BrandingProfile $profile, array $lab, array $layout = []): array

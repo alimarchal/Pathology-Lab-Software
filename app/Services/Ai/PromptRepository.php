@@ -28,7 +28,7 @@ class PromptRepository
         $note = $data['clinical_note'] ?? null;
         unset($data['clinical_note']);
 
-        $msg = "Analyse these laboratory results.\n<lab_data>\n".json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT)."\n</lab_data>\n";
+        $msg = "Analyse these laboratory results.\n<lab_data>\n".json_encode($this->slim($data), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)."\n</lab_data>\n";
         $msg .= "<clinical_note>\n".($note === null ? '(none)' : str_replace(['<', '>'], ['‹', '›'], (string) $note))."\n</clinical_note>\n";
 
         if ($orderedTestCodes) {
@@ -36,5 +36,24 @@ class PromptRepository
         }
 
         return $msg;
+    }
+
+    /**
+     * The same data in as few tokens as possible: no empty fields, no percentage the model can see from `previous`, and the unit of an earlier value
+     * only where it differs. Nothing is added or changed, so the stored payload still shows everything that was sent.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function slim(array $data): array
+    {
+        $data['results'] = array_map(function (array $r): array {
+            unset($r['delta_percent']);
+            $r['previous'] = array_map(fn (array $p) => array_diff_key($p, ($p['unit'] ?? null) === ($r['unit'] ?? null) ? ['unit' => 1] : []), $r['previous'] ?? []);
+
+            return array_filter($r, fn ($v) => $v !== null && $v !== false && $v !== [] && $v !== '');
+        }, $data['results'] ?? []);
+
+        return $data;
     }
 }

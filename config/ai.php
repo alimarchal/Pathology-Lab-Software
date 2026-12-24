@@ -10,7 +10,7 @@ return [
     'enabled' => (bool) env('AI_ENABLED', false),
 
     /* Bump when resources/ai/prompts/* or the output schema change; stored on every analysis. */
-    'prompt_version' => 'analysis.v2',
+    'prompt_version' => 'analysis.v3',
     'summary_prompt_version' => 'patient_summary.v1',
     'schema_version' => 1,
     'terms_version' => '2026-12-24',

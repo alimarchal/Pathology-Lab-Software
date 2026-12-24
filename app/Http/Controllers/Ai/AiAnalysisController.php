@@ -15,6 +15,7 @@ use App\Services\Ai\AiAnalysisPresenter;
 use App\Services\Ai\AiAnalysisService;
 use App\Services\Ai\AiSettings;
 use App\Services\AuditLogger;
+use App\Services\Reports\ReportEngine;
 use App\Support\Ai\AiWarning;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
@@ -65,7 +66,7 @@ class AiAnalysisController extends LabController
                 ->map(fn (OrderItem $i) => ['id' => $i->getKey(), 'name' => $i->test?->name])->filter(fn (array $x) => $x['name'] !== null)->values(),
             'order_id' => $o->getKey(), 'analyses' => $rows, 'ai_warning' => AiWarning::payload(),
             'can' => ['request' => $request->user()->can('ai.request'), 'review' => $request->user()->can('ai.review')],
-            'ai' => ['active' => $this->settings->isActive(), 'languages' => $this->settings->languages(), 'ready' => $this->settings->isActive() && $this->hasModels(), 'state' => $this->state()],
+            'ai' => ['active' => $this->settings->isActive(), 'languages' => $this->settings->languages(), 'print_language' => app(ReportEngine::class)->aiLanguage((string) $o->company_id), 'ready' => $this->settings->isActive() && $this->hasModels(), 'state' => $this->state()],
         ]);
     }
 
@@ -101,7 +102,7 @@ class AiAnalysisController extends LabController
     public function printToggle(PrintAiAnalysisRequest $request, string $analysis): JsonResponse|RedirectResponse
     {
         $this->allow('review', AiAnalysis::class);
-        $a = $this->service->setPrint($this->load($analysis), $request->user(), $request->boolean('print'));
+        $a = $this->service->setPrint($this->load($analysis), $request->user(), $request->boolean('print'), $request->validated('language'));
 
         return $this->done($request, $a->printed_on_report ? 'The AI section prints on the report.' : 'The AI section will not print.', $this->data($a->load(['findings', 'reviewedBy', 'runs'])));
     }

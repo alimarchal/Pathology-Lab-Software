@@ -25,7 +25,7 @@ type AssetKind = 'logo' | 'header_image' | 'footer_image' | 'watermark_logo';
 
 const KINDS = ['cbc', 'lft', 'lipid', 'urine', 'stool', 'culture', 'ultrasound', 'xray', 'ecg', 'histopathology', 'semen', 'long'];
 const PRESETS: Preset[] = ['classic', 'modern', 'compact'];
-const URDU_FONTS = ['nastaliq', 'naskh', 'notosans', 'amiri', 'lateef', 'scheherazade', 'harmattan', 'vazirmatn'];
+const URDU_FONTS = ['nastaliq', 'gulzar', 'naskh', 'notosans', 'amiri', 'lateef', 'scheherazade', 'harmattan', 'vazirmatn'];
 const FONTS = ['sans', 'serif', 'mono', 'urdu_nastaliq', 'urdu_naskh'];
 const lines = (v?: string[]) => (v ?? []).join('\n');
 const toLines = (v: string) => v.split('\n').map((s) => s.trim()).filter(Boolean).slice(0, 4);

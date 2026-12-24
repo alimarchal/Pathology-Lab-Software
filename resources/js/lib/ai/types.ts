@@ -93,6 +93,7 @@ export interface AiAnalysis {
     id: string;
     order_id: string;
     order_item_id: string | null;
+    specialist?: { en: string; ur: string } | null;
     order_no?: string | null;
     status: AnalysisStatus;
     source: 'manual' | 'auto';
@@ -103,6 +104,7 @@ export interface AiAnalysis {
     label: { en: string; ur: string } | null;
     review_decision: ReviewDecision | null;
     printed_on_report: boolean;
+    print_language?: string | null;
     confidence: Confidence | null;
     urgency: Urgency;
     doctor_note?: Pair;
@@ -132,7 +134,7 @@ export interface OrderAiPayload {
     analyses: AiAnalysis[];
     ai_warning: AiWarningData;
     can: { request: boolean; review: boolean };
-    ai: { active: boolean; languages: Lang[]; ready: boolean; state: AiState };
+    ai: { active: boolean; languages: Lang[]; print_language?: string; ready: boolean; state: AiState };
 }
 
 export interface ProviderInfo {

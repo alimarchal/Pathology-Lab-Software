@@ -290,7 +290,7 @@ class ReportDataBuilder
             'portal' => $opts['portal'] ?? null,
             'range_source' => ReferenceRangeFootnote::forRanges($cid, array_map(fn ($r) => $r->reference_range_id, $results), $this->showRangeSource($cid, $head->branch_id)),
             // discreet footer "Some reference ranges in this report have not been clinically reviewed": true only while one of the ranges printed is still needs_review
-            'ranges_unreviewed' => app(ClinicalSignoffService::class)->anyUnreviewed($cid, array_map(fn ($r) => $r->reference_range_id, $results)),
+            'ranges_unreviewed' => $this->switchedOn($cid, $head->branch_id, 'reports.show_unreviewed_note') && app(ClinicalSignoffService::class)->anyUnreviewed($cid, array_map(fn ($r) => $r->reference_range_id, $results)),
             'signers' => $opts['signers'] ?? [],
             'approver_ids' => array_values(array_unique(array_filter($approverIds))),
         ];
@@ -546,10 +546,16 @@ class ReportDataBuilder
 
     private function showRangeSource(string $cid, ?string $branchId): bool
     {
-        $row = DB::table('settings')->where('company_id', $cid)->where('key', 'reports.show_range_source')
+        return $this->switchedOn($cid, $branchId, 'reports.show_range_source');
+    }
+
+    /** A yes/no setting by explicit company id (reports are also made outside a signed-in request); the branch row wins, then the stock default. */
+    private function switchedOn(string $cid, ?string $branchId, string $key): bool
+    {
+        $row = DB::table('settings')->where('company_id', $cid)->where('key', $key)
             ->where(fn ($q) => $q->whereNull('branch_id')->when($branchId, fn ($w) => $w->orWhere('branch_id', $branchId)))->orderByRaw('branch_id IS NULL')->value('value');
 
-        return $row === null ? (bool) ((config('lab.defaults') ?? [])['reports.show_range_source'] ?? false) : (bool) json_decode((string) $row, true);
+        return $row === null ? (bool) ((config('lab.defaults') ?? [])[$key] ?? false) : (bool) json_decode((string) $row, true);
     }
 
     private function refText(object $r): string

@@ -121,13 +121,13 @@ class InvoiceLayout
         $rows = [['Portal', '<span style="font-size:'.$urlSize.';white-space:nowrap;"><b>'.Text::e($url).'</b></span>'], ['Login ID', '<b>'.Text::e($portal['login'] ?? '').'</b>']];
 
         if ($state === 'temp') {
-            $rows[] = ['Temporary password', '<b style="font-size:'.($thermal ? '9pt' : '10.5pt').';">'.Text::e($portal['password'] ?? '').'</b>'];
+            $rows[] = [($portal['forced'] ?? true) ? 'Temporary password' : 'Password', '<b style="font-size:'.($thermal ? '9pt' : '10.5pt').';">'.Text::e($portal['password'] ?? '').'</b>'];
         }
 
         $note = match ($state) {
-            'temp' => 'First sign-in asks for your date of birth (or the last 4 digits of your phone) and a new password.'.(! empty($portal['expires_at']) ? ' Valid until '.Text::e($portal['expires_at']).'.' : ''),
+            'temp' => 'First sign-in asks for your date of birth (or the last 4 digits of your phone)'.(($portal['forced'] ?? true) ? ' and a new password' : '').'.'.(! empty($portal['expires_at']) ? ' Valid until '.Text::e($portal['expires_at']).'.' : ''),
             'own' => 'Use your own password. If you forgot it, ask at the counter to reset it.',
-            default => 'Your temporary password has expired. Ask at the counter for a new one.',
+            default => 'Your password has expired. Ask at the counter for a new one.',
         };
         $box = 'border:0.3mm solid '.($p['mono'] ? '#000' : $p['accent']).';background:'.$p['tint'].';';
         $noteHtml = '<div style="font-size:'.($thermal ? '6.5pt' : '7.3pt').';color:'.$mute.';margin-top:1mm;">'.$note.'</div>';

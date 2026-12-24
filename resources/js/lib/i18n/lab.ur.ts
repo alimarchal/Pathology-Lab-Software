@@ -402,7 +402,7 @@ export const labUr: Record<keyof typeof labEn, string> = {
     'portal.login.password': 'پاس ورڈ',
     'portal.login.otp': 'دو مرحلہ کوڈ',
     'portal.login.submit': 'سائن اِن',
-    'portal.login.help': 'آپ کا صارف نام اور عارضی پاس ورڈ رپورٹ پر چھپا ہوتا ہے یا لیب دیتی ہے۔',
+    'portal.login.help': 'آپ کا لاگ اِن اور پاس ورڈ آپ کی انوائس پر چھپا ہے، یا لیب کے کاؤنٹر سے ملتا ہے۔',
     'portal.password.title': 'نیا پاس ورڈ بنائیں',
     'portal.password.forced': 'آگے بڑھنے سے پہلے اپنا پاس ورڈ خود منتخب کریں۔',
     'portal.password.voluntary': 'اپنا پاس ورڈ تبدیل کریں۔',

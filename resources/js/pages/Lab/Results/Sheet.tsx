@@ -276,7 +276,7 @@ export default function ResultSheet({ sheet }: Props) {
                 {openConflicts > 0 ? <p role="status" className="rounded-lg bg-warning-soft px-3 py-1.5 text-[13px] font-medium text-warning" data-testid="conflict-banner">{t('an.conflict.N', { n: openConflicts })}</p> : null}
                 {banner ? <p role="alert" className="rounded-lg bg-danger-soft px-3 py-1.5 text-[13px] font-medium text-danger" data-testid="sheet-banner">{banner}</p> : null}
             </div>
-            {sheet.range_review && sheet.range_review.unreviewed > 0 ? <p role="status" className="no-print mb-4 flex items-center gap-2 px-1 text-[13px] text-warning" data-testid="range-review-banner"><TriangleAlert className="size-4 shrink-0" aria-hidden /><span>{t('cso.sheet.banner', { n: sheet.range_review.unreviewed })} {sheet.range_review.blocking ? t('cso.sheet.blocking') : t('cso.sheet.printNote')}</span></p> : null}
+            {sheet.range_review && sheet.range_review.unreviewed > 0 ? <p role="status" className="no-print mb-4 flex items-center gap-2 px-1 text-[13px] text-warning" data-testid="range-review-banner"><TriangleAlert className="size-4 shrink-0" aria-hidden /><span>{t('cso.sheet.banner', { n: sheet.range_review.unreviewed })} {sheet.range_review.blocking ? t('cso.sheet.blocking') : sheet.range_review.printed === false ? null : t('cso.sheet.printNote')}</span></p> : null}
 
             {sheet.order_images && sheet.order_images.length > 0 ? <div className="mb-4 overflow-hidden rounded-2xl border border-line"><ImageStrip images={sheet.order_images} canEdit={can('results.enter') || can('results.verify')} testId="order-images" /></div> : null}
 

@@ -5,7 +5,7 @@ import { api, HttpError } from '@/lib/http';
 import { useI18n } from '@/lib/i18n';
 import { usePermission } from '@/lib/permissions';
 
-interface Props { previous_results: number; previous_graph: boolean; print_ai: boolean; ai_active: boolean; range_bar: boolean; trend_chart: boolean; smart_page: boolean; feedback: { enabled: boolean; days: number }; glossary: { version: string; review_status: string; count: number } }
+interface Props { previous_results: number; previous_graph: boolean; print_ai: boolean; ai_language: string; ai_active: boolean; range_bar: boolean; trend_chart: boolean; smart_page: boolean; feedback: { enabled: boolean; days: number }; glossary: { version: string; review_status: string; count: number } }
 
 /** Settings > Report extras: earlier results beside today's (on by default) and four optional features that stay off until a lab switches them on. */
 export default function ReportExtras(props: Props) {
@@ -45,6 +45,15 @@ export default function ReportExtras(props: Props) {
                 </SettingsGroup>
                 <SettingsGroup title={t('rx.aiTitle')} footer={s.ai_active ? undefined : t('rx.aiOff')} actions={can('ai.configure') ? <LinkButton size="sm" href="/lab/ai/settings">{t('rx.aiSetup')}</LinkButton> : undefined}>
                     <SettingRow inline label={t('rx.ai')} help={t('rx.aiHint')}><Switch checked={s.print_ai} onChange={(v) => void save({ print_ai: v })} label={t('rx.ai')} data-testid="rx-ai" /></SettingRow>
+                    {s.print_ai ? (
+                        <SettingRow label={t('rx.aiLang')} help={t('rx.aiLangHint')}>
+                            <SelectBox aria-label={t('rx.aiLang')} className={controlClass} value={s.ai_language} disabled={busy} onChange={(e) => void save({ ai_language: e.target.value })} data-testid="rx-ai-lang">
+                                <option value="both">{t('rx.aiLang.both')}</option>
+                                <option value="ur">{t('rx.aiLang.ur')}</option>
+                                <option value="en">{t('rx.aiLang.en')}</option>
+                            </SelectBox>
+                        </SettingRow>
+                    ) : null}
                 </SettingsGroup>
                 <SettingsGroup title={t('rx.moreTitle')} footer={t('rx.aiNote')}>
                     <SettingRow inline label={t('rx.bar')} help={t('rx.barHint')}><Switch checked={s.range_bar} onChange={(v) => void save({ range_bar: v })} label={t('rx.bar')} data-testid="rx-bar" /></SettingRow>

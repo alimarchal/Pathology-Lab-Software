@@ -34,7 +34,7 @@ class AiAnalysisRunner
         $ordered = (array) ($envelope['ordered'] ?? []);
 
         $request = new AiRequest(
-            $this->prompts->get($analysis->prompt_version),
+            $this->prompts->get($analysis->prompt_version)."\n\n".Specialist::brief($envelope['specialist'] ?? null),
             $this->prompts->userMessage($sent, $ordered),
             AiSchemas::analysis(), 'lab_analysis', (int) config('ai.max_tokens', 4096),
         );
@@ -55,7 +55,8 @@ class AiAnalysisRunner
             }
 
             try {
-                $outcome = $this->structured->run($this->factory->make($cfg), $request, fn (array $d) => UrduGuard::checkAnalysis($d));
+                $outcome = $this->structured->run($this->factory->make($cfg), $request, // a finding that writes the parameter's name instead of its code is still good Urdu: not worth asking (and paying) twice
+                    fn (array $d) => array_values(array_filter(UrduGuard::checkAnalysis($d), fn (string $p) => ! str_contains($p, 'missing_term'))));
             } catch (Throwable $e) {
                 $outcome = new RunOutcome(false, error: 'Provider error: '.class_basename($e));
             }

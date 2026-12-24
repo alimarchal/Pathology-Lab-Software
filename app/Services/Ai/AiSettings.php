@@ -42,7 +42,7 @@ class AiSettings
             'monthly_budget_usd' => null,
             'advanced' => [
                 'providers' => [], 'ensemble_size' => null, 'rate_per_hour' => null, 'allowed_departments' => null,
-                'auto_on_entered' => true, 'keys' => [], 'custom' => ['base_url' => null, 'model' => null],
+                'auto_on_entered' => false, 'keys' => [], 'custom' => ['base_url' => null, 'model' => null],
             ],
         ];
     }
@@ -230,6 +230,14 @@ class AiSettings
 
         if ($s['enabled'] === true && ! $this->consentIsCurrent($s)) {
             throw new LabRuleViolation('Accept the AI terms before switching AI on.', 'consent_required', 422);
+        }
+
+        // whether results go to the AI without anybody pressing a button is the platform's decision, not the lab's
+        if (array_key_exists('auto_on_entered', (array) ($input['advanced'] ?? [])) && ! $by->isPlatformAdmin()) {
+            if ((bool) $input['advanced']['auto_on_entered'] !== $s['advanced']['auto_on_entered']) {
+                throw new LabRuleViolation('Only the super admin can change the automatic analysis.', 'super_admin_only', 403);
+            }
+            unset($input['advanced']['auto_on_entered']);
         }
 
         foreach ((array) ($input['advanced'] ?? []) as $k => $v) {
