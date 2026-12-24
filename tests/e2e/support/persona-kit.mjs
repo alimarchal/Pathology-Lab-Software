@@ -27,7 +27,7 @@ export const record = (ok, name, detail = '') => {
 process.env.PGOPTIONS = '-c client_min_messages=warning';
 export const psql = (sql) => execFileSync('psql', [DB_URL, '-qAt', '-c', sql]).toString().trim();
 
-export const browser = await chromium.launch({ executablePath: existsSync('/usr/bin/google-chrome') ? '/usr/bin/google-chrome' : undefined, args: ['--no-sandbox'] });
+export const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH ?? (existsSync('/usr/bin/google-chrome') ? '/usr/bin/google-chrome' : undefined), args: ['--no-sandbox'] });
 export let EXPECTED = [/\/csp-report$/];
 export const expectStatus = (...re) => { EXPECTED = [/\/csp-report$/, ...re]; };
 const wire = (p, who) => {

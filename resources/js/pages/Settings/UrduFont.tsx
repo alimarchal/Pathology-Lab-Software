@@ -101,7 +101,7 @@ export default function UrduFontPage({ catalog, sample, default: def, company, m
                                             <bdi dir="ltr" className="ltr-iso">{c.label}</bdi>
                                             {c.id === def ? <Badge tone="accent">{t('uf.default')}</Badge> : null}
                                         </span>
-                                        <span className="block text-[12px] text-ink-3">{t(`uf.kind.${c.kind}` as MessageKey)}{c.pdf_same ? '' : ` · ${t('uf.pdfSub', { font: c.pdf_label })}`}</span>
+                                        <span className={cn('block text-[12px]', font === c.id ? 'text-ink-2' : 'text-ink-3')}>{t(`uf.kind.${c.kind}` as MessageKey)}{c.pdf_same ? '' : ` · ${t('uf.pdfSub', { font: c.pdf_label })}`}</span>
                                     </span>
                                 </label>
                             ))}

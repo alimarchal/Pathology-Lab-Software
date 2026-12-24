@@ -343,13 +343,13 @@ await step('journal list: filters hidden by default, then work', async () => {
 // ================= 7. ledger + statement =================
 await step('account statement with running balance', async () => {
     await go(`/books/ledger?account=${state.bank.id}`);
-    await page.locator('table').first().waitFor({ timeout: 8000 });
+    await page.locator('table:visible').first().waitFor({ timeout: 8000 });
     await shot('29-account-statement');
     const rows = await page.locator('table tbody tr').count();
     record(rows >= 2, 'statement lists movements for the account', String(rows));
     await axe('account statement');
     await go(`/books/ledger?account=${state.bank.id}&mode=gl`);
-    await page.locator('table').first().waitFor({ timeout: 8000 });
+    await page.locator('table:visible').first().waitFor({ timeout: 8000 });
     await shot('30-general-ledger');
 });
 
@@ -419,6 +419,7 @@ await step('periods: close refused with drafts, close, reopen, lock, posting the
     const draft = (await api('GET', '/accounting/journal-entries?filter[status]=draft&per_page=50')).json.data;
     const cur = (await api('GET', `/accounting/periods?per_page=60`)).json.data.find((p) => p.starts_on <= today && p.ends_on >= today);
     state.period = cur;
+    const shows = (hasText) => page.locator(`[data-period="${cur.name}"]`).filter({ hasText }).waitFor({ timeout: 8000 }).catch(() => undefined); // the list reloads after each change
     const row = page.locator(`[data-period="${cur.name}"]`);
     await row.getByRole('button', { name: 'Close' }).click();
     const dlg = page.getByRole('dialog');
@@ -436,6 +437,7 @@ await step('periods: close refused with drafts, close, reopen, lock, posting the
         await page.waitForTimeout(800);
     }
     await settle();
+    await shows(/closed/i);
     record(/closed/i.test(await page.locator(`[data-period="${cur.name}"]`).innerText()), 'period shows Closed');
     const blocked = await api('POST', '/accounting/journal-entries', { branch_id: state.branch0, entry_date: today, voucher_type: 'JV', description: 'in closed period', post: true, lines: [{ account_id: state.rent.id, debit: '1' }, { account_id: state.bank.id, credit: '1' }] });
     record(blocked.status === 422 || blocked.status === 409, 'posting into a closed period is refused', String(blocked.status));
@@ -453,6 +455,7 @@ await step('periods: close refused with drafts, close, reopen, lock, posting the
     await page.getByRole('dialog').getByRole('button', { name: 'Lock' }).last().click();
     await page.waitForTimeout(800);
     await settle();
+    await shows(/locked/i);
     record(/locked/i.test(await page.locator(`[data-period="${cur.name}"]`).innerText()), 'period shows Locked');
     record((await page.locator(`[data-period="${cur.name}"]`).getByRole('button').count()) === 0, 'a locked period offers no actions');
     await shot('35-periods-locked');

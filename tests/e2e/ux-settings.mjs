@@ -286,7 +286,7 @@ for (const [w, h, label] of sizes) {
     await p.getByTestId('portal-login').fill(PORTAL.login);
     await p.getByTestId('portal-password').fill('not-the-password');
     await p.getByTestId('portal-submit').click();
-    await p.waitForTimeout(1200);
+    await p.getByText('not right').first().waitFor({ timeout: 10000 }).catch(() => undefined);
     record((await p.locator('body').innerText()).includes('not right'), `portal [${label}]: a wrong password says so in plain words`);
 
     if (label === 'phone') {
@@ -298,7 +298,7 @@ for (const [w, h, label] of sizes) {
         await shot(p, `portal-second-check-${label}`);
         await p.getByTestId('portal-second-check').fill('01/01/1999');
         await p.getByTestId('portal-submit').click();
-        await p.waitForTimeout(1200);
+        await p.getByText('does not match').first().waitFor({ timeout: 10000 }).catch(() => undefined);
         record((await p.locator('body').innerText()).includes('does not match'), `portal [${label}]: a wrong second check is explained`);
         await p.getByTestId('portal-second-check').fill(PORTAL.dob);
         await p.getByTestId('portal-submit').click();

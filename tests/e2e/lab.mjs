@@ -359,7 +359,7 @@ await step('narrative report', async () => {
     await page.getByTestId('narr-save').click();
     await page.waitForTimeout(800);
     await page.getByTestId('narr-image-input').setInputFiles({ name: 'scan.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==', 'base64') });
-    await page.waitForTimeout(1200);
+    await page.getByTestId('narr-images').locator('img').first().waitFor({ timeout: 10000 }).catch(() => undefined);
     record((await page.getByTestId('narr-images').locator('img').count()) >= 1, 'narrative image uploaded and shown');
     // proposed normal wording must be confirmed before the report can be handed over
     const all = page.getByTestId('narr-confirm-all');
@@ -381,7 +381,8 @@ await step('approval queue', async () => {
     await page.goto(`${BASE}/approvals/queue`);
     await settle();
     await page.getByRole('tab', { name: /To verify/ }).click().catch(() => undefined);
-    await page.waitForTimeout(600);
+    await settle();
+    await page.waitForTimeout(1500); // the list is dimmed while it reloads
     await shot('approvals-1440');
     await noOverflow('approvals');
     await axe('approvals');
@@ -391,9 +392,11 @@ await step('approval queue', async () => {
     await shot('sheet-verifier-1440');
     const before = await page.getByTestId('sheet-banner').count();
     const v = page.getByTestId('verify-all');
-    if (await v.count()) { await v.click(); await page.waitForTimeout(1500); }
+    if (await v.count()) await v.click();
     const a = page.getByTestId('approve-all');
-    if (await a.count()) { await a.click(); await page.waitForTimeout(1800); }
+    await a.waitFor({ timeout: 15000 }); // appears once every section is verified
+    await a.click();
+    await a.waitFor({ state: 'detached', timeout: 15000 });
     const st = psql(`select string_agg(distinct r.status,',') from results r join order_items oi on oi.id=r.order_item_id where oi.order_id='${ids.order}'`);
     const banner = await page.getByTestId('sheet-banner').innerText().catch(() => '');
     record(/approved/.test(st), 'second user verified and approved the order', `${st} ${banner}`.slice(0, 200));
@@ -553,7 +556,9 @@ await step('sweep: screens x resolutions', async () => {
                 await page.evaluate(() => window.scrollTo(0, 900));
                 await page.waitForTimeout(150);
                 const bar2 = await page.getByTestId('sheet-bar').boundingBox();
-                record(Boolean(bar && bar2) && bar2.y >= 0 && bar2.y < 80, `sheet bar stays visible while scrolling @${c.tag}`, `y ${bar?.y}->${bar2?.y}`);
+                // a tall window may have less to scroll than the bar needs to reach the top
+                const end = await page.evaluate(() => window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 1);
+                record(Boolean(bar && bar2) && bar2.y >= 0 && (bar2.y < 80 || (end && bar2.y <= bar.y)), `sheet bar stays visible while scrolling @${c.tag}`, `y ${bar?.y}->${bar2?.y}`);
             }
         }
     }

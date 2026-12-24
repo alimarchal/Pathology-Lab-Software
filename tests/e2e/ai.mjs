@@ -244,7 +244,7 @@ await step('analyse -> accept (+ print)', async () => {
     const st = JSON.parse(psql(`select json_build_object('d',review_decision,'p',printed_on_report) from ai_analyses where order_id='${ids.o1}' order by created_at desc limit 1`));
     record(st.d === 'accepted' && st.p === true, 'accepted + switched on for the printed report', JSON.stringify(st));
     await path.getByRole('switch', { name: 'Print on report' }).click();
-    await path.waitForTimeout(600);
+    await path.getByRole('switch', { name: 'Print on report', checked: false }).waitFor({ timeout: 8000 }).catch(() => undefined);
     record(psql(`select printed_on_report from ai_analyses where order_id='${ids.o1}' order by created_at desc limit 1`) === 'f', 'print switch turns printing off again');
     await path.getByRole('switch', { name: 'Print on report' }).click();
     await path.waitForTimeout(600);

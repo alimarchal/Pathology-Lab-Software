@@ -97,7 +97,7 @@ if (psql(`select count(*) from users where email='${RECEPTION[0]}'`) === '0') {
 let ownerCtx = await newContext({ locale: 'en' });
 let page = await login(ownerCtx, OWNER);
 const state = await ownerCtx.storageState();
-const ids = { cbc: psql(`select id from tests where code='CBC' limit 1`), lft: psql(`select id from tests where code='LFT' limit 1`) };
+const ids = { cbc: psql(`select id from tests where code='CBC' and company_id='${cid}' limit 1`), lft: psql(`select id from tests where code='LFT' and company_id='${cid}' limit 1`) };
 const names = ['عائشہ خان', 'محمد علی ٹھاکر', 'ڈاکٹر ثناء اقبال', 'بلال احمد'];
 const patientIds = [];
 for (const [i, name] of names.entries()) {
@@ -141,7 +141,7 @@ const typography = (p) => p.evaluate(() => {
     const clipped = [];
     const seen = new Set();
     for (const el of document.querySelectorAll('body *')) {
-        if (el.closest('script,style,svg,[hidden]') || !el.offsetParent) continue;
+        if (el.closest('script,style,svg,[hidden],.sr-only') || !el.offsetParent) continue;
         const own = [...el.childNodes].filter((n) => n.nodeType === 3 && ur.test(n.textContent)).length > 0;
         if (!own) continue;
         const cs = getComputedStyle(el);

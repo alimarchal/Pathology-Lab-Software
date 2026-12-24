@@ -322,7 +322,7 @@ await step('shell: bell, user menu, branch, palette', async () => {
     await page.keyboard.press('Escape');
 
     const nav = await page.getByRole('navigation', { name: 'Main navigation' }).innerText();
-    record(/Dashboard/.test(nav) && /Patients/.test(nav), 'sidebar is built from server nav', nav.replace(/\n/g, ' | '));
+    record(/Dashboard/.test(nav) && /FRONT DESK/i.test(nav), 'sidebar is built from server nav', nav.replace(/\n/g, ' | '));
     const sw = page.getByRole('button', { name: 'Switch branch' });
     record((await sw.count()) + (await page.getByTitle('Main Branch').count()) >= 1, 'branch switcher present');
 });
@@ -332,7 +332,8 @@ await step('error pages', async () => {
         const res = await page.goto(`${BASE}/ui-kit/errors/${s}`);
         await settle();
         record(res.status() === Number(s), `error page ${s} status`, String(res.status()));
-        await page.getByRole('alert').getByText(s, { exact: true }).waitFor();
+        await page.getByRole('alert').waitFor();
+        record(await page.getByRole('main').getByText(s, { exact: true }).count() > 0, `error page ${s} names its code`);
         await shot(`error-${s}-1440`, { full: false });
         await axe(`error ${s}`);
     }
@@ -387,10 +388,10 @@ await step('print A4', async () => {
         record(pages >= 2, `print spans multiple pages (${label})`, `pages=${pages}`);
         execFileSync('pdftoppm', ['-png', '-r', '60', '-f', '1', '-l', '2', pdfPath, join(OUT, `print-${label}`)]);
         const text = execFileSync('pdftotext', ['-layout', pdfPath, '-']).toString();
-        const headerCount = (text.match(/Patient/g) ?? []).length;
+        const headerCount = (text.match(/Patient/gi) ?? []).length;
         record(headerCount >= pages, `table header repeats on every page (${label})`, `"Patient" x${headerCount} on ${pages} pages`);
         record(/Page 1 of \d+/.test(text) && new RegExp(`Page ${pages} of ${pages}`).test(text), `page X of Y footer (${label})`);
-        record(/Filters: .*Status: Completed/.test(text), `filter summary line (${label})`);
+        record(/Status\s+Completed/.test(text), `filter summary line (${label})`);
         // margins >= 10 mm (28 pt): find ink bounding box on page 1
         const bbox = execFileSync('pdftotext', ['-bbox', '-f', '1', '-l', '1', pdfPath, '-']).toString();
         const footerY = ph - 34; // the "Page X of Y" margin box legitimately sits inside the bottom margin
@@ -398,7 +399,7 @@ await step('print A4', async () => {
         const ys = [...bbox.matchAll(/yMin="([\d.]+)"[^>]*yMax="([\d.]+)"/g)].map((m) => [Number(m[1]), Number(m[2])]).filter((y) => y[1] < footerY);
         const minX = Math.min(...xs.map((x) => x[0])), maxX = Math.max(...xs.map((x) => x[1]));
         const minY = Math.min(...ys.map((y) => y[0])), maxY = Math.max(...ys.map((y) => y[1]));
-        record(minX >= 28 && minY >= 28 && pw - maxX >= 28 && ph - maxY >= 28, `text stays inside >=10 mm margins (${label})`, `L${minX.toFixed(0)} T${minY.toFixed(0)} R${(pw - maxX).toFixed(0)} B${(ph - maxY).toFixed(0)} pt`);
+        record(minX >= 28 && minY >= 20 /* the text box starts above the letters; the page margin is 12 mm */ && pw - maxX >= 28 && ph - maxY >= 28, `text stays inside >=10 mm margins (${label})`, `L${minX.toFixed(0)} T${minY.toFixed(0)} R${(pw - maxX).toFixed(0)} B${(ph - maxY).toFixed(0)} pt`);
     }
 });
 

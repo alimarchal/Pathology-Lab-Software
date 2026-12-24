@@ -171,13 +171,13 @@ function NavRail({ groups, current }: { groups: ReadonlyArray<NavGroup>; current
                                 ref={(el) => { buttons.current[g.key] = el; }}
                                 type="button"
                                 title={label.group(g.key)}
-                                aria-label={label.group(g.key)}
                                 aria-expanded={openKey === g.key}
                                 data-nav-group={g.key}
                                 onClick={() => setOpenKey((k) => (k === g.key ? null : g.key))}
                                 className={cn('relative grid size-10 place-items-center rounded-[11px] transition', active ? 'bg-accent-soft text-accent' : 'text-ink-3 hover:bg-hover hover:text-ink', openKey === g.key && !active && 'bg-active text-ink')}
                             >
                                 <Icon className="size-[19px]" aria-hidden />
+                                <span className="sr-only">{label.group(g.key)}</span>
                                 <Badge n={g.items.reduce((n, i) => n + (i.badge ?? 0), 0)} dot />
                             </button>
                         </li>
