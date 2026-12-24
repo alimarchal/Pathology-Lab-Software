@@ -272,7 +272,7 @@ await step('Receptionist opens the shift and creates an order (CBC panel + HbA1c
     }
     const lines = await R().getByTestId('basket').locator('li').count();
     record(lines === 3, 'three lines in the basket (CBC, HbA1c, package)', String(lines));
-    await R().waitForTimeout(600);
+    await R().waitForFunction(() => document.querySelector('[data-testid=grand-total]')?.textContent?.includes('4,400'), null, { timeout: 8000 }).catch(() => undefined); // the server prices the basket
     state.total = money(await R().getByTestId('grand-total').innerText());
     record(state.total === 900 + 2400 + 1100, 'total = CBC 900 + HbA1c 2400 + package 1100', String(state.total));
     await R().getByTestId('pay-amount').fill('2000');

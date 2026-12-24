@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react';
+import { flushSync } from 'react-dom';
 import { router } from '@inertiajs/react';
 import { Check, ChevronDown, ChevronLeft, ChevronRight, CheckCheck, ClipboardList, Copy, FileText, History, PhoneCall, Save, Send, ShieldCheck, Stamp, TriangleAlert } from 'lucide-react';
 import AppLayout from '@/layouts/AppLayout';
@@ -53,13 +54,13 @@ export default function ResultSheet({ sheet }: Props) {
     const currentIdx = Math.max(0, ids.indexOf(current));
     currentRef.current = current;
     const select = useCallback((id: string) => {
-        setActiveId(id);
-        setClosed((c) => ({ ...c, [id]: false }));
+        flushSync(() => {
+            setActiveId(id);
+            setClosed((c) => ({ ...c, [id]: false }));
+        });
         window.history.replaceState(window.history.state, '', `${window.location.pathname}${window.location.search}#t=${id}`);
-        window.setTimeout(() => {
-            const inputs = Array.from(document.querySelectorAll<HTMLInputElement>(`#sec-${id} input[data-grid]`));
-            (inputs.find((i) => i.value === '') ?? inputs[0])?.focus();
-        }, 30);
+        const inputs = Array.from(document.querySelectorAll<HTMLInputElement>(`#sec-${id} input[data-grid]`));
+        (inputs.find((i) => i.value === '') ?? inputs[0])?.focus();
     }, []);
     useEffect(() => {
         const m = /#t=([\w-]+)/.exec(window.location.hash);
@@ -126,7 +127,7 @@ export default function ResultSheet({ sheet }: Props) {
             const msg = at ? `${at.row.name}: ${err(e)}` : err(e);
             if (at) {
                 select(ids.find((id) => at.key.startsWith(id)) ?? currentRef.current);
-                window.setTimeout(() => gridRef.current?.querySelector<HTMLInputElement>(`input[data-key="${at.key}"]`)?.focus(), 60);
+                gridRef.current?.querySelector<HTMLInputElement>(`input[data-key="${at.key}"]`)?.focus();
             }
             setBanner(msg);
             toast.error(msg);
@@ -182,7 +183,12 @@ export default function ResultSheet({ sheet }: Props) {
         const i = all.indexOf(el as HTMLInputElement);
         const next = all[i + (down ? 1 : -1)];
         if (next) next.focus();
-        else if (down) document.getElementById('sheet-submit')?.focus();
+        else if (down) {
+            // last row: on to the next test that takes typing, else to Submit
+            const following = ids.slice(ids.indexOf(currentRef.current) + 1).find((id) => document.querySelector(`#sec-${id} input[data-grid]`));
+            if (following) select(following);
+            else document.getElementById('sheet-submit')?.focus();
+        }
     };
     useEffect(() => {
         const onKey = (e: globalThis.KeyboardEvent) => {
@@ -253,7 +259,7 @@ export default function ResultSheet({ sheet }: Props) {
                 {sections.length > 1 ? (
                     <div className="flex min-w-0 items-center gap-1" data-testid="test-tabs">
                         <IconButton label={t('lab.sheet.prevTest')} icon={<ChevronLeft className="size-4 rtl:rotate-180" aria-hidden />} disabled={currentIdx === 0} onClick={() => select(ids[currentIdx - 1]!)} data-testid="prev-test" />
-                        <div role="tablist" aria-label={t('lab.sheet.jump')} className="flex min-w-0 flex-1 gap-1 overflow-x-auto">
+                        <div role="tablist" aria-label={t('lab.sheet.jump')} className="relative flex min-w-0 flex-1 gap-1 overflow-x-auto">
                             {sections.map(({ s }) => <TestTab key={s.order_item_id} store={store} s={s} active={s.order_item_id === current} onSelect={select} />)}
                         </div>
                         <IconButton label={t('lab.sheet.nextTest')} icon={<ChevronRight className="size-4 rtl:rotate-180" aria-hidden />} disabled={currentIdx >= ids.length - 1} onClick={() => select(ids[currentIdx + 1]!)} data-testid="next-test" />

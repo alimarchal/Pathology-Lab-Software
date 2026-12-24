@@ -130,7 +130,7 @@ await step('login', async () => {
 
 const testId = one("select id from tests where code is not null order by (select count(*) from test_parameters p where p.test_id=tests.id) desc limit 1");
 const instId = one('select id from instruments order by code limit 1');
-const userId = one("select id from users where email <> 'owner@demo-lab.test' and account_type='staff' limit 1") || one("select id from users limit 1");
+const userId = one("select id from users where email <> 'owner@demo-lab.test' and account_type='staff' and company_id=(select company_id from users where email='owner@demo-lab.test') order by email limit 1") || one("select id from users limit 1");
 const branchId = one('select id from branches order by is_main desc limit 1');
 
 // ================= screens =================

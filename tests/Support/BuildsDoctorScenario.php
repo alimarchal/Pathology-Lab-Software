@@ -57,6 +57,8 @@ trait BuildsDoctorScenario
     protected function scenario(): void
     {
         $a = $this->lab;
+        // one report per visit here, so "one released report" means one visit; the split itself is tested in ReportSplitTest
+        $this->setSplit($a, 'combined');
         $this->signatureProfile($a, $a['owner']);
         $east = $this->secondBranch($a);
         $rana = $this->referrerFor($a, 'DR-RANA', 'Dr Rana');

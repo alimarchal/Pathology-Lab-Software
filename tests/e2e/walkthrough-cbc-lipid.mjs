@@ -367,7 +367,7 @@ try {
     await patientFlow({ key: 'A', folder: 'patientA-cash', method: 'cash', name: 'Ayesha Khan', sex: 'female', age: 34, phone: '0300-1234567', cnic: '82101-1234567-1', address: 'House 12, Chattar, Muzaffarabad', expectHousehold: false });
     await patientFlow({ key: 'B', folder: 'patientB-card', method: 'card', name: 'Bilal Ahmed', sex: 'male', age: 41, phone: '0301-7654321', cnic: '82101-7654321-9', address: 'Street 4, Upper Adda, Muzaffarabad', expectHousehold: true });
     // close the receptionist shift: opening 1000 + cash 3600 = 4600 counted, card is not in the drawer
-    const shift = psql(`select id from cashier_shifts where status='open' limit 1`);
+    const shift = psql(`select s.id from cashier_shifts s join users u on u.id=s.user_id where s.status='open' and u.email='${PERSONAS.reception[0]}' limit 1`);
     const closer = psql(`select u.email from cashier_shifts s join users u on u.id=s.user_id where s.id='${shift}'`);
     const closePage = Object.values(personas).find((_, i) => PERSONAS[Object.keys(PERSONAS)[i]][0] === closer)?.page ?? R();
     const close = await call(closePage, 'POST', `/lab/shifts/${shift}/close`, { counted_cash: 4600 });

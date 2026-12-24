@@ -288,6 +288,7 @@ await step('result sheet: keyboard entry', async () => {
 await step('result sheet: sections, defaults, submit', async () => {
     // qualitative panels: bulk all-normal, then confirm sections that still hold defaults
     for (const code of ['URE', 'STRE', 'SEMEN']) {
+        if (await page.getByTestId(`tab-${code}`).count()) await page.getByTestId(`tab-${code}`).click(); // one test at a time
         // "All normal" lives in the section's "..." menu
         const more = page.getByTestId(`section-${code}`).getByTestId('row-actions');
         if (await more.count()) {
@@ -301,7 +302,7 @@ await step('result sheet: sections, defaults, submit', async () => {
         if (await c.count()) { await c.click(); await page.waitForTimeout(700); }
     }
     // numeric rows that were left empty (no range): fill remaining empties with a plain 1 so the sheet can be submitted
-    await page.evaluate(() => document.querySelector('input[data-grid]')?.focus());
+    await page.locator('[role=tab]').first().click();
     for (let i = 0; i < 130; i++) {
         const st = await page.evaluate(() => {
             const a = document.activeElement;
