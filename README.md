@@ -130,7 +130,7 @@ Set `APP_URL` to the address you really open: the QR codes and links printed on 
 
 To use your own super admin instead of the demo one, set `SEED_SUPERADMIN_EMAIL`, `SEED_SUPERADMIN_PASSWORD` (min 12 chars) and optionally `SEED_SUPERADMIN_NAME` in `.env` before seeding. In production there is no default: with the keys empty no super admin is created; run `php artisan lab:superadmin` (prompts for e-mail and password, idempotent, never prints the password). Create other staff at Settings > Users. For a 10-branch, many-role scenario on a throw-away database: `php artisan db:seed --class=Database\\Seeders\\MultiBranchScenarioSeeder` (prints its accounts and password). To see the platform console, create a platform administrator as shown in [docs/guides/going-live.md](docs/guides/going-live.md).
 
-A fresh demo seed contains 1,170 tests (761 laboratory, 341 imaging, 68 narrative), 1,745 parameters, 1,313 reference-range rows, 69 packages, 57 narrative templates and 447 machine models. 783 of the 1,170 tests carry a reference price (462 laboratory, 291 imaging, 30 narrative; no package has one); the other 387 tests and all packages show on the Missing prices screen by design.
+A fresh demo seed contains 1,170 tests (761 laboratory, 341 imaging, 68 narrative), 1,745 parameters, 1,368 reference-range rows, 69 packages, 57 narrative templates and 447 machine models. 783 of the 1,170 tests carry a reference price (462 laboratory, 291 imaging, 30 narrative; no package has one); the other 387 tests and all packages show on the Missing prices screen by design.
 
 ## Testing
 
