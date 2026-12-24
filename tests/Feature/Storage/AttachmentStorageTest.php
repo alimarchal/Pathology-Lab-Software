@@ -90,8 +90,12 @@ class AttachmentStorageTest extends AccessTestCase
         // named user swapped for another (signature no longer matches)
         $this->get(preg_replace('/u=[^&]+/', 'u='.Str::uuid(), $link))->assertForbidden();
 
-        // expired
-        $this->travel(10)->minutes();
+        // valid until the configured time, expired right after it
+        $ttl = (int) config('access.storage.download_ttl_minutes');
+        $this->travel($ttl - 1)->minutes();
+        $this->get($link)->assertOk();
+        $this->travelBack();
+        $this->travel($ttl + 1)->minutes();
         $this->get($link)->assertForbidden();
         $this->travelBack();
 

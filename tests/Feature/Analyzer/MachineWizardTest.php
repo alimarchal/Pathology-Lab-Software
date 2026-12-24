@@ -64,7 +64,11 @@ class MachineWizardTest extends TestCase
         }
         $cat = $this->as($this->lab['owner'])->getJson('/admin/api/instruments/library?filter[category]=molecular&sort=model&per_page=50')->json('data');
         $this->assertSame(['molecular'], array_values(array_unique(array_column($cat, 'category'))));
-        $this->assertSame(array_column($cat, 'model'), collect($cat)->sortBy('model')->pluck('model')->values()->all());
+        // compared with the order of the database itself: upper/lower case and hyphens sort differently from one collation to the next
+        $byModel = DB::table('analyzer_machine_models')->where('category', 'molecular')->orderBy('model')->limit(50)->pluck('model')->all();
+        $this->assertSame($byModel, array_column($cat, 'model'));
+        $desc = $this->as($this->lab['owner'])->getJson('/admin/api/instruments/library?filter[category]=molecular&sort=-model&per_page=50')->json('data');
+        $this->assertSame(array_reverse($byModel), array_column($desc, 'model'));
         $this->as($this->lab['owner'])->getJson('/admin/api/instruments/library?filter[password]=x')->assertStatus(400);
         $this->as($this->lab['owner'])->getJson('/admin/api/instruments/library?filter[search]=%25_%25')->assertOk();
         $facets = $this->as($this->lab['owner'])->getJson('/admin/api/instruments/library/facets')->json('data');

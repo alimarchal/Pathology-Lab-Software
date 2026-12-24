@@ -28,6 +28,10 @@ final class EnvBootstrap
 
     public static function run(string $basePath): void
     {
+        // `php artisan test` hands its environment to the PHPUnit process: the overrides below would replace the values of phpunit.xml there
+        if (PHP_SAPI === 'cli' && ($_SERVER['argv'][1] ?? '') === 'test') {
+            return;
+        }
         if ((getenv('APP_ENV') ?: ($_SERVER['APP_ENV'] ?? '')) === 'testing' || is_file($basePath.'/storage/app/installed.json')) {
             return;
         }
