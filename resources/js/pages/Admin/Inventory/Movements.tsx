@@ -29,9 +29,9 @@ export default function Movements() {
         { key: 'note', header: t('ad.inv.note'), show: 'xl', cell: (r) => r.note ?? '', value: (r) => r.note ?? '' },
     ];
     return (
-        <AppLayout title={t('ad.inv.movements')} wide>
+        <AppLayout title={t('ad.inv.movements')}>
             <InventoryNav />
-            <DataList<Mv> id="inv-movements" title={t('ad.inv.movements')} list={list} rows={list.rows} meta={list.meta} error={list.error?.message ?? null} rowKey={(r) => r.id} filters={filters} columns={columns} emptyTitle={t('ad.inv.noMovements')} />
+            <DataList<Mv> id="inv-movements" title={t('ad.inv.movements')} list={list} rows={list.rows} meta={list.meta} error={list.error?.message ?? null} rowKey={(r) => r.id} filters={filters} quickKey="type" columns={columns} emptyTitle={t('ad.inv.noMovements')} />
         </AppLayout>
     );
 }

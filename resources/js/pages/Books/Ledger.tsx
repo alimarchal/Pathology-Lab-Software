@@ -27,31 +27,27 @@ export default function Ledger() {
     const page = Math.max(1, Number(v.page) || 1);
     const branchName = (id: string | undefined, code: string | undefined): string => (id ? (branches.find((b) => b.id === id)?.name ?? code ?? '') : (code ?? ''));
 
-    const accountField = mode === 'statement' ? (
-        <div className="sm:col-span-2">
-            <AsyncSelect label={t('acc.led.account')} value={value} minChars={1} loader={loader} placeholder={t('acc.led.pick')} onChange={(o) => set({ account: o?.value ?? '', page: '' })} />
-        </div>
-    ) : null;
-
     const common = {
         filters,
-        extraFields: accountField,
-        extraChips: mode === 'statement' && accountId ? [{ key: 'account', label: t('acc.led.account'), value: account ? `${account.code} ${accountName(account)}` : '…' }] : [],
-        onClearExtra: () => set({ account: '', page: '' }),
         mode: 'range' as const,
-        toolbar: (
-            <div className="no-print">
+        lead: (
+            <div className="flex flex-wrap items-end gap-3">
                 <Tabs
                     items={[{ key: 'statement', label: t('acc.led.tabStatement') }, { key: 'gl', label: t('acc.led.tabGl') }]}
                     value={mode}
                     onChange={(k) => set({ mode: k === 'gl' ? 'gl' : '', page: '' })}
                 />
+                {mode === 'statement' ? (
+                    <div className="w-full sm:w-96">
+                        <AsyncSelect label={t('acc.led.account')} value={value} minChars={1} loader={loader} placeholder={t('acc.led.pick')} onChange={(o) => set({ account: o?.value ?? '', page: '' })} />
+                    </div>
+                ) : null}
             </div>
         ),
     };
 
     return (
-        <BooksPage title={t('acc.nav.ledger')} subtitle={t('acc.led.intro')} crumbs={[{ label: t('acc.nav.ledger') }]}>
+        <BooksPage title={t('acc.nav.ledger')} crumbs={[{ label: t('acc.nav.ledger') }]}>
             {mode === 'statement' ? (
                 <ReportRunner<StatementData>
                     key="statement"

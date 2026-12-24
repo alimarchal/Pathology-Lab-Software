@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { router } from '@inertiajs/react';
-import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import AppLayout from '@/layouts/AppLayout';
-import { AptStatusBadge, AptTabs } from '@/components/appointments/AptBits';
-import { Button, Card } from '@/components/ui';
-import { DateField } from '@/components/form';
+import { AptStatusBadge, AptTabs, DayNav } from '@/components/appointments/AptBits';
+import { Button, Card, Tabs } from '@/components/ui';
 import { api } from '@/lib/http';
 import { useI18n } from '@/lib/i18n';
-import { APT_CHANGED_EVENT, dayLabel, openQuickBook, shiftDay, today } from '@/lib/appointments';
+import { APT_CHANGED_EVENT, dayLabel, openQuickBook } from '@/lib/appointments';
 import type { AptChannel, AptResource, CalendarColumn } from '@/types/appointments';
 import { cn } from '@/lib/cn';
+import { Can } from '@/lib/permissions';
 
 interface Props {
     date: string;
@@ -59,24 +59,16 @@ export default function Calendar({ date, channel }: Props) {
     const allClosed = data !== null && data.columns.length > 0 && data.columns.every((c) => c.closed);
 
     return (
-        <AppLayout title={t('nav.i.appointments')} wide>
+        <AppLayout
+            title={t('nav.i.appointments')}
+            subtitle={<span data-testid="cal-day">{dayLabel(date)}</span>}
+            actions={<Can perm="appointments.create"><Button variant="primary" icon={<Plus className="size-4" aria-hidden />} onClick={() => openQuickBook({ date, type: TYPE_OF[channel] })}>{t('apt.quick.open')}</Button></Can>}
+        >
             <AptTabs current="calendar" />
-            <div className="no-print mb-4 flex flex-wrap items-end gap-2">
-                <div role="group" aria-label={t('apt.day')} className="flex items-center gap-1">
-                    <Button size="md" aria-label={t('apt.prevDay')} onClick={() => go(shiftDay(date, -1), channel)} icon={<ChevronLeft className="size-4 rtl:rotate-180" aria-hidden />} />
-                    <DateField label={t('apt.field.date')} value={date} onChange={(v) => v && go(v, channel)} className="w-44" data-testid="cal-date" />
-                    <Button size="md" aria-label={t('apt.nextDay')} onClick={() => go(shiftDay(date, 1), channel)} icon={<ChevronRight className="size-4 rtl:rotate-180" aria-hidden />} />
-                    <Button size="md" onClick={() => go(today(), channel)} disabled={date === today()}>{t('apt.today')}</Button>
-                </div>
-                <div role="tablist" aria-label={t('apt.channel')} className="flex gap-0.5 rounded-[10px] bg-active p-0.5">
-                    {channels.map((c) => (
-                        <button key={c.key} role="tab" aria-selected={c.key === channel} onClick={() => go(date, c.key)} className={cn('h-8 rounded-lg px-3 text-[13px] font-medium transition', c.key === channel ? 'bg-surface text-ink shadow-sm' : 'text-ink-2 hover:text-ink')}>{c.label}</button>
-                    ))}
-                </div>
-                <div className="flex-1" />
-                <Button variant="primary" icon={<Plus className="size-4" aria-hidden />} onClick={() => openQuickBook({ date, type: TYPE_OF[channel] })}>{t('apt.quick.open')}</Button>
+            <div className="no-print mb-4 flex flex-wrap items-end justify-between gap-3">
+                <DayNav date={date} onChange={(d) => go(d, channel)} />
+                <Tabs<AptChannel> items={channels} value={channel} onChange={(c) => go(date, c)} />
             </div>
-            <p className="mb-3 text-[14px] font-medium text-ink" data-testid="cal-day">{dayLabel(date)}</p>
 
             {error ? <Card className="p-6 text-danger" role="alert">{error}</Card> : null}
             {!data && !error ? <Card className="p-6 text-ink-3">{t('common.loading')}</Card> : null}

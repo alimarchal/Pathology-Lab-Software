@@ -1,8 +1,7 @@
 import { Settings as Cog, BarChart3 } from 'lucide-react';
-import { Link } from '@inertiajs/react';
 import AppLayout from '@/layouts/AppLayout';
 import { DataList, useInertiaList, type DataListColumn, type FilterDef } from '@/components/datalist';
-import { Badge } from '@/components/ui';
+import { Badge, LinkButton } from '@/components/ui';
 import { ConfidenceBadge, UrgencyBadge } from '@/components/ai/parts';
 import type { AiAnalysis, AiWarningData } from '@/lib/ai/types';
 import { Can } from '@/lib/permissions';
@@ -39,14 +38,11 @@ export default function AiIndex({ analyses }: { analyses: Paginated<AiAnalysis>;
     return (
         <AppLayout
             title={t('nav.i.ai')}
-            wide
             actions={
-                <div className="flex items-center gap-2">
-                    <Can perm="ai.configure">
-                        <Link href="/lab/ai/usage" className="inline-flex h-9 items-center gap-2 rounded-[10px] bg-surface px-3.5 text-sm font-medium text-ink shadow-sm hover:bg-hover"><BarChart3 className="size-4" aria-hidden /><span className="max-sm:sr-only">{t('ai.usage.title')}</span></Link>
-                        <Link href="/lab/ai/settings" className="inline-flex h-9 items-center gap-2 rounded-[10px] bg-surface px-3.5 text-sm font-medium text-ink shadow-sm hover:bg-hover"><Cog className="size-4" aria-hidden /><span className="max-sm:sr-only">{t('ai.settings.title')}</span></Link>
-                    </Can>
-                </div>
+                <Can perm="ai.configure">
+                    <LinkButton href="/lab/ai/usage" icon={<BarChart3 className="size-4" aria-hidden />}>{t('ai.usage.title')}</LinkButton>
+                    <LinkButton href="/lab/ai/settings" icon={<Cog className="size-4" aria-hidden />}>{t('ai.settings.title')}</LinkButton>
+                </Can>
             }
         >
             <DataList<AiAnalysis>

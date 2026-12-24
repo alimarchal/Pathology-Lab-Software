@@ -1,14 +1,13 @@
 import { router } from '@inertiajs/react';
-import { ChevronLeft, ChevronRight, MapPin, Phone, Truck, Check } from 'lucide-react';
+import { MapPin, Phone, Truck, Check } from 'lucide-react';
 import AppLayout from '@/layouts/AppLayout';
-import { AptStatusBadge, AptTabs } from '@/components/appointments/AptBits';
+import { AptStatusBadge, AptTabs, DayNav } from '@/components/appointments/AptBits';
 import { Badge, Button, Card, EmptyState, Select, useToast } from '@/components/ui';
-import { DateField } from '@/components/form';
 import { PrintButton, PrintFooter, PrintHeader } from '@/components/print';
 import { api, HttpError } from '@/lib/http';
 import { useI18n } from '@/lib/i18n';
 import { useMoney } from '@/lib/counter';
-import { dayLabel, shiftDay, today, useAptRefresh } from '@/lib/appointments';
+import { dayLabel, useAptRefresh } from '@/lib/appointments';
 import { usePermission } from '@/lib/permissions';
 import type { AptResource, RouteStop } from '@/types/appointments';
 
@@ -42,19 +41,14 @@ export default function RouteSheet({ date, rows, resources, resource_id }: Props
     const routeName = routes.find((r) => r.id === resource_id)?.name ?? t('apt.allRoutes');
 
     return (
-        <AppLayout title={t('nav.i.appointments')} wide>
+        <AppLayout title={t('nav.i.appointments')} actions={<PrintButton title={t('apt.route.title')} columns={6} />}>
             <div className="no-print"><AptTabs current="route" /></div>
             <PrintHeader title={t('apt.route.title')} filters={[{ label: t('apt.field.date'), value: dayLabel(date) }, { label: t('apt.field.route'), value: routeName }]} />
             <div className="no-print mb-4 flex flex-wrap items-end gap-2">
-                <Button aria-label={t('apt.prevDay')} onClick={() => go({ date: shiftDay(date, -1) })} icon={<ChevronLeft className="size-4 rtl:rotate-180" aria-hidden />} />
-                <DateField label={t('apt.field.date')} value={date} onChange={(v) => v && go({ date: v })} className="w-44" />
-                <Button aria-label={t('apt.nextDay')} onClick={() => go({ date: shiftDay(date, 1) })} icon={<ChevronRight className="size-4 rtl:rotate-180" aria-hidden />} />
-                <Button onClick={() => go({ date: today() })} disabled={date === today()}>{t('apt.today')}</Button>
+                <DayNav date={date} onChange={(d) => go({ date: d })} />
                 {routes.length > 0 ? (
                     <Select label={t('apt.field.route')} value={resource_id ?? ''} onChange={(e) => go({ resource_id: e.target.value })} options={[{ value: '', label: t('apt.allRoutes') }, ...routes.map((r) => ({ value: r.id, label: r.name }))]} className="w-52" />
                 ) : null}
-                <div className="flex-1" />
-                <PrintButton title={t('apt.route.title')} columns={6} />
             </div>
 
             {rows.length === 0 ? (
@@ -118,7 +112,7 @@ export default function RouteSheet({ date, rows, resources, resource_id }: Props
                     </table>
                 </>
             )}
-        <PrintFooter />
+            <PrintFooter />
         </AppLayout>
     );
 }

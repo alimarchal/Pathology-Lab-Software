@@ -1,10 +1,13 @@
 import { useState } from 'react';
 import { FileDown, Printer } from 'lucide-react';
-import { Button, MenuItem, Popover, useToast } from '@/components/ui';
+import { Button, IconButton, MenuItem, Popover, useToast } from '@/components/ui';
 import { usePermission } from '@/lib/permissions';
 import { useI18n } from '@/lib/i18n';
 import { usePrintStamp } from '@/components/print/usePrintStamp';
 import { usePrint, useServerPdf, type Orientation, type TablePdfRequest } from '@/components/print/usePrint';
+
+/** The last chosen direction is kept on this computer. */
+const REMEMBER = 'lab.print.orientation';
 
 interface Props {
     /** Printed page title. */
@@ -15,7 +18,7 @@ interface Props {
     serverPdf?: () => TablePdfRequest;
     /** Print only the DataList print area, hiding the rest of the page (DataList sets this). */
     scoped?: boolean;
-    /** Compact icon-only trigger (toolbars on phones). */
+    /** Compact icon-only trigger (list toolbars). */
     iconOnly?: boolean;
 }
 
@@ -30,7 +33,14 @@ export function PrintButton({ title, columns, serverPdf, iconOnly, scoped }: Pro
     const { print } = usePrint();
     const stamp = usePrintStamp();
     const pdf = useServerPdf();
-    const [orientation, setOrientation] = useState<Orientation>('auto');
+    const [orientation, setOrientation] = useState<Orientation>(() => {
+        const last = window.localStorage.getItem(REMEMBER);
+        return last === 'portrait' || last === 'landscape' ? last : 'auto';
+    });
+    const choose = (o: Orientation) => {
+        setOrientation(o);
+        window.localStorage.setItem(REMEMBER, o);
+    };
     const canPdf = Boolean(serverPdf) && can('reports.print');
 
     return (
@@ -39,9 +49,11 @@ export function PrintButton({ title, columns, serverPdf, iconOnly, scoped }: Pro
             align="end"
             panelClassName="w-60"
             className="no-print"
-            trigger={(p) => (
-                <Button {...p} icon={<Printer className="size-4" aria-hidden />} aria-label={iconOnly ? t('print.button') : undefined} title={t('print.button')}>
-                    {iconOnly ? null : <span className="max-sm:sr-only">{t('print.button')}</span>}
+            trigger={(p) => iconOnly ? (
+                <IconButton {...p} label={t('print.button')} icon={<Printer className="size-4" aria-hidden />} className="size-9 bg-surface text-ink shadow-sm" />
+            ) : (
+                <Button {...p} icon={<Printer className="size-4" aria-hidden />} title={t('print.button')}>
+                    <span className="max-sm:sr-only">{t('print.button')}</span>
                 </Button>
             )}
         >
@@ -56,7 +68,7 @@ export function PrintButton({ title, columns, serverPdf, iconOnly, scoped }: Pro
                                     type="button"
                                     role="radio"
                                     aria-checked={orientation === o}
-                                    onClick={() => setOrientation(o)}
+                                    onClick={() => choose(o)}
                                     className={`h-7 flex-1 rounded-lg px-2 text-[12px] font-medium transition ${orientation === o ? 'bg-surface text-ink shadow-sm' : 'text-ink-2 hover:text-ink'}`}
                                 >
                                     {t(`print.${o}`)}

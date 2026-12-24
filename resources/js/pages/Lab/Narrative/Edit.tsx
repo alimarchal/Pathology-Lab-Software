@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
-import { Head, router } from '@inertiajs/react';
-import { ImagePlus, Eye, Save, Send, ShieldCheck, Stamp, Trash2, Plus, CheckCheck, Check, Wand2 } from 'lucide-react';
+import { router } from '@inertiajs/react';
+import { ImagePlus, ClipboardList, Eye, Pencil, Save, Send, ShieldCheck, Stamp, Trash2, Plus, CheckCheck, Check, Wand2 } from 'lucide-react';
 import { PatientBanner } from '@/components/lab/PatientBanner';
 import AppLayout from '@/layouts/AppLayout';
-import { Badge, Button, Card, CardHeader, Select, Sheet, Textarea, useToast } from '@/components/ui';
+import { RowActions } from '@/components/datalist/RowActions';
+import { Badge, Button, buttonClass, Card, Select, Sheet, Textarea, useToast } from '@/components/ui';
 import { controlClass } from '@/components/ui/Field';
 import { PriorityBadge, StatusBadge, useLabError } from '@/components/lab/badges';
 import { CriticalCallDialog, type CriticalTarget } from '@/components/lab/ResultDialogs';
+import { usePermission } from '@/lib/permissions';
 import { useI18n } from '@/lib/i18n';
 import { api, http, HttpError } from '@/lib/http';
 import { formatDate } from '@/lib/format';
@@ -65,6 +67,7 @@ export default function NarrativeEdit({ report }: { report: Report }) {
     const { t } = useI18n();
     const toast = useToast();
     const err = useLabError();
+    const { can } = usePermission();
     const editableStatus = ['not_started', 'draft', 'entered'].includes(report.status);
     const canEnter = Boolean(report.can?.enter) && editableStatus;
     const [values, setValues] = useState<Record<string, Section['value']>>(() => Object.fromEntries(report.sections.map((s) => [s.key, s.value])));
@@ -92,6 +95,7 @@ export default function NarrativeEdit({ report }: { report: Report }) {
         (s: Section) => Boolean(s.is_default) && !confirmedLocal[s.key] && JSON.stringify(values[s.key] ?? null) === JSON.stringify(s.value ?? null),
         [confirmedLocal, values],
     );
+    const mayVerify = Boolean(report.can?.verify) && report.status === 'entered' && report.requires_verification;
     const unconfirmed = report.sections.filter(isDefault);
     const allConfirmed = unconfirmed.length === 0;
 
@@ -208,77 +212,78 @@ export default function NarrativeEdit({ report }: { report: Report }) {
     };
 
     return (
-        <AppLayout title={t('lab.narr.title', { test: report.test.name })} wide>
-            <Head title={`${report.test.name} · ${report.patient.name}`} />
-            <div className="sticky top-14 z-10 -mx-4 -mt-6 mb-4 border-b border-line bg-surface px-4 py-2.5 shadow-sm sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
+        <AppLayout title={t('lab.narr.title', { test: report.test.name })} subtitle={<><span className="ltr-iso">{report.order.order_no}</span> · {report.template.name}</>}>
+            <div className="sticky top-14 z-10 mb-4 flex flex-col gap-2 rounded-2xl bg-surface px-4 py-2.5 max-md:gap-1.5 max-md:px-3 max-md:py-2 shadow-[var(--shadow-md)]" data-testid="narr-bar">
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                    <div className="min-w-0">
-                        <PatientBanner name={report.patient.name} mrn={report.patient.mrn} dob={report.patient.dob} sex={report.patient.sex} age={age}>
-                            <PriorityBadge priority={report.order.priority} />
-                            <StatusBadge status={report.status === 'not_started' ? 'pending' : report.status} />
-                            <Badge tone="accent">{report.template.name}</Badge>
-                        </PatientBanner>
-                        <div className="mt-0.5 text-[13px] text-ink-3"><span className="ltr-iso">{report.order.order_no}</span> · {report.test.name} · <span aria-live="polite">{dirty ? t('lab.narr.unsaved') : t('lab.sheet.allSaved')}</span>{editableStatus ? <> · <span data-testid="narr-unconfirmed" className={allConfirmed ? 'text-success' : 'font-medium text-warning'}>{allConfirmed ? t('lab.narr.allReviewed') : t('lab.narr.unconfirmedN', { n: unconfirmed.length })}</span></> : null}</div>
-                    </div>
+                    <PatientBanner name={report.patient.name} mrn={report.patient.mrn} dob={report.patient.dob} sex={report.patient.sex} age={age}>
+                        <PriorityBadge priority={report.order.priority} />
+                        <StatusBadge status={report.status === 'not_started' ? 'pending' : report.status} />
+                    </PatientBanner>
                     <div className="ms-auto flex flex-wrap items-center gap-2">
+                        {canEnter ? <span aria-live="polite" className="text-[12px] text-ink-3 max-md:sr-only">{dirty ? t('lab.narr.unsaved') : t('lab.sheet.allSaved')}</span> : null}
                         {canEnter ? <Button size="sm" icon={<Save className="size-4" aria-hidden />} loading={busy === 'draft'} onClick={() => void run('draft', async () => { await save(); }, t('lab.sheet.saved'))} data-testid="narr-save">{t('lab.sheet.saveDraft')}</Button> : null}
-                        {canEnter && !allConfirmed ? <Button size="sm" icon={<CheckCheck className="size-4" aria-hidden />} loading={busy === 'confirm-all'} onClick={() => void confirmAll()} data-testid="narr-confirm-all">{t('lab.narr.confirmAll')}</Button> : null}
                         {canEnter ? <Button size="sm" variant="primary" icon={<Send className="size-4" aria-hidden />} loading={busy === 'submit'} onClick={() => void run('submit', post('submit'), t('lab.sheet.submitted'))} data-testid="narr-submit">{t('lab.sheet.submit')}</Button> : null}
-                        {report.can?.verify && report.status === 'entered' && report.requires_verification ? <Button size="sm" icon={<ShieldCheck className="size-4" aria-hidden />} loading={busy === 'verify'} onClick={() => void run('verify', post('verify'), t('lab.sheet.verified', { n: 1 }))} data-testid="narr-verify">{t('lab.sheet.verify')}</Button> : null}
-                        {report.can?.approve && ['entered', 'verified'].includes(report.status) ? <Button size="sm" variant={canEnter ? 'secondary' : 'primary'} icon={<Stamp className="size-4" aria-hidden />} loading={busy === 'approve'} onClick={() => void run('approve', post('approve'), t('lab.sheet.approved', { n: 1 }))} data-testid="narr-approve">{t('lab.narr.sign')}</Button> : null}
-                        {report.can?.amend && ['verified', 'approved', 'amended'].includes(report.status) ? <Button size="sm" onClick={() => setAmendOpen(true)}>{t('lab.amend.title')}</Button> : null}
+                        {mayVerify ? <Button size="sm" variant={canEnter ? 'secondary' : 'primary'} icon={<ShieldCheck className="size-4" aria-hidden />} loading={busy === 'verify'} onClick={() => void run('verify', post('verify'), t('lab.sheet.verified', { n: 1 }))} data-testid="narr-verify">{t('lab.sheet.verify')}</Button> : null}
+                        {report.can?.approve && ['entered', 'verified'].includes(report.status) ? <Button size="sm" variant={canEnter || mayVerify ? 'secondary' : 'primary'} icon={<Stamp className="size-4" aria-hidden />} loading={busy === 'approve'} onClick={() => void run('approve', post('approve'), t('lab.sheet.approved', { n: 1 }))} data-testid="narr-approve">{t('lab.narr.sign')}</Button> : null}
                         <Button size="sm" icon={<Eye className="size-4" aria-hidden />} onClick={() => setPreview(true)} data-testid="narr-preview">{t('lab.narr.preview')}</Button>
+                        <RowActions
+                            label={t('lab.sheet.more')}
+                            actions={[
+                                { key: 'amend', label: t('lab.amend.title'), icon: <Pencil className="size-4 text-ink-3" aria-hidden />, onClick: () => setAmendOpen(true), hidden: !(report.can?.amend && ['verified', 'approved', 'amended'].includes(report.status)) },
+                                { key: 'order', label: t('lab.openOrder'), icon: <ClipboardList className="size-4 text-ink-3" aria-hidden />, href: `/orders/${report.order.id}`, hidden: !can('orders.view') },
+                            ]}
+                        />
                     </div>
                 </div>
-                {banner ? <p role="alert" className="mt-2 rounded-lg bg-danger-soft px-3 py-1.5 text-[13px] font-medium text-danger">{banner}</p> : null}
+                {banner ? <p role="alert" className="rounded-lg bg-danger-soft px-3 py-1.5 text-[13px] font-medium text-danger">{banner}</p> : null}
             </div>
 
-            <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
-                <div className="flex flex-col gap-4">
-                    <Card className="p-4 sm:p-5">
-                        <p className="mb-3 text-[13px] text-ink-3">{t('lab.narr.hint')}</p>
-                        <div className="flex flex-col gap-4">
-                            {report.sections.map((s, i) => (
-                                <SectionField key={s.key} s={s} value={values[s.key] ?? null} readOnly={!canEnter} edited={JSON.stringify(values[s.key]) !== initial.current[s.key]} onChange={(v) => setValue(s.key, v)} inputRef={i === 0 ? first : undefined} isDefault={isDefault(s)} onConfirm={canEnter ? () => void confirmSection(s.key) : undefined} confirming={busy === `confirm-${s.key}`} />
-                            ))}
-                        </div>
-                    </Card>
-                    <Card className="p-4 sm:p-5">
-                        <div className="flex flex-col gap-4">
-                            <Textarea id="sec-impression" label={t('lab.narr.impression')} required value={impression} readOnly={!canEnter} rows={4} hint={t('lab.narr.impressionHint')} onChange={(e) => { setImpression(e.target.value); touch(); }} data-testid="narr-impression" />
-                            {canEnter && report.normal_impression && impression.trim() === '' ? (
-                                <div className="flex flex-wrap items-center gap-2">
-                                    <Button size="sm" icon={<Wand2 className="size-4" aria-hidden />} disabled={!allConfirmed} loading={busy === 'normal'} onClick={() => void insertNormal()} data-testid="narr-insert-normal">{t('lab.narr.insertNormal')}</Button>
-                                    {!allConfirmed ? <span className="text-[13px] text-ink-3">{t('lab.narr.insertNormalHint')}</span> : null}
-                                </div>
-                            ) : report.impression_source === 'normal_inserted' ? <p className="text-[13px] text-ink-3" data-testid="narr-normal-inserted">{t('lab.narr.normalInsertedNote')}</p> : null}
-                            <Textarea label={t('lab.narr.recommendation')} value={recommendation} readOnly={!canEnter} rows={2} onChange={(e) => { setRecommendation(e.target.value); touch(); }} />
-                            <label className="inline-flex items-center gap-2.5 text-sm text-ink">
-                                <input type="checkbox" checked={criticalFlag} disabled={!canEnter} onChange={(e) => { setCriticalFlag(e.target.checked); touch(); }} className="size-[18px] accent-[var(--accent)]" />
-                                {t('lab.narr.criticalFinding')}
+            <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_300px]">
+                <Card className="divide-y divide-line">
+                    <div className="flex flex-col gap-4 p-4 sm:p-5">
+                        {editableStatus ? (
+                            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px]">
+                                <p className="min-w-0 flex-1 basis-72"><span data-testid="narr-unconfirmed" className={allConfirmed ? 'text-success' : 'font-medium text-warning'}>{allConfirmed ? t('lab.narr.allReviewed') : t('lab.narr.unconfirmedN', { n: unconfirmed.length })}</span>{allConfirmed ? null : <span className="block text-ink-3">{t('lab.narr.hint')}</span>}</p>
+                                {canEnter && !allConfirmed ? <Button size="sm" icon={<CheckCheck className="size-4" aria-hidden />} loading={busy === 'confirm-all'} onClick={() => void confirmAll()} data-testid="narr-confirm-all">{t('lab.narr.confirmAll')}</Button> : null}
+                            </div>
+                        ) : null}
+                        {report.sections.map((s, i) => (
+                            <SectionField key={s.key} s={s} value={values[s.key] ?? null} readOnly={!canEnter} edited={JSON.stringify(values[s.key]) !== initial.current[s.key]} onChange={(v) => setValue(s.key, v)} inputRef={i === 0 ? first : undefined} isDefault={isDefault(s)} onConfirm={canEnter ? () => void confirmSection(s.key) : undefined} confirming={busy === `confirm-${s.key}`} />
+                        ))}
+                    </div>
+                    <div className="flex flex-col gap-4 p-4 sm:p-5">
+                        <Textarea id="sec-impression" label={t('lab.narr.impression')} required value={impression} readOnly={!canEnter} rows={4} hint={canEnter ? t('lab.narr.impressionHint') : undefined} onChange={(e) => { setImpression(e.target.value); touch(); }} data-testid="narr-impression" />
+                        {canEnter && report.normal_impression && impression.trim() === '' ? (
+                            <div className="flex flex-wrap items-center gap-2">
+                                <Button size="sm" icon={<Wand2 className="size-4" aria-hidden />} disabled={!allConfirmed} loading={busy === 'normal'} onClick={() => void insertNormal()} data-testid="narr-insert-normal">{t('lab.narr.insertNormal')}</Button>
+                                {!allConfirmed ? <span className="text-[13px] text-ink-3">{t('lab.narr.insertNormalHint')}</span> : null}
+                            </div>
+                        ) : report.impression_source === 'normal_inserted' ? <p className="text-[13px] text-ink-3" data-testid="narr-normal-inserted">{t('lab.narr.normalInsertedNote')}</p> : null}
+                        <Textarea label={t('lab.narr.recommendation')} value={recommendation} readOnly={!canEnter} rows={2} onChange={(e) => { setRecommendation(e.target.value); touch(); }} />
+                        <label className="inline-flex items-center gap-2.5 text-sm text-ink">
+                            <input type="checkbox" checked={criticalFlag} disabled={!canEnter} onChange={(e) => { setCriticalFlag(e.target.checked); touch(); }} className="size-[18px] accent-[var(--accent)]" />
+                            {t('lab.narr.criticalFinding')}
+                        </label>
+                        {criticalFlag && report.id && !report.critical_called && report.can?.notify_critical ? (
+                            <div><Button variant="danger" size="sm" onClick={() => setCritical({ resultId: report.id ?? '', name: report.test.name, narrativeItem: report.order_item_id })}>{t('lab.critical.call')}</Button></div>
+                        ) : report.critical_called ? <p className="text-[13px] font-medium text-success">{t('lab.critical.called')}</p> : null}
+                    </div>
+                </Card>
+                <Card className="h-fit p-4 sm:p-5">
+                    <h2 className="mb-3 text-[14px] font-semibold text-ink">{t('lab.narr.images')}</h2>
+                    {report.images.length === 0 ? <p className="text-[13px] text-ink-3">{t('lab.narr.noImages')}</p> : (
+                        <ul className="grid grid-cols-2 gap-2" data-testid="narr-images">{report.images.map((im) => <li key={im.id}><Thumb image={im} /></li>)}</ul>
+                    )}
+                    {canEnter ? (
+                        <>
+                            <label className={buttonClass('secondary', 'md', 'mt-3 w-full cursor-pointer focus-within:shadow-[var(--ring)]')}>
+                                <ImagePlus className="size-4" aria-hidden />{t('lab.narr.addImage')}
+                                <input type="file" accept="image/jpeg,image/png,image/webp" multiple className="sr-only" onChange={(e) => void upload(e)} data-testid="narr-image-input" />
                             </label>
-                            {criticalFlag && report.id && !report.critical_called && report.can?.notify_critical ? (
-                                <div><Button variant="danger" size="sm" onClick={() => setCritical({ resultId: report.id ?? '', name: report.test.name, narrativeItem: report.order_item_id })}>{t('lab.critical.call')}</Button></div>
-                            ) : report.critical_called ? <p className="text-[13px] font-medium text-success">{t('lab.critical.called')}</p> : null}
-                        </div>
-                    </Card>
-                </div>
-                <aside className="flex flex-col gap-4">
-                    <Card>
-                        <CardHeader title={t('lab.narr.images')} description={t('lab.narr.imagesHint')} />
-                        <div className="px-6 pb-5">
-                            {canEnter ? (
-                                <label className="mb-3 flex h-10 cursor-pointer items-center justify-center gap-2 rounded-[10px] bg-surface text-sm font-medium text-ink shadow-[0_0_0_1px_var(--border-strong)] hover:bg-hover">
-                                    <ImagePlus className="size-4" aria-hidden />{t('lab.narr.addImage')}
-                                    <input type="file" accept="image/jpeg,image/png,image/webp" multiple className="sr-only" onChange={(e) => void upload(e)} data-testid="narr-image-input" />
-                                </label>
-                            ) : null}
-                            {report.images.length === 0 ? <p className="text-[13px] text-ink-3">{t('lab.narr.noImages')}</p> : (
-                                <ul className="grid grid-cols-2 gap-2" data-testid="narr-images">{report.images.map((im) => <li key={im.id}><Thumb image={im} /></li>)}</ul>
-                            )}
-                        </div>
-                    </Card>
-                </aside>
+                            <p className="mt-1.5 text-[12px] text-ink-3">{t('lab.narr.imagesHint')}</p>
+                        </>
+                    ) : null}
+                </Card>
             </div>
 
             <Sheet open={preview} onClose={() => setPreview(false)} placement="right" title={t('lab.narr.preview')} description={`${report.template.name} · ${formatDate(new Date())}`}>

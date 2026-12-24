@@ -109,7 +109,7 @@ class RangeCoverage
             ->leftJoin('reference_ranges as rr', fn ($j) => $j->on('rr.parameter_id', '=', 'tp.id')->whereNull('rr.deleted_at'))
             ->where('tp.company_id', $companyId)->whereNull('tp.deleted_at')->where('tp.kind', 'parameter')->where('tp.is_active', true)
             ->whereIn('tp.result_type', ['numeric', 'formula'])->whereNull('t.deleted_at')->where('t.is_active', true)
-            ->orderByRaw('lower(d.name) nulls last')->orderByRaw('lower(t.name)')->orderBy('t.code')->orderBy('tp.sort_order')->orderBy('tp.name')
+            ->orderByRaw('lower(d.name) collate "C" nulls last')->orderByRaw('lower(t.name) collate "C"')->orderBy('t.code')->orderBy('tp.sort_order')->orderBy('tp.name')
             ->orderByRaw("case rr.sex when 'any' then 0 when 'male' then 1 else 2 end")->orderBy('rr.age_min_days')
             ->select('d.name as department', 't.code as test_code', 't.name as test_name', 'tp.code as parameter_code', 'tp.name as parameter_name', 'u.code as unit',
                 'rr.id as range_id', 'rr.sex', 'rr.age_min_days', 'rr.age_max_days', 'rr.text_range');

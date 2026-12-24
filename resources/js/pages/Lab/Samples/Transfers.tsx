@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
 import { router } from '@inertiajs/react';
-import { ArrowLeftRight, Printer } from 'lucide-react';
+import { ArrowRight, Ban, FileText, Plus, Printer, Undo2 } from 'lucide-react';
 import AppLayout from '@/layouts/AppLayout';
 import { DataList, useInertiaList, type DataListColumn, type FilterDef } from '@/components/datalist';
-import { Badge, Button, Card, Checkbox, Input, Select, Sheet, Tabs, Textarea, useToast, type Tone } from '@/components/ui';
+import { useConfirm } from '@/components/form';
+import { Badge, Button, Card, Checkbox, Input, Select, Sheet, Textarea, useToast, type Tone } from '@/components/ui';
 import { useLabError } from '@/components/lab/badges';
 import { ScanInput } from '@/components/lab/ScanInput';
 import { SamplesTabs } from '@/components/lab/SamplesTabs';
@@ -54,8 +55,6 @@ interface Scanned extends Lookup { error?: string }
 const ONLY = ['transfers'];
 const DEFAULTS = { sort: '-requested_at' };
 const TONE: Record<TransferRow['status'], Tone> = { requested: 'neutral', in_transit: 'accent', received: 'success', rejected: 'danger', cancelled: 'neutral' };
-const DIRS = ['all', 'out', 'in'] as const;
-type Dir = (typeof DIRS)[number];
 
 export function TransferStatus({ status }: { status: TransferRow['status'] }) {
     const { t } = useI18n();
@@ -75,15 +74,9 @@ export default function SampleTransfers({ transfers, branches, current_branch_id
     const [busy, setBusy] = useState(false);
     const [recvNote, setRecvNote] = useState('');
     const [recvLog, setRecvLog] = useState<Array<{ ok: boolean; text: string }>>([]);
-    const dir: Dir = (list.query.filters.direction as Dir | undefined) ?? 'all';
+    const [noteOpen, setNoteOpen] = useState(false);
+    const confirm = useConfirm();
     const reload = () => router.reload({ only: ONLY });
-
-    const setDir = (d: Dir) => {
-        const next = { ...list.query.filters };
-        if (d === 'all') delete next.direction;
-        else next.direction = d;
-        list.setFilters(next);
-    };
 
     const openManifest = async (no: string) => {
         try {
@@ -131,6 +124,7 @@ export default function SampleTransfers({ transfers, branches, current_branch_id
 
     const filters = useMemo<FilterDef[]>(() => [
         { key: 'barcode', type: 'text', label: t('lab.f.barcode') },
+        { key: 'direction', type: 'select', label: t('xfer.f.direction'), options: [{ value: 'out', label: t('xfer.dir.out') }, { value: 'in', label: t('xfer.dir.in') }] },
         { key: 'manifest_no', type: 'text', label: t('xfer.f.manifest') },
         { key: 'order_no', type: 'text', label: t('lab.f.orderNo') },
         { key: 'mrn', type: 'text', label: t('lab.f.mrn') },
@@ -140,24 +134,19 @@ export default function SampleTransfers({ transfers, branches, current_branch_id
         { key: 'date', type: 'dateRange', label: t('lab.f.created'), fromKey: 'from', toKey: 'to' },
     ], [t, branches]);
 
+    /** on its way to the branch the person works in, and they may receive */
+    const arriving = (r: TransferRow) => can.receive && r.status === 'in_transit' && r.to_branch_id === current_branch_id;
     const columns = useMemo<DataListColumn<TransferRow>[]>(() => [
         { key: 'barcode', header: t('lab.f.barcode'), sortKey: 'barcode', required: true, card: 'title', cell: (r) => <span className="ltr-iso font-mono font-medium">{r.barcode}</span>, value: (r) => r.barcode },
         { key: 'manifest', header: t('xfer.f.manifest'), sortKey: 'manifest_no', card: 'subtitle', cell: (r) => <span className="ltr-iso whitespace-nowrap">{r.manifest_no}</span>, value: (r) => r.manifest_no },
         { key: 'patient', header: t('lab.f.patient'), cell: (r) => <span className="whitespace-nowrap"><span className="ltr-iso font-medium">{r.patient}</span> <span className="ltr-iso text-ink-3">{r.patient_mrn}</span></span>, value: (r) => `${r.patient} ${r.patient_mrn}`, printWidth: 2 },
         { key: 'type', header: t('lab.f.sampleType'), show: 'lg', cell: (r) => r.sample_type, value: (r) => r.sample_type },
-        { key: 'route', header: `${t('xfer.f.from')} / ${t('xfer.f.to')}`, cell: (r) => <span className="inline-flex flex-wrap items-center gap-x-1.5">{r.from_branch}<ArrowLeftRight className="size-3.5 text-ink-3 rtl:rotate-180" aria-hidden />{r.to_branch}</span>, value: (r) => `${r.from_branch} > ${r.to_branch}`, printWidth: 3 },
+        { key: 'route', header: `${t('xfer.f.from')} / ${t('xfer.f.to')}`, cell: (r) => <span className="inline-flex flex-wrap items-center gap-x-1.5">{r.from_branch}<ArrowRight className="size-3.5 text-ink-3 rtl:rotate-180" aria-hidden />{r.to_branch}</span>, value: (r) => `${r.from_branch} > ${r.to_branch}`, printWidth: 3 },
         { key: 'status', header: t('lab.f.status'), sortKey: 'status', card: 'badge', cell: (r) => <TransferStatus status={r.status} />, value: (r) => t(`xfer.status.${r.status}` as MessageKey) },
         { key: 'sent', header: t('xfer.f.sent'), sortKey: 'dispatched_at', show: 'xl', cell: (r) => <span className="whitespace-nowrap">{formatDate(r.dispatched_at ?? r.requested_at, true)}</span>, value: (r) => formatDate(r.dispatched_at ?? r.requested_at, true) },
         {
-            key: 'actions', header: t('lab.f.actions'), align: 'end', required: true, card: 'meta', value: () => '',
-            cell: (r) => (
-                <span className="no-print inline-flex gap-1.5" onClick={(e) => e.stopPropagation()}>
-                    <Button size="sm" onClick={() => void openManifest(r.manifest_no)}>{t('xfer.manifest.open')}</Button>
-                    {can.receive && r.status === 'in_transit' && r.to_branch_id === current_branch_id ? <Button size="sm" variant="primary" onClick={() => void receive([r.barcode])}>{t('lab.sample.receive')}</Button> : null}
-                    {can.receive && r.status === 'in_transit' && r.to_branch_id === current_branch_id ? <Button size="sm" variant="ghost" onClick={() => { setRefuseNote(''); setRefuse(r); }}>{t('xfer.reject')}</Button> : null}
-                    {can.send && ['requested', 'in_transit'].includes(r.status) && r.from_branch_id === current_branch_id ? <Button size="sm" variant="ghost" onClick={() => void post(`/lab/transfers/${r.id}/cancel`, 'xfer.cancel.done')}>{t('xfer.cancel')}</Button> : null}
-                </span>
-            ),
+            key: 'actions', header: t('lab.f.nextStep'), align: 'end', required: true, card: 'meta', value: () => '',
+            cell: (r) => (arriving(r) ? <span className="no-print" onClick={(e) => e.stopPropagation()}><Button size="sm" onClick={() => void receive([r.barcode])}>{t('lab.sample.receive')}</Button></span> : null),
         },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     ], [t, can, current_branch_id]);
@@ -165,12 +154,17 @@ export default function SampleTransfers({ transfers, branches, current_branch_id
     const manifestIncoming = manifest?.items.filter((i) => i.status === 'in_transit') ?? [];
 
     return (
-        <AppLayout title={t('nav.i.transfers')} wide>
+        <AppLayout
+            title={t('nav.i.transfers')}
+            actions={can.send ? <Button variant="primary" icon={<Plus className="size-4" aria-hidden />} onClick={() => setFormOpen(true)} data-testid="new-transfer">{t('xfer.new')}</Button> : null}
+        >
             <SamplesTabs active="transfers" />
             {can.receive ? (
-                <Card className="mb-4 p-4">
-                    <ScanInput label={t('xfer.receive.scan')} onScan={(c) => void receive([c], recvNote)} busy={busy} autoFocus={false} />
-                    <div className="mt-3 max-w-md"><Input label={t('xfer.receive.note')} value={recvNote} onChange={(e) => setRecvNote(e.target.value)} maxLength={255} /></div>
+                <Card className="mb-4 px-4 py-3">
+                    <ScanInput label={t('xfer.receive.scan')} action={t('lab.sample.receive')} onScan={(c) => void receive([c], recvNote)} busy={busy} autoFocus={false} />
+                    {noteOpen
+                        ? <div className="mt-3 max-w-md"><Input label={t('xfer.receive.note')} value={recvNote} onChange={(e) => setRecvNote(e.target.value)} maxLength={255} autoFocus /></div>
+                        : <button type="button" onClick={() => setNoteOpen(true)} className="mt-2 rounded text-[13px] font-medium text-accent hover:underline">{t('xfer.receive.addNote')}</button>}
                     {recvLog.length > 0 ? (
                         <ul className="mt-3 flex flex-col gap-1" aria-live="polite" data-testid="receive-log">
                             {recvLog.map((l, i) => <li key={i} className={`text-sm font-medium ${l.ok ? 'text-success' : 'text-danger'}`}>{l.text}</li>)}
@@ -178,11 +172,15 @@ export default function SampleTransfers({ transfers, branches, current_branch_id
                     ) : null}
                 </Card>
             ) : null}
-            <div className="mb-4"><Tabs items={DIRS.map((d) => ({ key: d, label: t(`xfer.dir.${d}` as MessageKey) }))} value={dir} onChange={setDir} /></div>
             <DataList<TransferRow>
                 id="sample-transfers" title={t('xfer.title')} list={list} rows={transfers.data} meta={transfers} rowKey={(r) => r.id} searchKey="barcode" filters={filters} columns={columns}
                 onRowClick={(r) => void openManifest(r.manifest_no)}
-                toolbar={can.send ? <Button variant="primary" onClick={() => setFormOpen(true)} data-testid="new-transfer">{t('xfer.new')}</Button> : null}
+                quickKey="direction" searchPlaceholder={t('xfer.searchPh')}
+                rowActions={(r) => [
+                    { key: 'manifest', label: t('xfer.manifest.open'), icon: <FileText className="size-4 text-ink-3" aria-hidden />, onClick: () => void openManifest(r.manifest_no) },
+                    { key: 'refuse', label: t('xfer.reject'), icon: <Ban className="size-4" aria-hidden />, danger: true, onClick: () => { setRefuseNote(''); setRefuse(r); }, hidden: !arriving(r) },
+                    { key: 'cancel', label: t('xfer.cancel'), icon: <Undo2 className="size-4" aria-hidden />, danger: true, onClick: () => void post(`/lab/transfers/${r.id}/cancel`, 'xfer.cancel.done'), hidden: !(can.send && ['requested', 'in_transit'].includes(r.status) && r.from_branch_id === current_branch_id) },
+                ]}
                 emptyTitle={t('xfer.empty')} emptyDescription={t('xfer.empty.hint')}
             />
 
@@ -195,7 +193,7 @@ export default function SampleTransfers({ transfers, branches, current_branch_id
                     <>
                         <Button onClick={() => window.open(`/lab/transfers/manifests/${manifest.manifest_no}/pdf`, '_blank', 'noopener')} data-testid="manifest-print"><Printer className="size-4" aria-hidden />{t('xfer.manifest.print')}</Button>
                         {can.send && manifest.items.some((i) => i.status === 'requested') ? <Button variant="primary" loading={busy} onClick={async () => { if (await post(`/lab/transfers/manifests/${manifest.manifest_no}/dispatch`, 'xfer.manifest.sent')) setManifest(null); }}>{t('xfer.manifest.send')}</Button> : null}
-                        {can.send && manifest.items.some((i) => ['requested', 'in_transit'].includes(i.status)) ? <Button variant="ghost" loading={busy} onClick={async () => { if (window.confirm(t('xfer.manifest.confirmCancel')) && await post(`/lab/transfers/manifests/${manifest.manifest_no}/cancel`, 'xfer.manifest.cancelled')) setManifest(null); }}>{t('xfer.manifest.cancel')}</Button> : null}
+                        {can.send && manifest.items.some((i) => ['requested', 'in_transit'].includes(i.status)) ? <Button variant="ghost" loading={busy} onClick={async () => { if ((await confirm({ title: t('xfer.manifest.confirmCancel'), danger: true, confirmLabel: t('xfer.manifest.cancel') })).confirmed && await post(`/lab/transfers/manifests/${manifest.manifest_no}/cancel`, 'xfer.manifest.cancelled')) setManifest(null); }}>{t('xfer.manifest.cancel')}</Button> : null}
                         {can.receive && manifestIncoming.length > 0 && manifest.to.code && branches.some((b) => b.id === current_branch_id && b.code === manifest.to.code) ? <Button variant="primary" loading={busy} onClick={async () => { await receive(manifestIncoming.map((i) => i.barcode)); setManifest(null); }}>{t('xfer.manifest.receiveAll')}</Button> : null}
                     </>
                 ) : null}

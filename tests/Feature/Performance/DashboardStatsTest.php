@@ -3,20 +3,22 @@
 namespace Tests\Feature\Performance;
 
 use App\Jobs\RefreshDailyStats;
+use App\Models\Branch;
 use App\Models\Catalog\Test as CatalogTest;
 use App\Models\Lab\Department;
 use App\Models\Order\Order;
 use App\Models\Party\Patient;
 use App\Models\Stats\DailyBranchStat;
 use App\Models\Stats\DailyDepartmentStat;
+use App\Models\User;
 use App\Services\DailyStatsRefresher;
+use App\Support\Tenancy\CurrentTenant;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\LazyLoadingViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
-use App\Models\Branch;
 use Tests\Support\CountsQueries;
 use Tests\TestCase;
 
@@ -169,15 +171,15 @@ class DashboardStatsTest extends TestCase
     }
 
     /** @return array<string, mixed> */
-    private function dash(\App\Models\User $u, string $qs = ''): array
+    private function dash(User $u, string $qs = ''): array
     {
         $today = CarbonImmutable::now('Asia/Karachi')->toDateString();
 
         $this->flushSession();
         $this->app['auth']->forgetGuards();
-        app(\App\Support\Tenancy\CurrentTenant::class)->setBranchId(null);
+        app(CurrentTenant::class)->setBranchId(null);
 
-        return $this->actingAs($u)->getJson("/admin/api/dashboard?from={$today}&to={$today}{$qs}")->assertOk()->json();
+        return $this->actingAs($u)->getJson("/admin/api/dashboard?insights=1&from={$today}&to={$today}{$qs}")->assertOk()->json();
     }
 
     public function test_added_series_are_built_from_real_rows_and_exclude_voids_and_refunds(): void

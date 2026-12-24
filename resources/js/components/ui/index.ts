@@ -1,4 +1,4 @@
-export { Button, type ButtonProps } from './Button';
+export { Button, LinkButton, IconButton, buttonClass, type ButtonProps, type IconButtonProps } from './Button';
 export { Card, CardHeader } from './Card';
 export { Input, Select, Textarea, Checkbox, Switch, Field, describe, controlClass, type InputProps, type SelectProps, type TextareaProps, type CheckboxProps, type FieldMeta } from './Field';
 export { Badge, type Tone } from './Badge';
@@ -9,4 +9,6 @@ export { ToastProvider, useToast, type ToastApi, type ToastOptions } from './Toa
 export { Tabs, type TabItem } from './Tabs';
 export { EmptyState } from './EmptyState';
 export { Skeleton } from './Skeleton';
-export { Segmented, type SegmentOption } from './Segmented';
+export { Stat } from './Stat';
+export { Avatar } from './Avatar';
+export { SettingsGroup, SettingRow } from './SettingsGroup';

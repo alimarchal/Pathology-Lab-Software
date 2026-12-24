@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { PackageMinus, ShieldAlert } from 'lucide-react';
 import AppLayout from '@/layouts/AppLayout';
 import { DataList, useFetchList, type DataListColumn, type FilterDef } from '@/components/datalist';
 import { FormAlert, useApiForm } from '@/components/form';
@@ -17,13 +18,12 @@ export default function Batches() {
     const { can } = usePermission();
     const toast = useToast();
     const defaults = useMemo(() => ({ sort: 'expiry_date' }), []);
-    const list = useFetchList<Batch>(`${A}/inventory/batches`, { defaults, syncUrl: false });
+    const list = useFetchList<Batch>(`${A}/inventory/batches`, { defaults });
     const [adj, setAdj] = useState<Batch | null>(null);
     const filters: FilterDef[] = [
+        { key: 'state', type: 'select', label: t('ad.status'), options: [{ value: 'usable', label: t('ad.inv.usable') }, { value: 'expiring', label: t('ad.inv.st.expiring') }, { value: 'expired', label: t('ad.inv.expired') }, { value: 'quarantined', label: t('ad.inv.quarantined') }] },
         { key: 'expiry', type: 'dateRange', label: t('ad.f.expiry'), fromKey: 'expiry_from', toKey: 'expiry_to' },
         { key: 'has_stock', type: 'boolean', label: t('ad.inv.hasStock') },
-        { key: 'expired', type: 'boolean', label: t('ad.inv.expiredOnly') },
-        { key: 'is_quarantined', type: 'boolean', label: t('ad.inv.quarantined') },
     ];
     const columns: DataListColumn<Batch>[] = [
         { key: 'item', header: t('ad.test.item'), required: true, card: 'title', cell: (r) => <span><span className="font-medium">{r.item}</span> <span className="ltr-iso text-ink-3">{r.sku}</span></span>, value: (r) => r.item },
@@ -35,19 +35,23 @@ export default function Batches() {
         { key: 'st', header: t('ad.status'), card: 'badge', cell: (r) => (r.is_quarantined ? <Badge tone="warning">{t('ad.inv.quarantined')}</Badge> : r.expired ? <Badge tone="danger">{t('ad.inv.expired')}</Badge> : <Badge tone="success">{t('ad.inv.usable')}</Badge>), value: (r) => (r.is_quarantined ? t('ad.inv.quarantined') : r.expired ? t('ad.inv.expired') : t('ad.inv.usable')) },
     ];
     const toggleQ = async (b: Batch) => {
-        try { await api.post(`${A}/inventory/batches/${b.id}/quarantine`, { on: !b.is_quarantined }); toast.success(t('ad.saved')); setAdj(null); list.reload(); } catch (e) { toast.error(e instanceof Error ? e.message : t('common.error')); }
+        try { await api.post(`${A}/inventory/batches/${b.id}/quarantine`, { on: !b.is_quarantined }); toast.success(t('ad.saved')); list.reload(); } catch (e) { toast.error(e instanceof Error ? e.message : t('common.error')); }
     };
     return (
-        <AppLayout title={t('ad.inv.batches')} wide>
+        <AppLayout title={t('ad.inv.batches')}>
             <InventoryNav />
-            <DataList<Batch> id="inv-batches" title={t('ad.inv.batches')} list={list} rows={list.rows} meta={list.meta} error={list.error?.message ?? null} rowKey={(r) => r.id} filters={filters} columns={columns} searchKey="search"
+            <DataList<Batch> id="inv-batches" title={t('ad.inv.batches')} list={list} rows={list.rows} meta={list.meta} error={list.error?.message ?? null} rowKey={(r) => r.id} filters={filters} quickKey="state" columns={columns} searchKey="search"
+                rowActions={can('stock.issue') || can('stock.adjust') ? (r) => [
+                    { key: 'use', label: t('mc.inv.use'), icon: <PackageMinus className="size-4 text-ink-3" aria-hidden />, onClick: () => setAdj(r), hidden: !can('stock.issue') },
+                    { key: 'hold', label: r.is_quarantined ? t('ad.inv.release') : t('ad.inv.quarantine'), icon: <ShieldAlert className="size-4 text-ink-3" aria-hidden />, onClick: () => void toggleQ(r), hidden: !can('stock.adjust') },
+                ] : undefined}
                 onRowClick={can('stock.issue') ? (r) => setAdj(r) : undefined} emptyTitle={t('ad.inv.noBatches')} />
-            {adj ? <AdjustSheet batch={adj} onClose={() => setAdj(null)} onDone={() => { setAdj(null); list.reload(); }} onQuarantine={() => void toggleQ(adj)} /> : null}
+            {adj ? <AdjustSheet batch={adj} onClose={() => setAdj(null)} onDone={() => { setAdj(null); list.reload(); }} /> : null}
         </AppLayout>
     );
 }
 
-function AdjustSheet({ batch, onClose, onDone, onQuarantine }: { batch: Batch; onClose: () => void; onDone: () => void; onQuarantine: () => void }) {
+function AdjustSheet({ batch, onClose, onDone }: { batch: Batch; onClose: () => void; onDone: () => void }) {
     const { t } = useI18n();
     const { can } = usePermission();
     const toast = useToast();
@@ -63,7 +67,7 @@ function AdjustSheet({ batch, onClose, onDone, onQuarantine }: { batch: Batch; o
     };
     return (
         <Sheet open onClose={onClose} title={`${batch.item} · ${batch.batch_no}`} description={t('ad.inv.adjustHint', { qty: `${trimNumber(batch.quantity_on_hand)} ${batch.uom}` })}
-            footer={<>{can('stock.adjust') ? <Button className="me-auto" variant="ghost" onClick={onQuarantine}>{batch.is_quarantined ? t('ad.inv.release') : t('ad.inv.quarantine')}</Button> : null}<Button onClick={onClose}>{t('common.cancel')}</Button><Button variant="primary" loading={form.processing} onClick={() => void save()}>{t('common.save')}</Button></>}>
+            footer={<><Button onClick={onClose}>{t('common.cancel')}</Button><Button variant="primary" loading={form.processing} onClick={() => void save()}>{t('common.save')}</Button></>}>
             <form className="flex flex-col gap-4" noValidate onSubmit={(e) => { e.preventDefault(); void save(); }}>
                 <FormAlert message={form.formError} />
                 <Select label={t('ad.inv.mvType')} value={type} onChange={(e) => form.set('type', e.target.value)} options={types} />

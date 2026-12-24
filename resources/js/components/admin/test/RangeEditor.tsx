@@ -6,7 +6,6 @@ import { AgeInput } from '@/components/admin/test/AgeInput';
 import { A, type Envelope } from '@/lib/admin/api';
 import { api, HttpError } from '@/lib/http';
 import { useI18n } from '@/lib/i18n';
-import { usePermission } from '@/lib/permissions';
 import type { RangeRow } from '@/types/admin';
 
 const blank = (): RangeRow => ({ sex: 'any', age_min_days: 0, age_max_days: null, low: '', high: '', critical_low: '', critical_high: '', text_range: '', citation: '', source_type: '' });
@@ -17,24 +16,23 @@ const SOURCE_TYPES = ['ifcc', 'clsi', 'who', 'textbook', 'lab_defined', 'populat
  * Reference ranges of one parameter. Every row is a wrapping grid (never a wide table), so nothing scrolls sideways.
  * Overlaps are rejected by the server with a readable message that is shown under the age field of the row.
  */
-export function RangeEditor({ parameterId, ranges, onChanged, numeric, readOnly }: { parameterId: string; ranges: RangeRow[]; onChanged: () => void; numeric: boolean; readOnly: boolean }) {
+export function RangeEditor({ parameterId, ranges, onChanged, numeric, readOnly, canSignOff }: { parameterId: string; ranges: RangeRow[]; onChanged: () => void; numeric: boolean; readOnly: boolean; canSignOff: boolean }) {
     const { t } = useI18n();
     const [adding, setAdding] = useState<RangeRow | null>(null);
     return (
         <div className="flex flex-col gap-3">
             {ranges.length === 0 && !adding ? <p className="rounded-xl bg-surface-2 px-4 py-3 text-[13px] text-ink-3">{t('ad.range.none')}</p> : null}
-            {ranges.map((r) => <RangeRowEditor key={`${r.id}-${r.needs_review}`} range={r} parameterId={parameterId} numeric={numeric} readOnly={readOnly} onChanged={onChanged} />)}
-            {adding ? <RangeRowEditor range={adding} parameterId={parameterId} numeric={numeric} readOnly={false} isNew onChanged={() => { setAdding(null); onChanged(); }} onCancel={() => setAdding(null)} /> : null}
+            {ranges.map((r) => <RangeRowEditor key={`${r.id}-${r.needs_review}`} range={r} parameterId={parameterId} numeric={numeric} readOnly={readOnly} canSignOff={canSignOff} onChanged={onChanged} />)}
+            {adding ? <RangeRowEditor range={adding} parameterId={parameterId} numeric={numeric} readOnly={false} canSignOff={canSignOff} isNew onChanged={() => { setAdding(null); onChanged(); }} onCancel={() => setAdding(null)} /> : null}
             {!readOnly && !adding ? <div><Button size="sm" icon={<Plus className="size-4" aria-hidden />} onClick={() => setAdding(blank())}>{t('ad.range.add')}</Button></div> : null}
         </div>
     );
 }
 
-function RangeRowEditor({ range, parameterId, numeric, readOnly, onChanged, isNew, onCancel }: { range: RangeRow; parameterId: string; numeric: boolean; readOnly: boolean; onChanged: () => void; isNew?: boolean; onCancel?: () => void }) {
+function RangeRowEditor({ range, parameterId, numeric, readOnly, canSignOff, onChanged, isNew, onCancel }: { range: RangeRow; parameterId: string; numeric: boolean; readOnly: boolean; canSignOff: boolean; onChanged: () => void; isNew?: boolean; onCancel?: () => void }) {
     const { t } = useI18n();
     const toast = useToast();
     const confirm = useConfirm();
-    const { can } = usePermission();
     const [r, setR] = useState<RangeRow>(range);
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [formError, setFormError] = useState<string | null>(null);
@@ -82,7 +80,7 @@ function RangeRowEditor({ range, parameterId, numeric, readOnly, onChanged, isNe
     return (
         <div className={`rounded-xl p-3 ring-1 ${r.needs_review ? 'bg-warning-soft/40 ring-[var(--warning)]/30' : 'bg-surface-2 ring-transparent'}`} data-testid="range-row">
             <FormAlert message={formError} />
-            <div className="grid grid-cols-2 gap-3 md:grid-cols-4 2xl:grid-cols-8">
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
                 <Select label={t('ad.range.sex')} value={r.sex} disabled={readOnly} onChange={(e) => set('sex', e.target.value as RangeRow['sex'])} options={sexes} />
                 <AgeInput label={t('ad.range.ageFrom')} days={r.age_min_days} disabled={readOnly} onChange={(d) => set('age_min_days', d ?? 0)} error={errors.age_min_days} />
                 <AgeInput label={t('ad.range.ageTo')} days={r.age_max_days} disabled={readOnly} onChange={(d) => set('age_max_days', d)} error={errors.age_max_days} emptyLabel={t('ad.range.noLimit')} />
@@ -110,7 +108,7 @@ function RangeRowEditor({ range, parameterId, numeric, readOnly, onChanged, isNe
                 {!readOnly && (dirty || r.needs_review) ? (
                     <>
                         {dirty ? <Button size="sm" variant="primary" icon={<Save className="size-4" aria-hidden />} loading={busy} onClick={() => void save(false)} data-testid="range-save">{isNew ? t('ad.range.addSave') : t('common.save')}</Button> : null}
-                        {can('results.approve') ? <Button size="sm" icon={<BadgeCheck className="size-4" aria-hidden />} loading={busy} onClick={() => void save(true)} data-testid="range-signoff">{dirty ? t('ad.range.saveSign') : t('ad.range.sign')}</Button> : null}
+                        {canSignOff ? <Button size="sm" icon={<BadgeCheck className="size-4" aria-hidden />} loading={busy} onClick={() => void save(true)} data-testid="range-signoff">{dirty ? t('ad.range.saveSign') : t('ad.range.sign')}</Button> : null}
                     </>
                 ) : null}
             </div>

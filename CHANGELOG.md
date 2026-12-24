@@ -6,16 +6,32 @@ wrote it (2026-12-18); earlier waves were built over the preceding days and are 
 
 ## [Unreleased]
 
+### Added
+
+- **Verifier role and approval switch.** A person who verifies may also approve when the lab turns on "Whoever verifies may also approve" (Settings > Approval & signatures, off by default). Approving one's own entries is a separate switch.
+- **Paper choices for invoices and receipts.** A4, A5, thermal 80 mm or 58 mm, portrait or landscape, colour or black and white (Settings > Printing). The lab report layout is unchanged.
+- **Complete demo lab.** `migrate:fresh --seed` creates a login for every role and three months of activity made through the application's own services.
+- **Sample numbering.** Settings > Sample numbering: automatic, scan-a-pre-printed-tube or scan-every-time modes; format builder (`{BRANCH} {YY} {YYYY} {MM} {DD} {SEQ:n}`) with yearly / monthly / daily / never restart in the lab time zone, starting number, optional letter per tube type, per-branch override, live preview and analyzer-length warning. New permission `samples.edit_barcode` to renumber a tube (audited, label reprinted). Guide: `docs/guides/sample-numbering.md`.
+
 ### Changed
 
 - **Reports are now one per ordered test by default.** With no `reports.split` setting the lab prints `per_test` (was `combined`): a visit with CBC + Lipid Profile + Ultrasound gives three reports, each with its own number (`{branch}-{order no}-{TEST code}`), signers, QR, release gate, delivery and PDF. A panel or package is one test line, so one report. The invoice and receipt stay one per order, with one online-access login. `combined` and `by_department` remain selectable in Settings (company, branch, per-department overrides); a lab that chose a mode keeps it. `GET /reports-split` also returns `built_in_default`.
 - Report lists for the UI (`reports.groups`, the `bundle` of `reports.show`) now also carry `status`, `signers` (names) and `urls` (`view`, `print`, `download`) per report; report rows carry `urls`.
+- **Result sheet shows one test at a time.** Tabs carry the progress of each test; Enter on the last row moves on to the next test. "Preview PDF" opens a draft of the report that holds the open test.
+- The dashboard keeps two charts in view; payment mix, top tests, sample journey and branch comparison open under "More charts" and are loaded only then.
+- **Every screen follows one simple style:** left menu by area, plain lists with quick filters, one main action per page, less used actions behind "...". Settings are grouped on one page.
+- The orders list filters by one status at a time.
+- Links to a patient or an invoice are shown only to people who may open them.
 
-## [Unreleased]
+### Fixed
 
-### Added
-
-- **Sample numbering.** Settings > Sample numbering: automatic, scan-a-pre-printed-tube or scan-every-time modes; format builder (`{BRANCH} {YY} {YYYY} {MM} {DD} {SEQ:n}`) with yearly / monthly / daily / never restart in the lab time zone, starting number, optional letter per tube type, per-branch override, live preview and analyzer-length warning. New permission `samples.edit_barcode` to renumber a tube (audited, label reprinted). Guide: `docs/guides/sample-numbering.md`.
+- Request limits count each action on its own. All "N per minute" limits of a signed-in person shared one counter, so opening reports quickly could refuse a journal reversal with "Too many attempts". The limits themselves are unchanged; portal account and public pages keep the shared counter.
+- Lab-wide settings are saved for the whole lab whatever branch is open. Before, "block approval while ranges are unreviewed" and the default paper size chosen in the print preview reached only the current branch, and the block could not be switched off again. A migration moves rows already saved on a branch to the lab (the block stays on if any branch had it on).
+- **Earlier results in another unit** are converted to the current unit, or printed with their own unit when no conversion is defined, on the report's previous column, the trend chart and the delta check. Reports issued before this change are not altered.
+- Times written by the application were off by the server's own time zone when PostgreSQL did not run in UTC. New rows are correct; existing rows are not changed.
+- The switches for "ready to verify", "ready to approve" and "approval requested" notifications now work.
+- `FILESYSTEM_DISK=s3` was ignored while `LAB_PHI_DISK_DRIVER`, `LAB_PRIVATE_DISK_DRIVER` and `LAB_PUBLIC_ASSETS_DISK_DRIVER` stood empty in `.env`, as they do in `.env.example`: files stayed on the server. **Before upgrading such an install**, either copy the existing files to the bucket (`docs/guides/storage-s3.md`) or set those three lines to `local`.
+- An empty token lifetime in `.env` no longer makes API tokens expire at once.
 
 ## [3.0.0] - 2026-12-19
 

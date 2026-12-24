@@ -14,6 +14,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Tests\Support\BuildsLabFixtures;
 use Tests\Support\BuildsReportFixtures;
 use Tests\TestCase;
@@ -234,6 +235,37 @@ class ClinicalSignoffTest extends TestCase
 
         $this->as($this->pathologist())->postJson('/settings/clinical-signoff', ['scope' => 'all'])->assertCreated();
         $this->as($this->pathologist())->postJson("/lab/orders/{$o['order']}/results/approve")->assertOk()->assertJsonPath('data.approved', 1);
+    }
+
+    public function test_the_block_covers_every_branch_and_can_be_switched_off_again_from_a_branch(): void
+    {
+        $this->withSession(['current_branch_id' => (string) $this->lab['branch']->id]);
+        $rows = fn () => $this->asSystem(fn () => DB::table('settings')->where('company_id', $this->lab['company']->id)->where('key', ClinicalSignoffService::BLOCK_SETTING)->get(['branch_id', 'value'])
+            ->map(fn ($r) => [$r->branch_id, json_decode($r->value)])->all());
+
+        foreach ([true, false, true] as $on) {
+            $this->as($this->lab['owner'])->putJson('/settings/clinical-signoff/block', ['enabled' => $on])->assertOk()->assertJsonPath('block_unreviewed_ranges', $on);
+            $this->assertSame([[null, $on]], $rows(), 'one company-wide row');
+        }
+    }
+
+    public function test_the_migration_moves_a_branch_block_to_the_company_and_keeps_it_on(): void
+    {
+        $company = $this->lab['company']->id;
+        $row = fn (?string $branch, string $key, mixed $value, int $age) => DB::table('settings')->insert(['id' => (string) Str::uuid7(), 'company_id' => $company, 'branch_id' => $branch,
+            'group' => 'x', 'key' => $key, 'value' => json_encode($value), 'created_at' => now(), 'updated_at' => now()->subDays($age)]);
+
+        $this->asSystem(function () use ($company, $row): void {
+            DB::table('settings')->where('company_id', $company)->whereIn('key', [ClinicalSignoffService::BLOCK_SETTING, 'print.default_format'])->delete();
+            $row(null, ClinicalSignoffService::BLOCK_SETTING, false, 1);
+            $row($this->lab['branch']->id, ClinicalSignoffService::BLOCK_SETTING, true, 5);
+            $row($this->lab['branch']->id, 'print.default_format', 'a5', 1);
+
+            (require database_path('migrations/2027_01_25_000001_make_lab_wide_settings_company_wide.php'))->up();
+
+            $this->assertSame([null, 'true'], array_values((array) DB::table('settings')->where('company_id', $company)->where('key', ClinicalSignoffService::BLOCK_SETTING)->sole(['branch_id', 'value'])));
+            $this->assertSame([null, '"a5"'], array_values((array) DB::table('settings')->where('company_id', $company)->where('key', 'print.default_format')->sole(['branch_id', 'value'])));
+        });
     }
 
     public function test_a_range_edited_after_sign_off_blocks_again(): void

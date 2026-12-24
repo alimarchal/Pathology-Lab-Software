@@ -24,11 +24,11 @@ export default function PortalLogin() {
     return (
         <PortalShell title={t('portal.login.title')}>
             <div className="mb-6 text-center">
-                <h1 className="text-[28px] leading-9 font-semibold tracking-tight text-ink">{t('portal.login.title')}</h1>
+                <h1 className="text-[26px] leading-9 font-bold tracking-tight text-ink">{t('portal.login.title')}</h1>
                 <p className="mt-1 text-[15px] text-ink-3">{t('portal.login.subtitle')}</p>
             </div>
             {notice ? <p role="status" className="mb-4 rounded-xl bg-warning-soft px-4 py-3 text-[15px] leading-6 text-ink" data-testid="portal-notice">{notice}</p> : null}
-            <form onSubmit={submit} className="flex flex-col gap-4 rounded-2xl bg-surface p-5 shadow-md sm:p-6" noValidate>
+            <form onSubmit={submit} className="flex flex-col gap-4 rounded-2xl bg-surface p-5 shadow-sm sm:p-6" noValidate>
                 <Input className={big} label={t('portal.login.username')} autoComplete="username" autoCapitalize="none" spellCheck={false} value={data.login} onChange={(e) => setData('login', e.target.value)} error={portalMessage(errors.login)} required data-testid="portal-login" />
                 <Input className={big} label={t('portal.login.password')} type="password" autoComplete="current-password" value={data.password} onChange={(e) => setData('password', e.target.value)} error={portalMessage(errors.password)} required data-testid="portal-password" />
                 {needSecond ? (

@@ -4,7 +4,7 @@ import { AlertOctagon, AlertTriangle, ArrowUpRight, Table2, BarChart3 } from 'lu
 import { Button } from '@/components/ui';
 import { useI18n } from '@/lib/i18n';
 import { cn } from '@/lib/cn';
-import { useBoxWidth } from '@/components/dashboard/viz';
+import { useElementWidth } from '@/components/dashboard/useElementWidth';
 
 /** Card around a chart: title, optional legend, "Show as table" toggle (a table view is part of the accessibility contract). */
 export function ChartFrame({ title, subtitle, legend, table, children, className, href }: { title: string; subtitle?: string; legend?: ReactNode; table: ReactNode; children: ReactNode; className?: string; href?: string }) {
@@ -64,7 +64,7 @@ interface Pt { label: string; value: number; compare?: number }
 export function TrendChart({ points, format, color = 'var(--viz-1)', compareColor, compareLabel, name, height = 220 }: { points: Pt[]; format: (v: number) => string; color?: string; compareColor?: string; compareLabel?: string; name: string; height?: number }) {
     const [hover, setHover] = useState<number | null>(null);
     const ref = useRef<SVGSVGElement>(null);
-    const [box, W] = useBoxWidth();
+    const [box, W] = useElementWidth<HTMLDivElement>(640);
     const pad = { l: 8, r: 8, t: 18, b: 24 };
     const vals = points.flatMap((p) => [p.value, p.compare ?? 0]);
     const max = niceMax(Math.max(...vals, 0));

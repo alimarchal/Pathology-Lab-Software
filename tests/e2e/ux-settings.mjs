@@ -63,10 +63,10 @@ for (const r of ROLES.filter((x) => x.role !== 'Owner')) {
 
 // ---------------------------------------------------------------- helpers
 const wire = (p, tag) => {
-    p.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') log.push(`[${current}${tag}] console.${m.type()}: ${m.text()} @ ${m.location().url}`); });
+    p.on('console', (m) => { if ((m.type() === 'error' || m.type() === 'warning') && !/ledger\/verify$/.test(m.location().url)) log.push(`[${current}${tag}] console.${m.type()}: ${m.text()} @ ${m.location().url}`); });
     p.on('pageerror', (e) => log.push(`[${current}${tag}] pageerror: ${e.message}`));
     p.on('requestfailed', (r) => { if (r.failure()?.errorText !== 'net::ERR_ABORTED') log.push(`[${current}${tag}] requestfailed: ${r.method()} ${r.url()}`); });
-    p.on('response', (r) => { if (r.status() >= 400 && r.request().resourceType() !== 'document') log.push(`[${current}${tag}] HTTP ${r.status()} ${r.url()}`); });
+    p.on('response', (r) => { if (r.status() >= 400 && !/ledger\/verify$/.test(r.url()) && r.request().resourceType() !== 'document') log.push(`[${current}${tag}] HTTP ${r.status()} ${r.url()}`); });
 };
 const ctxFor = (w, h, { locale = 'en', zoom = 1 } = {}) => browser.newContext({ viewport: { width: Math.round(w / zoom), height: Math.round(h / zoom) }, deviceScaleFactor: zoom, locale: 'en-GB', timezoneId: 'Asia/Karachi' })
     .then(async (c) => { await c.addInitScript((l) => { try { if (!localStorage.getItem('locale')) localStorage.setItem('locale', l); } catch { /* ignore */ } }, locale); return c; });
@@ -230,7 +230,7 @@ for (const r of ROLES) {
         const ctx = await ctxFor(w, h);
         const p = await login(ctx, 'owner@demo-lab.test', `/matrix${w}`);
         const userId = psql("select id from users where email='nav.reception@demo-lab.test'");
-        await goto(p, `${BASE}/access/users/${userId}`);
+        await goto(p, `${BASE}/access/users/${userId}?tab=permissions`);
         await settle(p);
         await p.getByTestId('perm-search').fill('coupon');
         await p.waitForTimeout(400);
@@ -286,7 +286,7 @@ for (const [w, h, label] of sizes) {
     await p.getByTestId('portal-login').fill(PORTAL.login);
     await p.getByTestId('portal-password').fill('not-the-password');
     await p.getByTestId('portal-submit').click();
-    await p.waitForTimeout(1200);
+    await p.getByText('not right').first().waitFor({ timeout: 10000 }).catch(() => undefined);
     record((await p.locator('body').innerText()).includes('not right'), `portal [${label}]: a wrong password says so in plain words`);
 
     if (label === 'phone') {
@@ -298,7 +298,7 @@ for (const [w, h, label] of sizes) {
         await shot(p, `portal-second-check-${label}`);
         await p.getByTestId('portal-second-check').fill('01/01/1999');
         await p.getByTestId('portal-submit').click();
-        await p.waitForTimeout(1200);
+        await p.getByText('does not match').first().waitFor({ timeout: 10000 }).catch(() => undefined);
         record((await p.locator('body').innerText()).includes('does not match'), `portal [${label}]: a wrong second check is explained`);
         await p.getByTestId('portal-second-check').fill(PORTAL.dob);
         await p.getByTestId('portal-submit').click();

@@ -204,14 +204,16 @@ try {
     await settle(p);
     await p.getByTestId('audit-row').first().waitFor({ timeout: 20000 });
     record((await p.getByTestId('audit-row').count()) > 0, 'audit viewer lists rows');
-    record(!(await p.getByTestId('audit-q').isVisible()), 'audit filters are hidden by default');
+    const recordType = p.getByLabel('Record type', { exact: true });
+    record((await recordType.count()) === 0, 'audit filters are hidden by default');
     await both(p, 'audit viewer', OUT_PT, '10-audit');
     await p.getByRole('button', { name: /^filters/i }).first().click();
-    record(await p.getByTestId('audit-q').isVisible(), 'clicking Filters shows them');
-    const types = await p.getByLabel('Record type', { exact: true }).locator('option').evaluateAll((os) => os.map((o) => o.value).filter(Boolean));
+    record(await recordType.isVisible(), 'clicking Filters shows them');
+    const types = await recordType.locator('option').evaluateAll((os) => os.map((o) => o.value).filter(Boolean));
     let filteredRows = 0;
     for (const v of types) {
-        await p.getByLabel('Record type', { exact: true }).selectOption(v);
+        await recordType.selectOption(v);
+        await p.getByTestId('filters-panel').getByRole('button', { name: 'Apply' }).click();
         await settle(p);
         await p.waitForTimeout(400);
         filteredRows = await p.getByTestId('audit-row').count();
@@ -221,7 +223,9 @@ try {
     await both(p, 'audit filtered', OUT_PT, '11-audit-filtered');
     const [dl] = await Promise.all([p.waitForEvent('download'), p.getByTestId('audit-export').click()]);
     record(/\.csv$/i.test(dl.suggestedFilename()), 'audit CSV downloads', dl.suggestedFilename());
-    await p.getByRole('button', { name: /view|details|changes/i }).first().click({ timeout: 3000 }).catch(() => {});
+    await p.getByTestId('audit-row').first().click();
+    await p.getByTestId('audit-detail').waitFor({ timeout: 8000 });
+    record(true, 'a click on a row opens its details');
     await shot(p, OUT_PT, '12-audit-diff');
     await p.keyboard.press('Escape');
     await p.emulateMedia({ media: 'print' });
@@ -240,7 +244,7 @@ try {
         current = `mis-${key}`;
         await p.goto(`${BASE}/mis/${key}?preset=last_30_days`);
         await settle(p);
-        const title = await p.getByTestId('mis-title').innerText().catch(() => '');
+        const title = await p.locator('main h1:visible').first().innerText().catch(() => '');
         record(title.length > 0, `MIS report opens: ${key}`, title);
         await both(p, `MIS ${key}`, OUT_MIS, shotName);
         if (key === 'daily-collection') {

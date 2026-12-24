@@ -3,7 +3,7 @@ import type { machinesEn } from '@/lib/i18n/machines.en';
 /** Urdu for the Add machine wizard (right-to-left; model names, IPs, ports and codes stay Latin). */
 export const machinesUr: Record<keyof typeof machinesEn, string> = {
     'mc.add': 'مشین شامل کریں',
-    'mc.addHint': 'فہرست سے اینالائزر چنیں: پروٹوکول، پورٹ اور کوڈ میپنگ خود بخود بھر جاتی ہے۔',
+
     'mc.title': 'مشین شامل کریں',
     'mc.step.pick': '۱۔ مشین چنیں',
     'mc.step.details': '۲۔ تفصیل',
@@ -91,4 +91,17 @@ export const machinesUr: Record<keyof typeof machinesEn, string> = {
     'mc.picturesOnly': 'صرف تصاویر',
     'mc.noOutput': 'نتائج کا آؤٹ پٹ نہیں',
     'mc.flowOf': 'مرحلہ {n} از {total}',
+    'mc.inv.low': 'کم یا ختم',
+    'mc.inv.expiring': '{n} دن میں ختم المیعاد',
+    'mc.inv.expired': 'میعاد ختم',
+    'mc.inv.use': 'استعمال یا درستی',
+    'mc.ins.manual': 'لائبریری کے بغیر شامل کریں',
+    'mc.ins.lastSeen': 'آخری پیغام {at}',
+    'mc.ins.calDue': 'کیلیبریشن کی تاریخ {date}',
+    'mc.ins.codes': 'ٹیسٹ کوڈز',
+    'mc.ins.key': 'رسائی کی کلید',
+    'mc.br.colours': 'رنگ',
+    'mc.br.paper': 'کاغذ اور ترتیب',
+    'mc.br.active': 'یہ لیٹر ہیڈ استعمال کریں',
+    'mc.qc.last': 'آخری رن',
 };

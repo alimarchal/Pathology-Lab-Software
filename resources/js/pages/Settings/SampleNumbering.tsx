@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { router } from '@inertiajs/react';
 import AppLayout from '@/layouts/AppLayout';
-import { Badge, Button, Card, Input, Segmented, Select, Switch, useToast } from '@/components/ui';
+import { Button, controlClass, Input, Select, SettingRow, SettingsGroup, Switch, useToast } from '@/components/ui';
+import { Choice, RowInput, SaveBar } from '@/components/settings/form';
 import { api, HttpError } from '@/lib/http';
 import { useI18n, type MessageKey } from '@/lib/i18n';
 
@@ -84,106 +85,87 @@ export default function SampleNumbering(props: Props) {
     const modes: Mode[] = ['auto', 'auto_or_scan', 'manual'];
     const resets: Reset[] = ['never', 'yearly', 'monthly', 'daily'];
 
+    const dirty = next !== '' || JSON.stringify(rule) !== JSON.stringify(props.settings);
+    const preset = PRESETS.find((p) => p.rule.format === rule.format && p.rule.reset === rule.reset)?.key ?? '';
+
     return (
-        <AppLayout title={t('sno.title')}>
-            <div className="mx-auto max-w-[860px]" data-testid="sample-numbering">
-                <h1 className="text-[26px] leading-8 font-semibold tracking-tight text-ink">{t('sno.title')}</h1>
-                <p className="mt-1 text-[14px] text-ink-3">{t('sno.subtitle')}</p>
+        <AppLayout
+            title={t('sno.title')}
+            subtitle={t('sno.subtitle')}
+            actions={props.branches.length > 1 ? (
+                <div className="w-full sm:w-64 [&_label]:sr-only">
+                    <Select
+                        label={t('sno.scope')} value={props.scope ?? ''} data-testid="sno-scope"
+                        onChange={(e) => router.visit(`/settings/sample-numbering${e.target.value ? `?branch=${e.target.value}` : ''}`)}
+                        options={[{ value: '', label: t('sno.scopeCompany') }, ...props.branches.map((b) => ({ value: b.id, label: `${b.name}${b.override ? ` (${t('sno.override')})` : ''}` }))]}
+                    />
+                </div>
+            ) : undefined}
+        >
+            <div data-testid="sample-numbering">
+                {props.scope ? (
+                    <p className="mb-4 flex flex-wrap items-center gap-3 text-[13px] text-ink-2">
+                        {props.has_override ? <Button size="sm" onClick={() => void removeOverride()} data-testid="sno-remove-override">{t('sno.removeOverride')}</Button> : t('sno.followsCompany')}
+                    </p>
+                ) : null}
+                <div className="grid items-start gap-6 xl:grid-cols-2">
+                    <div className="flex flex-col gap-6">
+                        <SettingsGroup title={t('sno.mode')} footer={t('sno.existingNote')}>
+                            <div role="radiogroup" aria-label={t('sno.mode')} className="divide-y divide-line">
+                                {modes.map((m) => (
+                                    <label key={m} className="flex cursor-pointer items-start gap-3 px-4 py-3 hover:bg-hover sm:px-5">
+                                        <input type="radio" name="sno-mode" checked={rule.mode === m} onChange={() => set({ mode: m })} className="mt-1 accent-[var(--accent)]" data-testid={`sno-mode-${m}`} />
+                                        <span><span className="block text-[14px] font-medium text-ink">{t(`sno.mode.${m}` as MessageKey)}</span><span className="block text-[12.5px] text-ink-3">{t(`sno.mode.${m}.hint` as MessageKey)}</span></span>
+                                    </label>
+                                ))}
+                            </div>
+                        </SettingsGroup>
+                        <SettingsGroup title={t('sno.typePrefix')}>
+                            <SettingRow inline label={t('sno.typePrefix')} help={t('sno.typePrefixHint')}><Switch checked={rule.use_type_prefix} onChange={(v) => set({ use_type_prefix: v })} label={t('sno.typePrefix')} data-testid="sno-type-prefix" /></SettingRow>
+                            {rule.use_type_prefix ? (
+                                <div className="grid gap-3 px-4 py-4 sm:grid-cols-2 sm:px-5">
+                                    {props.sample_types.map((s) => (
+                                        <Input key={s.id} label={`${s.name} (${s.code})`} maxLength={3} dir="ltr" value={rule.type_prefixes[s.id] ?? ''} onChange={(e) => set({ type_prefixes: { ...rule.type_prefixes, [s.id]: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '') } })} data-testid={`sno-prefix-${s.code}`} />
+                                    ))}
+                                </div>
+                            ) : null}
+                        </SettingsGroup>
+                    </div>
 
-                <Card className="mt-5 p-5">
-                    <div className="flex flex-wrap items-end gap-3">
-                        <div className="min-w-[220px] flex-1">
-                            <Select
-                                label={t('sno.scope')} value={props.scope ?? ''} data-testid="sno-scope"
-                                onChange={(e) => router.visit(`/settings/sample-numbering${e.target.value ? `?branch=${e.target.value}` : ''}`)}
-                                options={[{ value: '', label: t('sno.scopeCompany') }, ...props.branches.map((b) => ({ value: b.id, label: `${b.name} (${b.code})${b.override ? ` - ${t('sno.override')}` : ''}` }))]}
-                            />
+                    <SettingsGroup title={t('sno.format')} description={rule.mode === 'manual' ? t('sno.manualNote') : undefined}>
+                        <div className="px-4 py-4 sm:px-5" data-testid="sno-preview" aria-live="polite">
+                            <p className="text-[13px] text-ink-3">{t('sno.preview')}</p>
+                            {problem ? <p role="alert" className="mt-2 text-[14px] text-danger" data-testid="sno-error">{problem}</p> : (
+                                <div className="mt-2 flex flex-wrap items-center gap-2">
+                                    {preview.next.map((n) => <span key={n} className="ltr-iso rounded-lg bg-surface-2 px-3 py-1.5 font-mono text-[15px] font-semibold text-ink" data-testid="sno-next-number">{n}</span>)}
+                                    <span className="text-[12px] text-ink-3">{t('sno.length', { n: preview.check.max_length, max: props.limits.max_length })}</span>
+                                </div>
+                            )}
+                            {preview.check.warnings.map((w) => <p key={w} className="mt-2 rounded-lg bg-warning-soft px-3 py-2 text-[13px] text-ink-2" data-testid="sno-warning">{t('sno.analyzerWarning', { n: preview.check.max_length, limit: props.limits.analyzer_limit })}</p>)}
                         </div>
-                        {props.scope && props.has_override ? <Button variant="ghost" onClick={() => void removeOverride()} data-testid="sno-remove-override">{t('sno.removeOverride')}</Button> : null}
-                    </div>
-                    {props.scope && !props.has_override ? <p className="mt-2 text-[13px] text-ink-3">{t('sno.followsCompany')}</p> : null}
-                </Card>
-
-                <Card className="mt-4 p-5">
-                    <h2 className="text-[16px] font-semibold text-ink">{t('sno.mode')}</h2>
-                    <div className="mt-3 grid gap-3 md:grid-cols-3" role="radiogroup" aria-label={t('sno.mode')}>
-                        {modes.map((m) => (
-                            <button
-                                key={m} type="button" role="radio" aria-checked={rule.mode === m} data-testid={`sno-mode-${m}`} onClick={() => set({ mode: m })}
-                                className={`rounded-xl p-4 text-start transition ${rule.mode === m ? 'bg-accent-soft shadow-[0_0_0_2px_var(--accent)]' : 'bg-surface-2 shadow-[0_0_0_1px_var(--border-strong)]'}`}
-                            >
-                                <p className="text-[15px] font-semibold text-ink">{t(`sno.mode.${m}` as MessageKey)}</p>
-                                <p className="mt-1 text-[13px] text-ink-3">{t(`sno.mode.${m}.hint` as MessageKey)}</p>
-                            </button>
-                        ))}
-                    </div>
-                </Card>
-
-                <Card className={`mt-4 p-5 ${rule.mode === 'manual' ? 'opacity-60' : ''}`}>
-                    <h2 className="text-[16px] font-semibold text-ink">{t('sno.format')}</h2>
-                    {rule.mode === 'manual' ? <p className="mt-1 text-[13px] text-ink-3">{t('sno.manualNote')}</p> : null}
-                    <div className="mt-3 flex flex-wrap gap-2" aria-label={t('sno.presets')}>
-                        {PRESETS.map((p) => (
-                            <Button key={p.key} size="sm" variant={rule.format === p.rule.format && rule.reset === p.rule.reset ? 'primary' : 'secondary'} onClick={() => set(p.rule)} data-testid={`sno-preset-${p.key}`}>
-                                {t(`sno.preset.${p.key}` as MessageKey)}
-                            </Button>
-                        ))}
-                    </div>
-                    <div className="mt-4 grid gap-4 md:grid-cols-2">
-                        <div>
-                            <label htmlFor="sno-format" className="mb-1.5 block text-[13px] font-medium text-ink-2">{t('sno.formatLabel')}</label>
+                        <SettingRow stacked label={t('sno.presets')}>
+                            <select aria-label={t('sno.presets')} value={preset} onChange={(e) => { const p = PRESETS.find((x) => x.key === e.target.value); if (p) set(p.rule); }} className={controlClass} data-testid="sno-preset">
+                                {preset === '' ? <option value="">{t('sno.preset.own')}</option> : null}
+                                {PRESETS.map((p) => <option key={p.key} value={p.key}>{t(`sno.preset.${p.key}` as MessageKey)}</option>)}
+                            </select>
+                        </SettingRow>
+                        <SettingRow stacked label={<label htmlFor="sno-format">{t('sno.formatLabel')}</label>} help={t('sno.formatHint')}>
                             <input
                                 id="sno-format" ref={fmt} value={rule.format} onChange={(e) => set({ format: e.target.value.toUpperCase() })} spellCheck={false} autoComplete="off" dir="ltr" data-testid="sno-format"
-                                aria-invalid={problem ? true : undefined}
-                                className="ltr-iso h-10 w-full rounded-[10px] bg-surface px-3 font-mono text-sm text-ink shadow-[0_0_0_1px_var(--border-strong)] focus:shadow-[0_0_0_1px_var(--accent),var(--ring)] aria-[invalid=true]:shadow-[0_0_0_1px_var(--danger)]"
+                                aria-invalid={problem ? true : undefined} className={`${controlClass} ltr-iso font-mono`}
                             />
                             <div className="mt-2 flex flex-wrap gap-1.5">
-                                {TOKENS.map((tok) => <button key={tok} type="button" onClick={() => addToken(tok)} className="ltr-iso rounded-md bg-active px-2 py-1 font-mono text-[12px] text-ink-2 hover:bg-surface-2">{tok}</button>)}
+                                {TOKENS.map((tok) => <button key={tok} type="button" onClick={() => addToken(tok)} className="ltr-iso rounded-md bg-active px-2 py-1 font-mono text-[12px] text-ink-2 hover:text-ink">{tok}</button>)}
                             </div>
-                            <p className="mt-2 text-[12px] text-ink-3">{t('sno.formatHint')}</p>
-                        </div>
-                        <div className="flex flex-col gap-4">
-                            <div>
-                                <p className="mb-1.5 text-[13px] font-medium text-ink-2">{t('sno.reset')}</p>
-                                <Segmented<Reset> label={t('sno.reset')} value={rule.reset} onChange={(v) => set({ reset: v })} options={resets.map((r) => ({ value: r, label: t(`sno.reset.${r}` as MessageKey) }))} />
-                            </div>
-                            <div className="grid grid-cols-2 gap-3">
-                                <Input label={t('sno.start')} type="number" min={1} value={String(rule.start)} onChange={(e) => set({ start: Number(e.target.value) || 1 })} hint={t('sno.startHint')} data-testid="sno-start" />
-                                <Input label={t('sno.next')} type="number" min={1} value={next} onChange={(e) => setNext(e.target.value)} hint={t('sno.nextHint')} data-testid="sno-next" />
-                            </div>
-                        </div>
-                    </div>
-
-                    <div className="mt-5 rounded-xl bg-surface-2 p-4" data-testid="sno-preview" aria-live="polite">
-                        <p className="text-[13px] font-medium text-ink-2">{t('sno.preview')}</p>
-                        {problem ? <p role="alert" className="mt-2 text-[14px] text-danger" data-testid="sno-error">{problem}</p> : (
-                            <div className="mt-2 flex flex-wrap items-center gap-2">
-                                {preview.next.map((n) => <span key={n} className="ltr-iso rounded-lg bg-surface px-3 py-1.5 font-mono text-[15px] font-semibold text-ink shadow-[0_0_0_1px_var(--border)]" data-testid="sno-next-number">{n}</span>)}
-                                <Badge tone="neutral">{t('sno.length', { n: preview.check.max_length, max: props.limits.max_length })}</Badge>
-                            </div>
-                        )}
-                        {preview.check.warnings.map((w) => <p key={w} className="mt-2 rounded-lg bg-warning-soft px-3 py-2 text-[13px] text-ink-2" data-testid="sno-warning">{t('sno.analyzerWarning', { n: preview.check.max_length, limit: props.limits.analyzer_limit })}</p>)}
-                    </div>
-                </Card>
-
-                <Card className="mt-4 p-5">
-                    <div className="flex items-start gap-4">
-                        <div className="min-w-0 flex-1"><h2 className="text-[16px] font-semibold text-ink">{t('sno.typePrefix')}</h2><p className="mt-0.5 text-[13px] text-ink-3">{t('sno.typePrefixHint')}</p></div>
-                        <Switch checked={rule.use_type_prefix} onChange={(v) => set({ use_type_prefix: v })} label={t('sno.typePrefix')} data-testid="sno-type-prefix" />
-                    </div>
-                    {rule.use_type_prefix ? (
-                        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                            {props.sample_types.map((s) => (
-                                <Input key={s.id} label={`${s.name} (${s.code})`} maxLength={3} dir="ltr" value={rule.type_prefixes[s.id] ?? ''} onChange={(e) => set({ type_prefixes: { ...rule.type_prefixes, [s.id]: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '') } })} data-testid={`sno-prefix-${s.code}`} />
-                            ))}
-                        </div>
-                    ) : null}
-                </Card>
-
-                <div className="mt-5 flex items-center justify-end gap-3">
-                    <Button variant="primary" loading={busy} disabled={Boolean(problem)} onClick={() => void save()} data-testid="sno-save">{t('sno.save')}</Button>
+                        </SettingRow>
+                        <SettingRow stacked label={t('sno.reset')}>
+                            <Choice<Reset> label={t('sno.reset')} testId="sno-reset" value={rule.reset} onChange={(v) => set({ reset: v })} options={resets.map((r) => ({ value: r, label: t(`sno.reset.${r}` as MessageKey) }))} />
+                        </SettingRow>
+                        <SettingRow label={t('sno.start')} help={t('sno.startHint')}><RowInput label={t('sno.start')} type="number" value={String(rule.start)} onChange={(v) => set({ start: Number(v) || 1 })} data-testid="sno-start" /></SettingRow>
+                        <SettingRow label={t('sno.next')} help={t('sno.nextHint')}><RowInput label={t('sno.next')} type="number" value={next} onChange={setNext} data-testid="sno-next" /></SettingRow>
+                    </SettingsGroup>
                 </div>
-                <p className="mt-4 text-[13px] text-ink-3">{t('sno.existingNote')}</p>
+                <SaveBar form={{ dirty, busy: busy || Boolean(problem && problem !== error), save, undo: () => { setRule(props.settings); setNext(''); setError(null); } }} />
             </div>
         </AppLayout>
     );

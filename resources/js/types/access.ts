@@ -11,3 +11,4 @@ export interface Explain {
 }
 export interface MatrixGroup { group: string; module: string | null; permissions: Explain[] }
 export interface RoleRow { id: string; name: string; description: string | null; landing: string | null; locked: boolean; users_count: number; permissions: string[] }
+export interface UserOverrides { grants: string[]; denies: Array<{ permission: string; reason: string | null }> }

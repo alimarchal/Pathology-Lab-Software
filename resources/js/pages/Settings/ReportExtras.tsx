@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import AppLayout from '@/layouts/AppLayout';
-import { Badge, Checkbox, Input, Switch, useToast } from '@/components/ui';
-import { SaveBar, SettingsSection, SettingsShell } from '@/components/settings';
+import { Badge, Button, Checkbox, SettingRow, SettingsGroup, Switch, controlClass, useToast } from '@/components/ui';
 import { api, HttpError } from '@/lib/http';
 import { useI18n } from '@/lib/i18n';
 
@@ -29,37 +28,27 @@ export default function ReportExtras(props: Props) {
         }
     };
 
-    const daysDirty = String(s.feedback.days) !== days;
-
     return (
-        <AppLayout title={t('rx.title')}>
-            <SettingsShell title={t('rx.title')} description={t('rx.subtitle')}>
-                <div className="flex flex-col gap-6" data-testid="report-extras">
-                    <SettingsSection title={t('rx.bar')} description={t('rx.barHint')}>
-                        <div className="flex justify-end"><Switch checked={s.range_bar} onChange={(v) => void save({ range_bar: v })} label={t('rx.bar')} data-testid="rx-bar" /></div>
-                    </SettingsSection>
-                    <SettingsSection title={t('rx.trend')} description={t('rx.trendHint')}>
-                        <div className="flex justify-end"><Switch checked={s.trend_chart} onChange={(v) => void save({ trend_chart: v })} label={t('rx.trend')} data-testid="rx-trend" /></div>
-                    </SettingsSection>
-                    <SettingsSection title={t('rx.smart')} description={t('rx.smartHint')}>
-                        <div className="flex flex-col gap-3">
-                            <div className="flex justify-end"><Switch checked={s.smart_page} onChange={(v) => void save({ smart_page: v, glossary_reviewed: v ? reviewed : false })} label={t('rx.smart')} data-testid="rx-smart" /></div>
-                            <div className="mt-3 rounded-xl bg-warning-soft p-3 text-[13px] text-ink-2">
-                                <div className="flex flex-wrap items-center gap-2"><Badge tone="warning">{t('rx.draft')}</Badge><span>{t('rx.glossary', { n: s.glossary.count, v: s.glossary.version })}</span></div>
-                                <Checkbox className="mt-2" label={t('rx.reviewed')} checked={reviewed} onChange={(e) => setReviewed(e.target.checked)} data-testid="rx-reviewed" />
-                            </div>
+        <AppLayout title={t('rx.title')} narrow>
+            <div className="flex flex-col gap-6" data-testid="report-extras">
+                <SettingsGroup footer={t('rx.aiNote')}>
+                    <SettingRow inline label={t('rx.bar')} help={t('rx.barHint')}><Switch checked={s.range_bar} onChange={(v) => void save({ range_bar: v })} label={t('rx.bar')} data-testid="rx-bar" /></SettingRow>
+                    <SettingRow inline label={t('rx.trend')} help={t('rx.trendHint')}><Switch checked={s.trend_chart} onChange={(v) => void save({ trend_chart: v })} label={t('rx.trend')} data-testid="rx-trend" /></SettingRow>
+                    <SettingRow inline label={t('rx.smart')} help={t('rx.smartHint')}><Switch checked={s.smart_page} onChange={(v) => void save({ smart_page: v, glossary_reviewed: v ? reviewed : false })} label={t('rx.smart')} data-testid="rx-smart" /></SettingRow>
+                    {!s.smart_page ? (
+                        <div className="flex flex-col gap-2 px-4 py-3 sm:px-5">
+                            <p className="flex flex-wrap items-center gap-2 text-[12.5px] text-ink-3"><Badge tone="warning">{t('rx.draft')}</Badge>{t('rx.glossary', { n: s.glossary.count, v: s.glossary.version })}</p>
+                            <Checkbox label={t('rx.reviewed')} checked={reviewed} onChange={(e) => setReviewed(e.target.checked)} data-testid="rx-reviewed" />
                         </div>
-                    </SettingsSection>
-                    <SettingsSection title={t('rx.feedback')} description={t('rx.feedbackHint')}>
-                        <div className="flex flex-col gap-4">
-                            <div className="flex justify-end"><Switch checked={s.feedback.enabled} onChange={(v) => void save({ feedback_enabled: v, feedback_days: Number(days) || 14 })} label={t('rx.feedback')} data-testid="rx-feedback" /></div>
-                            <div className="max-w-xs"><Input label={t('rx.days')} type="number" min={1} max={90} value={days} onChange={(e) => setDays(e.target.value)} /></div>
-                        </div>
-                    </SettingsSection>
-                    <p className="text-[13px] text-ink-3">{t('rx.aiNote')}</p>
-                    <SaveBar dirty={daysDirty} busy={busy} onSave={() => void save({ feedback_days: Number(days) || 14 })} onDiscard={() => setDays(String(s.feedback.days))} />
-                </div>
-            </SettingsShell>
+                    ) : null}
+                    <SettingRow inline label={t('rx.feedback')} help={t('rx.feedbackHint')}><Switch checked={s.feedback.enabled} onChange={(v) => void save({ feedback_enabled: v, feedback_days: Number(days) || 14 })} label={t('rx.feedback')} data-testid="rx-feedback" /></SettingRow>
+                    {s.feedback.enabled ? (
+                        <SettingRow label={t('rx.days')}>
+                            <div className="flex gap-2"><input aria-label={t('rx.days')} type="number" min={1} max={90} value={days} onChange={(e) => setDays(e.target.value)} className={controlClass} /><Button className="h-10" loading={busy} disabled={days === String(s.feedback.days)} onClick={() => void save({ feedback_days: Number(days) || 14 })}>{t('rx.save')}</Button></div>
+                        </SettingRow>
+                    ) : null}
+                </SettingsGroup>
+            </div>
         </AppLayout>
     );
 }

@@ -5,7 +5,7 @@ export const csoUr: Record<keyof typeof csoEn, string> = {
     'ad.settings.i.signoff': 'طبی منظوری',
     'ad.settings.d.signoff': 'پیتھالوجسٹ ریفرنس رینجز اور رپورٹ ٹیمپلیٹس کا جائزہ لیتا ہے',
     'cso.title': 'طبی منظوری',
-    'cso.intro': 'سافٹ ویئر کے ساتھ آنے والی ریفرنس رینجز (کریٹیکل حدود سمیت) اور رپورٹ ٹیمپلیٹس صرف ابتدائی نقطہ ہیں۔ آپ کی لیبارٹری کا پیتھالوجسٹ ان کا جائزہ لے کر یہاں منظوری دیتا ہے۔ جو رینج بعد میں تبدیل کی جائے وہ خود بخود دوبارہ "جائزہ نہیں ہوا" ہو جاتی ہے، باقی منظور شدہ رہتی ہیں۔',
+
     'cso.pending': '{n} اشیاء کا طبی جائزہ ابھی نہیں ہوا',
     'cso.allDone': 'سب کا طبی جائزہ ہو چکا ہے',
     'cso.signAll': 'سب کو جائزہ شدہ لکھیں',
@@ -16,11 +16,9 @@ export const csoUr: Record<keyof typeof csoEn, string> = {
     'cso.s.ranges': 'بغیر جائزہ رینجز',
     'cso.s.critical': 'بغیر جائزہ کریٹیکل حدود',
     'cso.s.templates': 'بغیر جائزہ ٹیمپلیٹس',
-    'cso.s.reviewed': 'جائزہ شدہ اشیاء',
+
     'cso.c.department': 'شعبہ',
-    'cso.c.ranges': 'رینجز',
-    'cso.c.critical': 'کریٹیکل حدود',
-    'cso.c.templates': 'ٹیمپلیٹس',
+
     'cso.c.action': 'عمل',
     'cso.everything': 'سب کچھ',
     'cso.noDepartment': 'کوئی شعبہ نہیں',
@@ -40,10 +38,6 @@ export const csoUr: Record<keyof typeof csoEn, string> = {
     'cso.h.now': 'اب کیٹلاگ ہیش:',
     'cso.h.same': 'آخری مکمل منظوری کے بعد کوئی تبدیلی نہیں',
     'cso.h.changed': 'آخری مکمل منظوری کے بعد تبدیلی ہوئی (تبدیل شدہ قطاریں دوبارہ منظور ہونے تک غیر جائزہ شدہ ہیں)',
-    'cso.dash': '{n} ریفرنس رینجز اور ٹیمپلیٹس کا طبی جائزہ نہیں ہوا',
-    'cso.dashHint': 'پیتھالوجسٹ کی منظوری تک رپورٹس پر نوٹ چھپتا ہے۔',
-    'cso.dashBlocking': 'جائزے تک منظوری رکی ہوئی ہے۔',
-    'cso.dashOpen': 'منظوری کھولیں',
     'cso.sheet.marker': 'رینج کا طبی جائزہ نہیں ہوا',
     'cso.sheet.banner': 'اس شیٹ کی {n} ریفرنس رینجز کا طبی جائزہ نہیں ہوا۔',
     'cso.sheet.blocking': 'پیتھالوجسٹ کی منظوری تک منظوری رکی ہوئی ہے۔',

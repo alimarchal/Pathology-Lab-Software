@@ -119,7 +119,8 @@ const state = {};
 await step('login + seed', async () => {
     psql('truncate patients, cashier_shifts restart identity cascade');
     const cid = psql("select company_id from users where email='owner@demo-lab.test'");
-    const main = psql(`select id from branches where company_id='${cid}' order by created_at limit 1`);
+    // the branch the owner works in: the orders below are made there (the demo lab has several branches)
+    const main = psql("select default_branch_id from users where email='owner@demo-lab.test'");
     const mkBranch = (code, name) => {
         if (psql(`select count(*) from branches where company_id='${cid}' and code='${code}'`) === '0') {
             psql(`insert into branches (id,company_id,code,name,is_main,is_active,numbering_prefix,address,city,phone,created_at,updated_at) values (gen_random_uuid(),'${cid}','${code}','${name}',false,true,'${code}','Plot 9, Industrial Road','Lahore','042-35001122',now(),now())`);
@@ -163,8 +164,8 @@ await step('transfers tab: empty state', async () => {
     page = sender;
     await sender.goto(`${BASE}/samples`);
     await settle();
-    record(await sender.getByRole('tab', { name: 'Transfers' }).count() === 1, 'the Samples page has a Tubes / Transfers switch for users who may transfer');
-    await sender.getByRole('tab', { name: 'Transfers' }).click();
+    record(await sender.locator('main').getByRole('link', { name: 'Transfers', exact: true }).count() === 1, 'the Samples page has a Tubes / Transfers switch for users who may transfer');
+    await sender.locator('main').getByRole('link', { name: 'Transfers', exact: true }).click();
     await sender.waitForURL(/samples\/transfers/);
     await settle();
     record((await sender.locator('main').innerText()).includes('No transfers yet'), 'empty state says what to do next');
@@ -241,7 +242,8 @@ await step('processing branch receives', async () => {
     await shot('06-receive-scanned', proc);
     await axe('transfers receive', proc);
     // the rest through the manifest sheet: "Receive all tubes"
-    await proc.locator('tbody').getByRole('button', { name: 'Manifest' }).first().click();
+    await proc.locator('tbody').getByTestId('row-actions').first().click();
+    await proc.getByRole('menuitem', { name: 'Manifest' }).click();
     await proc.getByRole('dialog').getByRole('button', { name: 'Receive all tubes' }).click();
     await proc.waitForFunction((n) => !document.querySelector('[role=dialog]') && document.body.innerText.includes('Received') && n, true);
     await settle(proc);
@@ -276,7 +278,8 @@ await step('refuse a tube and cancel a manifest', async () => {
     page = proc;
     await proc.goto(`${BASE}/samples/transfers?filter[status]=in_transit`);
     await settle(proc);
-    await proc.getByRole('button', { name: 'Refuse' }).first().click();
+    await proc.locator('tbody').getByTestId('row-actions').first().click();
+    await proc.getByRole('menuitem', { name: 'Refuse' }).click();
     await proc.getByRole('dialog').getByLabel('Why is it refused?').fill('Tube leaked in the cool box');
     await shot('09-refuse-sheet', proc);
     await axe('refuse sheet', proc);
@@ -286,7 +289,8 @@ await step('refuse a tube and cancel a manifest', async () => {
     page = sender;
     await sender.goto(`${BASE}/samples/transfers`);
     await settle(sender);
-    await sender.getByRole('button', { name: 'Cancel' }).first().click();
+    await sender.locator('tbody tr', { hasText: 'transit' }).first().getByTestId('row-actions').click();
+    await sender.getByRole('menuitem', { name: 'Cancel' }).click();
     await sender.getByText('Transfer cancelled').first().waitFor();
     record(psql(`select count(*) from sample_transfers where status='cancelled'`) === '1', 'the sender can cancel a tube that is still on the road');
     await shot('10-after-refuse-cancel', sender);
@@ -300,7 +304,7 @@ await step('receptionist and closed branch', async () => {
     record(r?.status() === 403, 'a receptionist has no Transfers screen', String(r?.status()));
     await p.goto(`${BASE}/samples`);
     await settle(p);
-    record(await p.getByRole('tab', { name: 'Transfers' }).count() === 0, 'and no Transfers tab on Samples');
+    record(await p.locator('main').getByRole('link', { name: 'Transfers', exact: true }).count() === 0, 'and no Transfers tab on Samples');
     await ctx.close();
     const closed = await call(sender, 'POST', '/lab/transfers', { barcodes: [state.codes[5] ?? state.codes[0]], to_branch_id: state.old });
     record(closed.status === 422 && closed.json?.reason === 'branch_closed', 'a closed branch cannot be chosen as destination', `${closed.status} ${closed.json?.reason}`);

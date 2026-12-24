@@ -1,10 +1,14 @@
 import { useEffect, useState } from 'react';
 import { ClipboardCheck, Plus, X } from 'lucide-react';
 import AppLayout from '@/layouts/AppLayout';
-import { Badge, Button, EmptyState, Input, Select, Sheet, Textarea, type Tone } from '@/components/ui';
+import { DataList, type DataListColumn, type FilterDef } from '@/components/datalist';
+import { Badge, Button, Input, Select, Sheet, Textarea, type Tone } from '@/components/ui';
 import { AsyncSelect, patientLoader, testLoader, type AsyncOption } from '@/components/form';
-import { Day, FilterPanel, HeaderAction, Money, Pager, Rows, Section, type Col } from '@/components/insurance/kit';
-import { useAct, type Paginated } from '@/lib/insurance';
+import { Day, Money } from '@/components/insurance/kit';
+import { amount, useAct } from '@/lib/insurance';
+import { useFlatList } from '@/lib/listController';
+import { formatDate } from '@/lib/format';
+import type { Paginated } from '@/types/shared';
 import { api } from '@/lib/http';
 import { usePermission } from '@/lib/permissions';
 import { useI18n, type MessageKey } from '@/lib/i18n';
@@ -12,13 +16,16 @@ import { useI18n, type MessageKey } from '@/lib/i18n';
 interface Row { id: string; preauth_no: string; status: string; requested_at: string; estimated_amount: string | null; approved_amount: string | null; approval_code: string | null; valid_until: string | null; patient: string; mrn: string; member_no: string; insurer: string }
 interface Cov { id: string; insurer: string; plan: string; member_no: string; usable: boolean }
 
+const KEYS = ['q', 'status'];
+const ONLY = ['preauths', 'filters'];
 const TONE: Record<string, Tone> = { requested: 'warning', approved: 'success', partially_approved: 'warning', rejected: 'danger', expired: 'neutral', cancelled: 'neutral' };
 const STATUSES = ['requested', 'approved', 'partially_approved', 'rejected', 'expired', 'cancelled'];
 
-export default function PreauthIndex({ preauths, filters }: { preauths: Paginated<Row>; filters: Record<string, string> }) {
+export default function PreauthIndex({ preauths }: { preauths: Paginated<Row> }) {
     const { t } = useI18n();
     const { can } = usePermission();
     const manage = can('insurance.preauth');
+    const list = useFlatList(KEYS, ONLY);
     const { act, busy, errors } = useAct();
     const [newOpen, setNewOpen] = useState(false);
     const [patient, setPatient] = useState<AsyncOption | null>(null);
@@ -47,33 +54,30 @@ export default function PreauthIndex({ preauths, filters }: { preauths: Paginate
         const ok = await act('post', `/insurance/preauths/${decide.id}/decide`, { decision: d.decision, approval_code: d.approval_code || null, approved_amount: d.decision === 'approved' ? d.approved_amount || null : null, valid_until: d.valid_until || null, note: d.note || null });
         if (ok) setDecide(null);
     };
-    const active = ['status', 'q'].filter((k) => filters[k]).length;
-
-    const cols: Col<Row>[] = [
-        { key: 'no', header: t('ins.pre.no'), primary: true, cell: (r) => <bdi dir="ltr" className="font-medium">{r.preauth_no}</bdi> },
-        { key: 'patient', header: t('ins.patient'), cell: (r) => <span>{r.patient} <span className="text-ink-3">{r.mrn}</span></span> },
+    const openDecide = (r: Row) => { setD({ decision: 'approved', approval_code: '', approved_amount: r.estimated_amount ?? '', valid_until: '', note: '' }); setDecide(r); };
+    const filters: FilterDef[] = [
+        { key: 'q', type: 'text', label: t('ins.search') },
+        { key: 'status', type: 'select', label: t('ins.status'), options: STATUSES.map((s) => ({ value: s, label: t(`ins.pre.st.${s}` as MessageKey) })) },
+    ];
+    const columns: DataListColumn<Row>[] = [
+        { key: 'no', header: t('ins.pre.no'), required: true, card: 'title', cell: (r) => <bdi dir="ltr" className="font-medium whitespace-nowrap">{r.preauth_no}</bdi>, value: (r) => r.preauth_no },
+        { key: 'patient', header: t('ins.patient'), card: 'subtitle', cell: (r) => <span>{r.patient} <span className="text-ink-3">{r.mrn}</span></span>, value: (r) => `${r.patient} ${r.mrn}` },
         { key: 'insurer', header: t('ins.insurer'), cell: (r) => r.insurer },
-        { key: 'est', header: t('ins.pre.estimated'), end: true, cell: (r) => <Money v={r.estimated_amount} /> },
-        { key: 'app', header: t('ins.pre.approved'), end: true, cell: (r) => (r.approved_amount ? <Money v={r.approved_amount} /> : '-') },
+        { key: 'est', header: t('ins.pre.estimated'), align: 'end', show: 'lg', cell: (r) => (r.estimated_amount ? <Money v={r.estimated_amount} /> : '-'), value: (r) => (r.estimated_amount ? amount(r.estimated_amount) : '') },
+        { key: 'app', header: t('ins.pre.approved'), align: 'end', cell: (r) => (r.approved_amount ? <Money v={r.approved_amount} /> : '-'), value: (r) => (r.approved_amount ? amount(r.approved_amount) : '') },
         { key: 'code', header: t('ins.pre.code'), cell: (r) => r.approval_code ?? '-' },
-        { key: 'until', header: t('ins.pre.until'), cell: (r) => <Day v={r.valid_until} /> },
-        { key: 'st', header: t('ins.status'), cell: (r) => <span className="inline-flex flex-wrap items-center gap-2"><Badge tone={TONE[r.status] ?? 'neutral'} dot>{t(`ins.pre.st.${r.status}` as MessageKey)}</Badge>
-            {manage && r.status === 'requested' ? <Button size="sm" onClick={(e) => { e.stopPropagation(); setD({ decision: 'approved', approval_code: '', approved_amount: r.estimated_amount ?? '', valid_until: '', note: '' }); setDecide(r); }} data-testid={`decide-${r.preauth_no}`}>{t('ins.pre.record')}</Button> : null}</span> },
+        { key: 'until', header: t('ins.pre.until'), show: 'lg', cell: (r) => <Day v={r.valid_until} />, value: (r) => formatDate(r.valid_until) },
+        { key: 'st', header: t('ins.status'), card: 'badge', cell: (r) => <Badge tone={TONE[r.status] ?? 'neutral'} dot>{t(`ins.pre.st.${r.status}` as MessageKey)}</Badge>, value: (r) => t(`ins.pre.st.${r.status}` as MessageKey) },
     ];
 
     return (
-        <AppLayout title={t('ins.pre.title')} actions={manage ? <HeaderAction label={t('ins.pre.new')} icon={<Plus className="size-4" aria-hidden />} onClick={() => setNewOpen(true)} data-testid="new-preauth" /> : undefined}>
-            <p className="mb-4 max-w-3xl text-[15px] text-ink-2">{t('ins.pre.lead')}</p>
-            <FilterPanel url="/insurance/preauths" values={filters as Record<string, string>} active={active}>
-                {(set, v) => (<>
-                    <Input label={t('ins.search')} value={v.q ?? ''} onChange={(e) => set('q', e.target.value)} />
-                    <Select label={t('ins.status')} value={v.status ?? ''} onChange={(e) => set('status', e.target.value)} options={[{ value: '', label: t('ins.all') }, ...STATUSES.map((s) => ({ value: s, label: t(`ins.pre.st.${s}` as MessageKey) }))]} />
-                </>)}
-            </FilterPanel>
-            <Section title={t('ins.pre.title')}>
-                {preauths.data.length === 0 ? <EmptyState icon={ClipboardCheck} title={t('ins.pre.empty')} description={t('ins.pre.emptyHint')} /> : <Rows cols={cols} rows={preauths.data} rowKey={(r) => r.id} label={t('ins.pre.title')} />}
-                <Pager page={preauths} url="/insurance/preauths" query={filters} />
-            </Section>
+        <AppLayout title={t('ins.pre.title')} actions={manage ? <Button variant="primary" icon={<Plus className="size-4" aria-hidden />} onClick={() => setNewOpen(true)} data-testid="new-preauth">{t('ins.pre.new')}</Button> : undefined}>
+            <DataList<Row>
+                id="insurance-preauths" title={t('ins.pre.title')} list={list} rows={preauths.data} meta={preauths} rowKey={(r) => r.id}
+                rowActions={manage ? (r) => [{ key: 'decide', label: t('ins.pre.record'), icon: <ClipboardCheck className="size-4 text-ink-3" aria-hidden />, hidden: r.status !== 'requested', onClick: () => openDecide(r) }] : undefined}
+                searchKey="q" searchPlaceholder={t('ins.pre.searchHint')} quickKey="status" filters={filters} columns={columns}
+                emptyTitle={t('ins.pre.empty')} emptyDescription={t('ins.pre.lead')}
+            />
 
             <Sheet open={newOpen} onClose={() => setNewOpen(false)} title={t('ins.pre.new')} description={t('ins.pre.newHint')}
                 footer={<div className="flex gap-2"><Button variant="primary" loading={busy} disabled={!cov || tests.length === 0} onClick={() => void request()} data-testid="save-preauth">{t('ins.pre.send')}</Button><Button onClick={() => setNewOpen(false)}>{t('ins.cancel')}</Button></div>}>

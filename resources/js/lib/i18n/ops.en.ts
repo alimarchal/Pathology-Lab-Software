@@ -8,7 +8,7 @@ export const opsEn = {
     'notif.event.backup_failed': 'Backup failed',
 
     'bk.title': 'Backups',
-    'bk.intro': 'A backup is one encrypted file with your database, your report files, the settings file and the encryption key. Keep copies off this server.',
+
     'bk.runNow': 'Run backup now',
     'bk.started': 'Backup started. It appears in the list when it is done.',
     'bk.running': 'A backup is running…',
@@ -23,7 +23,7 @@ export const opsEn = {
     'bk.passphraseMissing': 'Not set: backups will refuse to run. Set BACKUP_PASSPHRASE.',
     'bk.destination': 'Stored on',
     'bk.keep': 'Kept: {daily} daily, {weekly} weekly, {monthly} monthly',
-    'bk.keyWarningTitle': 'Do not lose the encryption key',
+
     'bk.keyWarning': 'Patient names, phones and ID numbers are encrypted with this installation\'s APP_KEY. A restored database cannot be read without it. The key is inside every backup, which is why the backup itself is locked with your passphrase. Write the passphrase down and keep it somewhere other than this server.',
     'bk.colWhen': 'Started',
     'bk.colStatus': 'Status',
@@ -47,7 +47,7 @@ export const opsEn = {
     'bk.failedNote': 'The Owner was notified.',
 
     'im.title': 'Import from an old system',
-    'im.intro': 'Bring over your patients, doctors, opening balances and old report PDFs. Nothing is saved until you confirm, and a file that has an error is never half-imported.',
+
     'im.step1': 'What to import',
     'im.step2': 'Upload',
     'im.step3': 'Match columns',

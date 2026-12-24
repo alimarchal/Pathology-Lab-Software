@@ -1,8 +1,8 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, router, useForm, usePage } from '@inertiajs/react';
-import { Bell, ChevronRight, Command, Keyboard, KeyRound, Languages, LayoutList, Monitor, Moon, ShieldCheck, Sun, Trash2 } from 'lucide-react';
+import { ChevronRight, Monitor, Moon, Sun, Trash2 } from 'lucide-react';
 import AppLayout from '@/layouts/AppLayout';
-import { Badge, Button, Card, Input, Sheet, Switch, controlClass, useToast } from '@/components/ui';
+import { Avatar, Badge, Button, Input, SettingRow, SettingsGroup, Sheet, Switch, controlClass, useToast } from '@/components/ui';
 import { TwoFactorPanel } from '@/components/account/TwoFactorPanel';
 import { api, HttpError } from '@/lib/http';
 import { useI18n, type MessageKey } from '@/lib/i18n';
@@ -25,34 +25,21 @@ interface Props {
 
 type SheetKey = 'password' | 'two_factor' | 'sessions' | 'shortcuts' | null;
 
-/** One grouped block of rows (Apple "inset grouped" list): a small heading above, rows divided by hairlines. */
-function Group({ title, hint, children, testId }: { title: string; hint?: string; children: ReactNode; testId?: string }) {
-    return (
-        <section className="min-w-0" aria-label={title} data-testid={testId}>
-            <h2 className="px-1 pb-1.5 text-[13px] font-semibold tracking-wide text-ink-3 uppercase">{title}</h2>
-            <Card className="divide-y divide-line overflow-hidden p-0">{children}</Card>
-            {hint ? <p className="px-1 pt-1.5 text-[12px] text-ink-3">{hint}</p> : null}
-        </section>
-    );
+function Group({ title, footer, children, testId }: { title: string; footer?: string; children: ReactNode; testId?: string }) {
+    return <div data-testid={testId}><SettingsGroup title={title} footer={footer}>{children}</SettingsGroup></div>;
 }
 
-function Row({ icon, label, hint, children, onClick, testId }: { icon?: ReactNode; label: string; hint?: string; children?: ReactNode; onClick?: () => void; testId?: string }) {
-    const inner = (
-        <>
-            {icon ? <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-active text-ink-2" aria-hidden>{icon}</span> : null}
-            <span className="min-w-0 flex-1 text-start">
-                <span className="block text-[15px] font-medium text-ink">{label}</span>
-                {hint ? <span className="block text-[13px] text-ink-3">{hint}</span> : null}
+/** A row that opens a sheet. */
+function OpenRow({ label, help, children, onClick, testId }: { label: string; help?: string; children?: ReactNode; onClick: () => void; testId?: string }) {
+    return (
+        <button type="button" onClick={onClick} className="flex min-h-12 w-full items-center gap-3 px-4 py-3 text-start transition first:rounded-t-2xl last:rounded-b-2xl hover:bg-hover sm:px-5" data-testid={testId}>
+            <span className="min-w-0 flex-1">
+                <span className="block text-[14px] font-medium text-ink">{label}</span>
+                {help ? <span className="mt-0.5 block text-[13px] text-ink-3">{help}</span> : null}
             </span>
             {children}
-            {onClick ? <ChevronRight className="size-4 shrink-0 text-ink-3 rtl:rotate-180" aria-hidden /> : null}
-        </>
-    );
-    const cls = 'flex min-h-[56px] w-full items-center gap-3 px-4 py-2.5';
-    return onClick ? (
-        <button type="button" onClick={onClick} className={cn(cls, 'transition hover:bg-hover')} data-testid={testId}>{inner}</button>
-    ) : (
-        <div className={cls} data-testid={testId}>{inner}</div>
+            <ChevronRight className="size-4 shrink-0 text-ink-3 rtl:rotate-180" aria-hidden />
+        </button>
     );
 }
 
@@ -132,70 +119,62 @@ export default function AccountSettings(props: Props) {
     const dateFmt = (iso: string) => formatDate(iso, true);
 
     return (
-        <AppLayout title={t('ms.title')}>
-            <div className="mx-auto flex max-w-3xl flex-col gap-7">
-                <header className="flex flex-wrap items-center gap-4" data-testid="ms-profile">
-                    <span className="grid size-14 place-items-center rounded-full bg-accent-soft text-lg font-semibold text-accent" aria-hidden>{(auth?.user.name ?? '?').slice(0, 1).toUpperCase()}</span>
+        <AppLayout title={t('ms.title')} narrow>
+            <div className="flex flex-col gap-6">
+                <div className="flex items-center gap-4" data-testid="ms-profile">
+                    <Avatar name={auth?.user.name ?? '?'} size="lg" />
                     <div className="min-w-0">
-                        <p className="truncate text-[18px] font-semibold text-ink">{auth?.user.name}</p>
-                        <p className="truncate text-[13px] text-ink-3">{auth?.user.email}{auth?.roles[0] ? ` · ${auth.roles[0]}` : ''}</p>
+                        <p className="truncate text-[16px] font-semibold text-ink">{auth?.user.name}</p>
+                        <p className="truncate text-[13px] text-ink-3"><span className="ltr-iso">{auth?.user.email}</span>{auth?.roles[0] ? ` · ${auth.roles[0]}` : ''}</p>
                     </div>
-                    <p className="w-full text-[14px] text-ink-2">{t('ms.lead')}</p>
-                </header>
+                </div>
 
                 <Group title={t('ms.g.look')} testId="ms-look">
-                    <Row icon={<Languages className="size-4" />} label={t('ms.language')}>
-                        <Segmented label={t('ms.language')} value={locale} onChange={(l) => setLocale(l)} items={[{ key: 'en', label: 'English' }, { key: 'ur', label: 'اردو' }]} />
-                    </Row>
-                    <Row icon={theme === 'dark' ? <Moon className="size-4" /> : <Sun className="size-4" />} label={t('ms.theme')}>
-                        <Segmented label={t('ms.theme')} value={theme} onChange={(v) => { if (v !== theme) toggle(); }} items={[{ key: 'light', label: t('ms.theme.light'), icon: <Sun className="size-3.5" aria-hidden /> }, { key: 'dark', label: t('ms.theme.dark'), icon: <Moon className="size-3.5" aria-hidden /> }]} />
-                    </Row>
-                    <Row icon={<span className="text-[15px] leading-none">ع</span>} label={t('ms.urduFont')} hint={props.urdu_font.company.user_override ? t('ms.urduFontHint') : t('ms.urduFontLocked')}>
+                    <SettingRow label={t('ms.language')}><div className="flex sm:justify-end"><Segmented label={t('ms.language')} value={locale} onChange={(l) => setLocale(l)} items={[{ key: 'en', label: 'English' }, { key: 'ur', label: 'اردو' }]} /></div></SettingRow>
+                    <SettingRow label={t('ms.theme')}><div className="flex sm:justify-end"><Segmented label={t('ms.theme')} value={theme} onChange={(v) => { if (v !== theme) toggle(); }} items={[{ key: 'light', label: t('ms.theme.light'), icon: <Sun className="size-3.5" aria-hidden /> }, { key: 'dark', label: t('ms.theme.dark'), icon: <Moon className="size-3.5" aria-hidden /> }]} /></div></SettingRow>
+                    <SettingRow label={t('ms.urduFont')} help={props.urdu_font.company.user_override ? t('ms.urduFontHint') : t('ms.urduFontLocked')}>
                         {props.urdu_font.company.user_override ? (
-                            <div className="w-44 shrink-0">
-                                <select aria-label={t('ms.urduFont')} className={cn(controlClass, 'min-h-11')} value={fontChoice} onChange={(e) => void saveFont(e.target.value)}>
-                                    <option value="">{t('ms.urduFontCompany')}</option>
-                                    {props.urdu_font.catalog.map((c) => <option key={c.id} value={c.id}>{locale === 'ur' ? c.label_ur : c.label}</option>)}
-                                </select>
-                            </div>
+                            <select aria-label={t('ms.urduFont')} className={controlClass} value={fontChoice} onChange={(e) => void saveFont(e.target.value)}>
+                                <option value="">{t('ms.urduFontCompany')}</option>
+                                {props.urdu_font.catalog.map((c) => <option key={c.id} value={c.id}>{locale === 'ur' ? c.label_ur : c.label}</option>)}
+                            </select>
                         ) : null}
-                    </Row>
+                    </SettingRow>
                 </Group>
 
                 <Group title={t('ms.g.work')} testId="ms-work">
-                    <Row icon={<Monitor className="size-4" />} label={t('ms.defaultBranch')} hint={t('ms.defaultBranchHint')}>
+                    <SettingRow label={t('ms.defaultBranch')} help={t('ms.defaultBranchHint')}>
                         {props.branches.length > 1 ? (
-                            <div className="w-44 shrink-0"><select aria-label={t('ms.defaultBranch')} className={cn(controlClass, 'min-h-11')} value={defBranch} onChange={(e) => void saveBranch(e.target.value)}>
+                            <select aria-label={t('ms.defaultBranch')} className={controlClass} value={defBranch} onChange={(e) => void saveBranch(e.target.value)}>
                                 {props.branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-                            </select></div>
-                        ) : <span className="text-[14px] text-ink-2">{props.branches[0]?.name}</span>}
-                    </Row>
-                    <Row icon={<LayoutList className="size-4" />} label={t('ms.views')} hint={views.length === 0 ? t('ms.viewsNone') : undefined} testId="ms-views" />
-                    {views.map((v) => (
-                        <div key={v.id} className="flex min-h-[48px] items-center gap-3 ps-[60px] pe-4 text-[14px]">
-                            <Link href={`${v.path}${v.query ? `?${v.query}` : ''}`} className="min-w-0 flex-1 truncate font-medium text-accent hover:underline">{v.name}</Link>
-                            <span className="hidden truncate text-[12px] text-ink-3 sm:block" dir="ltr">{v.path}</span>
-                            <button type="button" aria-label={t('ms.viewDelete', { name: v.name })} onClick={() => setViews(deleteView(v.id))} className="grid size-10 place-items-center rounded-full text-ink-3 hover:bg-hover hover:text-danger"><Trash2 className="size-4" aria-hidden /></button>
-                        </div>
-                    ))}
+                            </select>
+                        ) : <p className="text-[14px] text-ink-2 sm:text-end">{props.branches[0]?.name}</p>}
+                    </SettingRow>
+                    <div data-testid="ms-views" className="px-4 py-3 sm:px-5">
+                        <p className="text-[14px] font-medium text-ink">{t('ms.views')}</p>
+                        {views.length === 0 ? <p className="mt-0.5 text-[13px] text-ink-3">{t('ms.viewsNone')}</p> : (
+                            <ul>
+                                {views.map((v) => (
+                                    <li key={v.id} className="flex min-h-10 items-center gap-3 text-[14px]">
+                                        <Link href={`${v.path}${v.query ? `?${v.query}` : ''}`} className="min-w-0 flex-1 truncate text-accent hover:underline">{v.name}</Link>
+                                        <button type="button" aria-label={t('ms.viewDelete', { name: v.name })} onClick={() => setViews(deleteView(v.id))} className="grid size-9 place-items-center rounded-full text-ink-3 hover:bg-hover hover:text-danger"><Trash2 className="size-4" aria-hidden /></button>
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
+                    </div>
                 </Group>
 
-                <Group title={t('ms.g.notify')} hint={t('ms.notifyHint')} testId="ms-notify">
-                    {eventKeys.length === 0 ? <p className="px-4 py-4 text-[14px] text-ink-3">{t('ms.notifyNone')}</p> : (
+                <Group title={t('ms.g.notify')} footer={t('ms.notifyHint')} testId="ms-notify">
+                    {eventKeys.length === 0 ? <p className="px-4 py-4 text-[14px] text-ink-3 sm:px-5">{t('ms.notifyNone')}</p> : (
                         <>
-                            <div className="hidden items-center gap-3 px-4 py-2 text-[12px] font-semibold text-ink-3 sm:flex" aria-hidden>
-                                <span className="size-8" /><span className="flex-1" /><span className="w-16 text-center">{t('ms.ch.in_app')}</span><span className="w-16 text-center">{t('ms.ch.email')}</span>
+                            <div className="flex justify-end gap-3 px-4 py-2 text-[12px] font-medium text-ink-3 sm:px-5" aria-hidden>
+                                {props.notifications.channels.map((c) => <span key={c} className="w-14 text-center">{t(`ms.ch.${c}` as MessageKey)}</span>)}
                             </div>
                             {eventKeys.map((e) => (
-                                <div key={e} className="flex min-h-[56px] flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5" data-testid={`ms-event-${e}`}>
-                                    <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-active text-ink-2" aria-hidden><Bell className="size-4" /></span>
-                                    <span className="min-w-0 flex-1 text-[15px] font-medium text-ink">{t(`notif.event.${e}` as MessageKey)}</span>
-                                    {props.notifications.channels.map((c) => (
-                                        <span key={c} className="flex w-16 flex-col items-center gap-0.5">
-                                            <span className="text-[11px] text-ink-3 sm:hidden">{t(`ms.ch.${c}` as MessageKey)}</span>
-                                            <Switch checked={events[e]?.[c] === true} onChange={(v) => void saveEvent(e, c, v)} label={`${t(`notif.event.${e}` as MessageKey)}: ${t(`ms.ch.${c}` as MessageKey)}`} />
-                                        </span>
-                                    ))}
+                                <div key={e} className="flex min-h-12 items-center gap-3 px-4 py-2 sm:px-5" data-testid={`ms-event-${e}`}>
+                                    <span className="min-w-0 flex-1 text-[14px] text-ink">{t(`notif.event.${e}` as MessageKey)}</span>
+                                    {props.notifications.channels.map((c) => <span key={c} className="flex w-14 justify-center"><Switch checked={events[e]?.[c] === true} onChange={(v) => void saveEvent(e, c, v)} label={`${t(`notif.event.${e}` as MessageKey)}: ${t(`ms.ch.${c}` as MessageKey)}`} /></span>)}
                                 </div>
                             ))}
                         </>
@@ -203,16 +182,14 @@ export default function AccountSettings(props: Props) {
                 </Group>
 
                 <Group title={t('ms.g.security')} testId="ms-security">
-                    <Row icon={<KeyRound className="size-4" />} label={t('ms.password')} hint={t('ms.passwordHint')} onClick={() => setSheet('password')} testId="ms-password" />
-                    <Row icon={<ShieldCheck className="size-4" />} label={t('ms.twoFactor')} hint={t('ms.twoFactorHint')} onClick={() => setSheet('two_factor')} testId="ms-2fa">
-                        <Badge tone={props.two_factor.enabled ? 'success' : 'neutral'}>{props.two_factor.enabled ? t('ad.on') : t('ad.off')}</Badge>
-                    </Row>
-                    <Row icon={<Monitor className="size-4" />} label={t('ms.sessions')} hint={t('ms.sessionsHint')} onClick={() => setSheet('sessions')} testId="ms-sessions" />
+                    <OpenRow label={t('ms.password')} onClick={() => setSheet('password')} testId="ms-password" />
+                    <OpenRow label={t('ms.twoFactor')} help={t('ms.twoFactorHint')} onClick={() => setSheet('two_factor')} testId="ms-2fa"><Badge tone={props.two_factor.enabled ? 'success' : 'neutral'}>{props.two_factor.enabled ? t('ad.on') : t('ad.off')}</Badge></OpenRow>
+                    <OpenRow label={t('ms.sessions')} help={t('ms.sessionsHint')} onClick={() => setSheet('sessions')} testId="ms-sessions" />
                 </Group>
 
                 <Group title={t('ms.g.help')}>
-                    <Row icon={<Keyboard className="size-4" />} label={t('ms.shortcuts')} hint={t('ms.shortcutsHint')} onClick={() => setSheet('shortcuts')} testId="ms-shortcuts" />
-                    <Row icon={<Command className="size-4" />} label={t('ms.palette')} hint={t('ms.paletteHint')} onClick={() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true }))} />
+                    <OpenRow label={t('ms.shortcuts')} onClick={() => setSheet('shortcuts')} testId="ms-shortcuts" />
+                    <OpenRow label={t('ms.palette')} help={t('ms.paletteHint')} onClick={() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true }))} />
                 </Group>
             </div>
 

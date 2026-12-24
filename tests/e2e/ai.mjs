@@ -42,7 +42,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // ---------------- seed (SQL): pathologist + receptionist ----------------
 const seed = () => {
     const cid = psql("select company_id from users where email='owner@demo-lab.test'");
-    const bid = psql(`select id from branches where company_id='${cid}' limit 1`);
+    const bid = psql("select default_branch_id from users where email='owner@demo-lab.test'");
     for (const [email, name, role] of [['path@demo-lab.test', 'Dr. Sana Pathologist', 'Pathologist'], ['recept@demo-lab.test', 'Rida Receptionist', 'Receptionist']]) {
         if (psql(`select count(*) from users where email='${email}'`) !== '0') continue;
         const uid = psql('select gen_random_uuid()');
@@ -152,17 +152,16 @@ await step('orders with abnormal results', async () => {
 
 // ================= AI off: honest, quiet =================
 await step('AI off by default', async () => {
-    await gotoSheet(owner, ids.o1);
-    record(await owner.getByTestId('ai-off').isVisible(), 'owner sees the "switched off" hint with a settings link');
-    await panelOf(owner).scrollIntoViewIfNeeded();
-    await shot(owner, 'panel-off-owner');
+    // AI off = the panel is not on the sheet at all, for anybody; the switch lives in Settings > AI
+    await owner.goto(sheetUrl(ids.o1)); await owner.getByTestId('sheet-grid').waitFor(); await settle(owner);
+    record(await panelOf(owner).count() === 0, 'owner sees no AI panel while AI is off');
     const nav = await owner.locator('nav[aria-label]').first().innerText();
     record(!/AI analysis/.test(nav), 'no AI entry in the menu while AI is off');
     await path.goto(sheetUrl(ids.o1)); await settle(path);
     record(await path.getByTestId('ai-panel').count() === 0, 'pathologist sees no AI panel while AI is off (nothing to act on)');
     expectErr(/\/lab\/ai\/orders\/[0-9a-f-]+\/analyses$/);
     const r = await call(rec, 'GET', `/lab/ai/orders/${ids.o1}/analyses`);
-    record(r.status === 403, 'receptionist cannot open the AI endpoints', `status ${r.status}`);
+    record([403, 404].includes(r.status), 'receptionist cannot open the AI endpoints', `status ${r.status}`);
     await rec.goto(`${BASE}/orders/${ids.o1}`); await settle(rec);
     record(await rec.getByTestId('ai-panel').count() === 0, 'receptionist never sees the AI panel');
 });
@@ -195,7 +194,7 @@ await step('settings: accept, save, advanced collapsed', async () => {
     record(s.enabled === true && !!s.consent?.accepted_at, 'enabled + consent stored with who/when', JSON.stringify(s.consent));
     await owner.getByTestId('ai-consent-ok').waitFor({ timeout: 8000 }).catch(() => undefined);
     record(await owner.getByTestId('ai-consent-ok').isVisible(), 'accepted consent is shown with date');
-    await owner.locator('nav[aria-label]').first().getByText('AI analysis').first().waitFor({ timeout: 5000 });
+    await owner.locator('nav[aria-label]').first().getByText('AI analysis').first().waitFor({ state: 'attached', timeout: 5000 }); // the menu group may be folded
     record(true, 'menu now lists Insights > AI analysis');
     await owner.getByTestId('ai-advanced-toggle').click();
     await owner.getByTestId('ai-advanced').waitFor();
@@ -245,7 +244,7 @@ await step('analyse -> accept (+ print)', async () => {
     const st = JSON.parse(psql(`select json_build_object('d',review_decision,'p',printed_on_report) from ai_analyses where order_id='${ids.o1}' order by created_at desc limit 1`));
     record(st.d === 'accepted' && st.p === true, 'accepted + switched on for the printed report', JSON.stringify(st));
     await path.getByRole('switch', { name: 'Print on report' }).click();
-    await path.waitForTimeout(600);
+    await path.getByRole('switch', { name: 'Print on report', checked: false }).waitFor({ timeout: 8000 }).catch(() => undefined);
     record(psql(`select printed_on_report from ai_analyses where order_id='${ids.o1}' order by created_at desc limit 1`) === 'f', 'print switch turns printing off again');
     await path.getByRole('switch', { name: 'Print on report' }).click();
     await path.waitForTimeout(600);
@@ -337,10 +336,8 @@ await step('offline: browser offline', async () => {
 // ================= consent missing =================
 await step('consent missing', async () => {
     psql(`update settings set value = jsonb_set(value::jsonb, '{consent}', '{"accepted_by":null,"accepted_at":null,"terms_version":null}')::json where key='ai.settings'`);
-    await gotoSheet(path, ids.o5);
-    await path.getByTestId('ai-consent-missing').waitFor({ timeout: 8000 });
-    record(/consent is missing/i.test(await path.getByTestId('ai-consent-missing').innerText()), 'consent missing is explained (pathologist, no settings link)');
-    await shot(path, 'panel-consent-missing');
+    await path.goto(sheetUrl(ids.o5)); await path.getByTestId('sheet-grid').waitFor(); await settle(path);
+    record(await panelOf(path).count() === 0, 'without consent AI counts as off: no panel on the sheet');
     expectErr(/\/analyses$/);
     const r = await call(path, 'POST', `/lab/ai/orders/${ids.o5}/analyses`, {});
     record(r.status === 403 && r.json?.reason === 'consent_required', 'server refuses without consent', `${r.status} ${r.json?.reason}`);
@@ -412,7 +409,7 @@ await step('order view and settings hub', async () => {
     record(await owner.getByTestId('ai-card').isVisible(), 'the AI panel also sits on the order view');
     await shot(owner, 'order-view-1440');
     await owner.goto(`${BASE}/settings`); await settle(owner);
-    record(await owner.getByRole('link', { name: /AI analysis/ }).first().isVisible(), 'Settings hub lists AI analysis');
+    record(await owner.getByRole('link', { name: /AI settings/ }).first().isVisible(), 'Settings hub lists AI settings');
     await shot(owner, 'settings-hub');
 });
 

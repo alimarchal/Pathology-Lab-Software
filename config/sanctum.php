@@ -12,7 +12,7 @@ use Laravel\Sanctum\Http\Middleware\AuthenticateSession;
 return [
     'stateful' => [],
     'guard' => [],
-    'expiration' => env('SANCTUM_EXPIRATION_MINUTES') !== null ? (int) env('SANCTUM_EXPIRATION_MINUTES') : null,
+    'expiration' => ((int) env('SANCTUM_EXPIRATION_MINUTES')) ?: null,
     'token_prefix' => env('SANCTUM_TOKEN_PREFIX', 'labp_'),
     'middleware' => [
         'authenticate_session' => AuthenticateSession::class,

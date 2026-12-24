@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react';
-import { Link, router } from '@inertiajs/react';
+import { router } from '@inertiajs/react';
 import { Ban, ClipboardList, LogIn, MoreHorizontal, Plus, RotateCcw, SlidersHorizontal } from 'lucide-react';
 import PlatformLayout from '@/layouts/PlatformLayout';
 import { DataList, useFetchList, type DataListColumn, type FilterDef } from '@/components/datalist';
 import { PlanSheet, SuspendSheet, type CompanyRow } from '@/components/platform/CompanyDialogs';
 import { SecretDialog } from '@/components/admin/SecretDialog';
-import { Badge, Button, MenuItem, Popover } from '@/components/ui';
+import { Badge, Button, LinkButton, MenuItem, Popover } from '@/components/ui';
 import { useI18n } from '@/lib/i18n';
 import { formatDate } from '@/lib/format';
 
@@ -46,12 +46,12 @@ export default function Console({ modules = [], created = null }: { modules?: st
             key: 'enter', header: '', align: 'end', required: true,
             cell: (r) => (
                 <div className="flex flex-wrap items-center justify-start gap-1.5 md:justify-end">
-                    <Button size="sm" variant="primary" className="shrink-0 whitespace-nowrap" disabled={!r.is_active} aria-label={t('qa.pf.enterFor', { name: r.name })} icon={<LogIn className="size-4" aria-hidden />} onClick={() => router.post('/platform/acting-company', { company_id: r.id })} data-testid={`enter-${r.slug}`}>
+                    <Button size="sm" className="shrink-0 whitespace-nowrap" disabled={!r.is_active} aria-label={t('qa.pf.enterFor', { name: r.name })} icon={<LogIn className="size-4" aria-hidden />} onClick={() => router.post('/platform/acting-company', { company_id: r.id })} data-testid={`enter-${r.slug}`}>
                         {t('qa.pf.enter')}
                     </Button>
                     <Popover
                         label={t('pt.manage', { name: r.name })} role="menu" align="end" panelClassName="w-52"
-                        trigger={(p) => <Button {...p} size="sm" aria-label={t('pt.manage', { name: r.name })} data-testid={`manage-${r.slug}`} icon={<MoreHorizontal className="size-4" aria-hidden />} />}
+                        trigger={(p) => <Button {...p} size="sm" variant="ghost" aria-label={t('pt.manage', { name: r.name })} data-testid={`manage-${r.slug}`} icon={<MoreHorizontal className="size-4" aria-hidden />} />}
                     >
                         {({ close }) => (
                             <div className="flex flex-col">
@@ -67,19 +67,13 @@ export default function Console({ modules = [], created = null }: { modules?: st
         },
     ];
     return (
-        <PlatformLayout title={t('qa.pf.title')}>
-            <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
-                <div>
-                    <h1 className="text-xl font-semibold text-ink">{t('qa.pf.title')}</h1>
-                    <p className="text-[14px] text-ink-2">{t('qa.pf.subtitle')}. {t('qa.pf.audited')}</p>
-                </div>
-                <Link href="/platform/companies/create" data-testid="new-company" className="inline-flex h-9 items-center gap-2 rounded-[10px] bg-accent-solid px-4 text-sm font-medium text-white shadow-sm hover:brightness-110">
-                    <Plus className="size-4" aria-hidden />{t('pt.newCompany')}
-                </Link>
-            </div>
+        <PlatformLayout
+            title={t('qa.pf.title')} subtitle={t('qa.pf.audited')}
+            actions={<span data-testid="new-company"><LinkButton href="/platform/companies/create" variant="primary" icon={<Plus className="size-4" aria-hidden />}>{t('pt.newCompany')}</LinkButton></span>}
+        >
             <DataList<Row>
                 id="platform-companies" title={t('qa.pf.nav')} list={list} rows={list.rows} meta={list.meta} error={list.error?.message ?? null} rowKey={(r) => r.id} filters={filters} columns={columns}
-                searchKey="search" searchPlaceholder={t('qa.pf.search')} emptyTitle={t('qa.pf.empty')} emptyDescription=""
+                searchKey="search" searchPlaceholder={t('qa.pf.search')} quickKey="is_active" emptyTitle={t('qa.pf.empty')}
             />
             <PlanSheet company={plan} modules={modules} onClose={() => setPlan(null)} onSaved={() => list.reload()} />
             <SuspendSheet company={suspend} onClose={() => setSuspend(null)} onDone={() => list.reload()} />

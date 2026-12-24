@@ -1,9 +1,8 @@
 import { useCallback, useMemo } from 'react';
-import { Link } from '@inertiajs/react';
 import { BookPlus } from 'lucide-react';
 import { Amount, BooksPage, StatusPill } from '@/components/books/kit';
 import { DataList, useFetchList, type DataListColumn, type FilterDef } from '@/components/datalist';
-import { Badge, Button } from '@/components/ui';
+import { Badge, LinkButton } from '@/components/ui';
 import { ACC, cents, fromCents, useBooksCan, useBranches, type JournalEntry } from '@/lib/accounting';
 import { accountLoader } from '@/lib/accountingLoaders';
 import { api } from '@/lib/http';
@@ -53,8 +52,8 @@ export default function Journal() {
     ];
 
     return (
-        <BooksPage title={t('acc.nav.journal')} subtitle={t('acc.journal.intro')} crumbs={[{ label: t('acc.nav.journal') }]}
-            actions={can.journal_create ? <Link href="/books/journal/new"><Button variant="primary" icon={<BookPlus className="size-4" aria-hidden />} data-testid="new-entry">{t('acc.journal.new')}</Button></Link> : null}>
+        <BooksPage title={t('acc.nav.journal')} crumbs={[{ label: t('acc.nav.journal') }]}
+            actions={can.journal_create ? <LinkButton href="/books/journal/new" variant="primary" icon={<BookPlus className="size-4" aria-hidden />}>{t('acc.journal.new')}</LinkButton> : null}>
             <DataList<JournalEntry>
                 id="acc-journal"
                 title={t('acc.nav.journal')}
@@ -64,6 +63,7 @@ export default function Journal() {
                 error={list.error?.message ?? null}
                 rowKey={(e) => e.id}
                 rowHref={(e) => `/books/journal/${e.id}`}
+                quickKey="status"
                 searchKey="voucher_number"
                 searchPlaceholder={t('acc.journal.search')}
                 filters={filters}

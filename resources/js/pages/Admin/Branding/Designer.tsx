@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ImagePlus, Paintbrush, Plus, Trash2 } from 'lucide-react';
 import AppLayout from '@/layouts/AppLayout';
 import { FormAlert } from '@/components/form';
 import { PrintColourSetting } from '@/components/admin/PrintColourSetting';
 import { SignaturePad } from '@/components/admin/SignaturePad';
-import { Badge, Button, Input, Select, Sheet, Skeleton, Tabs, Textarea, EmptyState, useToast } from '@/components/ui';
-import { Section, StickyBar, ToggleRow, useUnsavedGuard } from '@/components/admin/kit';
+import { Badge, Button, Input, Select, SettingRow, SettingsGroup, Sheet, Skeleton, Tabs, Textarea, EmptyState, controlClass, useToast } from '@/components/ui';
+import { Disclosure, RowInput, RowSelect, RowSwitch, RowTextarea, StickyBar, ToggleRow, useUnsavedGuard, useUrlTab } from '@/components/admin/kit';
 import { api, HttpError, httpBlob } from '@/lib/http';
 import { useI18n, type MessageKey } from '@/lib/i18n';
 import { usePermission } from '@/lib/permissions';
@@ -30,18 +30,26 @@ const FONTS = ['sans', 'serif', 'mono', 'urdu_nastaliq', 'urdu_naskh'];
 const lines = (v?: string[]) => (v ?? []).join('\n');
 const toLines = (v: string) => v.split('\n').map((s) => s.trim()).filter(Boolean).slice(0, 4);
 
+const PARTS = ['header', 'footer', 'colours', 'signatures', 'paper'] as const;
+type Part = (typeof PARTS)[number];
+
+/** Settings at the start (one group per tab, kept in the address as `?tab=`), the sample report always beside them. */
 export default function Designer() {
     const { t } = useI18n();
     const { can } = usePermission();
-    // a signer without letterhead rights (a pathologist) sees only the Signatures tab, where he sets up his own digital signature
+    // a signer without letterhead rights (a pathologist) sees only the signatures, where he sets up his own digital signature
     const design = can('branding.view');
-    const [tab, setTab] = useState<'letterhead' | 'style' | 'signatures'>(design ? 'letterhead' : 'signatures');
-    const tabs = [...(design ? [{ key: 'letterhead' as const, label: t('ad.br.tabLetterhead') }, { key: 'style' as const, label: t('ad.br.tabStyle') }] : []), { key: 'signatures' as const, label: t('ad.br.tabSignatures') }];
+    const [chosen, setTab] = useUrlTab<Part>(PARTS, 'header');
+    const tab: Part = design ? chosen : 'signatures';
+    const label: Record<Part, string> = { header: t('ad.br.header'), footer: t('ad.br.footer'), colours: t('mc.br.colours'), signatures: t('ad.br.tabSignatures'), paper: t('mc.br.paper') };
     return (
-        <AppLayout title={t('ad.settings.i.branding')} wide>
-            <div className="no-print mb-4"><Tabs items={tabs} value={tab} onChange={setTab} /></div>
-            {tab === 'style' ? <div className="mb-5"><PrintColourSetting /></div> : null}
-            {tab === 'signatures' ? <Signatures canManage={can('signatures.manage')} /> : <ProfileDesigner part={tab} canManage={can('branding.manage')} canPreview={can('branding.view')} />}
+        <AppLayout title={t('ad.settings.i.branding')}>
+            {design ? (
+                <>
+                    <div className="no-print mb-4"><Tabs items={PARTS.map((k) => ({ key: k, label: label[k] }))} value={tab} onChange={setTab} /></div>
+                    <ProfileDesigner part={tab} canManage={can('branding.manage')} />
+                </>
+            ) : <div className="max-w-3xl"><Signatures canManage={can('signatures.manage')} /></div>}
         </AppLayout>
     );
 }
@@ -91,9 +99,10 @@ function LetterheadThumb({ mode, accent }: { mode: 'full' | 'compact' | 'blank_p
     );
 }
 
-function ProfileDesigner({ part, canManage, canPreview }: { part: 'letterhead' | 'style'; canManage: boolean; canPreview: boolean }) {
+function ProfileDesigner({ part, canManage }: { part: Part; canManage: boolean }) {
     const { t } = useI18n();
     const toast = useToast();
+    const { can } = usePermission();
     const [profiles, setProfiles] = useState<Profile[] | null>(null);
     const [id, setId] = useState<string | null>(null);
     const [draft, setDraft] = useState<Profile | null>(null);
@@ -136,7 +145,10 @@ function ProfileDesigner({ part, canManage, canPreview }: { part: 'letterhead' |
             toast.success(t('ad.saved'));
             void loadList();
         } catch (e) {
-            if (e instanceof HttpError && e.status === 422 && Object.keys(e.errors).length) setErrors(e.firstErrors); else setErr(e instanceof Error ? e.message : t('common.error'));
+            if (e instanceof HttpError && e.status === 422 && Object.keys(e.errors).length) {
+                setErrors(e.firstErrors);
+                setErr(Object.values(e.firstErrors)[0] ?? t('ad.fixErrors')); // the field may sit under another tab
+            } else setErr(e instanceof Error ? e.message : t('common.error'));
         } finally { setBusy(false); }
     };
     const create = async () => {
@@ -153,125 +165,145 @@ function ProfileDesigner({ part, canManage, canPreview }: { part: 'letterhead' |
     };
 
     if (!profiles) return <Skeleton className="h-64 w-full" />;
-    if (profiles.length === 0) return <EmptyState icon={Paintbrush} title={t('ad.br.emptyTitle')} description={t('ad.br.emptyHint')} action={canManage ? <Button variant="primary" onClick={() => void create()}>{t('ad.br.create')}</Button> : undefined} />;
+    if (profiles.length === 0) return part === 'signatures' ? <div className="max-w-3xl"><Signatures canManage={can('signatures.manage')} /></div> : <EmptyState icon={Paintbrush} title={t('ad.br.emptyTitle')} description={t('ad.br.emptyHint')} action={canManage ? <Button variant="primary" onClick={() => void create()}>{t('ad.br.create')}</Button> : undefined} />;
     const p = draft;
     const dis = !canManage;
-    const previewSrc = id && canPreview ? `/branding/profiles/${id}/preview?kind=${kind}${prelim ? '&watermark=PRELIMINARY' : ''}${history ? '&history=1' : ''}${draft ? `&preset=${draft.layout_preset}` : ''}&_=${stamp}#toolbar=0&navpanes=0` : null;
+    const accent = p && /^#[0-9A-Fa-f]{6}$/.test(p.accent_color) ? p.accent_color : '#0B5FA5';
+    const modes = (['text', 'image', 'none'] as const).map((m) => ({ value: m, label: t(`ad.br.mode.${m}` as MessageKey) }));
+    const previewSrc = id ? `/branding/profiles/${id}/preview?kind=${kind}${prelim ? '&watermark=PRELIMINARY' : ''}${history ? '&history=1' : ''}${draft ? `&preset=${draft.layout_preset}` : ''}&_=${stamp}#toolbar=0&navpanes=0` : null;
 
     return (
         <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
             <div className="flex min-w-0 flex-col gap-5">
                 <FormAlert message={err} />
-                {profiles.length > 1 ? <div className="max-w-sm"><Select label={t('ad.br.profile')} value={id ?? ''} onChange={(e) => setId(e.target.value)} options={profiles.map((x) => ({ value: x.id, label: `${x.name}${x.branch_id ? '' : ` (${t('ad.br.companyDefault')})`}` }))} /></div> : null}
-                {!p ? <Skeleton className="h-64 w-full" /> : part === 'letterhead' ? (
-                    <>
-                        <Section title={t('ad.br.header')} hint={t('ad.br.headerHint')}>
-                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                                <Select label={t('ad.br.headerMode')} value={p.header_mode} disabled={dis} onChange={(e) => set('header_mode', e.target.value as Profile['header_mode'])} error={errors.header_mode} options={(['text', 'image', 'none'] as const).map((m) => ({ value: m, label: t(`ad.br.mode.${m}` as MessageKey) }))} />
-                                <Select label={t('ad.br.headerStyle')} value={p.header_blocks?.style ?? 'classic'} disabled={dis || p.header_mode !== 'text'} onChange={(e) => setBlock('header_blocks', 'style', e.target.value)} options={['classic', 'band', 'centered', 'plain'].map((m) => ({ value: m, label: t(`ad.br.hstyle.${m}` as MessageKey) }))} />
-                                <Input label={t('ad.br.labName')} value={p.header_blocks?.name ?? ''} disabled={dis} onChange={(e) => setBlock('header_blocks', 'name', e.target.value)} hint={t('ad.br.labNameHint')} />
-                                <Input label={t('ad.br.tagline')} value={p.header_blocks?.tagline ?? ''} disabled={dis} onChange={(e) => setBlock('header_blocks', 'tagline', e.target.value)} />
-                                <Asset label={t('ad.br.logo')} has={p.has_logo} disabled={dis} onPick={(f) => void upload('logo', f)} onRemove={() => void removeAsset('logo')} />
-                                <Asset label={t('ad.br.headerImage')} has={p.has_header_image} disabled={dis} onPick={(f) => void upload('header_image', f)} onRemove={() => void removeAsset('header_image')} hint={t('ad.br.headerImageHint')} error={errors.header_mode} />
-                            </div>
-                            <details className="mt-4"><summary className="cursor-pointer text-sm font-medium text-accent">{t('ad.br.moreLines')}</summary>
+                {profiles.length > 1 ? (
+                    <SettingsGroup>
+                        <RowSelect label={t('ad.br.profile')} value={id ?? ''} onChange={setId} options={profiles.map((x) => ({ value: x.id, label: `${x.name}${x.branch_id ? '' : ` (${t('ad.br.companyDefault')})`}` }))} />
+                    </SettingsGroup>
+                ) : null}
+                {!p ? <Skeleton className="h-64 w-full" /> : null}
+
+                {p && part === 'header' ? (
+                    <SettingsGroup title={t('ad.br.header')}>
+                        <RowSelect label={t('ad.br.headerMode')} value={p.header_mode} disabled={dis} onChange={(v) => set('header_mode', v as Profile['header_mode'])} error={errors.header_mode} options={modes} />
+                        {p.header_mode === 'text' ? (
+                            <>
+                                <RowSelect label={t('ad.br.headerStyle')} value={p.header_blocks?.style ?? 'classic'} disabled={dis} onChange={(v) => setBlock('header_blocks', 'style', v)} options={['classic', 'band', 'centered', 'plain'].map((m) => ({ value: m, label: t(`ad.br.hstyle.${m}` as MessageKey) }))} />
+                                <RowInput label={t('ad.br.labName')} help={t('ad.br.labNameHint')} value={p.header_blocks?.name ?? ''} disabled={dis} onChange={(v) => setBlock('header_blocks', 'name', v)} />
+                                <RowInput label={t('ad.br.tagline')} value={p.header_blocks?.tagline ?? ''} disabled={dis} onChange={(v) => setBlock('header_blocks', 'tagline', v)} />
+                            </>
+                        ) : null}
+                        <Asset label={t('ad.br.logo')} has={p.has_logo} disabled={dis} onPick={(f) => void upload('logo', f)} onRemove={() => void removeAsset('logo')} />
+                        {p.header_mode === 'image' || p.has_header_image ? <Asset label={t('ad.br.headerImage')} has={p.has_header_image} disabled={dis} onPick={(f) => void upload('header_image', f)} onRemove={() => void removeAsset('header_image')} hint={t('ad.br.headerImageHint')} /> : null}
+                        {p.header_mode === 'text' ? (
+                            <Disclosure label={t('ad.br.moreLines')} className="px-4 py-3 sm:px-5">
                                 <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-3">
                                     {(['left', 'center', 'right'] as const).map((k) => <Textarea key={k} label={t(`ad.br.line.${k}` as MessageKey)} rows={3} disabled={dis} value={lines(p.header_blocks?.[k])} onChange={(e) => setBlock('header_blocks', k, toLines(e.target.value))} />)}
                                 </div>
-                            </details>
-                        </Section>
-                        <Section title={t('ad.br.footer')} hint={t('ad.br.footerHint')}>
-                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                                <Select label={t('ad.br.footerMode')} value={p.footer_mode} disabled={dis} onChange={(e) => set('footer_mode', e.target.value as Profile['footer_mode'])} options={(['text', 'image', 'none'] as const).map((m) => ({ value: m, label: t(`ad.br.mode.${m}` as MessageKey) }))} />
-                                <Select label={t('ad.br.footerStyle')} value={p.footer_blocks?.style ?? 'classic'} disabled={dis || p.footer_mode !== 'text'} onChange={(e) => setBlock('footer_blocks', 'style', e.target.value)} options={['classic', 'band', 'plain'].map((m) => ({ value: m, label: t(`ad.br.fstyle.${m}` as MessageKey) }))} />
-                                <div className="sm:col-span-2"><Input label={t('ad.br.cta')} value={p.footer_cta_text ?? ''} disabled={dis} onChange={(e) => set('footer_cta_text', e.target.value)} hint={t('ad.br.ctaHint')} error={errors.footer_cta_text} /></div>
-                                <Input label={t('ad.br.accreditation')} value={p.footer_blocks?.accreditation ?? ''} disabled={dis} onChange={(e) => setBlock('footer_blocks', 'accreditation', e.target.value)} />
-                                <Input label={t('ad.br.branchLine')} value={p.footer_blocks?.branch_line ?? ''} disabled={dis} onChange={(e) => setBlock('footer_blocks', 'branch_line', e.target.value)} />
-                                <div className="sm:col-span-2"><Textarea label={t('ad.br.disclaimer')} rows={2} value={p.disclaimer ?? ''} disabled={dis} onChange={(e) => set('disclaimer', e.target.value)} error={errors.disclaimer} /></div>
-                                <Asset label={t('ad.br.footerImage')} has={p.has_footer_image} disabled={dis} onPick={(f) => void upload('footer_image', f)} onRemove={() => void removeAsset('footer_image')} />
-                            </div>
-                        </Section>
-                    </>
-                ) : (
+                            </Disclosure>
+                        ) : null}
+                    </SettingsGroup>
+                ) : null}
+
+                {p && part === 'footer' ? (
+                    <SettingsGroup title={t('ad.br.footer')}>
+                        <RowSelect label={t('ad.br.footerMode')} value={p.footer_mode} disabled={dis} onChange={(v) => set('footer_mode', v as Profile['footer_mode'])} error={errors.footer_mode} options={modes} />
+                        {p.footer_mode === 'text' ? <RowSelect label={t('ad.br.footerStyle')} value={p.footer_blocks?.style ?? 'classic'} disabled={dis} onChange={(v) => setBlock('footer_blocks', 'style', v)} options={['classic', 'band', 'plain'].map((m) => ({ value: m, label: t(`ad.br.fstyle.${m}` as MessageKey) }))} /> : null}
+                        {p.footer_mode === 'image' || p.has_footer_image ? <Asset label={t('ad.br.footerImage')} has={p.has_footer_image} disabled={dis} onPick={(f) => void upload('footer_image', f)} onRemove={() => void removeAsset('footer_image')} /> : null}
+                        <RowInput label={t('ad.br.cta')} help={t('ad.br.ctaHint')} stacked value={p.footer_cta_text ?? ''} disabled={dis} onChange={(v) => set('footer_cta_text', v)} error={errors.footer_cta_text} />
+                        <RowInput label={t('ad.br.accreditation')} value={p.footer_blocks?.accreditation ?? ''} disabled={dis} onChange={(v) => setBlock('footer_blocks', 'accreditation', v)} />
+                        <RowInput label={t('ad.br.branchLine')} value={p.footer_blocks?.branch_line ?? ''} disabled={dis} onChange={(v) => setBlock('footer_blocks', 'branch_line', v)} />
+                        <RowTextarea label={t('ad.br.disclaimer')} value={p.disclaimer ?? ''} disabled={dis} onChange={(v) => set('disclaimer', v)} error={errors.disclaimer} />
+                        <RowSwitch label={t('ad.br.pageNumbers')} checked={p.show_page_numbers} disabled={dis} onChange={(v) => set('show_page_numbers', v)} />
+                    </SettingsGroup>
+                ) : null}
+
+                {p && part === 'colours' ? (
                     <>
-                        <Section title={t('ad.br.preset')} hint={t('ad.br.presetHint')}>
-                            <fieldset className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                        <SettingsGroup title={t('ad.br.look')}>
+                            <SettingRow label={t('ad.br.accent')} error={errors.accent_color}>
+                                <div className="flex items-center gap-2">
+                                    <input type="color" aria-label={t('ad.br.accent')} value={accent} disabled={dis} onChange={(e) => set('accent_color', e.target.value.toUpperCase())} className="h-10 w-12 shrink-0 cursor-pointer rounded-lg border border-line bg-surface p-1" />
+                                    <input aria-label={t('ad.br.accentHex')} value={p.accent_color} disabled={dis} onChange={(e) => set('accent_color', e.target.value)} dir="ltr" className={cn(controlClass, 'font-mono')} />
+                                </div>
+                            </SettingRow>
+                            <RowSelect label={t('ad.br.font')} value={p.font_family} disabled={dis} onChange={(v) => set('font_family', v)} options={FONTS.map((f) => ({ value: f, label: t(`ad.br.font.${f}` as MessageKey) }))} />
+                            <RowInput label={t('ad.br.fontSize')} type="number" min={7} max={14} value={p.base_font_size} disabled={dis} onChange={(v) => set('base_font_size', Number(v))} error={errors.base_font_size} />
+                            <RowSelect label={t('uf.report.label')} help={t('uf.report.hint')} value={p.urdu_font ?? ''} disabled={dis} onChange={(v) => set('urdu_font', v === '' ? null : v)} options={[{ value: '', label: t('uf.report.follow') }, ...URDU_FONTS.map((f) => ({ value: f, label: f }))]} />
+                        </SettingsGroup>
+                        <SettingsGroup title={t('ad.br.watermark')}>
+                            <RowInput label={t('ad.br.wmText')} value={p.watermark_text ?? ''} disabled={dis} onChange={(v) => set('watermark_text', v)} error={errors.watermark_text} />
+                            <Asset label={t('ad.br.wmLogo')} has={p.has_watermark_logo} disabled={dis} onPick={(f) => void upload('watermark_logo', f)} onRemove={() => void removeAsset('watermark_logo')} />
+                            <SettingRow label={`${t('ad.br.wmOpacity')}: ${Math.round(Number(p.watermark_opacity) * 100)}%`}>
+                                <input type="range" aria-label={t('ad.br.wmOpacity')} min={0} max={1} step={0.05} value={Number(p.watermark_opacity)} disabled={dis} onChange={(e) => set('watermark_opacity', Number(e.target.value))} className="h-10 w-full accent-[var(--accent)]" />
+                            </SettingRow>
+                        </SettingsGroup>
+                    </>
+                ) : null}
+
+                {part === 'signatures' ? (
+                    <>
+                        {p ? <SettingsGroup><RowSelect label={t('ad.br.sigLayout')} value={p.signature_layout} disabled={dis} onChange={(v) => set('signature_layout', v as Profile['signature_layout'])} options={['left', 'center', 'right', 'split'].map((f) => ({ value: f, label: t(`ad.br.sl.${f}` as MessageKey) }))} /></SettingsGroup> : null}
+                        <Signatures canManage={can('signatures.manage')} />
+                    </>
+                ) : null}
+
+                {p && part === 'paper' ? (
+                    <>
+                        <SettingsGroup title={t('ad.br.preset')}>
+                            <fieldset className="grid grid-cols-3 gap-2 p-3 sm:gap-3 sm:p-4">
                                 <legend className="sr-only">{t('ad.br.preset')}</legend>
                                 {PRESETS.map((m) => (
-                                    <label key={m} className={cn('flex cursor-pointer flex-col gap-2 rounded-xl p-3 shadow-sm ring-1 transition has-[:focus-visible]:ring-2', p.layout_preset === m ? 'bg-accent-soft ring-[var(--accent)]' : 'bg-surface ring-[var(--border)] hover:bg-hover')}>
-                                        <PresetThumb preset={m} accent={/^#[0-9A-Fa-f]{6}$/.test(p.accent_color) ? p.accent_color : '#0B5FA5'} />
-                                        <span className="flex items-center gap-2 text-sm font-medium text-ink"><input type="radio" name="preset" className="accent-[var(--accent)]" checked={p.layout_preset === m} disabled={dis} onChange={() => set('layout_preset', m)} />{t(`ad.br.preset.${m}` as MessageKey)}</span>
-                                        <span className="text-[13px] text-ink-2">{t(`ad.br.preset.${m}.hint` as MessageKey)}</span>
-                                    </label>
+                                    <Choice key={m} name="preset" label={t(`ad.br.preset.${m}` as MessageKey)} checked={p.layout_preset === m} disabled={dis} onChange={() => set('layout_preset', m)}><PresetThumb preset={m} accent={accent} /></Choice>
                                 ))}
                             </fieldset>
-                        </Section>
-                        <Section title={t('ad.br.paper')} hint={t('ad.br.paperHint')}>
-                            <fieldset className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                        </SettingsGroup>
+                        <SettingsGroup title={t('ad.br.paper')}>
+                            <fieldset className="grid grid-cols-3 gap-2 p-3 sm:gap-3 sm:p-4">
                                 <legend className="sr-only">{t('ad.br.letterheadMode')}</legend>
                                 {(['full', 'compact', 'blank_preprinted'] as const).map((m) => (
-                                    <label key={m} className={cn('flex cursor-pointer flex-col gap-2 rounded-xl p-3 shadow-sm ring-1 transition has-[:focus-visible]:ring-2', p.letterhead_mode === m ? 'bg-accent-soft ring-[var(--accent)]' : 'bg-surface ring-[var(--border)] hover:bg-hover')}>
-                                        <LetterheadThumb mode={m} accent={/^#[0-9A-Fa-f]{6}$/.test(p.accent_color) ? p.accent_color : '#0B5FA5'} />
-                                        <span className="flex items-center gap-2 text-sm font-medium text-ink"><input type="radio" name="lhm" className="accent-[var(--accent)]" checked={p.letterhead_mode === m} disabled={dis} onChange={() => set('letterhead_mode', m)} />{t(`ad.br.lh.${m}` as MessageKey)}</span>
-                                        <span className="text-[13px] text-ink-2">{t(`ad.br.lh.${m}.hint` as MessageKey)}</span>
-                                    </label>
+                                    <Choice key={m} name="lhm" label={t(`ad.br.lh.${m}` as MessageKey)} checked={p.letterhead_mode === m} disabled={dis} onChange={() => set('letterhead_mode', m)}><LetterheadThumb mode={m} accent={accent} /></Choice>
                                 ))}
                             </fieldset>
-                            <div className="mt-4 grid grid-cols-2 gap-4">
-                                <Input label={t('ad.br.marginTop')} type="number" min={10} max={120} value={p.margin_top_mm} disabled={dis} onChange={(e) => set('margin_top_mm', Number(e.target.value))} error={errors.margin_top_mm} hint={p.letterhead_mode === 'blank_preprinted' ? t('ad.br.marginHint') : undefined} />
-                                <Input label={t('ad.br.marginBottom')} type="number" min={10} max={120} value={p.margin_bottom_mm} disabled={dis} onChange={(e) => set('margin_bottom_mm', Number(e.target.value))} error={errors.margin_bottom_mm} />
-                            </div>
-                        </Section>
-                        <Section title={t('ad.br.look')}>
-                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                                <div className="flex items-end gap-2">
-                                    <input type="color" aria-label={t('ad.br.accentHex')} value={p.accent_color} disabled={dis} onChange={(e) => set('accent_color', e.target.value.toUpperCase())} className="mb-[1px] h-10 w-14 shrink-0 cursor-pointer rounded-lg border border-[var(--border)] bg-surface p-1" />
-                                    <div className="min-w-0 flex-1"><Input label={t('ad.br.accent')} value={p.accent_color} disabled={dis} onChange={(e) => set('accent_color', e.target.value)} error={errors.accent_color} className="font-mono" /></div>
-                                </div>
-                                <Select label={t('ad.br.font')} value={p.font_family} disabled={dis} onChange={(e) => set('font_family', e.target.value)} options={FONTS.map((f) => ({ value: f, label: t(`ad.br.font.${f}` as MessageKey) }))} />
-                                <Select label={t('uf.report.label')} hint={t('uf.report.hint')} value={p.urdu_font ?? ''} disabled={dis} onChange={(e) => set('urdu_font', e.target.value === '' ? null : e.target.value)}
-                                    options={[{ value: '', label: t('uf.report.follow') }, ...URDU_FONTS.map((f) => ({ value: f, label: f }))]} />
-                                <Input label={t('ad.br.fontSize')} type="number" min={7} max={14} value={p.base_font_size} disabled={dis} onChange={(e) => set('base_font_size', Number(e.target.value))} error={errors.base_font_size} hint={t('ad.br.fontSizeHint')} />
-                                <Select label={t('ad.br.sigLayout')} value={p.signature_layout} disabled={dis} onChange={(e) => set('signature_layout', e.target.value as Profile['signature_layout'])} options={['left', 'center', 'right', 'split'].map((f) => ({ value: f, label: t(`ad.br.sl.${f}` as MessageKey) }))} />
-                            </div>
-                        </Section>
-                        <Section title={t('ad.br.watermark')} hint={t('ad.br.watermarkHint')}>
-                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                                <Input label={t('ad.br.wmText')} value={p.watermark_text ?? ''} disabled={dis} onChange={(e) => set('watermark_text', e.target.value)} error={errors.watermark_text} />
-                                <div>
-                                    <label className="mb-1 block text-sm font-medium text-ink" htmlFor="wmo">{t('ad.br.wmOpacity')}: {Math.round(Number(p.watermark_opacity) * 100)}%</label>
-                                    <input id="wmo" type="range" min={0} max={1} step={0.05} value={Number(p.watermark_opacity)} disabled={dis} onChange={(e) => set('watermark_opacity', Number(e.target.value))} className="h-10 w-full accent-[var(--accent)]" />
-                                </div>
-                                <Asset label={t('ad.br.wmLogo')} has={p.has_watermark_logo} disabled={dis} onPick={(f) => void upload('watermark_logo', f)} onRemove={() => void removeAsset('watermark_logo')} />
-                            </div>
-                        </Section>
-                        <Section title={t('ad.br.extras')}>
-                            <div className="divide-y divide-[var(--border)]">
-                                <ToggleRow label={t('ad.br.showQr')} hint={t('ad.br.showQrHint')} checked={p.show_qr} disabled={dis} onChange={(v) => set('show_qr', v)} />
-                                <ToggleRow label={t('ad.br.showBarcode')} checked={p.show_barcode} disabled={dis} onChange={(v) => set('show_barcode', v)} />
-                                <ToggleRow label={t('ad.br.pageNumbers')} checked={p.show_page_numbers} disabled={dis} onChange={(v) => set('show_page_numbers', v)} />
-                                <ToggleRow label={t('ad.active')} checked={p.is_active} disabled={dis} onChange={(v) => set('is_active', v)} />
-                            </div>
-                        </Section>
+                            <RowInput label={t('ad.br.marginTop')} help={p.letterhead_mode === 'blank_preprinted' ? t('ad.br.marginHint') : undefined} type="number" min={10} max={120} value={p.margin_top_mm} disabled={dis} onChange={(v) => set('margin_top_mm', Number(v))} error={errors.margin_top_mm} />
+                            <RowInput label={t('ad.br.marginBottom')} type="number" min={10} max={120} value={p.margin_bottom_mm} disabled={dis} onChange={(v) => set('margin_bottom_mm', Number(v))} error={errors.margin_bottom_mm} />
+                        </SettingsGroup>
+                        <SettingsGroup title={t('ad.br.extras')}>
+                            <RowSwitch label={t('ad.br.showQr')} help={t('ad.br.showQrHint')} checked={p.show_qr} disabled={dis} onChange={(v) => set('show_qr', v)} />
+                            <RowSwitch label={t('ad.br.showBarcode')} checked={p.show_barcode} disabled={dis} onChange={(v) => set('show_barcode', v)} />
+                            <RowSwitch label={t('mc.br.active')} checked={p.is_active} disabled={dis} onChange={(v) => set('is_active', v)} />
+                        </SettingsGroup>
+                        <PrintColourSetting />
                     </>
-                )}
-                {canManage && p ? <StickyBar note={dirty ? t('ad.br.unsaved') : t('ad.br.upToDate')}><Button variant="primary" loading={busy} disabled={!dirty} onClick={() => void save()} data-testid="branding-save">{t('ad.save')}</Button></StickyBar> : null}
+                ) : null}
+                {canManage && p && dirty ? <StickyBar note={<span role="status">{t('ad.br.unsaved')}</span>}><Button onClick={() => { setDraft(JSON.parse(saved) as Profile); setErrors({}); setErr(null); }}>{t('ad.discard')}</Button><Button variant="primary" loading={busy} onClick={() => void save()} data-testid="branding-save">{t('ad.save')}</Button></StickyBar> : null}
             </div>
 
-            <aside className="min-w-0 xl:sticky xl:top-4 xl:self-start" aria-label={t('ad.br.preview')}>
-                <div className="rounded-2xl bg-surface p-4 shadow-sm">
-                    <div className="mb-3 flex flex-wrap items-end gap-3">
-                        <h2 className="me-auto text-[16px] font-semibold text-ink">{t('ad.br.preview')}</h2>
-                        <div className="w-44"><Select label={t('ad.br.sample')} value={kind} onChange={(e) => setKind(e.target.value)} options={KINDS.map((k) => ({ value: k, label: t(`ad.br.kind.${k}` as MessageKey) }))} /></div>
-                        <label className="flex h-10 items-center gap-2 text-sm text-ink-2" title={t('ad.br.historyHint')}><input type="checkbox" checked={history} onChange={(e) => setHistory(e.target.checked)} className="size-4 accent-[var(--accent)]" data-testid="preview-history" />{t('ad.br.history')}</label>
-                        <label className="flex h-10 items-center gap-2 text-sm text-ink-2"><input type="checkbox" checked={prelim} onChange={(e) => setPrelim(e.target.checked)} className="size-4 accent-[var(--accent)]" />{t('ad.br.prelim')}</label>
+            <aside className="min-w-0 xl:sticky xl:top-20 xl:self-start" aria-label={t('ad.br.preview')}>
+                <div className="flex flex-col gap-3 rounded-2xl bg-surface p-4 shadow-sm">
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                        <h2 className="text-[15px] font-semibold text-ink">{t('ad.br.preview')}</h2>
+                        {dirty ? <Badge tone="warning">{t('ad.br.previewStale')}</Badge> : null}
+                        <select aria-label={t('ad.br.sample')} value={kind} onChange={(e) => setKind(e.target.value)} className={cn(controlClass, 'ms-auto !h-9 !w-auto max-w-44')}>{KINDS.map((k) => <option key={k} value={k}>{t(`ad.br.kind.${k}` as MessageKey)}</option>)}</select>
                     </div>
-                    {dirty ? <p className="mb-2"><Badge tone="warning">{t('ad.br.previewStale')}</Badge></p> : null}
-                    {previewSrc ? <iframe key={previewSrc} title={t('ad.br.previewTitle')} src={previewSrc} className="h-[70vh] w-full rounded-xl bg-active" data-testid="branding-preview" /> : <p className="text-sm text-ink-3">{t('ad.br.noPreview')}</p>}
-                    <p className="mt-2 text-[13px] text-ink-3">{t('ad.br.previewNote')}</p>
+                    <div className="flex flex-wrap gap-x-5 gap-y-1 text-[13px] text-ink-2">
+                        <label className="flex items-center gap-2" title={t('ad.br.historyHint')}><input type="checkbox" checked={history} onChange={(e) => setHistory(e.target.checked)} className="size-4 accent-[var(--accent)]" data-testid="preview-history" />{t('ad.br.history')}</label>
+                        <label className="flex items-center gap-2"><input type="checkbox" checked={prelim} onChange={(e) => setPrelim(e.target.checked)} className="size-4 accent-[var(--accent)]" />{t('ad.br.prelim')}</label>
+                    </div>
+                    {previewSrc ? <iframe key={previewSrc} title={t('ad.br.previewTitle')} src={previewSrc} className="h-[70vh] w-full rounded-xl bg-active" data-testid="branding-preview" /> : null}
                 </div>
             </aside>
         </div>
+    );
+}
+
+/** A picture radio: thumbnail above, radio and name below. */
+function Choice({ name, label, checked, disabled, onChange, children }: { name: string; label: string; checked: boolean; disabled: boolean; onChange: () => void; children: ReactNode }) {
+    return (
+        <label className={cn('flex cursor-pointer flex-col gap-2 rounded-xl p-2 ring-1 transition has-[:focus-visible]:ring-2', checked ? 'bg-accent-soft ring-[var(--accent)]' : 'ring-line hover:bg-hover')}>
+            {children}
+            <span className="flex items-start gap-2 text-[13px] font-medium text-ink"><input type="radio" name={name} className="mt-0.5 shrink-0 accent-[var(--accent)]" checked={checked} disabled={disabled} onChange={onChange} />{label}</span>
+        </label>
     );
 }
 
@@ -279,16 +311,13 @@ function Asset({ label, has, onPick, onRemove, disabled, hint, error }: { label:
     const { t } = useI18n();
     const ref = useRef<HTMLInputElement>(null);
     return (
-        <div>
-            <p className="mb-1 text-sm font-medium text-ink">{label}</p>
-            <div className="flex flex-wrap items-center gap-2">
+        <SettingRow label={label} help={hint} error={error}>
+            <div className="flex flex-wrap items-center gap-2 sm:justify-end">
                 <input ref={ref} type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" tabIndex={-1} aria-label={label} onChange={(e) => { const f = e.target.files?.[0]; if (f) onPick(f); e.target.value = ''; }} />
-                <Button size="sm" disabled={disabled} icon={<ImagePlus className="size-4" aria-hidden />} onClick={() => ref.current?.click()}>{has ? t('ad.br.replace') : t('ad.br.upload')}</Button>
-                {has ? <><Badge tone="success">{t('ad.br.uploadedBadge')}</Badge>{!disabled ? <Button size="sm" variant="ghost" aria-label={`${t('ad.delete')} ${label}`} icon={<Trash2 className="size-4" aria-hidden />} onClick={onRemove} /> : null}</> : <span className="text-[13px] text-ink-3">{t('ad.br.none')}</span>}
+                {has ? <><Badge tone="success">{t('ad.br.uploadedBadge')}</Badge>{!disabled ? <Button size="sm" variant="ghost" aria-label={`${t('ad.delete')} ${label}`} icon={<Trash2 className="size-4" aria-hidden />} onClick={onRemove} /> : null}</> : null}
+                <Button size="sm" disabled={disabled} aria-label={`${has ? t('ad.br.replace') : t('ad.br.upload')}: ${label}`} icon={<ImagePlus className="size-4" aria-hidden />} onClick={() => ref.current?.click()}>{has ? t('ad.br.replace') : t('ad.br.upload')}</Button>
             </div>
-            {hint ? <p className="mt-1 text-[13px] text-ink-3">{hint}</p> : null}
-            {error ? <p role="alert" className="mt-1 text-[13px] text-danger">{error}</p> : null}
-        </div>
+        </SettingRow>
     );
 }
 
@@ -305,23 +334,17 @@ function Signatures({ canManage }: { canManage: boolean }) {
     const canLab = canPerm('branding.manage');
     const toggleLab = async (v: boolean) => { setLabAllows(v); try { await api.put('/branding/signatures/settings', { allowed: v }); } catch { setLabAllows(!v); setErr(t('common.error')); } };
     return (
-        <div className="flex max-w-4xl flex-col gap-4">
+        <div className="flex flex-col gap-5">
             <FormAlert message={err} />
-            {labAllows !== null ? <Section title={t('ad.ds.labTitle')} hint={t('ad.ds.labHint')}><ToggleRow label={t('ad.ds.labAllow')} checked={labAllows} onChange={(v) => void toggleLab(v)} disabled={!canLab} /></Section> : null}
-            <Section title={t('ad.br.sigTitle')} hint={t('ad.br.sigHint')} action={canManage ? <Button variant="primary" icon={<Plus className="size-4" aria-hidden />} onClick={() => setEdit('new')}>{t('ad.br.sigNew')}</Button> : undefined}>
-                {!rows ? <Skeleton className="h-24 w-full" /> : rows.length === 0 ? <p className="py-4 text-sm text-ink-3">{t('ad.br.sigEmpty')}</p> : (
-                    <ul className="divide-y divide-[var(--border)]">
-                        {rows.map((s) => (
-                            <li key={s.id}>
-                                <button type="button" className="flex w-full flex-wrap items-center justify-between gap-2 py-3 text-start hover:bg-hover" onClick={() => setEdit(s)}>
-                                    <span className="min-w-0"><span className="block font-medium text-ink">{s.display_name}</span><span className="block text-[13px] text-ink-3">{[s.qualification, s.designation].filter(Boolean).join(' · ')}{s.registration_no ? ` · ${s.registration_body ?? ''} ${s.registration_no}` : ''}</span></span>
-                                    <span className="flex gap-2">{s.has_image ? <Badge tone="success">{t('ad.br.sigImage')}</Badge> : <Badge tone="warning">{t('ad.br.sigNoImage')}</Badge>}{s.auto_sign_enabled ? <Badge tone="accent">{t('ad.ds.auto')}</Badge> : null}{s.is_active ? null : <Badge>{t('ad.inactive')}</Badge>}</span>
-                                </button>
-                            </li>
-                        ))}
-                    </ul>
-                )}
-            </Section>
+            <SettingsGroup title={t('ad.br.sigTitle')} actions={canManage ? <Button size="sm" icon={<Plus className="size-4" aria-hidden />} onClick={() => setEdit('new')}>{t('ad.br.sigNew')}</Button> : undefined}>
+                {!rows ? <div className="p-4"><Skeleton className="h-16 w-full" /></div> : rows.length === 0 ? <p className="px-5 py-4 text-[13px] text-ink-3">{t('ad.br.sigEmpty')}</p> : rows.map((s) => (
+                    <button key={s.id} type="button" className="flex w-full flex-wrap items-center justify-between gap-2 px-4 py-3 text-start transition first:rounded-t-2xl last:rounded-b-2xl hover:bg-hover sm:px-5" onClick={() => setEdit(s)}>
+                        <span className="min-w-0"><span className="block text-[14px] font-medium text-ink">{s.display_name}</span><span className="block text-[12.5px] text-ink-3">{[s.qualification, s.designation].filter(Boolean).join(' · ')}{s.registration_no ? ` · ${s.registration_body ?? ''} ${s.registration_no}` : ''}</span></span>
+                        <span className="flex gap-2">{s.has_image ? null : <Badge tone="warning">{t('ad.br.sigNoImage')}</Badge>}{s.auto_sign_enabled ? <Badge tone="accent">{t('ad.ds.auto')}</Badge> : null}{s.is_active ? null : <Badge>{t('ad.inactive')}</Badge>}</span>
+                    </button>
+                ))}
+            </SettingsGroup>
+            {labAllows !== null ? <SettingsGroup><RowSwitch label={t('ad.ds.labAllow')} help={t('ad.ds.labHint')} checked={labAllows} onChange={(v) => void toggleLab(v)} disabled={!canLab} /></SettingsGroup> : null}
             {edit ? <SigSheet sig={edit} canManage={canManage} existing={rows ?? []} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); void load(); }} /> : null}
         </div>
     );
@@ -397,7 +420,7 @@ function DigitalSignaturePanel({ sig: initial, canManage, onChanged, setErr }: {
     const toggle = (on: boolean) => run(() => api.patch<{ data: Sig }>(`/branding/signatures/${sig.id}/auto-sign`, { enabled: on, consent: on ? consent : false }), on ? t('ad.ds.on') : t('ad.ds.off'));
 
     return (
-        <div className="flex flex-col gap-4 rounded-xl border border-[var(--border)] p-4">
+        <div className="flex flex-col gap-4 border-t border-line pt-4">
             <div>
                 <p className="text-sm font-semibold text-ink">{t('ad.ds.title')}</p>
                 <p className="text-[13px] text-ink-3">{t('ad.ds.hint')}</p>
@@ -407,8 +430,8 @@ function DigitalSignaturePanel({ sig: initial, canManage, onChanged, setErr }: {
             </div>
             {mayEdit ? (
                 <>
-                    <div className="flex gap-2" role="tablist" aria-label={t('ad.br.sigImageLabel')}>
-                        {(['upload', 'draw'] as const).map((m) => <Button key={m} size="sm" variant={mode === m ? 'primary' : 'secondary'} onClick={() => setMode(m)}>{t(m === 'upload' ? 'ad.ds.modeUpload' : 'ad.ds.modeDraw')}</Button>)}
+                    <div className="flex gap-2" role="group" aria-label={t('ad.br.sigImageLabel')}>
+                        {(['upload', 'draw'] as const).map((m) => <Button key={m} size="sm" variant={mode === m ? 'secondary' : 'ghost'} aria-pressed={mode === m} onClick={() => setMode(m)}>{t(m === 'upload' ? 'ad.ds.modeUpload' : 'ad.ds.modeDraw')}</Button>)}
                     </div>
                     {mode === 'upload' ? (
                         <div>

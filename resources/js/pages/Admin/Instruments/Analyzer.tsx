@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Info, Plus, X } from 'lucide-react';
-import { Badge, Button, Input, Select, useToast } from '@/components/ui';
+import { Button, Input, Select, SettingsGroup, useToast } from '@/components/ui';
 import { AsyncSelect, type AsyncOption } from '@/components/form';
-import { Section } from '@/components/admin/kit';
+import { RowSelect, Section } from '@/components/admin/kit';
 import { A, type Envelope } from '@/lib/admin/api';
 import { api, HttpError } from '@/lib/http';
 import { useI18n, type MessageKey } from '@/lib/i18n';
@@ -20,45 +20,41 @@ export function ModeSection({ value, inheritedMode, onChange, disabled, effectiv
     const { t } = useI18n();
     const options: Array<Mode | null> = [null, ...MODES];
     return (
-        <Section title={t('an.mode.title')} hint={t('an.mode.hint')}>
-            <div role="radiogroup" aria-label={t('an.mode.title')} className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-5" data-testid="mode-switch">
-                {options.map((m) => {
-                    const checked = value === m;
-                    const label = m === null ? t('an.mode.inherit', { mode: t(`an.mode.${inheritedMode}` as MessageKey) }) : t(`an.mode.${m}` as MessageKey);
-                    return (
-                        <label key={m ?? 'inherit'} className={cn('flex cursor-pointer flex-col gap-1 rounded-xl border p-3 text-sm transition', checked ? 'border-[var(--accent)] bg-accent-soft' : 'border-line bg-surface hover:bg-hover', disabled && 'cursor-not-allowed opacity-60')}>
-                            <span className="flex items-center gap-2 font-semibold text-ink">
-                                <input type="radio" name="analyzer_mode" className="size-[18px] accent-[var(--accent)]" checked={checked} disabled={disabled} onChange={() => onChange(m)} data-testid={`mode-${m ?? 'inherit'}`} />
-                                {label}
-                            </span>
-                            {m !== null ? <span className="text-[13px] leading-snug text-ink-2">{t(`an.mode.${m}.d` as MessageKey)}</span> : <span className="text-[13px] leading-snug text-ink-2">{t('an.mode.deptHint')}</span>}
-                        </label>
-                    );
-                })}
+        <SettingsGroup title={t('an.mode.title')} description={<span data-testid="mode-effective">{t('an.mode.effective', { mode: t(`an.mode.${effective}` as MessageKey) })}</span>}>
+            <div role="radiogroup" aria-label={t('an.mode.title')} className="divide-y divide-line" data-testid="mode-switch">
+                {options.map((m) => (
+                    <label key={m ?? 'inherit'} className={cn('flex cursor-pointer items-start gap-3 px-4 py-2.5 transition first:rounded-t-2xl last:rounded-b-2xl hover:bg-hover sm:px-5', disabled && 'cursor-not-allowed opacity-60')}>
+                        <input type="radio" name="analyzer_mode" className="mt-0.5 size-[18px] shrink-0 accent-[var(--accent)]" checked={value === m} disabled={disabled} onChange={() => onChange(m)} data-testid={`mode-${m ?? 'inherit'}`} />
+                        <span className="min-w-0">
+                            <span className="block text-[14px] font-medium text-ink">{m === null ? t('an.mode.inherit', { mode: t(`an.mode.${inheritedMode}` as MessageKey) }) : t(`an.mode.${m}` as MessageKey)}</span>
+                            {m !== null ? <span className="block text-[12.5px] text-ink-3">{t(`an.mode.${m}.d` as MessageKey)}</span> : null}
+                        </span>
+                    </label>
+                ))}
             </div>
-            <p className="mt-3 text-[13px] text-ink-2" data-testid="mode-effective">{t('an.mode.effective', { mode: t(`an.mode.${effective}` as MessageKey) })}</p>
-        </Section>
+        </SettingsGroup>
     );
 }
 
 /** TCP listener + drop folder settings of one instrument. */
-export function ConnectionSection({ draft, set, errors, disabled, dropFolder, interfaceType }: { draft: Record<string, unknown>; set: (k: string, v: unknown) => void; errors: Record<string, string>; disabled: boolean; dropFolder: string | null; interfaceType: string }) {
+export function ConnectionSection({ draft, set, errors, disabled, dropFolder, interfaceType, lead }: { lead?: ReactNode; draft: Record<string, unknown>; set: (k: string, v: unknown) => void; errors: Record<string, string>; disabled: boolean; dropFolder: string | null; interfaceType: string }) {
     const { t } = useI18n();
     const tcp = interfaceType === 'hl7' || interfaceType === 'astm';
     return (
         <Section title={t('an.conn.listenerTitle')} hint={t('an.conn.listenerHint')}>
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-                <Input label={t('an.conn.port')} type="number" min={1024} max={65535} value={String(draft.tcp_port ?? '')} disabled={disabled || !tcp} error={errors.tcp_port} hint={tcp ? t('an.conn.portHint') : t('ad.ins.ifaceHint')}
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                {lead}
+                <Input label={t('an.conn.port')} type="number" min={1024} max={65535} value={String(draft.tcp_port ?? '')} disabled={disabled || !tcp} error={errors.tcp_port} hint={tcp ? t('an.conn.portHint') : undefined}
                     onChange={(e) => set('tcp_port', e.target.value === '' ? null : Number(e.target.value))} data-testid="tcp-port" />
-                <div className="md:col-span-2">
+                <div>
                     <Input label={t('an.conn.ips')} value={String(draft.tcp_allowed_ips ?? '')} disabled={disabled || !tcp} error={errors.tcp_allowed_ips} hint={t('an.conn.ipsHint')} onChange={(e) => set('tcp_allowed_ips', e.target.value === '' ? null : e.target.value)} data-testid="tcp-ips" />
                 </div>
                 <Select label={t('an.conn.imageKind')} value={String(draft.image_kind ?? '')} disabled={disabled} onChange={(e) => set('image_kind', e.target.value === '' ? null : e.target.value)}
                     options={[{ value: '', label: t('an.conn.imageKindNone') }, ...KINDS.map((k) => ({ value: k, label: t(`an.kind.${k}` as MessageKey) }))]} />
             </div>
             {dropFolder ? (
-                <div className="mt-4 rounded-xl bg-surface-2 p-3 text-[13px]">
-                    <p className="font-semibold text-ink">{t('an.conn.dropTitle')}</p>
+                <div className="mt-4 border-t border-line pt-3 text-[13px]">
+                    <p className="font-medium text-ink">{t('an.conn.dropTitle')}</p>
                     <code className="ltr-iso mt-1 block break-all font-mono text-ink-2" data-testid="drop-folder">{dropFolder}</code>
                     <p className="mt-1 text-ink-2">{t('an.conn.dropHint')}</p>
                 </div>
@@ -95,7 +91,7 @@ export function ProfileSection({ instrumentId, profileId, manage, onApplied }: {
     return (
         <Section title={t('an.profile.title')} hint={t('an.profile.hint')}>
             <div className="flex flex-col gap-3">
-                <p className="flex items-start gap-2 rounded-lg bg-warning-soft px-3 py-2 text-[13px] text-ink" data-testid="profile-verify"><Info className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />{t('an.profile.verify')}</p>
+                <p className="flex items-start gap-2 text-[13px] text-ink-2" data-testid="profile-verify"><Info className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />{t('an.profile.verify')}</p>
                 <p className="text-[13px] text-ink-2">{current ? t('an.profile.current', { name: current.name }) : t('an.profile.none')}</p>
                 {manage ? (
                     <div className="flex flex-wrap items-end gap-3">
@@ -103,7 +99,7 @@ export function ProfileSection({ instrumentId, profileId, manage, onApplied }: {
                             <Select label={t('an.profile.pick')} value={pick} onChange={(e) => setPick(e.target.value)} data-testid="profile-select"
                                 options={[{ value: '', label: '–' }, ...profiles.map((p) => ({ value: p.id, label: `${p.name} (${p.protocol.toUpperCase()})` }))]} />
                         </div>
-                        <Button variant="primary" disabled={!pick} loading={busy} onClick={() => void apply()} data-testid="profile-apply">{t('an.profile.apply')}</Button>
+                        <Button className="h-10" disabled={!pick} loading={busy} onClick={() => void apply()} data-testid="profile-apply">{t('an.profile.apply')}</Button>
                     </div>
                 ) : null}
                 {chosen?.description ? <p className="text-[13px] text-ink-2">{chosen.description}</p> : null}
@@ -140,22 +136,19 @@ export function Defaults({ manage }: { manage: boolean }) {
     };
 
     return (
-        <div className="flex flex-col gap-5">
-            <Section title={t('an.mode.deptTitle')} hint={t('an.mode.deptHint')}>
-                <ul className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3" data-testid="dept-modes">
+        <div className="flex max-w-4xl flex-col gap-5">
+            <SettingsGroup title={t('an.mode.deptTitle')} description={t('an.mode.deptHint')}>
+                <div className="divide-y divide-line" data-testid="dept-modes">
                     {depts.map((d) => (
-                        <li key={d.id}>
-                            <Select label={t('an.mode.deptLabel', { name: d.name })} value={d.analyzer_mode} disabled={!manage} onChange={(e) => void saveDept(d, e.target.value as Mode)} data-testid={`dept-mode-${d.code}`}
-                                options={MODES.map((m) => ({ value: m, label: t(`an.mode.${m}` as MessageKey) }))} />
-                        </li>
+                        <RowSelect key={d.id} label={d.name} value={d.analyzer_mode} disabled={!manage} onChange={(v) => void saveDept(d, v as Mode)} data-testid={`dept-mode-${d.code}`} options={MODES.map((m) => ({ value: m, label: t(`an.mode.${m}` as MessageKey) }))} />
                     ))}
-                </ul>
-            </Section>
+                </div>
+            </SettingsGroup>
             <Section title={t('an.printDefaults.title')} hint={t('an.printDefaults.hint')}>
                 {tests.length === 0 ? <p className="text-[13px] text-ink-3">{t('an.printDefaults.empty')}</p> : (
                     <ul className="mb-4 flex flex-wrap gap-2" data-testid="print-defaults">
                         {tests.map((x) => (
-                            <li key={x.id} className="inline-flex items-center gap-1.5 rounded-full bg-active py-1 ps-3 pe-1.5 text-sm"><Badge tone="neutral">{x.code}</Badge>{x.name}
+                            <li key={x.id} className="inline-flex items-center gap-1.5 rounded-full bg-active py-1 ps-3 pe-1.5 text-sm">{x.name}
                                 {manage ? <button type="button" onClick={() => void setPrint(x.id, false)} className="rounded-full p-1 hover:bg-hover" aria-label={`${t('ad.remove')}: ${x.name}`}><X className="size-3.5" aria-hidden /></button> : null}
                             </li>
                         ))}
@@ -164,7 +157,7 @@ export function Defaults({ manage }: { manage: boolean }) {
                 {manage ? (
                     <div className="flex max-w-xl items-end gap-3">
                         <div className="flex-1"><AsyncSelect label={t('an.printDefaults.add')} value={add} onChange={setAdd} loader={loader} minChars={2} /></div>
-                        <Button icon={<Plus className="size-4" aria-hidden />} disabled={!add} onClick={() => { if (add) void setPrint(add.value, true).then(() => setAdd(null)); }}>{t('ad.add')}</Button>
+                        <Button className="h-10" icon={<Plus className="size-4" aria-hidden />} disabled={!add} onClick={() => { if (add) void setPrint(add.value, true).then(() => setAdd(null)); }}>{t('ad.add')}</Button>
                     </div>
                 ) : null}
             </Section>

@@ -1,7 +1,8 @@
 import { Link } from '@inertiajs/react';
-import { CalendarDays, ListChecks, Route as RouteIcon } from 'lucide-react';
-import { Badge } from '@/components/ui';
-import { aptStatus, statusTone } from '@/lib/appointments';
+import { CalendarDays, ChevronLeft, ChevronRight, ListChecks, Route as RouteIcon } from 'lucide-react';
+import { Badge, Button, IconButton } from '@/components/ui';
+import { DateField } from '@/components/form';
+import { aptStatus, shiftDay, statusTone, today } from '@/lib/appointments';
 import { useI18n } from '@/lib/i18n';
 import { usePermission } from '@/lib/permissions';
 import { cn } from '@/lib/cn';
@@ -34,5 +35,18 @@ export function AptTabs({ current }: { current: 'calendar' | 'list' | 'route' })
                 </Link>
             ))}
         </nav>
+    );
+}
+
+/** Previous day, date, next day, today: the same control on the calendar and the route sheet. */
+export function DayNav({ date, onChange }: { date: string; onChange: (date: string) => void }) {
+    const { t } = useI18n();
+    return (
+        <div role="group" aria-label={t('apt.day')} className="flex items-end gap-1">
+            <IconButton label={t('apt.prevDay')} onClick={() => onChange(shiftDay(date, -1))} icon={<ChevronLeft className="size-4 rtl:rotate-180" aria-hidden />} />
+            <DateField label={t('apt.field.date')} value={date} onChange={(v) => v && onChange(v)} className="w-40" data-testid="cal-date" />
+            <IconButton label={t('apt.nextDay')} onClick={() => onChange(shiftDay(date, 1))} icon={<ChevronRight className="size-4 rtl:rotate-180" aria-hidden />} />
+            <Button onClick={() => onChange(today())} disabled={date === today()}>{t('apt.today')}</Button>
+        </div>
     );
 }

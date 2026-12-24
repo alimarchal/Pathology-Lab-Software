@@ -84,6 +84,6 @@ export const rxUr = {
     'vt.saved': 'پیمائش محفوظ ہو گئی',
     'ad.settings.i.report_extras': 'رپورٹ کے اضافی حصے',
     'ad.settings.d.report_extras': 'رینج بار، رجحان کا صفحہ، آسان زبان کا صفحہ، مریض کی رائے',
-    'ad.settings.i.feedback': 'مریض کی رائے',
+    'ad.settings.i.feedback': 'مریضوں کی رائے',
     'ad.settings.d.feedback': 'درجہ بندیاں، رجحان اور کم نمبر',
 } as const;

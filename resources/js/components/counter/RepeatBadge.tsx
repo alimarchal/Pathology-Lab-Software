@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from '@inertiajs/react';
 import { AlertTriangle, History, Info, OctagonAlert } from 'lucide-react';
-import { Button, Sheet } from '@/components/ui';
+import { Button, LinkButton, Sheet } from '@/components/ui';
 import { api } from '@/lib/http';
 import { useI18n, type MessageKey } from '@/lib/i18n';
 import { formatDate } from '@/lib/format';
@@ -50,7 +49,7 @@ export function useAgo() {
 const STYLE: Record<Exclude<RepeatStatus, null>, { box: string; icon: typeof Info }> = {
     open_today: { box: 'bg-danger-soft text-danger', icon: OctagonAlert },
     within_window: { box: 'bg-warning-soft text-warning', icon: AlertTriangle },
-    info: { box: 'bg-active text-ink-2', icon: Info },
+    info: { box: 'px-0 py-0 text-ink-3', icon: Info },
 };
 
 function resultText(t: RepeatTest, tr: (k: MessageKey, v?: Record<string, string | number>) => string): string | null {
@@ -70,7 +69,7 @@ export function RepeatBadge({ item, onView }: { item: RepeatItem | undefined; on
     const Icon = style.icon;
 
     return (
-        <div className={cn('mt-1.5 flex flex-col gap-1.5 rounded-lg px-2.5 py-2 text-[13px]', style.box)} data-testid="repeat-badge" data-status={item.status}>
+        <div className={cn('my-1 flex flex-col gap-1.5 rounded-lg px-2.5 py-1.5 text-[13px]', style.box)} data-testid="repeat-badge" data-status={item.status}>
             {item.tests.map((r) => (
                 <div key={r.test_id} className="flex items-start gap-2">
                     <Icon className="mt-0.5 size-4 shrink-0" aria-hidden />
@@ -85,9 +84,8 @@ export function RepeatBadge({ item, onView }: { item: RepeatItem | undefined; on
                                   : t('hh.rep.info', { date: formatDate(r.last_done_at), ago: ago(r.days_ago) })}
                         </p>
                         {resultText(r, t) ? <p>{resultText(r, t)}</p> : null}
-                        {r.status !== 'info' ? <p className="text-xs">{t('hh.rep.warnOnly')}</p> : null}
                         {r.result ? (
-                            <button type="button" onClick={() => onView(r)} data-testid="view-previous" className="mt-1 inline-flex items-center gap-1 rounded-md px-1 py-0.5 text-[13px] font-semibold underline underline-offset-2 hover:bg-black/5 focus-visible:outline-2 focus-visible:outline-current">
+                            <button type="button" onClick={() => onView(r)} data-testid="view-previous" className="-mx-1 inline-flex items-center gap-1 rounded-md px-1 text-[13px] font-medium underline underline-offset-2 hover:bg-black/5 focus-visible:outline-2 focus-visible:outline-current">
                                 <History className="size-3.5" aria-hidden />
                                 {t('hh.rep.view')}
                             </button>
@@ -122,7 +120,7 @@ export function PreviousResultSheet({ patientId, test, onClose }: { patientId: s
             description={data ? t('hh.rep.sheetDesc', { test: test.code, date: formatDate(data.at), order: data.order_no }) : undefined}
             footer={
                 <>
-                    {data ? <Link href={`/orders/${data.order_id}`} className="inline-flex h-9 items-center rounded-[10px] bg-surface px-4 text-sm font-medium shadow-sm hover:bg-hover">{t('hh.rep.openOrder')}</Link> : null}
+                    {data ? <LinkButton href={`/orders/${data.order_id}`}>{t('hh.rep.openOrder')}</LinkButton> : null}
                     <Button onClick={onClose}>{t('common.close')}</Button>
                 </>
             }

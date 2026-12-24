@@ -37,7 +37,7 @@ export const iaEn = {
     'ad.settings.g.ai': 'AI assistant',
     'ad.settings.g.integrations': 'Connections',
     'ad.settings.g.account': 'Security',
-    'ad.settings.intro': 'Everything you set up once and rarely change. Daily work lives in the menu on the left.',
+
     'ad.settings.i.tests': 'Catalog and ranges',
     'ad.settings.i.review': 'Range review',
     'ad.settings.i.packages': 'Packages',
@@ -53,7 +53,7 @@ export const iaEn = {
     'ad.settings.i.branches': 'Branches',
     'ad.settings.i.plan': 'Company and plan',
     'ad.settings.i.ai': 'AI settings',
-    'ad.settings.i.integrations': 'Storage and integrations',
+    'ad.settings.i.integrations': 'WhatsApp',
     'ad.settings.i.password': 'Change password',
     'ad.settings.i.two_factor': 'Two-factor sign-in',
     'ad.settings.d.plan': 'Your company details, plan limits and the modules switched on',
@@ -69,16 +69,6 @@ export const iaEn = {
     'ia.plan.currency': 'Currency',
     'ia.plan.timezone': 'Time zone',
     'ia.plan.hint': 'To change limits or modules, ask your platform administrator.',
-
-    // dashboard cards
-    'ia.dash.front': 'Front desk today',
-    'ia.dash.apptToday': 'Appointments today',
-    'ia.dash.noShows': 'No-shows today',
-    'ia.dash.homePending': 'Home visits pending',
-    'ia.dash.xferIn': 'Tubes to receive',
-    'ia.dash.xferOut': 'Tubes to send',
-    'ia.dash.repeat': 'Repeat tests today',
-    'ia.dash.repeatHint': 'Same test inside its repeat window',
 
     // notifications page
     'ia.notif.title': 'Notifications',

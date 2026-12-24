@@ -8,13 +8,13 @@ export function CatalogNav() {
             label={t('ad.cat.nav')}
             items={[
                 { href: '/catalog', label: t('ad.cat.tests'), perm: 'tests.view', match: '/catalog/tests' },
-                { href: '/catalog/review', label: t('ad.cat.review'), perm: 'tests.view' },
                 { href: '/catalog/packages', label: t('ad.cat.packages'), perm: 'packages.view' },
                 { href: '/catalog/price-lists', label: t('ad.cat.priceLists'), perm: 'price_lists.view' },
-                { href: '/catalog/missing-prices', label: t('qa.mp.nav'), perm: 'price_lists.manage' },
-                { href: '/catalog/ranges/import', label: t('rng.nav'), perm: 'catalog.ranges_import' },
                 { href: '/catalog/narrative-templates', label: t('ad.cat.narrative'), perm: 'narrative_templates.view' },
                 { href: '/catalog/workflow', label: t('ad.cat.workflow'), perm: 'workflow.manage' },
+                { href: '/catalog/review', label: t('ad.cat.review'), perm: 'tests.view', more: true },
+                { href: '/catalog/missing-prices', label: t('qa.mp.nav'), perm: 'price_lists.manage', more: true },
+                { href: '/catalog/ranges/import', label: t('rng.nav'), perm: 'catalog.ranges_import', more: true },
             ]}
         />
     );

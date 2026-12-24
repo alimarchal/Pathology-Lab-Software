@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import { ArrowDownLeft, ArrowUpRight, Ban, HandCoins, Truck, UserRound } from 'lucide-react';
-import { Amount, BanksTabs, BooksPage, StatusPill } from '@/components/books/kit';
+import { Amount, BooksPage, StatusPill } from '@/components/books/kit';
 import { DataList, useFetchList, type DataListColumn, type FilterDef } from '@/components/datalist';
 import { AsyncSelect, DateField, FormAlert, MoneyInput, useApiForm, useConfirm, type AsyncOption } from '@/components/form';
 import { Badge, Button, Select, Sheet, Textarea, useToast, Input } from '@/components/ui';
@@ -69,18 +69,13 @@ export default function Payments() {
         { key: 'branch', header: t('acc.col.branch'), show: 'xl', cell: (p) => branches.find((b) => b.id === p.branch_id)?.name ?? '', value: (p) => branches.find((b) => b.id === p.branch_id)?.name ?? '' },
         { key: 'ref', header: t('acc.col.reference'), show: 'xl', cell: (p) => <span className="ltr-iso">{p.reference ?? ''}</span>, value: (p) => p.reference ?? '' },
         { key: 'amount', header: t('acc.col.amount'), sortKey: 'amount', align: 'end', cell: (p) => <Amount value={p.amount} />, value: (p) => p.amount },
-        {
-            key: 'status', header: t('acc.col.status'), card: 'badge', cell: (p) => (
-                <span className="inline-flex items-center gap-2"><StatusPill status={p.status} />{p.status === 'posted' && can.payments_void ? <button type="button" className="rounded-md px-1.5 py-0.5 text-[12px] text-danger hover:bg-danger-soft" onClick={(e) => { e.stopPropagation(); void voidPayment(p); }} aria-label={t('acc.pay.voidFor', { name: p.party?.name ?? '' })}><Ban className="inline size-3.5" aria-hidden /> {t('acc.pay.void')}</button> : null}</span>
-            ), value: (p) => t(`acc.status.${p.status}` as MessageKey),
-        },
+        { key: 'status', header: t('acc.col.status'), card: 'badge', cell: (p) => <StatusPill status={p.status} />, value: (p) => t(`acc.status.${p.status}` as MessageKey) },
     ];
 
     return (
         <BooksPage
             title={t('acc.pay.title')}
-            subtitle={t('acc.pay.intro')}
-            crumbs={[{ label: t('acc.nav.banks'), href: '/books/banks' }, { label: t('acc.pay.title') }]}
+            crumbs={[{ label: t('acc.pay.title') }]}
             actions={can.payments_create ? (
                 <>
                     <Button variant="primary" icon={<Truck className="size-4" aria-hidden />} onClick={() => setForm('supplier')} data-testid="pay-supplier">{t('acc.pay.paySupplier')}</Button>
@@ -89,7 +84,6 @@ export default function Payments() {
                 </>
             ) : null}
         >
-            <BanksTabs />
             <DataList<Payment>
                 id="acc-payments"
                 title={t('acc.pay.title')}
@@ -98,6 +92,8 @@ export default function Payments() {
                 meta={list.meta}
                 error={list.error?.message ?? null}
                 rowKey={(p) => p.id}
+                rowActions={(p) => [{ key: 'void', label: t('acc.pay.void'), icon: <Ban className="size-4" aria-hidden />, onClick: () => void voidPayment(p), danger: true, hidden: p.status !== 'posted' || !can.payments_void }]}
+                quickKey="direction"
                 searchKey="reference"
                 searchPlaceholder={t('acc.pay.search')}
                 filters={filters}

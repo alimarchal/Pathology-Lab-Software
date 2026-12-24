@@ -1,58 +1,51 @@
 import { useState } from 'react';
 import { router } from '@inertiajs/react';
-import { Copy, Lock, Plus } from 'lucide-react';
+import { Copy, Lock, Pencil, Plus } from 'lucide-react';
 import AppLayout from '@/layouts/AppLayout';
-import { FormAlert, useApiForm } from '@/components/form';
-import { Badge, Button, Input, Select, Sheet, Textarea, useToast } from '@/components/ui';
+import { DataList, type DataListColumn, type FilterDef } from '@/components/datalist';
+import { RoleSheet, type Landing } from '@/components/admin/RoleSheet';
+import { Badge, Button } from '@/components/ui';
+import { useLocalList } from '@/lib/admin/localList';
 import { useI18n } from '@/lib/i18n';
 import { usePermission } from '@/lib/permissions';
-import type { CatalogueGroup, RoleRow } from '@/types/access';
+import type { RoleRow } from '@/types/access';
 
-interface Props { roles?: RoleRow[]; catalogue?: CatalogueGroup[]; landings: Array<{ key: string; label: string }> }
+/** Portal logins get these by themselves; they are not staff roles. */
+const PORTAL_ROLES = ['Patient', 'Referring Doctor'];
+const SORTERS = { name: (r: RoleRow) => r.name, users: (r: RoleRow) => r.users_count, permissions: (r: RoleRow) => r.permissions.length };
+const match = (r: RoleRow, f: Record<string, string>) => !PORTAL_ROLES.includes(r.name) && `${r.name} ${r.description ?? ''}`.toLocaleLowerCase().includes((f.q ?? '').trim().toLocaleLowerCase());
 
-export default function RolesIndex({ roles = [], landings }: Props) {
+export default function RolesIndex({ roles = [], landings }: { roles?: RoleRow[]; landings: Landing[] }) {
     const { t } = useI18n();
     const { can } = usePermission();
+    const manage = can('roles.manage');
     const [creating, setCreating] = useState<RoleRow | 'blank' | null>(null);
-    const open = (r: RoleRow) => router.visit(`/access/roles/${r.id}`);   // a role is a page (grouped matrix), not a narrow sheet
+    const { list, rows } = useLocalList(roles, { sort: 'name', match, sorters: SORTERS });
+    const filters: FilterDef[] = [{ key: 'q', type: 'text', label: t('ro.search') }];
+    const columns: DataListColumn<RoleRow>[] = [
+        {
+            key: 'name', header: t('us.role'), sortKey: 'name', required: true, card: 'title', value: (r) => r.name,
+            cell: (r) => <span className="flex flex-wrap items-center gap-2 py-1"><span className="font-medium">{r.name}</span>{r.locked ? <Badge><Lock className="size-3" aria-hidden />{t('ad.acc.locked')}</Badge> : null}</span>,
+        },
+        { key: 'description', header: t('ad.f.description'), show: 'lg', card: 'subtitle', cell: (r) => <span className="line-clamp-1 text-ink-3">{r.description ?? ''}</span>, value: (r) => r.description ?? '' },
+        { key: 'users', header: t('ro.people'), sortKey: 'users', align: 'end', cell: (r) => <span className="tabular-nums">{r.users_count}</span>, value: (r) => r.users_count },
+        { key: 'permissions', header: t('ad.acc.permissions'), sortKey: 'permissions', align: 'end', cell: (r) => <span className="tabular-nums">{r.permissions.length}</span>, value: (r) => r.permissions.length },
+    ];
+    const described = roles.some((r) => r.description);
     return (
-        <AppLayout title={t('ad.settings.i.roles')} wide actions={can('roles.manage') ? <Button variant="primary" icon={<Plus className="size-4" aria-hidden />} onClick={() => setCreating('blank')} data-testid="role-new">{t('ad.new', { what: t('ad.acc.role') })}</Button> : undefined}>
-            <p className="mb-4 max-w-3xl text-sm text-ink-3">{t('ad.acc.rolesHint')}</p>
-            <ul className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
-                {roles.filter((r) => r.name !== 'Patient' && r.name !== 'Referring Doctor').map((r) => (
-                    <li key={r.id} className="flex flex-col gap-2 rounded-2xl bg-surface p-4 shadow-sm">
-                        <div className="flex items-start justify-between gap-2">
-                            <button type="button" className="min-w-0 text-start" onClick={() => open(r)}><span className="block truncate text-[15px] font-semibold text-ink hover:underline">{r.name}</span><span className="block text-[13px] text-ink-3">{t('ad.acc.nUsers', { n: r.users_count })} · {t('ad.acc.nPerms', { n: r.permissions.length })}</span></button>
-                            {r.locked ? <Badge><Lock className="me-1 size-3" aria-hidden />{t('ad.acc.locked')}</Badge> : null}
-                        </div>
-                        {r.description ? <p className="line-clamp-2 text-[13px] text-ink-2">{r.description}</p> : null}
-                        <div className="mt-auto flex gap-2 pt-1">
-                            <Button size="sm" onClick={() => open(r)}>{r.locked || !can('roles.manage') ? t('ad.acc.view') : t('ad.edit')}</Button>
-                            {can('roles.manage') ? <Button size="sm" variant="ghost" icon={<Copy className="size-4" aria-hidden />} onClick={() => setCreating(r)}>{t('ad.acc.clone')}</Button> : null}
-                        </div>
-                    </li>
-                ))}
-            </ul>
-            {creating ? <NewRole base={creating === 'blank' ? null : creating} landings={landings} onClose={() => setCreating(null)} onCreated={() => { setCreating(null); router.reload(); }} /> : null}
+        <AppLayout
+            title={t('ad.settings.i.roles')}
+            actions={manage ? <Button variant="primary" icon={<Plus className="size-4" aria-hidden />} onClick={() => setCreating('blank')} data-testid="role-new">{t('ro.new')}</Button> : undefined}
+        >
+            <DataList<RoleRow>
+                id="roles" title={t('ad.settings.i.roles')} list={list} rows={rows} meta={null} rowKey={(r) => r.id} filters={filters} columns={described ? columns : columns.filter((c) => c.key !== 'description')}
+                searchKey="q" searchPlaceholder={t('ro.search')} rowHref={(r) => `/access/roles/${r.id}`} emptyTitle={t('ro.none')}
+                rowActions={(r) => [
+                    { key: 'open', label: r.locked || !manage ? t('us.open') : t('ad.edit'), icon: <Pencil className="size-4 text-ink-3" aria-hidden />, href: `/access/roles/${r.id}` },
+                    { key: 'copy', label: t('ro.copy'), icon: <Copy className="size-4 text-ink-3" aria-hidden />, onClick: () => setCreating(r), hidden: !manage },
+                ]}
+            />
+            {creating ? <RoleSheet base={creating === 'blank' ? null : creating} landings={landings} onClose={() => setCreating(null)} onSaved={(id) => router.visit(id ? `/access/roles/${id}` : '/access/roles')} /> : null}
         </AppLayout>
-    );
-}
-
-function NewRole({ base, landings, onClose, onCreated }: { base: RoleRow | null; landings: Props['landings']; onClose: () => void; onCreated: () => void }) {
-    const { t } = useI18n();
-    const toast = useToast();
-    const form = useApiForm<Record<string, unknown>>({ name: base ? `${base.name} (copy)` : '', description: base?.description ?? '', landing: base?.landing ?? '' });
-    const save = async () => {
-        try { await form.submit('POST', '/access/roles', { description: form.data.description || null, landing: form.data.landing || null, ...(base ? { clone_from: base.id } : {}) }); toast.success(t('ad.saved')); onCreated(); } catch { /* in form */ }
-    };
-    return (
-        <Sheet open onClose={onClose} title={base ? t('ad.acc.cloneTitle', { name: base.name }) : t('ad.new', { what: t('ad.acc.role') })} description={base ? t('ad.acc.cloneHint') : t('ad.acc.newRoleHint')} placement="right" footer={<Button variant="primary" loading={form.processing} onClick={() => void save()}>{t('ad.save')}</Button>}>
-            <div className="flex flex-col gap-4">
-                <FormAlert message={form.formError} />
-                <Input label={t('ad.f.name')} value={String(form.data.name)} onChange={(e) => form.set('name', e.target.value)} error={form.errors.name} required />
-                <Textarea label={t('ad.f.description')} value={String(form.data.description)} onChange={(e) => form.set('description', e.target.value)} error={form.errors.description} />
-                <Select label={t('ad.acc.landing')} value={String(form.data.landing)} onChange={(e) => form.set('landing', e.target.value)} hint={t('ad.acc.landingHint')} options={[{ value: '', label: t('ad.acc.landingDefault') }, ...landings.map((l) => ({ value: l.key, label: l.label }))]} />
-            </div>
-        </Sheet>
     );
 }

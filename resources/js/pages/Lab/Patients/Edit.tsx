@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, router } from '@inertiajs/react';
-import { AlertTriangle, UsersRound } from 'lucide-react';
+import { AlertTriangle, ChevronDown, UsersRound } from 'lucide-react';
 import AppLayout from '@/layouts/AppLayout';
-import { Button, Checkbox, Input, Select, Skeleton, Textarea, useToast } from '@/components/ui';
+import { Checkbox, Input, Select, Skeleton, Textarea, useToast } from '@/components/ui';
 import { DateField, Form, FormAlert, FormSection, PhoneInput, useApiForm } from '@/components/form';
 import { api, HttpError } from '@/lib/http';
+import { cn } from '@/lib/cn';
 import { useI18n, type MessageKey } from '@/lib/i18n';
 import type { DuplicateCandidate, PatientDetail } from '@/types/counter';
 import { RELATIONS } from '@/types/household';
@@ -23,6 +24,7 @@ export default function PatientEdit({ patientId }: { patientId: string | null })
     const [dups, setDups] = useState<DuplicateCandidate[]>([]);
     const [confirmed, setConfirmed] = useState(false);
     const [relation, setRelation] = useState('');
+    const [more, setMore] = useState(false);
     const lastCheck = useRef('');
 
     useEffect(() => {
@@ -36,6 +38,9 @@ export default function PatientEdit({ patientId }: { patientId: string | null })
                     is_pregnant: p.is_pregnant, is_difficult_draw: p.is_difficult_draw,
                     referrer_report_access: (p as { referrer_report_access?: string }).referrer_report_access ?? 'inherit',
                 });
+                // anything already filled in the extra part is shown, never hidden behind the disclosure
+                const access = (p as { referrer_report_access?: string }).referrer_report_access ?? 'inherit';
+                setMore(Boolean(p.email || p.blood_group || p.alert_note || p.is_vip || p.is_infectious_risk || p.is_pregnant || p.is_difficult_draw || access !== 'inherit'));
             })
             .catch(() => toast.error(t('common.loadError')))
             .finally(() => setLoading(false));
@@ -80,6 +85,7 @@ export default function PatientEdit({ patientId }: { patientId: string | null })
         }
     };
 
+    const showMore = more || Boolean(form.errors.email || form.errors.alert_note);
     const strength = (s: DuplicateCandidate['strength']) => t(`hh.dup.${s}` as MessageKey);
     const likely = dups.filter((c) => c.blocking);
     const family = dups.filter((c) => !c.blocking);
@@ -89,7 +95,7 @@ export default function PatientEdit({ patientId }: { patientId: string | null })
             {loading ? (
                 <Skeleton className="h-96 w-full max-w-3xl" />
             ) : (
-                <div className="mx-auto max-w-3xl">
+                <div className="max-w-3xl">
                     <Form onSubmit={() => void save()} processing={form.processing} onCancel={() => router.visit(patientId ? `/patients/${patientId}` : '/patients')} submitLabel={confirmed ? t('patient.quick.createAnyway') : t('common.save')}>
                         <FormAlert message={dups.length === 0 ? form.formError : null} />
                         {likely.length > 0 ? (
@@ -127,7 +133,7 @@ export default function PatientEdit({ patientId }: { patientId: string | null })
                                 )}
                             </div>
                         ) : null}
-                        <FormSection title={t('cn.patient.identity')}>
+                        <FormSection>
                             <Input label={t('patient.name')} required value={form.data.name} onChange={(e) => form.set('name', e.target.value)} onBlur={() => void check()} error={form.errors.name} autoComplete="off" data-autofocus />
                             <Select label={t('patient.sex')} value={form.data.sex} onChange={(e) => form.set('sex', e.target.value)} error={form.errors.sex} options={[{ value: 'male', label: t('patient.male') }, { value: 'female', label: t('patient.female') }, { value: 'other', label: t('patient.other') }]} />
                             <DateField label={t('patient.dob')} value={form.data.dob} onChange={(v) => { form.set('dob', v); }} onBlur={() => void check()} error={form.errors.dob} max={new Date().toISOString().slice(0, 10)} hint={t('patient.dobHint')} />
@@ -139,17 +145,19 @@ export default function PatientEdit({ patientId }: { patientId: string | null })
                             )}
                             <PhoneInput label={t('patient.phone')} value={form.data.phone} onChange={(v) => form.set('phone', v)} onBlur={() => void check()} error={form.errors.phone} />
                             <Input label="CNIC" inputMode="numeric" dir="ltr" placeholder="35202-1234567-1" value={form.data.cnic} onChange={(e) => form.set('cnic', e.target.value.replace(/[^\d-]/g, ''))} onBlur={() => void check()} error={form.errors.cnic} />
-                            <Input label={t('cn.patient.email')} type="email" dir="ltr" value={form.data.email} onChange={(e) => form.set('email', e.target.value)} error={form.errors.email} />
                             <Input label={t('cn.patient.guardian')} value={form.data.guardian_name} onChange={(e) => form.set('guardian_name', e.target.value)} error={form.errors.guardian_name} />
-                        </FormSection>
-                        <FormSection title={t('cn.patient.contact')}>
                             <Input label={t('patient.city')} value={form.data.city} onChange={(e) => form.set('city', e.target.value)} error={form.errors.city} />
-                            <Select label={t('cn.patient.bloodGroup')} value={form.data.blood_group} onChange={(e) => form.set('blood_group', e.target.value)} options={[{ value: '', label: '-' }, ...['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'].map((v) => ({ value: v, label: v }))]} />
                             <div className="sm:col-span-2">
                                 <Textarea label={t('cn.patient.address')} value={form.data.address} onChange={(e) => form.set('address', e.target.value)} error={form.errors.address} rows={2} />
                             </div>
                         </FormSection>
-                        <FormSection title={t('cn.patient.alerts')} description={t('cn.patient.alertsDesc')}>
+                        <button type="button" aria-expanded={showMore} onClick={() => setMore(!showMore)} className="inline-flex items-center gap-1.5 self-start rounded text-[14px] font-medium text-accent">
+                            <ChevronDown className={cn('size-4 transition', showMore && 'rotate-180')} aria-hidden />
+                            {t('cn.patient.more')}
+                        </button>
+                        {showMore ? <FormSection>
+                            <Input label={t('cn.patient.email')} type="email" dir="ltr" value={form.data.email} onChange={(e) => form.set('email', e.target.value)} error={form.errors.email} />
+                            <Select label={t('cn.patient.bloodGroup')} value={form.data.blood_group} onChange={(e) => form.set('blood_group', e.target.value)} options={[{ value: '', label: '-' }, ...['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'].map((v) => ({ value: v, label: v }))]} />
                             <div className="flex flex-wrap gap-x-6 gap-y-3 sm:col-span-2">
                                 <Checkbox label={t('cn.flag.vip')} checked={form.data.is_vip} onChange={(e) => form.set('is_vip', e.target.checked)} />
                                 <Checkbox label={t('cn.flag.infectious')} checked={form.data.is_infectious_risk} onChange={(e) => form.set('is_infectious_risk', e.target.checked)} />
@@ -163,9 +171,8 @@ export default function PatientEdit({ patientId }: { patientId: string | null })
                             <div className="sm:col-span-2">
                                 <Input label={t('cn.patient.alertNote')} value={form.data.alert_note} onChange={(e) => form.set('alert_note', e.target.value)} error={form.errors.alert_note} />
                             </div>
-                        </FormSection>
+                        </FormSection> : null}
                     </Form>
-                    <p className="mt-2 text-xs text-ink-3"><Button variant="ghost" size="sm" onClick={() => router.visit('/patients')}>{t('cn.back')}</Button></p>
                 </div>
             )}
         </AppLayout>

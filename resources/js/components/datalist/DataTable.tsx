@@ -3,7 +3,8 @@ import { ArrowDown, ArrowUp, ChevronsUpDown } from 'lucide-react';
 import { Skeleton } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { useI18n } from '@/lib/i18n';
-import type { DataListColumn } from '@/components/datalist/types';
+import { RowActions } from '@/components/datalist/RowActions';
+import type { DataListColumn, RowAction } from '@/components/datalist/types';
 import type { Density } from '@/components/datalist/prefs';
 
 const SHOW: Record<NonNullable<DataListColumn<unknown>['show']>, string> = { always: '', lg: 'max-lg:hidden', xl: 'max-xl:hidden' };
@@ -16,6 +17,7 @@ interface Props<T> {
     sort: string | null;
     onSort: (sortKey: string) => void;
     onActivate?: (row: T) => void;
+    rowActions?: (row: T) => RowAction[];
     density: Density;
     loading: boolean;
     condensed: boolean;
@@ -24,7 +26,7 @@ interface Props<T> {
 }
 
 /** Desktop / tablet table: sticky header inside a scroll region, sortable headers, roving-tabindex keyboard navigation. */
-export function DataTable<T>({ title, columns, rows, rowKey, sort, onSort, onActivate, density, loading, condensed }: Props<T>) {
+export function DataTable<T>({ title, columns, rows, rowKey, sort, onSort, onActivate, rowActions, density, loading, condensed }: Props<T>) {
     const { t } = useI18n();
     const [focusIdx, setFocusIdx] = useState(0);
     const body = useRef<HTMLTableSectionElement>(null);
@@ -54,7 +56,7 @@ export function DataTable<T>({ title, columns, rows, rowKey, sort, onSort, onAct
         }
     };
 
-    const pad = condensed ? 'px-3' : 'px-4';
+    const pad = condensed ? 'px-2.5 2xl:px-3' : 'px-2.5 xl:px-3 2xl:px-4';
     const rowH = density === 'compact' ? 'h-8 text-[12px]' : condensed ? 'h-10 text-[13px]' : 'h-11 text-[13px]';
     const dir = sort?.startsWith('-') ? 'desc' : 'asc';
     const sortName = sort?.replace(/^-/, '') ?? null;
@@ -79,7 +81,7 @@ export function DataTable<T>({ title, columns, rows, rowKey, sort, onSort, onAct
                                     scope="col"
                                     aria-sort={sorted ? (dir === 'asc' ? 'ascending' : 'descending') : c.sortKey ? 'none' : undefined}
                                     className={cn(
-                                        'glass sticky top-0 z-10 border-b border-line py-2.5 text-xs font-medium tracking-wide whitespace-nowrap text-ink-3 first:ps-4 last:pe-4 sm:first:ps-6 sm:last:pe-6',
+                                        'glass sticky top-0 z-10 border-b border-line py-2.5 text-xs font-medium tracking-wide whitespace-nowrap text-ink-3 first:ps-4 last:pe-4 xl:first:ps-6 xl:last:pe-6',
                                         pad,
                                         c.align === 'end' ? 'text-end' : 'text-start',
                                         SHOW[c.show ?? 'always'],
@@ -101,6 +103,7 @@ export function DataTable<T>({ title, columns, rows, rowKey, sort, onSort, onAct
                                 </th>
                             );
                         })}
+                        {rowActions ? <th scope="col" className="glass sticky top-0 z-10 w-12 border-b border-line pe-4"><span className="sr-only">{t('list.rowActions')}</span></th> : null}
                     </tr>
                 </thead>
                 <tbody ref={body} className={cn(loading && rows.length > 0 && 'opacity-60 transition-opacity')}>
@@ -128,7 +131,7 @@ export function DataTable<T>({ title, columns, rows, rowKey, sort, onSort, onAct
                                       <td
                                           key={c.key}
                                           className={cn(
-                                              'border-b border-line text-ink group-hover:bg-hover first:ps-4 last:pe-4 sm:first:ps-6 sm:last:pe-6',
+                                              'border-b border-line text-ink group-hover:bg-hover first:ps-4 last:pe-4 xl:first:ps-6 xl:last:pe-6',
                                               pad,
                                               rowH,
                                               c.align === 'end' && 'text-end whitespace-nowrap tabular-nums',
@@ -138,6 +141,11 @@ export function DataTable<T>({ title, columns, rows, rowKey, sort, onSort, onAct
                                           {c.cell(row)}
                                       </td>
                                   ))}
+                                  {rowActions ? (
+                                      <td className="border-b border-line pe-4 text-end group-hover:bg-hover" onClick={(e) => e.stopPropagation()}>
+                                          <RowActions actions={rowActions(row)} />
+                                      </td>
+                                  ) : null}
                               </tr>
                           ))}
                 </tbody>

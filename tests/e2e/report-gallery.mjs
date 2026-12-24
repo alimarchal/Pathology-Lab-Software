@@ -57,7 +57,7 @@ const PERSONAS = {
     rad2: ['gal-rad2@demo-lab.test', 'Dr. Omar Radiologist', 'Radiologist'],
 };
 const CID = psql("select company_id from users where email='owner@demo-lab.test'");
-const BID = psql(`select id from branches where company_id='${CID}' order by created_at limit 1`);
+const BID = psql(`select default_branch_id from users where email='owner@demo-lab.test'`);
 for (const [email, name, role] of Object.values(PERSONAS)) {
     if (psql(`select count(*) from users where email='${email}'`) !== '0') continue;
     const uid = psql('select gen_random_uuid()');
@@ -459,9 +459,9 @@ const contentChecks = (fam, ctx) => {
     if (fam.ai) {
         record(/AI-generated interpretation/.test(text) && /AI-assisted analysis - ?may be wrong|AI-assisted analysis/.test(text), `${fam.id}: the report carries the accepted AI block with its fixed warning`, (text.match(/AI-generated interpretation/) ?? [''])[0]);
         const lab = ctx.reports[0].text;
-        const t1 = (lab.match(/signed on (\d\d-\w{3}-\d{4} \d\d:\d\d)/) ?? [])[1];
+        const t1 = (lab.match(/Reported\s+(\d\d-\w{3}-\d{4} \d\d:\d\d)/) ?? [])[1];
         const t2 = (lab.match(/Accepted by:? .*? on (\d\d-\w{3}-\d{4} \d\d:\d\d)/) ?? [])[1];
-        record(!!t1 && !!t2 && t1.slice(0, 11) === t2.slice(0, 11) && Math.abs(Number(t1.slice(12, 14)) - Number(t2.slice(12, 14))) <= 1, `${fam.id}: signature time and AI review time are in the same (lab) time zone`, `signed ${t1} / AI accepted ${t2}`);
+        record(!!t1 && !!t2 && t1.slice(0, 11) === t2.slice(0, 11) && Math.abs(Number(t1.slice(12, 14)) - Number(t2.slice(12, 14))) <= 1, `${fam.id}: reported time and AI review time are in the same (lab) time zone`, `reported ${t1} / AI accepted ${t2}`);
     }
 };
 

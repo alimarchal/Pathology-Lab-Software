@@ -101,12 +101,12 @@ class InsuranceSettings
         return $this->show();
     }
 
-    /** One query for the plan list, the company's own insurance switch and the owner's switched-off features. @return array{modules: ?list<string>, features_off: list<string>} */
+    /** One query for the plan list, the company's own insurance switch, the owner's switched-off features and "whoever verifies may also approve". @return array{modules: ?list<string>, features_off: list<string>, verifier_approves: bool} */
     public static function stateFor(?string $companyId): array
     {
         $row = DB::table('companies')->where('id', $companyId)->selectRaw(
-            "enabled_modules, (SELECT s.value FROM settings s WHERE s.company_id = companies.id AND s.key = ? AND s.branch_id IS NULL LIMIT 1) AS insurance_switch, (SELECT string_agg(f.key, ',') FROM settings f WHERE f.company_id = companies.id AND f.branch_id IS NULL AND f.key LIKE 'features.%' AND f.value::text = 'false') AS features_off",
-            [self::KEY]
+            "enabled_modules, (SELECT s.value FROM settings s WHERE s.company_id = companies.id AND s.key = ? AND s.branch_id IS NULL LIMIT 1) AS insurance_switch, (SELECT string_agg(f.key, ',') FROM settings f WHERE f.company_id = companies.id AND f.branch_id IS NULL AND f.key LIKE 'features.%' AND f.value::text = 'false') AS features_off, EXISTS (SELECT 1 FROM settings v WHERE v.company_id = companies.id AND v.branch_id IS NULL AND v.key = ? AND v.value::text = 'true') AS verifier_approves",
+            [self::KEY, EffectivePermissions::VERIFIER_SETTING]
         )->first();
         $plan = $row?->enabled_modules === null ? null : array_values(json_decode((string) $row->enabled_modules, true) ?? []);
         $on = $row?->insurance_switch !== null && json_decode((string) $row->insurance_switch, true) === true;
@@ -114,6 +114,7 @@ class InsuranceSettings
         return [
             'modules' => $on ? $plan : array_values(array_diff($plan ?? ModuleCatalog::keys(), ['insurance'])),
             'features_off' => Features::parseOff($row?->features_off),
+            'verifier_approves' => (bool) ($row?->verifier_approves ?? false),
         ];
     }
 

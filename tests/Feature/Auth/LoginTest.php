@@ -20,6 +20,15 @@ class LoginTest extends TestCase
         $this->get('/login')->assertOk()->assertInertia(fn (Assert $page) => $page->component('Auth/Login'));
     }
 
+    /** The second sign-in step once had a controller but no page: everybody with two-factor on was locked out. */
+    public function test_the_two_factor_step_has_a_page(): void
+    {
+        $lab = $this->createLab();
+        $this->get('/two-factor-challenge')->assertRedirect('/login');
+        $this->withSession(['two_factor' => ['user_id' => $lab['owner']->id, 'remember' => false, 'expires' => now()->addMinutes(5)->timestamp]])
+            ->get('/two-factor-challenge')->assertOk()->assertInertia(fn (Assert $page) => $page->component('Auth/TwoFactorChallenge', true));
+    }
+
     public function test_user_can_log_in_and_receives_shared_auth_props(): void
     {
         $lab = $this->createLab();

@@ -34,7 +34,8 @@ class PrintDataBuilder
     {
         $r = $this->branding->resolve($this->branding->forBranch($branchId), $lab + ['city' => null]);
 
-        return ['accent' => $r['accent'], 'logo' => $r['logo'], 'urdu_css' => $r['urdu_css'], 'urdu_font' => $r['urdu_font'], 'name' => $r['lab_name'] ?: $lab['name'], 'tagline' => $r['tagline'], 'footer_cta' => $r['footer_cta']];
+        return ['accent' => $r['accent'], 'logo' => $r['logo'], 'urdu_css' => $r['urdu_css'], 'urdu_font' => $r['urdu_font'], 'name' => $r['lab_name'] ?: $lab['name'], 'tagline' => $r['tagline'], 'footer_cta' => $r['footer_cta'],
+            'thermal_width' => (int) LabSettings::get('print.thermal_width', 80), 'orientation' => (string) LabSettings::get('print.orientation', 'portrait')];
     }
 
     private static function ageText(mixed $dob): string

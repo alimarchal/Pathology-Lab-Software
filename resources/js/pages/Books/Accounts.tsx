@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
-import { router } from '@inertiajs/react';
-import { ChevronDown, ChevronRight, ListTree, Pencil, Plus, Search } from 'lucide-react';
+import { Link } from '@inertiajs/react';
+import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, ListTree, Pencil, Plus, ScrollText, Search } from 'lucide-react';
 import { Amount, BooksPage, ErrorBox, SkeletonBlock } from '@/components/books/kit';
+import { RowActions } from '@/components/datalist/RowActions';
 import { AsyncSelect, FormAlert, useApiForm, useConfirm, type AsyncOption } from '@/components/form';
-import { Badge, Button, Card, Checkbox, EmptyState, Input, Select, Sheet, Switch, Tabs, Textarea, useToast } from '@/components/ui';
+import { Badge, Button, Card, Checkbox, EmptyState, IconButton, Input, Select, Sheet, Switch, Tabs, Textarea, useToast } from '@/components/ui';
 import { ACC, accountName, BIG, CASH_FLOWS, cents, fromCents, SECTIONS, today, useApi, useBooksCan, useBranches, type Account, type Paged } from '@/lib/accounting';
 import { accountLoader } from '@/lib/accountingLoaders';
 import type { TrialBalanceData } from '@/lib/accountingReports';
@@ -106,26 +107,29 @@ export default function Accounts() {
     return (
         <BooksPage
             title={t('acc.nav.accounts')}
-            subtitle={t('acc.chart.intro')}
             crumbs={[{ label: t('acc.nav.accounts') }]}
             actions={can.chart_manage ? <Button variant="primary" icon={<Plus className="size-4" aria-hidden />} onClick={() => setAdding('root')} data-testid="add-account">{t('acc.chart.add')}</Button> : null}
         >
-            <div className="no-print mb-4 flex flex-wrap items-center gap-3">
-                <Tabs items={[{ key: 'chart', label: t('acc.chart.tabChart') }, { key: 'roles', label: t('acc.chart.tabRoles'), count: roles.data?.data.length }]} value={tab} onChange={setTab} />
+            <div className="no-print mb-3 flex flex-wrap items-center gap-2">
+                <Tabs items={[{ key: 'chart', label: t('acc.chart.tabChart') }, { key: 'roles', label: t('acc.chart.tabRoles') }]} value={tab} onChange={setTab} />
+                {tab === 'chart' ? (
+                    <>
+                        <label className="relative min-w-0 flex-1 basis-56 sm:max-w-sm">
+                            <span className="sr-only">{t('acc.chart.search')}</span>
+                            <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-ink-3" aria-hidden />
+                            <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('acc.chart.search')} className="h-9 w-full rounded-[10px] bg-surface ps-9 pe-3 text-sm text-ink shadow-sm placeholder:text-ink-3 focus:shadow-[0_0_0_1px_var(--accent),var(--ring)]" />
+                        </label>
+                        <div className="ms-auto flex items-center gap-2 text-[13px] text-ink-2">
+                            <Switch checked={showInactive} onChange={setShowInactive} label={t('acc.chart.showInactive')} /> {t('acc.chart.showInactive')}
+                            <IconButton className="bg-surface text-ink shadow-sm" label={t('acc.chart.expandAll')} icon={<ChevronsUpDown className="size-4" aria-hidden />} onClick={() => setOpen(new Set(accounts.filter((a) => a.is_group).map((a) => a.id)))} />
+                            <IconButton className="bg-surface text-ink shadow-sm" label={t('acc.chart.collapseAll')} icon={<ChevronsDownUp className="size-4" aria-hidden />} onClick={() => setOpen(new Set())} />
+                        </div>
+                    </>
+                ) : null}
             </div>
 
             {list.error ? <ErrorBox error={list.error} onRetry={list.reload} /> : !list.data ? <Card><SkeletonBlock rows={10} /></Card> : tab === 'chart' ? (
                 <Card>
-                    <div className="no-print flex flex-wrap items-center gap-3 border-b border-line px-5 py-3">
-                        <label className="relative min-w-56 flex-1 sm:max-w-sm">
-                            <span className="sr-only">{t('acc.chart.search')}</span>
-                            <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-ink-3" aria-hidden />
-                            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('acc.chart.search')} className="h-9 w-full rounded-[10px] bg-surface ps-9 pe-3 text-sm shadow-[0_0_0_1px_var(--border-strong)] focus:shadow-[0_0_0_1px_var(--accent),var(--ring)]" />
-                        </label>
-                        <Button size="sm" onClick={() => setOpen(new Set(accounts.filter((a) => a.is_group).map((a) => a.id)))}>{t('acc.chart.expandAll')}</Button>
-                        <Button size="sm" onClick={() => setOpen(new Set())}>{t('acc.chart.collapseAll')}</Button>
-                        <div className="ms-auto flex items-center gap-2 text-[13px] text-ink-2"><Switch checked={showInactive} onChange={setShowInactive} label={t('acc.chart.showInactive')} /> {t('acc.chart.showInactive')}</div>
-                    </div>
                     {rows.length === 0 ? (
                         <EmptyState icon={ListTree} title={t('acc.chart.emptyTitle')} description={query ? t('acc.chart.emptySearch') : t('acc.chart.emptyHint')} />
                     ) : (
@@ -133,12 +137,12 @@ export default function Accounts() {
                             <table className="w-full min-w-[640px] text-[14px]" data-testid="chart-table">
                                 <caption className="sr-only">{t('acc.nav.accounts')}</caption>
                                 <thead>
-                                    <tr className="border-b border-line text-[12px] tracking-wide text-ink-3 uppercase">
-                                        <th scope="col" className="px-5 py-3 text-start font-semibold">{t('acc.col.account')}</th>
-                                        <th scope="col" className="px-3 py-3 text-start font-semibold max-lg:hidden">{t('acc.col.type')}</th>
-                                        <th scope="col" className="px-3 py-3 text-start font-semibold max-xl:hidden">{t('acc.chart.roles')}</th>
-                                        <th scope="col" className="px-3 py-3 text-end font-semibold">{t('acc.col.balance')}</th>
-                                        <th scope="col" className="px-5 py-3 text-end font-semibold"><span className="sr-only">{t('acc.col.actions')}</span></th>
+                                    <tr className="border-b border-line text-xs tracking-wide text-ink-3">
+                                        <th scope="col" className="px-5 py-2.5 text-start font-medium">{t('acc.col.account')}</th>
+                                        <th scope="col" className="px-3 py-2.5 text-start font-medium max-lg:hidden">{t('acc.col.type')}</th>
+                                        <th scope="col" className="px-3 py-2.5 text-start font-medium max-xl:hidden">{t('acc.chart.roles')}</th>
+                                        <th scope="col" className="px-3 py-2.5 text-end font-medium">{t('acc.col.balance')}</th>
+                                        <th scope="col" className="px-5 py-2.5 text-end font-medium"><span className="sr-only">{t('acc.col.actions')}</span></th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -155,7 +159,7 @@ export default function Accounts() {
                                                             </button>
                                                         ) : <span className="size-6 shrink-0" aria-hidden />}
                                                         <bdi dir="ltr" className="font-mono text-[13px] text-ink-3">{a.code}</bdi>
-                                                        <span className="min-w-0 truncate">{accountName(a)}</span>
+                                                        {a.is_group || !can.reports ? <span className="min-w-0 truncate">{accountName(a)}</span> : <Link href={`/books/ledger?account=${a.id}`} className="min-w-0 truncate hover:text-accent hover:underline">{accountName(a)}</Link>}
                                                         {!a.is_active ? <Badge>{t('acc.status.inactive')}</Badge> : null}
                                                         {a.is_contra ? <Badge>{t('acc.chart.contra')}</Badge> : null}
                                                     </div>
@@ -165,12 +169,15 @@ export default function Accounts() {
                                                     <div className="flex flex-wrap gap-1">{(roleOf.get(a.id) ?? []).slice(0, 3).map((r) => <Badge key={r} tone="accent">{roleLabel(r, t)}</Badge>)}</div>
                                                 </td>
                                                 <td className="px-3 py-2 text-end">{can.reports && tb.data ? <Amount value={fromCents(n.total)} brackets /> : null}</td>
-                                                <td className="px-5 py-2 text-end">
-                                                    <div className="flex items-center justify-end gap-1">
-                                                        {!a.is_group ? <Button size="sm" variant="ghost" onClick={() => router.visit(`/books/ledger?account=${a.id}`)}>{t('acc.chart.statement')}</Button> : <span className="w-[6.5rem] max-sm:hidden" aria-hidden />}
-                                                        {can.chart_manage ? (a.is_group ? <Button size="sm" variant="ghost" aria-label={t('acc.chart.addChild', { name: a.name })} icon={<Plus className="size-4" aria-hidden />} onClick={() => setAdding(a)} /> : <span className="size-8" aria-hidden />) : null}
-                                                        {can.chart_manage ? <Button size="sm" variant="ghost" aria-label={t('acc.chart.edit', { name: a.name })} icon={<Pencil className="size-4" aria-hidden />} onClick={() => setEdit(a)} /> : null}
-                                                    </div>
+                                                <td className="px-5 py-1 text-end">
+                                                    <RowActions
+                                                        label={t('acc.chart.menu', { name: a.name })}
+                                                        actions={[
+                                                            { key: 'statement', label: t('acc.chart.statement'), icon: <ScrollText className="size-4 text-ink-3" aria-hidden />, href: `/books/ledger?account=${a.id}`, hidden: a.is_group || !can.reports },
+                                                            { key: 'child', label: t('acc.chart.add'), icon: <Plus className="size-4 text-ink-3" aria-hidden />, onClick: () => setAdding(a), hidden: !a.is_group || !can.chart_manage },
+                                                            { key: 'edit', label: t('acc.chart.editTitle'), icon: <Pencil className="size-4 text-ink-3" aria-hidden />, onClick: () => setEdit(a), hidden: !can.chart_manage },
+                                                        ]}
+                                                    />
                                                 </td>
                                             </tr>
                                         );
@@ -208,11 +215,11 @@ function RolesTable({ roles, loading, error, onRetry, canManage, onChanged }: { 
                 <table className="w-full min-w-[560px] text-[14px]" data-testid="roles-table">
                     <caption className="sr-only">{t('acc.chart.tabRoles')}</caption>
                     <thead>
-                        <tr className="border-b border-line text-[12px] tracking-wide text-ink-3 uppercase">
-                            <th scope="col" className="px-5 py-3 text-start font-semibold">{t('acc.roles.role')}</th>
-                            <th scope="col" className="px-3 py-3 text-start font-semibold">{t('acc.roles.account')}</th>
-                            <th scope="col" className="px-3 py-3 text-start font-semibold max-md:hidden">{t('acc.roles.scope')}</th>
-                            <th scope="col" className="px-5 py-3 text-end font-semibold"><span className="sr-only">{t('acc.col.actions')}</span></th>
+                        <tr className="border-b border-line text-xs tracking-wide text-ink-3">
+                            <th scope="col" className="px-5 py-2.5 text-start font-medium">{t('acc.roles.role')}</th>
+                            <th scope="col" className="px-3 py-2.5 text-start font-medium">{t('acc.roles.account')}</th>
+                            <th scope="col" className="px-3 py-2.5 text-start font-medium max-md:hidden">{t('acc.roles.scope')}</th>
+                            <th scope="col" className="px-5 py-2.5 text-end font-medium"><span className="sr-only">{t('acc.col.actions')}</span></th>
                         </tr>
                     </thead>
                     <tbody>

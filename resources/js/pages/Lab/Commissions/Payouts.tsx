@@ -1,7 +1,7 @@
 import AppLayout from '@/layouts/AppLayout';
 import { DataList, useInertiaList, type DataListColumn, type FilterDef } from '@/components/datalist';
 import { referrerLoader } from '@/components/form';
-import { BillingTabs } from '@/components/counter/CounterBits';
+import { MoneyTabs } from '@/components/finance/bits';
 import { Badge } from '@/components/ui';
 import { useI18n } from '@/lib/i18n';
 import { formatDate } from '@/lib/format';
@@ -33,9 +33,9 @@ export default function Payouts({ payouts }: { payouts: Paginated<PayoutRow> }) 
         { key: 'status', header: t('cn.col.status'), card: 'badge', cell: (p) => <Badge tone={p.status === 'paid' ? 'success' : 'neutral'}>{statusLabel(p.status)}</Badge>, value: (p) => statusLabel(p.status) },
     ];
     return (
-        <AppLayout title={t('cn.tab.payouts')} wide>
-            <BillingTabs />
-            <DataList<PayoutRow> id="payouts" title={t('cn.tab.payouts')} list={list} rows={payouts.data} meta={payouts} rowKey={(p) => p.id} filters={filters} columns={columns} emptyTitle={t('cn.comm.noPayouts')} />
+        <AppLayout title={t('cn.tab.payouts')}>
+            <MoneyTabs area="commissions" />
+            <DataList<PayoutRow> id="payouts" title={t('cn.tab.payouts')} list={list} rows={payouts.data} meta={payouts} rowKey={(p) => p.id} quickKey="status" filters={filters} columns={columns} emptyTitle={t('cn.comm.noPayouts')} />
         </AppLayout>
     );
 }

@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronDown, Plus, Trash2 } from 'lucide-react';
 import AppLayout from '@/layouts/AppLayout';
 import { DataList, useFetchList, type DataListColumn, type FilterDef } from '@/components/datalist';
 import { FormAlert, useConfirm } from '@/components/form';
-import { Badge, Button, Input, Select, Skeleton, Textarea, useToast } from '@/components/ui';
+import { Badge, Button, Checkbox, Input, Select, Skeleton, Textarea, useToast } from '@/components/ui';
 import { CatalogNav } from '@/components/admin/CatalogNav';
 import { Section, StickyBar, ToggleRow, useUnsavedGuard } from '@/components/admin/kit';
 import { A, useLookup } from '@/lib/admin/api';
+import { cn } from '@/lib/cn';
 import { api, HttpError } from '@/lib/http';
 import { useI18n, type MessageKey } from '@/lib/i18n';
 import { usePermission } from '@/lib/permissions';
@@ -39,12 +40,10 @@ export default function Narrative() {
     ];
     if (editing) return <TemplateEditor id={editing === 'new' ? null : editing} onDone={(changed) => { setEditing(null); if (changed) list.reload(); }} />;
     return (
-        <AppLayout title={t('ad.settings.i.narrative')} wide>
+        <AppLayout title={t('ad.settings.i.narrative')} actions={can('narrative_templates.manage') ? <Button variant="primary" icon={<Plus className="size-4" aria-hidden />} onClick={() => setEditing('new')} data-testid="tpl-new">{t('ad.new', { what: t('ad.n.template') })}</Button> : undefined}>
             <CatalogNav />
-            <p className="mb-4 max-w-3xl text-[14px] text-ink-2">{t('ad.nar.intro')}</p>
             <DataList<TplRow> id="catalog-narrative" title={t('ad.cat.narrative')} list={list} rows={list.rows} meta={list.meta} error={list.error?.message ?? null} rowKey={(r) => r.id} filters={filters} columns={columns}
-                searchKey="name" onRowClick={(r) => setEditing(r.id)} emptyTitle={t('ad.nar.empty')} emptyDescription={t('ad.nar.emptyHint')}
-                toolbar={can('narrative_templates.manage') ? <Button variant="primary" icon={<Plus className="size-4" aria-hidden />} onClick={() => setEditing('new')} data-testid="tpl-new">{t('ad.new', { what: t('ad.n.template') })}</Button> : null} />
+                searchKey="name" onRowClick={(r) => setEditing(r.id)} emptyTitle={t('ad.nar.empty')} emptyDescription={t('ad.nar.emptyHint')} />
         </AppLayout>
     );
 }
@@ -61,6 +60,7 @@ function TemplateEditor({ id, onDone }: { id: string | null; onDone: (changed: b
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [formError, setFormError] = useState<string | null>(null);
     const [saving, setSaving] = useState(false);
+    const [open, setOpen] = useState<number | null>(null);
     useUnsavedGuard(dirty);
 
     useEffect(() => {
@@ -70,11 +70,11 @@ function TemplateEditor({ id, onDone }: { id: string | null; onDone: (changed: b
             setTpl({ ...d, description: d.description ?? '', impression_default: d.impression_default ?? '', sections: d.sections.map((s) => ({ ...s, default_text: s.default_text ?? '', unit: s.unit ?? '', options: (s.options ?? []).join('\n'), normal_low: s.normal_low ?? '', normal_high: s.normal_high ?? '' })) });
         });
     }, [id]);
-    if (!tpl) return <AppLayout title={t('ad.settings.i.narrative')} wide><Skeleton className="h-96 w-full" /></AppLayout>;
+    if (!tpl) return <AppLayout title={t('ad.settings.i.narrative')}><Skeleton className="h-96 w-full" /></AppLayout>;
 
     const setField = <K extends keyof Tpl>(k: K, v: Tpl[K]) => { setTpl({ ...tpl, [k]: v }); setDirty(true); setErrors((e) => { const { [k as string]: _x, ...r } = e; return r; }); };
     const setSec = (i: number, p: Partial<Sec>) => { setTpl({ ...tpl, sections: tpl.sections.map((s, k) => (k === i ? { ...s, ...p } : s)) }); setDirty(true); };
-    const move = (i: number, d: -1 | 1) => { const s = [...tpl.sections]; const j = i + d; if (j < 0 || j >= s.length) return; [s[i], s[j]] = [s[j]!, s[i]!]; setTpl({ ...tpl, sections: s }); setDirty(true); };
+    const move = (i: number, d: -1 | 1) => { const s = [...tpl.sections]; const j = i + d; if (j < 0 || j >= s.length) return; [s[i], s[j]] = [s[j]!, s[i]!]; setTpl({ ...tpl, sections: s }); setDirty(true); setOpen(open === i ? j : open === j ? i : open); };
     const slug = (v: string) => v.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 40);
 
     const save = async () => {
@@ -97,6 +97,8 @@ function TemplateEditor({ id, onDone }: { id: string | null; onDone: (changed: b
         } catch (e) {
             if (e instanceof HttpError && e.status === 422) {
                 setErrors(e.firstErrors);
+                const bad = Object.keys(e.firstErrors).find((k) => k.startsWith('sections.'));
+                if (bad) setOpen(Number(bad.split('.')[1]));
                 setFormError(t('ad.fixErrors'));
             } else setFormError(e instanceof Error ? e.message : t('common.error'));
         } finally {
@@ -115,8 +117,7 @@ function TemplateEditor({ id, onDone }: { id: string | null; onDone: (changed: b
         }
     };
     return (
-        <AppLayout title={tpl.name || t('ad.new', { what: t('ad.n.template') })} wide>
-            <CatalogNav />
+        <AppLayout title={tpl.name || t('ad.new', { what: t('ad.n.template') })} actions={<Button onClick={() => onDone(false)}>{t('ad.back')}</Button>}>
             <div className="flex flex-col gap-5">
                 <FormAlert message={formError} />
                 <Section title={t('ad.nar.header')}>
@@ -131,9 +132,24 @@ function TemplateEditor({ id, onDone }: { id: string | null; onDone: (changed: b
                     <ToggleRow label={t('ad.active')} checked={tpl.is_active} disabled={!canEdit} onChange={(v) => setField('is_active', v)} />
                 </Section>
                 <Section title={t('ad.nar.sections')} hint={t('ad.nar.sectionsHint')}>
-                    <ol className="flex flex-col gap-3">
+                    <ol className="-my-2 divide-y divide-line">
                         {tpl.sections.map((s, i) => (
-                            <li key={i} className="rounded-xl bg-surface-2 p-4" data-testid="tpl-section">
+                            <li key={i} className="py-1" data-testid="tpl-section">
+                                <div className="flex min-h-11 items-center gap-1">
+                                    <button type="button" aria-expanded={open === i} onClick={() => setOpen(open === i ? null : i)} className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg py-2 text-start hover:bg-hover">
+                                        <ChevronDown className={cn('size-4 shrink-0 text-ink-3 transition', open !== i && '-rotate-90 rtl:rotate-90')} aria-hidden />
+                                        <span className="truncate text-[14px] font-medium text-ink">{s.title || t('ad.nar.addSection')}</span>
+                                        <span className="shrink-0 text-[13px] text-ink-3">{t(`ad.ftype.${s.field_type}` as MessageKey)}{s.required ? ` · ${t('ad.nar.required')}` : ''}</span>
+                                    </button>
+                                    {canEdit ? (
+                                        <>
+                                            <Button size="sm" variant="ghost" aria-label={t('ad.moveUp')} icon={<ArrowUp className="size-4" aria-hidden />} onClick={() => move(i, -1)} disabled={i === 0} />
+                                            <Button size="sm" variant="ghost" aria-label={t('ad.moveDown')} icon={<ArrowDown className="size-4" aria-hidden />} onClick={() => move(i, 1)} disabled={i === tpl.sections.length - 1} />
+                                            <Button size="sm" variant="ghost" className="text-danger" aria-label={t('ad.remove')} icon={<Trash2 className="size-4" aria-hidden />} onClick={() => { setTpl({ ...tpl, sections: tpl.sections.filter((_, k) => k !== i) }); setDirty(true); setOpen(null); }} />
+                                        </>
+                                    ) : null}
+                                </div>
+                                {open === i ? <div className="pt-2 pb-4 sm:ps-6">
                                 <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
                                     <Input label={t('ad.nar.secTitle')} required value={s.title} disabled={!canEdit} error={errors[`sections.${i}.title`]} onChange={(e) => setSec(i, { title: e.target.value, key: s.id ? s.key : slug(e.target.value) })} />
                                     <Select label={t('ad.nar.fieldType')} value={s.field_type} disabled={!canEdit} onChange={(e) => setSec(i, { field_type: e.target.value })} options={FIELD_TYPES.map((f) => ({ value: f, label: t(`ad.ftype.${f}` as MessageKey) }))} hint={t(`ad.ftype.${s.field_type}.hint` as MessageKey)} />
@@ -147,28 +163,18 @@ function TemplateEditor({ id, onDone }: { id: string | null; onDone: (changed: b
                                     {s.field_type === 'select' ? <div className="md:col-span-2"><Textarea label={t('ad.nar.options')} hint={t('ad.nar.optionsHint')} value={s.options} disabled={!canEdit} error={errors[`sections.${i}.options`]} onChange={(e) => setSec(i, { options: e.target.value })} /></div> : null}
                                     <div className="md:col-span-2"><Textarea label={t('ad.nar.defaultText')} hint={t('ad.nar.defaultHint')} value={s.default_text} disabled={!canEdit} onChange={(e) => setSec(i, { default_text: e.target.value })} /></div>
                                 </div>
-                                <div className="mt-3 flex flex-wrap items-center gap-2">
-                                    <label className="inline-flex items-center gap-2 text-sm text-ink"><input type="checkbox" className="size-[18px] accent-[var(--accent)]" checked={s.required} disabled={!canEdit} onChange={(e) => setSec(i, { required: e.target.checked })} />{t('ad.nar.required')}</label>
-                                    <span className="flex-1" />
-                                    {canEdit ? (
-                                        <>
-                                            <Button size="sm" variant="ghost" aria-label={t('ad.moveUp')} icon={<ArrowUp className="size-4" aria-hidden />} onClick={() => move(i, -1)} disabled={i === 0} />
-                                            <Button size="sm" variant="ghost" aria-label={t('ad.moveDown')} icon={<ArrowDown className="size-4" aria-hidden />} onClick={() => move(i, 1)} disabled={i === tpl.sections.length - 1} />
-                                            <Button size="sm" variant="ghost" className="text-danger" aria-label={t('ad.remove')} icon={<Trash2 className="size-4" aria-hidden />} onClick={() => { setTpl({ ...tpl, sections: tpl.sections.filter((_, k) => k !== i) }); setDirty(true); }} />
-                                        </>
-                                    ) : null}
-                                </div>
+                                <div className="mt-3"><Checkbox label={t('ad.nar.required')} checked={s.required} disabled={!canEdit} onChange={(e) => setSec(i, { required: e.target.checked })} /></div>
+                                </div> : null}
                             </li>
                         ))}
                     </ol>
-                    {canEdit ? <div className="mt-3"><Button icon={<Plus className="size-4" aria-hidden />} onClick={() => { setTpl({ ...tpl, sections: [...tpl.sections, { key: '', title: '', default_text: '', field_type: 'text', unit: '', options: '', normal_low: '', normal_high: '', required: false }] }); setDirty(true); }}>{t('ad.nar.addSection')}</Button></div> : null}
+                    {canEdit ? <div className="mt-3"><Button icon={<Plus className="size-4" aria-hidden />} onClick={() => { setTpl({ ...tpl, sections: [...tpl.sections, { key: '', title: '', default_text: '', field_type: 'text', unit: '', options: '', normal_low: '', normal_high: '', required: false }] }); setDirty(true); setOpen(tpl.sections.length); }}>{t('ad.nar.addSection')}</Button></div> : null}
                 </Section>
             </div>
-            <StickyBar note={dirty ? <span role="status">{t('ad.unsaved')}</span> : undefined}>
+            {canEdit ? <StickyBar note={dirty ? <span role="status">{t('ad.unsaved')}</span> : undefined}>
                 {id && canEdit ? <Button variant="ghost" className="me-auto text-danger" icon={<Trash2 className="size-4" aria-hidden />} onClick={() => void remove()}>{t('ad.delete')}</Button> : null}
-                <Button onClick={() => onDone(false)}>{t('ad.back')}</Button>
                 {canEdit ? <Button variant="primary" loading={saving} disabled={!dirty} onClick={() => void save()} data-testid="tpl-save">{t('common.save')}</Button> : null}
-            </StickyBar>
+            </StickyBar> : null}
         </AppLayout>
     );
 }

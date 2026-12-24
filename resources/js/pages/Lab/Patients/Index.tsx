@@ -1,10 +1,9 @@
-import { Link } from '@inertiajs/react';
-import { UserPlus } from 'lucide-react';
+import { FilePlus2, Pencil, UserPlus } from 'lucide-react';
 import AppLayout from '@/layouts/AppLayout';
 import { DataList, useInertiaList, type DataListColumn, type FilterDef } from '@/components/datalist';
 import { FlagBadges } from '@/components/counter/CounterBits';
-import { Button } from '@/components/ui';
-import { Can } from '@/lib/permissions';
+import { Avatar, LinkButton } from '@/components/ui';
+import { Can, usePermission } from '@/lib/permissions';
 import { useI18n } from '@/lib/i18n';
 import { formatDate } from '@/lib/format';
 import { ageLabel } from '@/lib/counter';
@@ -16,6 +15,7 @@ const DEFAULTS = { sort: '-created_at' };
 
 export default function PatientsIndex({ patients }: { patients: Paginated<PatientRow> }) {
     const { t } = useI18n();
+    const { can } = usePermission();
     const list = useInertiaList({ only: ONLY, defaults: DEFAULTS });
     const sexOptions = [{ value: 'male', label: t('patient.male') }, { value: 'female', label: t('patient.female') }, { value: 'other', label: t('patient.other') }];
     const filters: FilterDef[] = [
@@ -35,8 +35,11 @@ export default function PatientsIndex({ patients }: { patients: Paginated<Patien
         { key: 'with_orders', type: 'boolean', label: t('cn.patient.withOrders') },
     ];
     const columns: DataListColumn<PatientRow>[] = [
+        {
+            key: 'name', header: t('patient.name'), sortKey: 'name', required: true, card: 'title', value: (p) => p.name,
+            cell: (p) => <span className="flex items-center gap-3 py-1"><Avatar name={p.name} /><span className="font-medium">{p.name}</span></span>,
+        },
         { key: 'mrn', header: 'MRN', sortKey: 'mrn', required: true, card: 'subtitle', cell: (p) => <span className="ltr-iso tabular-nums">{p.mrn}</span>, value: (p) => p.mrn },
-        { key: 'name', header: t('patient.name'), sortKey: 'name', required: true, card: 'title', cell: (p) => <span className="font-medium">{p.name}</span>, value: (p) => p.name },
         { key: 'sex', header: t('patient.sex'), cell: (p) => (p.sex ? t(`patient.${p.sex}`) : ''), value: (p) => p.sex ?? '' },
         { key: 'age', header: t('cn.patient.age'), sortKey: 'dob', cell: (p) => ageLabel(p.dob), value: (p) => ageLabel(p.dob) },
         { key: 'city', header: t('patient.city'), sortKey: 'city', show: 'lg', cell: (p) => p.city ?? '', value: (p) => p.city ?? '' },
@@ -46,13 +49,9 @@ export default function PatientsIndex({ patients }: { patients: Paginated<Patien
     return (
         <AppLayout
             title={t('nav.i.patients')}
-            wide
             actions={
                 <Can perm="patients.create">
-                    <Link href="/patients/create" className="inline-flex h-9 items-center gap-2 rounded-[10px] bg-accent-solid px-4 text-sm font-medium text-white shadow-sm hover:brightness-110">
-                        <UserPlus className="size-4" aria-hidden />
-                        <span className="max-sm:sr-only">{t('cn.patient.register')}</span>
-                    </Link>
+                    <LinkButton href="/patients/create" variant="primary" icon={<UserPlus className="size-4" aria-hidden />}>{t('cn.patient.register')}</LinkButton>
                 </Can>
             }
         >
@@ -64,13 +63,17 @@ export default function PatientsIndex({ patients }: { patients: Paginated<Patien
                 meta={patients}
                 rowKey={(p) => p.id}
                 rowHref={(p) => `/patients/${p.id}`}
+                rowActions={(p) => [
+                    { key: 'order', label: t('nav.i.new_order'), icon: <FilePlus2 className="size-4 text-ink-3" aria-hidden />, href: `/orders/create?patient=${p.id}`, hidden: !can('orders.create') },
+                    { key: 'edit', label: t('cn.edit'), icon: <Pencil className="size-4 text-ink-3" aria-hidden />, href: `/patients/${p.id}/edit`, hidden: !can('patients.update') },
+                ]}
                 searchKey="name"
                 searchPlaceholder={t('cn.patient.searchPh')}
                 filters={filters}
                 columns={columns}
                 emptyTitle={t('cn.patient.empty')}
                 emptyDescription={t('cn.patient.emptyDesc')}
-                emptyAction={<Can perm="patients.create"><Link href="/patients/create"><Button variant="primary">{t('cn.patient.register')}</Button></Link></Can>}
+                emptyAction={<Can perm="patients.create"><LinkButton href="/patients/create" variant="primary">{t('cn.patient.register')}</LinkButton></Can>}
             />
         </AppLayout>
     );

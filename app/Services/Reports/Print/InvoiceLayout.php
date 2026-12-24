@@ -10,7 +10,7 @@ use Mpdf\Output\Destination;
 
 /**
  * The printed invoice / receipt in three paper formats, in colour or pure black and white:
- *   thermal  80 mm roll (height measured, no wasted paper)
+ *   thermal  80 mm (or 58 mm, `look.thermal_width`) roll (height measured, no wasted paper)
  *   a5       148 x 210 mm portrait, the paper-saving default for 3-8 line invoices
  *   a4       210 x 297 mm
  * A long list continues on the next page(s) with a slim repeated header and a repeated column header. mPDF has no flexbox, so the
@@ -21,6 +21,12 @@ class InvoiceLayout
     public const FORMATS = ['thermal', 'a5', 'a4'];
 
     public const COLOUR_MODES = ['colour', 'mono'];
+
+    /** Paper turn of the A4 / A5 formats (a roll has none). */
+    public const ORIENTATIONS = ['portrait', 'landscape'];
+
+    /** Common receipt printers, mm. */
+    public const THERMAL_WIDTHS = [80, 58];
 
     public function __construct(private readonly PdfFactory $factory, private readonly ?QrRenderer $qr = null) {}
 
@@ -236,7 +242,7 @@ class InvoiceLayout
     {
         $pt = $d['patient'] ?? [];
         $ageSex = trim(implode(' / ', array_filter([$pt['age'] ?? '', $pt['sex'] ?? ''])));
-        $a4 = $format === 'a4';
+        $a4 = $format === 'a4' || ($d['look']['orientation'] ?? 'portrait') === 'landscape';   // one row of facts fits a landscape A5 too
         $td = 'background:'.$p['tint'].';border:0.2mm solid '.$p['line'].';padding:2mm 2.5mm;vertical-align:top;';
         $cell = fn (string $label, string $val, string $w = '', int $span = 1) => '<td '.($span > 1 ? 'colspan="'.$span.'" ' : '').'style="'.$td.($w !== '' ? 'width:'.$w.';' : '').'"><span class="lbl">'.$label.'</span><br><b>'.($val === '' ? '-' : $val).'</b></td>';
         $patient = '<td style="'.$td.($a4 ? 'width:34%;' : 'width:50%;').'"><span class="lbl">Patient</span><br><b style="font-size:'.($a4 ? '11pt' : '10pt').';">'.Text::e($pt['name'] ?? '').'</b><br><span class="mute" style="font-size:0.92em;">'.(str_starts_with(strtoupper((string) ($pt['mrn'] ?? '')), 'MRN') ? '' : 'MRN ').Text::e($pt['mrn'] ?? '-').($ageSex !== '' ? ' &middot; '.Text::e($ageSex) : '').(! empty($pt['phone']) ? '<br>'.Text::e($pt['phone']) : '').'</span></td>';
@@ -308,7 +314,7 @@ class InvoiceLayout
     private function paged(array $d, array $p, string $format, string $title): array
     {
         $a4 = $format === 'a4';
-        $mpdf = $this->factory->make(['format' => $a4 ? 'A4' : 'A5', 'orientation' => 'P', 'margin_left' => $a4 ? 12 : 8, 'margin_right' => $a4 ? 12 : 8, 'margin_top' => $a4 ? 12 : 8, 'margin_bottom' => $a4 ? 24 : 21, 'margin_header' => 6, 'margin_footer' => $a4 ? 7 : 5,
+        $mpdf = $this->factory->make(['format' => $a4 ? 'A4' : 'A5', 'orientation' => ($d['look']['orientation'] ?? 'portrait') === 'landscape' ? 'L' : 'P', 'margin_left' => $a4 ? 12 : 8, 'margin_right' => $a4 ? 12 : 8, 'margin_top' => $a4 ? 12 : 8, 'margin_bottom' => $a4 ? 24 : 21, 'margin_header' => 6, 'margin_footer' => $a4 ? 7 : 5,
             'default_font_size' => $a4 ? 9.5 : 8.3, 'urdu_font' => $d['look']['urdu_font'] ?? null]);
         $mpdf->SetHTMLFooter($this->footer($d, $p, $format, true));
         $mpdf->WriteHTML($this->css($p, $format));
@@ -415,7 +421,9 @@ class InvoiceLayout
             .$this->portal($d, $p, 'thermal')
             .$sep.'<div class="c" style="font-size:7pt;">'.(! empty($d['cashier']) ? 'Cashier: '.Text::e($d['cashier']).'<br>' : '').'<b>Thank you for choosing '.Text::e($p['name']).'.</b><br>Keep this to collect your reports.<br>Computer generated - no signature required.</div>';
 
-        $make = fn (float $h) => $this->factory->make(['format' => [80, $h], 'margin_left' => 3.5, 'margin_right' => 3.5, 'margin_top' => 4, 'margin_bottom' => 4, 'default_font_size' => 8, 'urdu_font' => $d['look']['urdu_font'] ?? null]);
+        $width = in_array((int) ($d['look']['thermal_width'] ?? 80), self::THERMAL_WIDTHS, true) ? (int) ($d['look']['thermal_width'] ?? 80) : 80;
+        $side = $width === 58 ? 2.0 : 3.5;   // 58 mm paper prints about 48-54 mm wide
+        $make = fn (float $h) => $this->factory->make(['format' => [$width, $h], 'margin_left' => $side, 'margin_right' => $side, 'margin_top' => 4, 'margin_bottom' => 4, 'default_font_size' => 8, 'urdu_font' => $d['look']['urdu_font'] ?? null]);
 
         // pass 1 on a tall page to measure, pass 2 on the exact height so the roll is not wasted
         $probe = $make(2000);

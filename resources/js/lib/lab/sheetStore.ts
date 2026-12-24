@@ -179,6 +179,14 @@ export class SheetStore {
         return { filled, total, abnormal, critical, unconfirmed };
     }
 
+    /** Typed or changed values of a section that were not handed over yet (unsaved, or saved as draft). Unconfirmed defaults do not count. */
+    unsubmitted(section: SheetSection): boolean {
+        return this.keysOf(section).some((key) => {
+            const r = this.rows.get(key);
+            return Boolean(r && !r.calculated && !r.isDefault && (r.dirty || (r.status === 'draft' && r.value.trim() !== '')));
+        });
+    }
+
     pendingCriticalIds(): string[] {
         const out: string[] = [];
         for (const r of this.rows.values()) if (r.critical && r.resultId && !r.called && r.status !== 'approved') out.push(r.resultId);

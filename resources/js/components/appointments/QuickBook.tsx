@@ -327,7 +327,7 @@ function QuickBookDrawer({ onClose, prefill }: { onClose: () => void; prefill?: 
                         <Button onClick={onClose}>{t('common.cancel')}</Button>
                         <Button variant="primary" onClick={() => void save()} loading={saving} disabled={!ready || (needsOverride && overrideReason.trim().length < 3)} data-testid="quick-book-save">
                             {needsOverride ? t('apt.override.book') : t('apt.quick.save')}
-                            <kbd className="ms-1 rounded bg-white/20 px-1.5 py-0.5 text-[11px] max-sm:hidden">Ctrl ↵</kbd>
+                            <kbd className="ms-1 rounded px-1.5 ring-1 ring-white/50 py-0.5 text-[11px] max-sm:hidden">Ctrl ↵</kbd>
                         </Button>
                     </>
                 }

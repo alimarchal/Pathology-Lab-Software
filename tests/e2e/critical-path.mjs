@@ -68,7 +68,7 @@ const seed = () => {
     // RESET_DB=1 wipes patients/orders/payments/shifts of the private test database so the script can be re-run without migrate:fresh
     if (process.env.RESET_DB === '1') psql('truncate patients, cashier_shifts, approval_requests restart identity cascade');
     const cid = psql("select company_id from users where email='owner@demo-lab.test'");
-    const bid = psql(`select id from branches where company_id='${cid}' order by created_at limit 1`);
+    const bid = psql(`select default_branch_id from users where email='owner@demo-lab.test'`);
     state.company = cid;
     state.branch = bid;
     for (const [email, name, role] of Object.values(PERSONAS)) {
@@ -200,7 +200,13 @@ await step('seed + sign in as every persona', async () => {
         record(!personas[key].page.url().includes('/login'), `${key} signs in`, personas[key].page.url());
     }
     await snap(personas.reception.page, '01-reception-home');
+    state.day0 = await dayTotals();   // the demo lab already took money today: compare what this run adds
 });
+async function dayTotals() {
+    const today = psql("select (now() at time zone coalesce((select timezone from companies limit 1),'UTC'))::date");
+    const by = (await call(personas.owner.page, 'GET', `/lab/day-close?date=${today}`)).json?.data?.collections_by_method ?? {};
+    return { cash: Number(by.cash?.total ?? 0), card: Number(by.card?.total ?? 0) };
+}
 const R = () => personas.reception.page;
 const F = () => personas.phleb.page;
 const T = () => personas.tech.page;
@@ -266,7 +272,7 @@ await step('Receptionist opens the shift and creates an order (CBC panel + HbA1c
     }
     const lines = await R().getByTestId('basket').locator('li').count();
     record(lines === 3, 'three lines in the basket (CBC, HbA1c, package)', String(lines));
-    await R().waitForTimeout(600);
+    await R().waitForFunction(() => document.querySelector('[data-testid=grand-total]')?.textContent?.includes('4,400'), null, { timeout: 8000 }).catch(() => undefined); // the server prices the basket
     state.total = money(await R().getByTestId('grand-total').innerText());
     record(state.total === 900 + 2400 + 1100, 'total = CBC 900 + HbA1c 2400 + package 1100', String(state.total));
     await R().getByTestId('pay-amount').fill('2000');
@@ -298,6 +304,7 @@ await step('Receptionist takes the rest, prints invoice and receipt, prints the 
     await R().getByRole('dialog').getByRole('button', { name: 'Take payment' }).click();
     await R().getByText('Payment recorded').first().waitFor();
     await settle(R());
+    await R().waitForFunction(() => Number((document.querySelector('[data-testid=order-balance]')?.textContent ?? '1').replace(/[^0-9.]/g, '')) === 0, undefined, { timeout: 10000 }).catch(() => undefined);
     record(money(await R().getByTestId('order-balance').innerText()) === 0, 'balance 0 after the rest is paid');
     const pays = psql(`select string_agg(method||':'||amount, ',' order by created_at) from payments where invoice_id='${state.invoice}'`);
     record(pays === 'cash:2000.00,card:2400.00', 'two payments: cash 2000 then card 2400', pays);
@@ -530,15 +537,17 @@ await step('Patient portal: first login, forced password change, single session'
     const signIn = async (page, password, { shotName } = {}) => {
         await page.getByTestId('portal-login').fill(state.portalLogin);
         await page.getByTestId('portal-password').fill(password);
-        await page.getByTestId('portal-submit').click();
-        await page.waitForTimeout(1200);
+        // wait for the server's answer: a fixed pause was too short on a busy computer
+        await Promise.all([page.waitForResponse((r) => r.request().method() === 'POST' && r.url().includes('/portal/login'), { timeout: 15000 }), page.getByTestId('portal-submit').click()]);
+        await page.waitForTimeout(700);
         // the second check (date of birth or last 4 phone digits) appears after the first answer
         if (page.url().includes('/portal/login') && (await page.getByTestId('portal-second-check').count())) {
             if (shotName) await snap(page, shotName);
             await page.setViewportSize({ width: 1440, height: 900 });
             await page.getByTestId('portal-second-check').fill(state.phone.slice(-4));
             await page.getByTestId('portal-submit').click();
-            await page.waitForTimeout(1500);
+            await page.waitForURL((u) => !u.pathname.includes('/portal/login'), { timeout: 15000 }).catch(() => undefined);
+            await settle(page);
         }
     };
     await signIn(pg, 'wrong-password-123');
@@ -673,7 +682,8 @@ await step('Day close: Receptionist closes the shift, Owner reads the day sheet'
     const day = await call(O(), 'GET', `/lab/day-close?date=${today}`);
     record(day.status === 200, 'the day sheet loads for the Owner', `${day.status}`);
     const sheet = JSON.stringify(day.json);
-    record(/2000/.test(sheet) && /2400/.test(sheet), 'the day sheet shows cash 2000 and card 2400', sheet.slice(0, 260));
+    const now = await dayTotals();
+    record(now.cash - state.day0.cash === 2000 && now.card - state.day0.card === 2400, 'the day sheet shows cash 2000 and card 2400 more than before', `${JSON.stringify(state.day0)} -> ${JSON.stringify(now)} ${sheet.slice(0, 160)}`);
     await O().goto(`${BASE}/billing/day-close`);
     await settle(O());
     await snap(O(), '25-day-close');

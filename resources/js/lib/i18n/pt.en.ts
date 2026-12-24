@@ -1,5 +1,6 @@
 /** Platform tools (create company, plan, suspend, usage), audit-log viewer and SMS gateway screens. Merged into en.ts / ur.ts. */
 export const ptEn = {
+    'pt.home.open': 'Open',
     'pt.nav.usage': 'Usage',
     'pt.newCompany': 'New company',
     'pt.suspended': 'Suspended',

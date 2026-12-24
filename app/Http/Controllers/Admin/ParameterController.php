@@ -197,7 +197,7 @@ class ParameterController extends AdminController
             return false;
         }
 
-        abort_unless($request->user()->can('results.approve'), 403, 'Only a pathologist (results.approve) can sign off reference ranges.');
+        abort_unless($request->user()->isPathologistApprover(), 403, 'Only a pathologist (results.approve) can sign off reference ranges.');
 
         return true;
     }
@@ -205,7 +205,7 @@ class ParameterController extends AdminController
     /** @return array<string, mixed> */
     private function rangeData(Request $request): array
     {
-        abort_if($request->boolean('verified_from_primary_source') && ! $request->user()->can('results.approve'), 403, 'Only a pathologist (results.approve) can mark a range verified from a primary source.');
+        abort_if($request->boolean('verified_from_primary_source') && ! $request->user()->isPathologistApprover(), 403, 'Only a pathologist (results.approve) can mark a range verified from a primary source.');
 
         return $request->validate([
             'sex' => ['sometimes', 'in:any,male,female'], 'age_min_days' => ['sometimes', 'integer', 'min:0', 'max:60000'], 'age_max_days' => ['nullable', 'integer', 'min:1', 'max:60000'],

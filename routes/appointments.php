@@ -39,14 +39,14 @@ Route::middleware(['auth', StaffOnly::class])->group(function () {
     Route::get('/appointments/{appointment}', [AppointmentController::class, 'show'])->whereUuid('appointment')->middleware('permission:appointments.view')->name('appointments.show');
 
     // ---- writes
-    Route::middleware('throttle:120,1')->group(function () {
+    Route::middleware('throttle:120,1,appointments.pages')->group(function () {
         Route::post('/appointments', [AppointmentController::class, 'store'])->middleware('permission:appointments.create')->name('appointments.store');
         Route::match(['put', 'patch'], '/appointments/{appointment}', [AppointmentController::class, 'update'])->whereUuid('appointment')->middleware('permission:appointments.create')->name('appointments.update');
         Route::post('/appointments/{appointment}/reschedule', [AppointmentController::class, 'reschedule'])->whereUuid('appointment')->middleware('permission:appointments.create')->name('appointments.reschedule');
         Route::post('/appointments/{appointment}/cancel', [AppointmentController::class, 'cancel'])->whereUuid('appointment')->middleware('permission:appointments.create')->name('appointments.cancel');
         Route::post('/appointments/{appointment}/advance/refund', [AppointmentController::class, 'refundAdvance'])->whereUuid('appointment')->middleware(['permission:appointments.create', 'permission:payments.create'])->name('appointments.advance.refund');
         Route::post('/appointments/{appointment}/convert', [AppointmentController::class, 'convert'])->whereUuid('appointment')->middleware('permission:appointments.create')->name('appointments.convert');
-        Route::post('/appointments/{appointment}/remind', [AppointmentController::class, 'remind'])->whereUuid('appointment')->middleware(['permission:appointments.create', 'throttle:20,1'])->name('appointments.remind');
+        Route::post('/appointments/{appointment}/remind', [AppointmentController::class, 'remind'])->whereUuid('appointment')->middleware(['permission:appointments.create', 'throttle:20,1,appointments.appointments.remind'])->name('appointments.remind');
         Route::get('/appointments/{appointment}/message', [AppointmentController::class, 'message'])->whereUuid('appointment')->middleware('permission:appointments.view')->name('appointments.message');
         // confirm | arrive | dispatch | collect | complete | no-show (front desk: appointments.create; a phlebotomist may dispatch / collect: checked in the controller)
         Route::post('/appointments/{appointment}/{action}', [AppointmentController::class, 'progress'])->whereUuid('appointment')->where('action', 'confirm|arrive|dispatch|collect|complete|no-show')->middleware('permission:appointments.view')->name('appointments.progress');

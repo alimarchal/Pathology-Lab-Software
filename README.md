@@ -14,14 +14,14 @@ Registration, orders and billing, sample tracking, result entry with verificatio
 
 ## Screenshots
 
-All captured from the running application on synthetic data. More in [docs/screenshots/README.md](docs/screenshots/README.md).
+All captured from the running application on synthetic data. More in [docs/screenshots/README.md](docs/screenshots/README.md) (many of those still show the look before this redesign).
 
 | | |
 |---|---|
 | ![Owner dashboard](docs/screenshots/persona/owner-dashboard-1440.png)<br>**Dashboard**: what needs attention, front-desk numbers, revenue by day | ![New order](docs/screenshots/counter/new-order-basket-1440.png)<br>**New order**: patient, tests, basket, split payment in one screen |
 | ![Result sheet](docs/screenshots/lab/sheet-filled-1440.png)<br>**Result sheet**: one grid per order, section progress, keyboard first | ![Ultrasound editor](docs/screenshots/lab/narrative-1440.png)<br>**Imaging reports**: normal text proposed, the reporter edits what differs |
 | ![CBC report](docs/screenshots/reports/sample-cbc.png)<br>**Printed report**: flags, ranges, QR verification, signers | ![AI block](docs/screenshots/reports/sample-cbc-ai-page2.png)<br>**AI interpretation block**: bilingual, doctor-accepted, fixed warning |
-| ![Analyzer flow](docs/screenshots/analyzer-library/wizard-3-flow-untested.png)<br>**Add machine**: 447-model library and a connection flow diagram | ![Money in and out](docs/screenshots/finance-simple/10-accountant-money-home.png)<br>**Money in / out**: books updated without debits and credits |
+| ![Users](docs/screenshots/readme/users-1440.png)<br>**Users**: roles and branches of every person, one list | ![Money in and out](docs/screenshots/finance-simple/10-accountant-money-home.png)<br>**Money in / out**: books updated without debits and credits |
 
 ## What it does
 
@@ -102,17 +102,35 @@ php artisan serve                     # http://localhost:8000
 php artisan queue:work                # optional locally; needed for WhatsApp, AI and reminders
 ```
 
-Demo login (created by `DemoSeeder`, which refuses to run outside the `local` and `testing` environments):
+### Demo logins
 
-| Email | Password | Role |
-|---|---|---|
-| `owner@demo-lab.test` | `demo-password-123` | Owner of "Demo Lab" |
+`php artisan migrate:fresh --seed` takes one to three minutes. It builds "Demo Lab" with three branches (`MAIN`, `JHR` Johar Town Branch, `DHA` DHA Collection Centre) and three months of invented work: 40 patients, about 100 orders, reports, payments, stock, insurance claims and balanced books. It refuses to run outside the `local` and `testing` environments. If it is interrupted, run it again from the start.
 
-| `superadmin@lab.test` | `super-admin-demo-123` | Platform super admin (no company; Platform console, audited "Enter company"). Asked to change the password at first login |
+Every login uses the password `demo-password-123`, except the platform super admin.
 
-`migrate:fresh --seed` prints both logins at the end. To use your own super admin instead of the demo one, set `SEED_SUPERADMIN_EMAIL`, `SEED_SUPERADMIN_PASSWORD` (min 12 chars) and optionally `SEED_SUPERADMIN_NAME` in `.env` before seeding. In production there is no default: with the keys empty no super admin is created; run `php artisan lab:superadmin` (prompts for e-mail and password, idempotent, never prints the password). Only these two accounts are seeded. Create other staff at Access > Users. For a 10-branch, many-role scenario on a throw-away database: `php artisan db:seed --class=Database\\Seeders\\MultiBranchScenarioSeeder` (prints its accounts and password). To see the platform console, create a platform administrator as shown in [docs/guides/going-live.md](docs/guides/going-live.md).
+| Role | E-mail | Sign in at | What to try |
+|---|---|---|---|
+| Owner | `owner@demo-lab.test` | `/login` | Dashboard, all three branches, roles and settings |
+| Branch Manager | `manager@demo-lab.test` | `/login` | Approvals: a discount and a waiver are waiting; day close; cancelled orders |
+| Receptionist (MAIN, DHA) | `reception@demo-lab.test` | `/login` | New order, take a payment, today's appointments, open cash shift |
+| Receptionist (JHR only) | `reception2@demo-lab.test` | `/login` | Same counter, limited to the second branch |
+| Phlebotomist | `phlebotomist@demo-lab.test` | `/login` | Samples waiting for collection, a rejected tube to collect again, home visits |
+| Technician (MAIN) | `technician@demo-lab.test` | `/login` | Receive tubes and the transfers from DHA, finish a draft sheet, QC charts |
+| Technician (JHR only) | `technician2@demo-lab.test` | `/login` | Worklist of the second branch |
+| Verifier | `verifier@demo-lab.test` | `/login` | Verify entered results; approving is not offered |
+| Pathologist | `pathologist@demo-lab.test` | `/login` | Approval queue, log the call for a critical value, release a report, own signature |
+| Radiologist | `radiologist@demo-lab.test` | `/login` | Ultrasound waiting for verification, X-ray waiting for approval |
+| Accountant | `accountant@demo-lab.test` | `/login` | Ledger and reports, expenses, insurance claims at every stage, commissions |
+| Store Keeper | `store@demo-lab.test` | `/login` | Low stock, a batch about to expire, purchase orders to receive |
+| Patient | `patient@demo-lab.test` | `/portal/login` | Own reports over several visits |
+| Referring Doctor | `doctor@demo-lab.test` | `/doctor/login` | Reports of referred patients |
+| Platform super admin | `superadmin@lab.test` | `/login` | Platform console, audited "Enter company". Its password is `super-admin-demo-123`, changed at the first sign-in |
 
-A fresh demo seed contains 1,170 tests (761 laboratory, 341 imaging, 68 narrative), 1,745 parameters, 1,313 reference-range rows, 69 packages, 57 narrative templates and 447 machine models. 783 of the 1,170 tests carry a reference price (462 laboratory, 291 imaging, 30 narrative; no package has one); the other 387 tests and all packages show on the Missing prices screen by design.
+Set `APP_URL` to the address you really open: the QR codes and links printed on reports use it.
+
+To use your own super admin instead of the demo one, set `SEED_SUPERADMIN_EMAIL`, `SEED_SUPERADMIN_PASSWORD` (min 12 chars) and optionally `SEED_SUPERADMIN_NAME` in `.env` before seeding. In production there is no default: with the keys empty no super admin is created; run `php artisan lab:superadmin` (prompts for e-mail and password, idempotent, never prints the password). Create other staff at Settings > Users. For a 10-branch, many-role scenario on a throw-away database: `php artisan db:seed --class=Database\\Seeders\\MultiBranchScenarioSeeder` (prints its accounts and password). To see the platform console, create a platform administrator as shown in [docs/guides/going-live.md](docs/guides/going-live.md).
+
+A fresh demo seed contains 1,170 tests (761 laboratory, 341 imaging, 68 narrative), 1,745 parameters, 1,368 reference-range rows, 69 packages, 57 narrative templates and 447 machine models. 783 of the 1,170 tests carry a reference price (462 laboratory, 291 imaging, 30 narrative; no package has one); the other 387 tests and all packages show on the Missing prices screen by design.
 
 ## Testing
 

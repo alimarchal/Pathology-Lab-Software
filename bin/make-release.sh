@@ -45,13 +45,11 @@ trap 'rm -rf "$STAGE"' EXIT
 DEST="$STAGE/$NAME"
 mkdir -p "$DEST"
 
-# copy_tree <path> [tar --exclude patterns...]: copies a folder without symlinks to the outside, keeping the relative path
+# copy_tree <path> [--exclude='pattern' ...]: copies a folder without symlinks to the outside, keeping the relative path
 copy_tree() {
   local src="$1"; shift
-  local args=()
-  for pattern in "$@"; do args+=(--exclude="$pattern"); done
   [ -e "$src" ] || return 0
-  tar -cf - "${args[@]}" "$src" | tar -xf - -C "$DEST"
+  tar -cf - --exclude='.claude' --exclude='.DS_Store' "$@" "$src" | tar -xf - -C "$DEST"
 }
 
 copy_tree app

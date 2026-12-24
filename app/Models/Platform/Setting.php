@@ -5,6 +5,7 @@ namespace App\Models\Platform;
 use App\Models\Concerns\Auditable;
 use App\Models\Concerns\BelongsToBranch;
 use App\Models\Concerns\BelongsToCompany;
+use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -39,10 +40,18 @@ class Setting extends Model
         return $row === null || $row->value === null ? $default : $row->value;
     }
 
-    /** Write a company-wide (or, with $branchId, branch) setting. Needs a tenant (or an explicit bypass with company_id known). */
+    /**
+     * Write a company-wide (or, with $branchId, branch) setting. Needs a tenant (or an explicit bypass with company_id known).
+     * Always runs in exactly that scope: with a branch selected, BelongsToBranch would otherwise stamp it on a company-wide row, so the setting
+     * reached one branch only and the second save collided with the first.
+     */
     public static function put(string $group, string $key, mixed $value, ?string $branchId = null): static
     {
-        return static::query()->updateOrCreate(['key' => $key, 'branch_id' => $branchId], ['group' => $group, 'value' => $value]);
+        $tenant = app(CurrentTenant::class);
+        $company = $tenant->companyId();
+        $write = fn (): static => static::query()->updateOrCreate(['key' => $key, 'branch_id' => $branchId], ['group' => $group, 'value' => $value]);
+
+        return $company === null ? $write() : $tenant->runAs((string) $company, $branchId, $write);
     }
 
     /**

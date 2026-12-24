@@ -49,7 +49,7 @@ const seed = () => {
     psql(`insert into collection_centres (id,company_id,branch_id,code,name,city,is_active,created_at,updated_at) select gen_random_uuid(),'${cid}','${bid}','CC1','Model Town Collection Point','Lahore',true,now(),now() where not exists (select 1 from collection_centres where code='CC1')`);
     psql(`insert into corporate_clients (id,company_id,code,name,is_active,created_at,updated_at) select gen_random_uuid(),'${cid}','ACME','Acme Textiles',true,now(),now() where not exists (select 1 from corporate_clients where code='ACME')`);
     psql(`insert into discount_policies (id,company_id,scope_type,scope_name,max_percent,requires_reason,approval_permission,is_active,created_at,updated_at) select gen_random_uuid(),'${cid}','role','Owner',10,false,'discounts.approve',true,now(),now() where not exists (select 1 from discount_policies where scope_name='Owner')`);
-    psql(`insert into referrer_commission_rules (id,company_id,referrer_id,scope,rate_type,rate,basis,effective_from,is_active,created_at,updated_at) select gen_random_uuid(),'${cid}',r.id,'all','percent',10,'net','2020-01-01',true,now(),now() from referrers r where r.code='DRK' and not exists (select 1 from referrer_commission_rules)`);
+    psql(`insert into referrer_commission_rules (id,company_id,referrer_id,scope,rate_type,rate,basis,effective_from,is_active,created_at,updated_at) select gen_random_uuid(),'${cid}',r.id,'all','percent',10,'net','2020-01-01',true,now(),now() from referrers r where r.code='DRK' and not exists (select 1 from referrer_commission_rules c where c.referrer_id=r.id)`);
     const mkUser = (email, name, role) => {
         if (psql(`select count(*) from users where email='${email}'`) !== '0') return;
         const uid = psql('select gen_random_uuid()');
@@ -185,6 +185,8 @@ await step('duplicate warning', async () => {
     await page.goto(`${BASE}/patients/create`);
     await settle();
     await page.getByLabel('Full name').fill('Ayesha Siddiqui');
+    await page.getByLabel('Sex').selectOption('female');
+    await page.getByLabel('Age (years)').fill('34');
     await page.getByLabel('Phone').fill('0300 1234567');
     await page.getByLabel('Phone').blur();
     await page.getByTestId('duplicate-warning').waitFor({ timeout: 5000 });
@@ -250,7 +252,7 @@ await step('new order: shift gate + keyboard flow', async () => {
     record(true, 'order confirmed after opening a shift inline');
     await settle();
     await shot('order-done-1440', { full: false });
-    state.orderTitle = await page.getByTestId('order-done').getByRole('heading').first().innerText();
+    state.orderTitle = await page.locator('main h1').first().innerText();
     record(money(await page.getByTestId('done-balance').innerText()) === 0, 'paid in full: balance 0');
     await axe('order done');
     await noOverflow('order done');
@@ -575,7 +577,8 @@ await step('patients: duplicate create-anyway, 360, edit, merge', async () => {
     // merge the duplicate into the original
     await page.goto(`${BASE}/patients/${state.dupId}`);
     await settle();
-    await page.getByRole('button', { name: 'Merge duplicate' }).click();
+    await page.locator('main').getByTestId('row-actions').first().click();
+    await page.getByRole('menuitem', { name: 'Merge duplicate' }).click();
     await page.getByRole('dialog').waitFor();
     await page.getByRole('dialog').getByRole('combobox').fill('Siddiqui');
     await page.getByRole('option', { name: /Ayesha Siddiqui/ }).first().waitFor();
@@ -615,8 +618,7 @@ await step('receptionist: lands on New order; over-limit discount opens an appro
     await p3.getByRole('option', { name: /Ayesha Siddiqui/ }).first().waitFor();
     await p3.keyboard.press('Enter');
     await p3.getByTestId('patient-card').waitFor();
-    await p3.waitForTimeout(600);
-    record((await p3.locator('main').innerText()).includes('Dr. Kamran Shah'), 'returning patient: last referrer prefilled');
+    record(await p3.locator('main').getByText('Dr. Kamran Shah').first().waitFor({ timeout: 5000 }).then(() => true, () => false), 'returning patient: last referrer prefilled');
     await p3.getByTestId('test-search').fill('plt');
     await p3.keyboard.press('Enter');
     await p3.waitForFunction(() => document.querySelectorAll('[data-testid=basket] li').length === 1);

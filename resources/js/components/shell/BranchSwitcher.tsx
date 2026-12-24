@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { router, usePage } from '@inertiajs/react';
-import { Building2, Check, ChevronsUpDown, Layers } from 'lucide-react';
+import { Building2, Check, ChevronsUpDown, FlaskConical, Layers } from 'lucide-react';
 import { Popover, MenuItem, useToast } from '@/components/ui';
 import { usePermission } from '@/lib/permissions';
 import { useI18n } from '@/lib/i18n';
 import { cn } from '@/lib/cn';
 import type { SharedProps } from '@/types/shared';
 
-/** Branch switcher: POST /branch/switch. Only branches the user may use are listed (server-filtered); "All branches" needs branches.view_all. */
+/** Sidebar header: lab name with the current branch below; for people with several branches the whole block is the switcher. POST /branch/switch. Only branches the user may use are listed (server-filtered); "All branches" needs branches.view_all. */
 export function BranchSwitcher({ rail }: { rail: boolean }) {
     const { t } = useI18n();
     const toast = useToast();
@@ -19,21 +19,20 @@ export function BranchSwitcher({ rail }: { rail: boolean }) {
     const { current, available } = auth.branch;
     const canAll = can('branches.view_all');
     const label = current?.name ?? t('branch.all');
-    const sub = current ? current.code : (auth.company?.name ?? '');
+    const lab = auth.company?.name ?? '';
 
     const body = (
         <>
-            <Building2 className="size-4 shrink-0 text-ink-3" aria-hidden />
+            <span className="grid size-9 shrink-0 place-items-center rounded-[10px] bg-gradient-to-br from-[#0a84ff] to-[#5e5ce6] text-white shadow-sm"><FlaskConical className="size-5" aria-hidden /></span>
             {rail ? null : (
-                <span className="min-w-0 flex-1 text-start">
-                    <span className="block truncate text-[13px] font-medium text-ink">{label}</span>
-                    <span className="block truncate text-[11px] text-ink-3">{sub}</span>
-                    <span className="sr-only">{t('branch.switch')}</span>
+                <span className="grid min-w-0 flex-1 text-start leading-tight">
+                    <span dir="auto" className="truncate text-[14px] font-semibold text-ink">{lab}</span>{' '}
+                    <span dir="auto" className="truncate text-[12px] text-ink-3">{label}</span>
                 </span>
             )}
         </>
     );
-    const shell = cn('mb-3 flex h-12 w-full items-center gap-2.5 rounded-xl bg-surface px-2.5 shadow-sm', rail && 'justify-center');
+    const shell = cn('flex items-center gap-2.5 rounded-[12px]', rail ? 'size-10 justify-center' : 'h-12 w-full px-1.5');
 
     if (available.length <= 1 && !canAll) {
         return (
@@ -63,12 +62,12 @@ export function BranchSwitcher({ rail }: { rail: boolean }) {
         <Popover
             label={t('branch.switch')}
             role="menu"
-            placement={rail ? 'bottom' : 'bottom'}
-            className="block"
+            className={rail ? undefined : 'block w-full'}
             panelClassName="w-64 min-w-full"
             trigger={(p) => (
-                <button {...p} disabled={busy} title={label} aria-label={rail ? `${label}. ${t('branch.switch')}` : undefined} className={cn(shell, 'transition hover:bg-hover disabled:opacity-60')}>
+                <button {...p} disabled={busy} title={label} data-testid="branch-switcher" className={cn(shell, 'transition hover:bg-hover disabled:opacity-60')}>
                     {body}
+                    <span className="sr-only">{rail ? `${lab} ${label} ` : ' '}{t('branch.switch')}</span>
                     {rail ? null : <ChevronsUpDown className="size-3.5 shrink-0 text-ink-3" aria-hidden />}
                 </button>
             )}

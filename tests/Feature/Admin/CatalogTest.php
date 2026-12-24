@@ -58,6 +58,9 @@ class CatalogTest extends AdminTestCase
         $this->assertNull($row->condition);
         $this->assertSame($this->lab['path']->id, $row->reviewed_by);
         $this->assertNotNull($row->reviewed_at);
+        // the editor of a test with a signed-off range used to answer 500 (reviewed_at was read as text)
+        $testId = DB::table('test_parameters')->where('id', $pid)->value('test_id');
+        $this->as($this->owner())->getJson($this->api("catalog/tests/{$testId}"))->assertOk();
     }
 
     public function test_formula_validation_catches_unknown_codes_self_reference_and_cycles(): void

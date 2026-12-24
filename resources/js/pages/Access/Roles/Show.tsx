@@ -1,68 +1,66 @@
 import { useMemo, useState } from 'react';
-import { Link, router } from '@inertiajs/react';
-import { ArrowLeft, Lock, Search } from 'lucide-react';
+import { router } from '@inertiajs/react';
+import { Copy, Lock, Pencil, Search, Trash2 } from 'lucide-react';
 import AppLayout from '@/layouts/AppLayout';
+import { RowActions } from '@/components/datalist/RowActions';
 import { FormAlert, useConfirm } from '@/components/form';
-import { Badge, Button, Input, Select, Sheet, Textarea, useToast } from '@/components/ui';
-import { humanise } from '@/components/admin/PermissionChecklist';
-import { StickyBar } from '@/components/admin/kit';
-import { api, HttpError } from '@/lib/http';
-import { useI18n } from '@/lib/i18n';
+import { RoleSheet, type Landing } from '@/components/admin/RoleSheet';
+import { StickyBar, useUnsavedGuard } from '@/components/admin/kit';
+import { Badge, Button, Card, Sheet, Switch, Tabs, useToast } from '@/components/ui';
+import { permissionAction, permissionGroup, permissionLabel } from '@/lib/admin/permissionText';
+import { api } from '@/lib/http';
+import { useI18n, type MessageKey } from '@/lib/i18n';
 import { usePermission } from '@/lib/permissions';
 import { cn } from '@/lib/cn';
 import type { CatalogueGroup, RoleRow } from '@/types/access';
 
-interface Props { role: RoleRow; catalogue: CatalogueGroup[]; landings: Array<{ key: string; label: string }> }
+type Only = 'all' | 'on' | 'off';
+const ONLY: ReadonlyArray<Only> = ['all', 'on', 'off'];
 
 /**
- * One role, one page: details at the top, then a grouped permission matrix (a row per area, a toggle per action). Areas the plan or an owner
- * switch has turned off stay visible but disabled, with the reason, so nobody wonders where a permission went.
+ * One role: a row per area, a switch per action. Areas the plan or an owner switch has turned off stay visible but disabled, with the reason,
+ * so nobody wonders where a permission went. Changes are reviewed before they are saved.
  */
-export default function RoleShow({ role, catalogue, landings }: Props) {
+export default function RoleShow({ role, catalogue, landings }: { role: RoleRow; catalogue: CatalogueGroup[]; landings: Landing[] }) {
     const { t } = useI18n();
     const toast = useToast();
     const confirm = useConfirm();
     const { can } = usePermission();
-    const editable = can('roles.manage') && !role.locked;
-    const [name, setName] = useState(role.name);
-    const [description, setDescription] = useState(role.description ?? '');
-    const [landing, setLanding] = useState(role.landing ?? '');
-    const [perms, setPerms] = useState<Set<string>>(new Set(role.permissions));
+    const manage = can('roles.manage');
+    const editable = manage && !role.locked;
+    const original = useMemo(() => new Set(role.permissions), [role.permissions]);
+    const [perms, setPerms] = useState<ReadonlySet<string>>(original);
     const [q, setQ] = useState('');
-    const [only, setOnly] = useState<'all' | 'on' | 'off'>('all');
-    const [errors, setErrors] = useState<Record<string, string>>({});
+    const [only, setOnly] = useState<Only>('all');
     const [err, setErr] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
-    const [review, setReview] = useState(false);
+    const [sheet, setSheet] = useState<'review' | 'details' | 'copy' | null>(null);
+    const close = () => setSheet(null);
 
-    const original = useMemo(() => new Set(role.permissions), [role.permissions]);
     const added = [...perms].filter((p) => !original.has(p));
     const removed = [...original].filter((p) => !perms.has(p));
-    const dirty = added.length + removed.length > 0 || name !== role.name || description !== (role.description ?? '') || landing !== (role.landing ?? '');
+    const dirty = added.length + removed.length > 0;
+    useUnsavedGuard(dirty);
 
-    const toggle = (names: string[], on: boolean) => setPerms((cur) => { const next = new Set(cur); for (const n of names) on ? next.add(n) : next.delete(n); return next; });
+    const toggle = (names: string[], on: boolean) => setPerms((cur) => {
+        const next = new Set(cur);
+        names.forEach((n) => (on ? next.add(n) : next.delete(n)));
+        return next;
+    });
 
-    const groups = useMemo(() => {
-        const term = q.trim().toLowerCase();
-        return catalogue.map((g) => ({ ...g, shown: g.permissions.filter((p) => {
-            if (term && !`${g.group} ${g.label} ${p.action}`.toLowerCase().includes(term)) return false;
-            if (only === 'on') return perms.has(p.name);
-            if (only === 'off') return !perms.has(p.name);
-            return true;
-        }) })).filter((g) => g.shown.length > 0);
-    }, [catalogue, q, only, perms]);
+    const term = q.trim().toLocaleLowerCase();
+    const groups = catalogue.map((g) => ({
+        ...g,
+        shown: g.permissions.filter((p) => (!term || `${p.name} ${permissionLabel(p.name)}`.toLocaleLowerCase().includes(term)) && (only === 'all' || perms.has(p.name) === (only === 'on'))),
+    })).filter((g) => g.shown.length > 0);
 
     const save = async () => {
-        setBusy(true); setErr(null); setErrors({});
+        setBusy(true); setErr(null);
         try {
-            await api.patch(`/access/roles/${role.id}`, { name, description: description || null, landing: landing || null, permissions: [...perms] });
+            await api.patch(`/access/roles/${role.id}`, { permissions: [...perms] });
             toast.success(t('ad.saved'));
-            setReview(false);
             router.reload();
-        } catch (e) {
-            setReview(false);
-            if (e instanceof HttpError && e.status === 422 && Object.keys(e.errors).length) setErrors(e.firstErrors); else setErr(e instanceof Error ? e.message : t('common.error'));
-        } finally { setBusy(false); }
+        } catch (e) { setErr(e instanceof Error ? e.message : t('common.error')); } finally { setBusy(false); close(); }
     };
     const remove = async () => {
         const r = await confirm({ title: t('ad.delete.title', { what: t('ad.acc.role') }), description: t('ad.acc.deleteRole'), danger: true, confirmLabel: t('ad.delete') });
@@ -71,89 +69,90 @@ export default function RoleShow({ role, catalogue, landings }: Props) {
     };
 
     return (
-        <AppLayout title={role.name} wide actions={<Link href="/access/roles" className="inline-flex h-10 items-center gap-1.5 rounded-[10px] px-3 text-sm text-ink-2 hover:bg-hover"><ArrowLeft className="size-4 rtl:rotate-180" aria-hidden />{t('ad.back')}</Link>}>
-            <div className="mx-auto flex max-w-6xl flex-col gap-5">
-                {role.locked ? <p role="note" className="flex items-center gap-2 rounded-xl bg-active px-4 py-3 text-[14px] text-ink-2"><Lock className="size-4 shrink-0" aria-hidden />{t('ad.acc.lockedHint')}</p> : null}
+        <AppLayout
+            title={role.name}
+            subtitle={
+                <span className="flex flex-col gap-1">
+                    {role.description ? <span>{role.description}</span> : null}
+                    <span className="flex flex-wrap items-center gap-2">{t('ro.subtitle', { users: role.users_count, perms: perms.size })}{role.locked ? <Badge><Lock className="size-3" aria-hidden />{t('ad.acc.lockedHint')}</Badge> : null}</span>
+                </span>
+            }
+            actions={manage ? (
+                <>
+                    {editable ? <Button icon={<Pencil className="size-4" aria-hidden />} onClick={() => setSheet('details')} data-testid="role-details">{t('ro.edit')}</Button> : null}
+                    <RowActions actions={[
+                        { key: 'copy', label: t('ro.copy'), icon: <Copy className="size-4 text-ink-3" aria-hidden />, onClick: () => setSheet('copy') },
+                        { key: 'delete', label: t('ad.delete'), icon: <Trash2 className="size-4" aria-hidden />, danger: true, onClick: () => void remove(), hidden: role.locked || role.users_count > 0 },
+                    ]} />
+                </>
+            ) : undefined}
+        >
+            <div className="flex flex-col gap-4">
                 <FormAlert message={err} />
-                <section className="rounded-2xl bg-surface p-5 shadow-sm sm:p-6" aria-label={t('rm.details')}>
-                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                        <Input label={t('ad.f.name')} value={name} disabled={!editable} onChange={(e) => setName(e.target.value)} error={errors.name} />
-                        <Select label={t('ad.acc.landing')} value={landing} disabled={!editable} onChange={(e) => setLanding(e.target.value)} hint={t('ad.acc.landingHint')} options={[{ value: '', label: t('ad.acc.landingDefault') }, ...landings.map((l) => ({ value: l.key, label: l.label }))]} />
-                        <div className="md:col-span-2"><Textarea label={t('ad.f.description')} rows={2} value={description} disabled={!editable} onChange={(e) => setDescription(e.target.value)} /></div>
-                    </div>
-                </section>
-
-                <section className="rounded-2xl bg-surface p-5 shadow-sm sm:p-6" aria-label={t('ad.acc.permissions')} data-testid="role-matrix">
-                    <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-                        <div>
-                            <h2 className="text-[16px] font-semibold text-ink">{t('ad.acc.permissions')}</h2>
-                            <p className="text-[13px] text-ink-3">{t('ad.acc.nPerms', { n: perms.size })}</p>
+                <Card data-testid="role-matrix">
+                    <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-3 sm:px-5">
+                        <div className="relative min-w-0 flex-1 basis-56 sm:max-w-sm">
+                            <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-ink-3" aria-hidden />
+                            <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('rm.search')} aria-label={t('rm.search')} className="h-9 w-full rounded-[10px] bg-active ps-9 pe-3 text-sm text-ink placeholder:text-ink-3 focus:shadow-[0_0_0_1px_var(--accent),var(--ring)]" />
                         </div>
-                        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-                            <div className="relative min-w-0 flex-1 sm:w-64 sm:flex-none">
-                                <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-ink-3" aria-hidden />
-                                <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('rm.search')} aria-label={t('rm.search')} className="h-11 w-full rounded-[10px] bg-surface ps-9 pe-3 text-[15px] text-ink shadow-[0_0_0_1px_var(--border-strong)] focus:shadow-[0_0_0_1px_var(--accent),var(--ring)]" />
-                            </div>
-                            <div role="group" aria-label={t('rm.filter')} className="inline-flex gap-0.5 rounded-[10px] bg-active p-0.5">
-                                {(['all', 'on', 'off'] as const).map((k) => (
-                                    <button key={k} type="button" aria-pressed={only === k} onClick={() => setOnly(k)} className={cn('min-h-10 rounded-lg px-3 text-[13px] font-medium', only === k ? 'bg-surface text-ink shadow-sm' : 'text-ink-2')}>{t(`rm.f.${k}` as 'rm.f.all')}</button>
-                                ))}
-                            </div>
-                        </div>
+                        <div className="min-w-0 max-w-full [&_[role=tab]]:shrink-0 [&_[role=tab]]:whitespace-nowrap"><Tabs<Only> value={only} onChange={setOnly} items={ONLY.map((k) => ({ key: k, label: t(`rm.f.${k}` as MessageKey) }))} /></div>
                     </div>
-                    {groups.length === 0 ? <p className="py-6 text-center text-[14px] text-ink-3">{t('rm.none')}</p> : null}
-                    <ul className="flex flex-col divide-y divide-line">
+                    {groups.length === 0 ? <p className="py-10 text-center text-sm text-ink-3">{t('rm.none')}</p> : null}
+                    <ul className="divide-y divide-line">
                         {groups.map((g) => {
-                            const names = g.permissions.map((p) => p.name);
-                            const count = names.filter((n) => perms.has(n)).length;
                             const off = g.module_enabled === false;
+                            const usable = g.permissions.filter((p) => p.enabled !== false).map((p) => p.name);
+                            const count = g.permissions.filter((p) => perms.has(p.name)).length;
+                            const all = usable.length > 0 && usable.every((n) => perms.has(n));
                             return (
-                                <li key={g.group} className={cn('grid grid-cols-1 gap-2 py-3 md:grid-cols-[14rem_1fr]', off && 'opacity-70')} data-testid={`role-group-${g.group}`}>
-                                    <div className="min-w-0">
-                                        <p className="flex flex-wrap items-center gap-2 text-[15px] font-medium text-ink">{g.label}{off ? <Badge tone="warning">{t('rm.moduleOff')}</Badge> : null}</p>
-                                        <p className="text-[12px] text-ink-3 tabular-nums">{t('ad.acc.nOf', { n: count, total: names.length })}</p>
-                                        {off ? <p className="mt-1 text-[12px] text-ink-3">{t('rm.moduleOffHint')}</p> : null}
-                                        {editable && !off ? (
-                                            <p className="mt-1 flex gap-3 text-[12px]">
-                                                <button type="button" className="min-h-8 text-accent hover:underline" onClick={() => toggle(names, true)}>{t('rm.all')}</button>
-                                                <button type="button" className="min-h-8 text-ink-3 hover:underline" onClick={() => toggle(names, false)}>{t('rm.clear')}</button>
-                                            </p>
-                                        ) : null}
+                                <li key={g.group} className="grid grid-cols-1 gap-x-6 gap-y-2 px-4 py-3 sm:px-5 md:grid-cols-[12rem_minmax(0,1fr)]" data-testid={`role-group-${g.group}`}>
+                                    <div className="flex min-w-0 items-baseline justify-between gap-2 md:flex-col md:justify-start md:gap-0.5 md:pt-1">
+                                        <h2 className="text-[14px] font-semibold text-ink">{permissionGroup(g.group)}</h2>
+                                        <p className="flex items-center gap-2 text-[12px] text-ink-3 tabular-nums">
+                                            {off ? <Badge>{t('rm.moduleOff')}</Badge> : t('ad.acc.nOf', { n: count, total: g.permissions.length })}
+                                            {editable && !off && usable.length > 1 ? <button type="button" className="rounded font-medium text-accent hover:underline" aria-label={`${all ? t('rm.clear') : t('rm.all')}: ${permissionGroup(g.group)}`} onClick={() => toggle(usable, !all)}>{all ? t('rm.clear') : t('rm.all')}</button> : null}
+                                        </p>
                                     </div>
-                                    <div className="flex flex-wrap content-start gap-2">
+                                    <ul className="grid grid-cols-1 gap-x-6 min-[480px]:grid-cols-2 xl:grid-cols-3">
                                         {g.shown.map((p) => {
                                             const on = perms.has(p.name);
                                             const featureOff = p.enabled === false && !off;
+                                            const disabled = !editable || off || featureOff;
                                             return (
-                                                <button key={p.name} type="button" role="switch" aria-checked={on} disabled={!editable || off || featureOff} onClick={() => toggle([p.name], !on)} title={featureOff ? t('rm.featureOff') : p.name}
-                                                    className={cn('inline-flex min-h-10 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium ring-1 transition disabled:cursor-not-allowed', on ? 'bg-accent-soft text-accent ring-[var(--accent)]' : 'bg-surface text-ink-2 ring-[var(--border-strong)]', editable && !off && !featureOff && 'hover:brightness-95')}>
-                                                    <span className={cn('size-2 rounded-full', on ? 'bg-accent-solid' : 'bg-line-strong')} aria-hidden />{humanise(p.action)}{featureOff ? <span className="text-[11px] text-ink-3">({t('rm.featureOffShort')})</span> : null}
-                                                </button>
+                                                <li key={p.name} className={cn('flex min-h-9 items-center gap-2.5 text-[13.5px]', (off || featureOff) && 'opacity-60')} title={off ? t('rm.moduleOffHint') : featureOff ? t('rm.featureOff') : undefined}>
+                                                    <Switch checked={on} disabled={disabled} onChange={(v) => toggle([p.name], v)} label={permissionLabel(p.name)} />
+                                                    <span className={cn('min-w-0', on ? 'text-ink' : 'text-ink-2', on !== original.has(p.name) && 'font-semibold text-accent')}>{permissionAction(p.action)}{featureOff ? <span className="text-ink-3"> ({t('rm.featureOffShort')})</span> : null}</span>
+                                                </li>
                                             );
                                         })}
-                                    </div>
+                                    </ul>
                                 </li>
                             );
                         })}
                     </ul>
-                </section>
+                </Card>
 
-                {editable ? (
-                    <StickyBar note={dirty ? t('rm.changes', { add: added.length, remove: removed.length }) : undefined}>
-                        {role.users_count === 0 ? <Button variant="danger" className="me-auto" onClick={() => void remove()}>{t('ad.delete')}</Button> : null}
-                        <Button variant="primary" disabled={!dirty} onClick={() => setReview(true)} data-testid="role-review">{t('rm.review')}</Button>
+                {editable && dirty ? (
+                    <StickyBar note={t('rm.changes', { add: added.length, remove: removed.length })}>
+                        <Button onClick={() => setPerms(original)}>{t('ro.discard')}</Button>
+                        <Button variant="primary" onClick={() => setSheet('review')} data-testid="role-review">{t('rm.review')}</Button>
                     </StickyBar>
                 ) : null}
             </div>
 
-            <Sheet open={review} onClose={() => setReview(false)} title={t('rm.confirmTitle', { name: role.name })} description={role.users_count > 0 ? t('rm.confirmUsers', { n: role.users_count }) : undefined} placement="center"
-                footer={<><Button onClick={() => setReview(false)}>{t('common.cancel')}</Button><Button variant="primary" loading={busy} onClick={() => void save()} data-testid="role-save">{t('ad.save')}</Button></>}>
+            <Sheet open={sheet === 'review'} onClose={close} title={t('rm.confirmTitle', { name: role.name })} description={role.users_count > 0 ? t('rm.confirmUsers', { n: role.users_count }) : undefined} placement="center"
+                footer={<><Button onClick={close}>{t('common.cancel')}</Button><Button variant="primary" loading={busy} onClick={() => void save()} data-testid="role-save">{t('ad.save')}</Button></>}>
                 <div className="flex flex-col gap-4 text-[14px]">
-                    {added.length > 0 ? <div><p className="mb-1 font-medium text-success">{t('rm.adds', { n: added.length })}</p><p className="text-ink-2" dir="ltr">{added.join(', ')}</p></div> : null}
-                    {removed.length > 0 ? <div><p className="mb-1 font-medium text-danger">{t('rm.removes', { n: removed.length })}</p><p className="text-ink-2" dir="ltr">{removed.join(', ')}</p></div> : null}
-                    {added.length + removed.length === 0 ? <p className="text-ink-2">{t('rm.detailsOnly')}</p> : null}
+                    {[{ names: added, title: t('rm.adds', { n: added.length }), tone: 'text-success' }, { names: removed, title: t('rm.removes', { n: removed.length }), tone: 'text-danger' }].filter((b) => b.names.length > 0).map((b) => (
+                        <div key={b.title}>
+                            <p className={cn('mb-1 font-medium', b.tone)}>{b.title}</p>
+                            <ul className="flex flex-col gap-0.5 text-ink-2">{b.names.map((n) => <li key={n}>{permissionLabel(n)}</li>)}</ul>
+                        </div>
+                    ))}
                 </div>
             </Sheet>
+            {sheet === 'details' ? <RoleSheet edit={role} landings={landings} onClose={close} onSaved={() => { close(); router.reload(); }} /> : null}
+            {sheet === 'copy' ? <RoleSheet base={role} landings={landings} onClose={close} onSaved={(id) => { close(); router.visit(id ? `/access/roles/${id}` : '/access/roles'); }} /> : null}
         </AppLayout>
     );
 }

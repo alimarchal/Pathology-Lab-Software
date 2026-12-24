@@ -6,6 +6,8 @@ use App\Events\Lab\NotificationPushed;
 use App\Models\Platform\DatabaseNotification;
 use App\Models\User;
 use App\Notifications\LabNotification;
+use App\Services\Access\EffectivePermissions;
+use App\Services\Insurance\InsuranceSettings;
 use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -71,11 +73,15 @@ class LabNotifier
             return collect();
         }
 
+        // "whoever verifies may also approve": then the verifiers hear about results waiting for approval too
+        $source = EffectivePermissions::DELEGATED[$permission] ?? null;
+        $names = $source !== null && InsuranceSettings::stateFor($company)['verifier_approves'] ? [$permission, $source] : [$permission];
+
         $viaRole = DB::table('model_has_roles as mr')
             ->join('role_has_permissions as rp', 'rp.role_id', '=', 'mr.role_id')->join('permissions as p', 'p.id', '=', 'rp.permission_id')
-            ->where('mr.company_id', $company)->where('mr.model_type', (new User)->getMorphClass())->where('p.name', $permission)->select('mr.model_id');
+            ->where('mr.company_id', $company)->where('mr.model_type', (new User)->getMorphClass())->whereIn('p.name', $names)->select('mr.model_id');
         $direct = DB::table('model_has_permissions as mp')->join('permissions as p', 'p.id', '=', 'mp.permission_id')
-            ->where('mp.company_id', $company)->where('mp.model_type', (new User)->getMorphClass())->where('p.name', $permission)->select('mp.model_id');
+            ->where('mp.company_id', $company)->where('mp.model_type', (new User)->getMorphClass())->whereIn('p.name', $names)->select('mp.model_id');
 
         return User::query()->where('company_id', $company)->where('is_active', true)->where('account_type', 'staff')
             ->where(fn ($q) => $q->whereIn('id', $viaRole)->orWhereIn('id', $direct))

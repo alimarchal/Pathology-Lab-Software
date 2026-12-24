@@ -2,7 +2,9 @@
 
 namespace Tests\Feature\Lab;
 
+use App\Models\Branch;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Tests\Support\BuildsLabFixtures;
 use Tests\TestCase;
 
@@ -27,9 +29,9 @@ class SampleNumberingConcurrencyTest extends TestCase
     {
         $this->lab = $this->bootLab('Race Tubes');
         $cid = $this->lab['company']->id;
-        $branches = [$this->lab['branch']->id, $this->asSystem(fn () => \App\Models\Branch::factory()->create(['company_id' => $cid, 'code' => 'EAST']))->id];
+        $branches = [$this->lab['branch']->id, $this->asSystem(fn () => Branch::factory()->create(['company_id' => $cid, 'code' => 'EAST']))->id];
         // no {BRANCH}: both branches draw from ONE company counter
-        $this->asSystem(fn () => DB::table('settings')->insert(['id' => (string) \Illuminate\Support\Str::uuid7(), 'company_id' => $cid, 'branch_id' => null, 'group' => 'samples', 'key' => 'samples.numbering',
+        $this->asSystem(fn () => DB::table('settings')->insert(['id' => (string) Str::uuid7(), 'company_id' => $cid, 'branch_id' => null, 'group' => 'samples', 'key' => 'samples.numbering',
             'value' => json_encode(['mode' => 'auto', 'format' => '{YY}{MM}{DD}-{SEQ:4}', 'reset' => 'daily', 'start' => 1, 'use_type_prefix' => false, 'type_prefixes' => []]), 'created_at' => now(), 'updated_at' => now()]));
         $startAt = microtime(true) + 2.0;
 

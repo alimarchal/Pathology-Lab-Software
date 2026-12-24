@@ -90,6 +90,8 @@ require __DIR__.'/integrations.php';
 require __DIR__.'/urdu_font.php';
 // Settings > Features: owner switches for optional features (routes/features.php).
 require __DIR__.'/features.php';
+// Settings > General, Approval & signatures, Printing (routes/lab_settings.php).
+require __DIR__.'/lab_settings.php';
 // Settings > Backups and Settings > Import (data migration from an old system): routes/backups.php, routes/imports.php.
 require __DIR__.'/backups.php';
 require __DIR__.'/imports.php';

@@ -4,7 +4,7 @@ import { HandCoins } from 'lucide-react';
 import AppLayout from '@/layouts/AppLayout';
 import { DataList, useInertiaList, type DataListColumn, type FilterDef } from '@/components/datalist';
 import { AsyncSelect, DateField, FormAlert, referrerLoader, useApiForm, type AsyncOption } from '@/components/form';
-import { BillingTabs } from '@/components/counter/CounterBits';
+import { MoneyTabs } from '@/components/finance/bits';
 import { Badge, Button, Input, Select, Sheet, useToast } from '@/components/ui';
 import { api, HttpError } from '@/lib/http';
 import { Can } from '@/lib/permissions';
@@ -37,9 +37,9 @@ export default function Commissions({ commissions }: { commissions: Paginated<Co
         { key: 'status', header: t('cn.col.status'), sortKey: 'status', card: 'badge', cell: (c) => <Badge tone={c.status === 'paid' ? 'success' : 'warning'}>{statusLabel(c.status)}</Badge>, value: (c) => statusLabel(c.status) },
     ];
     return (
-        <AppLayout title={t('nav.i.commissions')} wide actions={<Can perm="commissions.pay"><Button variant="primary" icon={<HandCoins className="size-4" aria-hidden />} onClick={() => setRun(true)} data-testid="payout-run">{t('cn.comm.run')}</Button></Can>}>
-            <BillingTabs />
-            <DataList<CommissionRow> id="commissions" title={t('cn.tab.commissions')} list={list} rows={commissions.data} meta={commissions} rowKey={(c) => c.id} filters={filters} columns={columns} emptyTitle={t('cn.comm.empty')} />
+        <AppLayout title={t('nav.i.commissions')} actions={<Can perm="commissions.pay"><Button variant="primary" icon={<HandCoins className="size-4" aria-hidden />} onClick={() => setRun(true)} data-testid="payout-run">{t('cn.comm.run')}</Button></Can>}>
+            <MoneyTabs area="commissions" />
+            <DataList<CommissionRow> id="commissions" title={t('cn.tab.commissions')} list={list} rows={commissions.data} meta={commissions} rowKey={(c) => c.id} quickKey="status" filters={filters} columns={columns} emptyTitle={t('cn.comm.empty')} />
             {run ? <PayoutSheet onClose={() => setRun(false)} onDone={() => router.reload()} /> : null}
         </AppLayout>
     );

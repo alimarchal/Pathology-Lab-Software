@@ -3,7 +3,7 @@ export const urdufontEn = {
     'ad.settings.i.urdu_font': 'Urdu font',
     'ad.settings.d.urdu_font': 'Choose the Urdu font for screens and printed reports',
     'uf.title': 'Urdu font',
-    'uf.lead': 'All fonts are Google fonts stored on your own server: nothing is downloaded from the internet, and the Urdu font is loaded only while Urdu is on.',
+
     'uf.company': 'Lab font',
     'uf.companyHint': 'Used on every screen and on every printed report, receipt and invoice. Noto Nastaliq Urdu is the recommended default.',
     'uf.choose': 'Urdu font',
@@ -21,7 +21,7 @@ export const urdufontEn = {
     'uf.previewButton': 'Save',
     'uf.previewBadge': 'Verified',
     'uf.previewCell': 'Haemoglobin',
-    'uf.pdfSame': 'Printed reports use the same font.',
+
     'uf.pdfSub': 'Printed PDFs use {font} instead (the PDF engine cannot shape this font).',
     'uf.kind.nastaliq': 'Nastaliq (calligraphic, the usual Urdu newspaper style)',
     'uf.kind.naskh': 'Naskh (clear, book style)',

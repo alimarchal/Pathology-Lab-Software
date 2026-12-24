@@ -56,7 +56,7 @@ class RangeImporter
 
         $this->params = $this->conversions = [];
         $this->loadParameters($companyId);
-        $canVerify = $by->can('results.approve');
+        $canVerify = $by->isPathologistApprover();
         $sources = [];
 
         DB::beginTransaction();

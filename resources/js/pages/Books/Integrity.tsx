@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Copy, Download, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { BooksPage, ErrorBox } from '@/components/books/kit';
-import { Badge, Button, Card, CardHeader, useToast } from '@/components/ui';
+import { Badge, Button, Card, CardHeader, EmptyState, useToast } from '@/components/ui';
 import { ACC, downloadText } from '@/lib/accounting';
 import { api, HttpError } from '@/lib/http';
 import { formatDate } from '@/lib/format';
@@ -38,26 +38,22 @@ export default function Integrity() {
     };
 
     return (
-        <BooksPage title={t('acc.integrity.title')} subtitle={t('acc.integrity.intro')} crumbs={[{ label: t('acc.nav.periods'), href: '/books/periods' }, { label: t('acc.integrity.title') }]}
+        <BooksPage detail title={t('acc.integrity.title')} crumbs={[{ label: t('acc.nav.periods'), href: '/books/periods' }, { label: t('acc.integrity.title') }]}
             actions={<Button variant="primary" icon={<ShieldCheck className="size-4" aria-hidden />} loading={running} onClick={run} data-testid="run-verify">{result ? t('acc.integrity.runAgain') : t('acc.integrity.run')}</Button>}>
             <div className="flex flex-col gap-5">
                 {error ? <ErrorBox error={error} onRetry={run} /> : null}
                 {!result && !running && !error ? (
-                    <Card className="p-8 text-center">
-                        <ShieldCheck className="mx-auto size-10 text-ink-3" strokeWidth={1.4} aria-hidden />
-                        <p className="mt-3 text-[15px] font-semibold text-ink">{t('acc.integrity.idleTitle')}</p>
-                        <p className="mx-auto mt-1 max-w-lg text-[14px] text-ink-3">{t('acc.integrity.idleHint')}</p>
-                    </Card>
+                    <Card><EmptyState icon={ShieldCheck} title={t('acc.integrity.idleTitle')} description={t('acc.integrity.intro')} /></Card>
                 ) : null}
                 {running ? <Card className="p-8 text-center text-[14px] text-ink-2" role="status">{t('acc.verify.running')}</Card> : null}
                 {result && !running ? (
                     <Card data-testid="verify-result">
                         <CardHeader title={result.ok ? t('acc.integrity.okTitle') : t('acc.integrity.badTitle')} description={t('acc.integrity.verifiedAtLine', { date: formatDate(result.at, true) })} action={result.ok ? <Badge tone="success" dot>{t('acc.integrity.intact')}</Badge> : <Badge tone="danger" dot>{t('acc.integrity.tampered')}</Badge>} />
                         <dl className="grid grid-cols-1 gap-x-6 gap-y-4 px-6 pb-6 md:grid-cols-3">
-                            <div><dt className="text-[12px] font-semibold tracking-wide text-ink-3 uppercase">{t('acc.integrity.checked')}</dt><dd className="mt-1 text-[22px] font-semibold text-ink" data-testid="verify-checked">{result.checked}</dd></div>
-                            <div><dt className="text-[12px] font-semibold tracking-wide text-ink-3 uppercase">{t('acc.integrity.headSeq')}</dt><dd className="mt-1 text-[22px] font-semibold text-ink" data-testid="verify-seq"><bdi dir="ltr">#{result.head_seq}</bdi></dd></div>
+                            <div><dt className="text-[12.5px] text-ink-3">{t('acc.integrity.checked')}</dt><dd className="mt-1 text-[22px] font-semibold text-ink" data-testid="verify-checked">{result.checked}</dd></div>
+                            <div><dt className="text-[12.5px] text-ink-3">{t('acc.integrity.headSeq')}</dt><dd className="mt-1 text-[22px] font-semibold text-ink" data-testid="verify-seq"><bdi dir="ltr">#{result.head_seq}</bdi></dd></div>
                             <div className="md:col-span-3">
-                                <dt className="text-[12px] font-semibold tracking-wide text-ink-3 uppercase">{t('acc.integrity.headHash')}</dt>
+                                <dt className="text-[12.5px] text-ink-3">{t('acc.integrity.headHash')}</dt>
                                 <dd className="mt-1 flex flex-wrap items-center gap-2">
                                     <code dir="ltr" className="break-all rounded-lg bg-active px-3 py-2 font-mono text-[13px] text-ink" data-testid="verify-hash">{result.head_hash ?? '-'}</code>
                                     {result.head_hash ? <Button size="sm" icon={<Copy className="size-3.5" aria-hidden />} onClick={() => { void navigator.clipboard?.writeText(result.head_hash ?? ''); toast.success(t('acc.copied')); }}>{t('acc.copy')}</Button> : null}

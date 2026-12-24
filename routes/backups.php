@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth', StaffOnly::class])->prefix('settings/backups')->name('settings.backups.')->group(function () {
     Route::get('/', [BackupController::class, 'show'])->name('show');
-    Route::post('/run', [BackupController::class, 'run'])->middleware('throttle:3,1')->name('run');
-    Route::post('/{backup}/link', [BackupController::class, 'link'])->whereUuid('backup')->middleware('throttle:20,1')->name('link');
-    Route::get('/{backup}/download', [BackupController::class, 'download'])->whereUuid('backup')->middleware(['signed:relative', 'throttle:20,1'])->name('download');
+    Route::post('/run', [BackupController::class, 'run'])->middleware('throttle:3,1,backups.run')->name('run');
+    Route::post('/{backup}/link', [BackupController::class, 'link'])->whereUuid('backup')->middleware('throttle:20,1,backups.link')->name('link');
+    Route::get('/{backup}/download', [BackupController::class, 'download'])->whereUuid('backup')->middleware(['signed:relative', 'throttle:20,1,backups.download'])->name('download');
 });

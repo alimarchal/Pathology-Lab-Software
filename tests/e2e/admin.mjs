@@ -130,19 +130,19 @@ await step('login', async () => {
 
 const testId = one("select id from tests where code is not null order by (select count(*) from test_parameters p where p.test_id=tests.id) desc limit 1");
 const instId = one('select id from instruments order by code limit 1');
-const userId = one("select id from users where email <> 'owner@demo-lab.test' and account_type='staff' limit 1") || one("select id from users limit 1");
+const userId = one("select id from users where email <> 'owner@demo-lab.test' and account_type='staff' and company_id=(select company_id from users where email='owner@demo-lab.test') order by email limit 1") || one("select id from users limit 1");
 const branchId = one('select id from branches order by is_main desc limit 1');
 
 // ================= screens =================
-await walk('dashboard', '/dashboard', { ready: '[aria-labelledby="dash-attn"], h1' });
+await walk('dashboard', '/dashboard', { ready: '[data-testid="dash-tiles"], h1' });
 await walk('settings', '/settings', { ready: 'h1' });
 await walk('users', '/access/users', { ready: 'table, [data-testid="plan-usage"]' });
-await walk('user-detail', `/access/users/${userId}`, { ready: 'h1', interact: async () => { await page.getByTestId('perm-toggle').click(); await page.locator('details summary').first().click(); await page.waitForTimeout(200); } });
-await walk('roles', '/access/roles', { ready: 'ul li' });
-await walk('branches', '/access/branches', { ready: 'ul li' });
+await walk('user-detail', `/access/users/${userId}`, { ready: 'h1', interact: async () => { await page.getByRole('tab', { name: /^Permissions/ }).click(); await page.getByTestId('perm-matrix').locator('button[aria-expanded]').first().click(); await page.waitForTimeout(200); } });
+await walk('roles', '/access/roles', { ready: '[data-testid="list-body"] table, [data-testid="list-body"] li' });
+await walk('branches', '/access/branches', { ready: '[data-testid="list-body"] table, [data-testid="list-body"] li' });
 await walk('branch-detail', `/access/branches/${branchId}`, { ready: 'h1' });
 await walk('branding-letterhead', '/branding', { ready: '[data-testid="branding-preview"], h1' });
-await walk('branding-style', '/branding', { ready: 'h1', interact: async () => { await page.getByRole('tab', { name: 'Style' }).click(); await page.waitForTimeout(200); } });
+await walk('branding-style', '/branding', { ready: 'h1', interact: async () => { await page.getByRole('tab', { name: 'Colours' }).click(); await page.waitForTimeout(200); } });
 await walk('branding-signatures', '/branding', { ready: 'h1', interact: async () => { await page.getByRole('tab', { name: 'Signatures' }).click(); await page.waitForTimeout(300); } });
 await walk('catalog-tests', '/catalog', { ready: 'table, ul' });
 await walk('test-editor', `/catalog/tests/${testId}`, { ready: 'h1' });
@@ -166,12 +166,12 @@ await walk('account-password', '/account/password', { ready: 'form' });
 await walk('account-two-factor', '/account/two-factor', { ready: 'h1' });
 
 // ================= behaviours =================
-await step('behaviour: dashboard filters + table view', async () => {
+await step('behaviour: dashboard tiles, chart period + table view', async () => {
     await page.setViewportSize({ width: 1366, height: 768 });
     await page.goto(`${BASE}/dashboard`);
     await settle();
-    await page.getByRole('radio', { name: '7 days' }).click();
-    await settle();
+    record((await page.getByTestId('dash-tiles').locator('a').count()) <= 8, 'at most eight tiles, each a link');
+    await page.getByRole('tab', { name: '12 months' }).first().click();
     record((await page.locator('figure').count()) >= 2, 'dashboard shows charts');
     await page.getByRole('button', { name: 'Show as table' }).first().click();
     record((await page.locator('figure table').count()) >= 1, 'chart has a table view');
@@ -192,7 +192,9 @@ await step('behaviour: create user shows one-time password', async () => {
     const email = `e2e${Date.now()}@demo-lab.test`;
     await page.getByRole('dialog').getByRole('textbox', { name: /^Name/ }).fill('E2E Tester');
     await page.getByRole('dialog').getByLabel('Email').fill(email);
-    await page.getByRole('dialog').getByRole('checkbox').first().check();
+    await page.getByTestId('user-role').selectOption({ index: 1 });
+    const branch = page.getByRole('dialog').getByLabel(/^Branch/);
+    if (await branch.count()) await branch.selectOption({ index: 1 });
     await shot('users-new-sheet');
     await page.getByTestId('user-save').click();
     await page.getByTestId('one-time-secret').waitFor({ timeout: 8000 });
@@ -213,7 +215,7 @@ await step('behaviour: two-factor setup shows QR + secret', async () => {
 });
 await step('behaviour: reference range editor (needs_review sign-off + overlap error)', async () => {
     await page.setViewportSize({ width: 1366, height: 768 });
-    await page.goto(`${BASE}/catalog/tests/${testId}`);
+    await page.goto(`${BASE}/catalog/tests/${testId}?tab=parameters`);
     await settle();
     const expand = page.getByRole('button', { name: /reference ranges/i }).first();
     if (await expand.count()) await expand.click();

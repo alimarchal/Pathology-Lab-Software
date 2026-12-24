@@ -1,8 +1,7 @@
 import { useMemo, useState } from 'react';
-import { Check, Download, FileUp, Upload } from 'lucide-react';
+import { Check, ChevronRight, Download, Upload } from 'lucide-react';
 import AppLayout from '@/layouts/AppLayout';
-import { SettingsShell } from '@/components/settings';
-import { Badge, Button, Card, CardHeader, Checkbox, Input, Select, Table, useToast, type Column } from '@/components/ui';
+import { Badge, Button, Card, CardHeader, Checkbox, Input, Select, SettingsGroup, Table, useToast, type Column } from '@/components/ui';
 import { FormAlert } from '@/components/form';
 import { api, HttpError } from '@/lib/http';
 import { useI18n, type MessageKey } from '@/lib/i18n';
@@ -97,12 +96,10 @@ export default function ImportPage({ kinds, limits, recent }: Props) {
     ];
 
     return (
-        <AppLayout title={t('im.title')}>
-            <SettingsShell title={t('im.title')} description={t('im.intro')}>
-
+        <AppLayout title={t('im.title')} subtitle={step === 0 ? t('im.short') : t(k(kind.key))}>
             <ol className="mb-6 flex flex-wrap gap-2" aria-label={t('im.title')} data-testid="im-steps">
                 {STEPS.map((s, i) => (
-                    <li key={s} aria-current={i === step ? 'step' : undefined} className={cn('inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-[13px]', i === step ? 'bg-accent-soft font-semibold text-accent' : i < step ? 'bg-success-soft text-success' : 'bg-active text-ink-3')}>
+                    <li key={s} aria-current={i === step ? 'step' : undefined} className={cn('inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-[13px]', i === step ? 'bg-accent-soft font-semibold text-accent' : i < step ? 'bg-success-soft text-success' : 'bg-active text-ink-2')}>
                         {i < step ? <Check className="size-3.5" aria-hidden /> : <span className="ltr-iso">{i + 1}</span>}
                         {t(s)}
                     </li>
@@ -112,16 +109,16 @@ export default function ImportPage({ kinds, limits, recent }: Props) {
             {error ? <div className="mb-4"><FormAlert message={error} /></div> : null}
 
             {step === 0 ? (
-                <Card className="p-2" data-testid="im-kinds">
-                    <ul>
+                <Card className="max-w-3xl overflow-hidden" data-testid="im-kinds">
+                    <ul className="divide-y divide-line">
                         {kinds.map((x) => (
                             <li key={x.key}>
-                                <button type="button" onClick={() => { setKind(x); setStep(1); setError(null); }} className="flex min-h-16 w-full items-center justify-between gap-4 rounded-xl px-4 py-3 text-start transition hover:bg-hover" data-testid={`im-kind-${x.key}`}>
+                                <button type="button" onClick={() => { setKind(x); setStep(1); setError(null); }} className="flex w-full items-center justify-between gap-4 px-4 py-3 text-start sm:px-5 transition hover:bg-hover" data-testid={`im-kind-${x.key}`}>
                                     <span>
-                                        <span className="block text-[15px] font-medium text-ink">{t(k(x.key))}</span>
+                                        <span className="block text-[14px] font-medium text-ink">{t(k(x.key))}</span>
                                         <span className="block text-[13px] text-ink-3">{t(`im.desc.${x.key}` as MessageKey)}</span>
                                     </span>
-                                    <FileUp className="size-5 shrink-0 text-ink-3" aria-hidden />
+                                    <ChevronRight className="size-4 shrink-0 text-ink-3 rtl:rotate-180" aria-hidden />
                                 </button>
                             </li>
                         ))}
@@ -131,8 +128,7 @@ export default function ImportPage({ kinds, limits, recent }: Props) {
 
             {step === 1 ? (
                 <Card className="max-w-2xl">
-                    <CardHeader title={t(k(kind.key))} description={t(`im.desc.${kind.key}` as MessageKey)} />
-                    <div className="space-y-5 px-6 pb-6">
+                    <div className="space-y-5 p-5">
                         <a href={kind.template} className="inline-flex items-center gap-2 text-[14px] font-medium text-accent" data-testid="im-template"><Download className="size-4" aria-hidden />{t('im.template')}</a>
                         <p className="text-[13px] text-ink-3">{t('im.templateHint')}</p>
                         <Input type="file" label={t('im.chooseFile')} accept=".csv,text/csv,text/plain" onChange={(e) => setFile(e.target.files?.[0] ?? null)} data-testid="im-file" />
@@ -171,11 +167,11 @@ export default function ImportPage({ kinds, limits, recent }: Props) {
 
             {step === 3 && report ? (
                 <div className="space-y-5" data-testid="im-report">
-                    <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+                    <dl className="flex flex-wrap gap-x-6 gap-y-2 text-[14px]">
                         {([['im.sumTotal', report.total], ['im.sumNew', report.new], ['im.sumDup', report.duplicates], ['im.sumSeen', report.already_imported], ['im.sumBad', report.invalid]] as const).map(([label, n]) => (
-                            <Card key={label} className="p-4"><p className="text-[12px] text-ink-3">{t(label)}</p><p className="mt-1 text-[22px] font-semibold text-ink"><span className="ltr-iso">{n}</span></p></Card>
+                            <div key={label} className="flex items-baseline gap-1.5"><dt className="text-ink-3">{t(label)}</dt><dd className={cn('font-semibold tabular-nums', label === 'im.sumBad' && n > 0 ? 'text-danger' : 'text-ink')}>{n}</dd></div>
                         ))}
-                    </div>
+                    </dl>
                     {report.blocking.length ? <FormAlert message={`${t('im.blocked')}: ${report.blocking.join(' ')}`} /> : null}
                     {Object.keys(report.extra).length ? (
                         <p className="text-[13px] text-ink-2">{Object.entries(report.extra).filter(([, v]) => typeof v !== 'object').map(([key, v]) => `${key.replace(/_/g, ' ')}: ${String(v)}`).join(' · ')}</p>
@@ -207,19 +203,17 @@ export default function ImportPage({ kinds, limits, recent }: Props) {
             ) : null}
 
             {step === 0 && recent.length ? (
-                <Card className="mt-6">
-                    <CardHeader title={t('im.recent')} />
-                    <ul className="divide-y divide-line px-2 pb-2">
+                <div className="mt-6 max-w-3xl">
+                    <SettingsGroup title={t('im.recent')}>
                         {recent.map((r) => (
-                            <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-[14px]">
-                                <span><span className="font-medium text-ink">{t(k(r.kind))}</span> <span className="ltr-iso text-ink-3">{r.file}</span></span>
-                                <span className="flex items-center gap-3"><Badge tone={r.status === 'committed' ? 'success' : 'danger'} dot>{r.status}</Badge><span className="ltr-iso text-ink-3">{formatDate(r.at, true)}</span></span>
-                            </li>
+                            <div key={r.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-[14px] sm:px-5">
+                                <span className="min-w-0 break-words"><span className="font-medium text-ink">{t(k(r.kind))}</span> <span className="ltr-iso text-ink-3">{r.file}</span></span>
+                                <span className="flex items-center gap-3"><Badge tone={r.status === 'committed' ? 'success' : 'danger'} dot>{r.status === 'committed' ? t('im.step5') : r.status}</Badge><span className="ltr-iso text-ink-3">{formatDate(r.at, true)}</span></span>
+                            </div>
                         ))}
-                    </ul>
-                </Card>
+                    </SettingsGroup>
+                </div>
             ) : null}
-        </SettingsShell>
         </AppLayout>
     );
 }

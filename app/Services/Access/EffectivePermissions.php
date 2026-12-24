@@ -16,7 +16,13 @@ use Illuminate\Support\Facades\DB;
  */
 class EffectivePermissions
 {
-    /** @var array<string, array{denied: array<string, ?string>, modules: ?list<string>, features_off: list<string>}> per-user memo, flushed on every change */
+    /** Company-wide switch (default off): whoever may verify results may also give the final approval. See delegatedFrom(). */
+    public const VERIFIER_SETTING = 'results.verifier_can_approve';
+
+    /** permission => the permission that also gives it while the switch above is on */
+    public const DELEGATED = ['results.approve' => 'results.verify', 'imaging.approve' => 'imaging.verify'];
+
+    /** @var array<string, array{denied: array<string, ?string>, modules: ?list<string>, features_off: list<string>, verifier_approves: bool}> per-user memo, flushed on every change */
     private array $memo = [];
 
     public function flush(?User $user = null): void
@@ -48,8 +54,26 @@ class EffectivePermissions
         return $user->company_id !== null && $this->offByCompany($permission, $this->state($user));
     }
 
-    /** @return list<string> sorted permission names the user really has */
-    public function names(User $user): array
+    /**
+     * The permission this one comes from while "whoever verifies may also approve" is on (results.approve <- results.verify), or null when the rule
+     * does not apply. A deny on either permission still wins. The caller checks that the user holds the source permission.
+     */
+    public function delegatedFrom(User $user, string $permission): ?string
+    {
+        $source = self::DELEGATED[$permission] ?? null;
+
+        if ($source === null || $user->company_id === null || ! $this->state($user)['verifier_approves']) {
+            return null;
+        }
+
+        return $this->isBlocked($user, $permission) || $this->isBlocked($user, $source) ? null : $source;
+    }
+
+    /**
+     * @param  bool  $delegated  false = only what was really given to the user (used for "you can only grant what you hold")
+     * @return list<string> sorted permission names the user really has
+     */
+    public function names(User $user, bool $delegated = true): array
     {
         if ($user->company_id === null) {
             return [];
@@ -59,6 +83,13 @@ class EffectivePermissions
         $state = $this->state($user);
 
         $names = array_values(array_filter($granted, fn (string $p) => ! array_key_exists($p, $state['denied']) && ! $this->offByCompany($p, $state)));
+
+        foreach ($delegated ? array_keys(self::DELEGATED) : [] as $p) {
+            if (! in_array($p, $names, true) && in_array($this->delegatedFrom($user, $p), $names, true)) {
+                $names[] = $p;
+            }
+        }
+
         sort($names);
 
         return $names;
@@ -105,18 +136,22 @@ class EffectivePermissions
      */
     public function explain(User $user, string $permission, ?array $allGrants = null): array
     {
-        $grants = ($allGrants ?? $this->grants($user))[$permission] ?? ['roles' => [], 'direct' => false];
+        $all = $allGrants ?? $this->grants($user);
+        $grants = $all[$permission] ?? ['roles' => [], 'direct' => false];
         $state = $this->state($user);
         $denied = array_key_exists($permission, $state['denied']);
         $moduleOn = ! $this->offByCompany($permission, $state);
         $granted = $grants['roles'] !== [] || $grants['direct'];
-        $allowed = $granted && ! $denied && $moduleOn;
+        $source = $granted ? null : $this->delegatedFrom($user, $permission);
+        $source = $source !== null && isset($all[$source]) ? $source : null;
+        $allowed = ($granted || $source !== null) && ! $denied && $moduleOn;
 
         $summary = match (true) {
             ! in_array($permission, PermissionCatalog::all(), true) => 'Unknown permission.',
             $denied => 'Explicitly denied for this user'.($state['denied'][$permission] ? ': '.$state['denied'][$permission] : '').'.',
             ! $moduleOn && ! ModuleCatalog::permissionEnabled($permission, $state['modules']) => 'The company plan does not include the "'.ModuleCatalog::moduleOf($permission).'" module.',
             ! $moduleOn => 'The owner switched this feature off (Settings > Features).',
+            $source !== null => 'Comes with "'.$source.'": this lab lets whoever verifies results also approve them (Settings > Approval & signatures).',
             ! $granted => 'No role and no direct grant gives this permission.',
             $grants['roles'] !== [] && $grants['direct'] => 'Granted by role '.implode(', ', $grants['roles']).' and by a direct grant.',
             $grants['roles'] !== [] => 'Granted by role '.implode(', ', $grants['roles']).'.',
@@ -161,7 +196,7 @@ class EffectivePermissions
         return ! ModuleCatalog::permissionEnabled($permission, $state['modules']) || Features::permissionOff($permission, $state['features_off']);
     }
 
-    /** @return array{denied: array<string, ?string>, modules: ?list<string>, features_off: list<string>} */
+    /** @return array{denied: array<string, ?string>, modules: ?list<string>, features_off: list<string>, verifier_approves: bool} */
     private function state(User $user): array
     {
         // the plan's module list, the optional Insurance switch and the owner's switched-off features come from ONE query (InsuranceSettings::stateFor)

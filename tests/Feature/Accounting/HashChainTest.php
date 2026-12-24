@@ -139,4 +139,20 @@ class HashChainTest extends TestCase
         $this->as($this->lab['accountant'])->getJson('/accounting/ledger/verify')->assertOk()->assertJsonPath('ok', true)->assertJsonPath('checked', 1);
         $this->as($this->lab['reception'])->getJson('/accounting/ledger/verify')->assertForbidden();
     }
+
+    public function test_using_up_the_limit_of_the_ledger_check_does_not_block_other_work(): void
+    {
+        $entry = $this->entry(100);
+        $this->as($this->lab['accountant']);
+        for ($i = 0; $i < 10; $i++) {
+            $this->getJson('/accounting/ledger/verify')->assertOk();
+        }
+        $this->getJson('/accounting/ledger/verify')->assertStatus(429);
+
+        // each limit counts its own route: before, all of them shared one counter per person
+        for ($i = 0; $i < 25; $i++) {
+            $this->getJson('/accounting/reports/trial-balance')->assertOk();
+        }
+        $this->postJson("/accounting/journal-entries/{$entry->id}/reverse", ['reason' => 'Wrong month'])->assertSuccessful();
+    }
 }

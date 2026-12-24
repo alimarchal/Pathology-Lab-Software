@@ -95,6 +95,8 @@ return [
             'charset' => env('DB_CHARSET', 'utf8'),
             'prefix' => '',
             'prefix_indexes' => true,
+            // Same as app.timezone: times are written without an offset, so a server set to another zone would store them hours off.
+            'timezone' => 'UTC',
             'search_path' => 'public',
             'sslmode' => env('DB_SSLMODE', 'prefer'),
         ],

@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, Landmark, Pencil, Plus, Scale } from 'lucide-react';
-import { Amount, BanksTabs, BooksPage, ErrorBox, SkeletonBlock } from '@/components/books/kit';
+import { Amount, BooksPage, ErrorBox, SkeletonBlock } from '@/components/books/kit';
 import { AsyncSelect, DateField, FormAlert, MoneyInput, useApiForm, type AsyncOption } from '@/components/form';
-import { Badge, Button, Card, Checkbox, EmptyState, Input, Select, Sheet, useToast } from '@/components/ui';
+import { Badge, Button, Card, Checkbox, EmptyState, IconButton, Input, Select, Sheet, useToast } from '@/components/ui';
 import { ACC, cents, fromCents, today, useApi, useBooksCan, useBranches, type BankAccount, type Paged } from '@/lib/accounting';
 import { accountLoader } from '@/lib/accountingLoaders';
 import type { StatementData, TrialBalanceData } from '@/lib/accountingReports';
@@ -29,12 +29,10 @@ export default function Banks() {
 
     return (
         <BooksPage
-            title={t('acc.nav.banks')}
-            subtitle={t('acc.banks.intro')}
-            crumbs={[{ label: t('acc.nav.banks') }]}
+            title={t('acc.banks.accounts')}
+            crumbs={[{ label: t('acc.banks.accounts') }]}
             actions={can.banks_manage ? <Button variant="primary" icon={<Plus className="size-4" aria-hidden />} onClick={() => setEdit('new')} data-testid="add-bank">{t('acc.banks.add')}</Button> : null}
         >
-            <BanksTabs />
             {list.error ? <ErrorBox error={list.error} onRetry={list.reload} /> : !list.data ? <Card><SkeletonBlock rows={5} /></Card> : list.data.data.length === 0 ? (
                 <Card><EmptyState icon={Landmark} title={t('acc.banks.emptyTitle')} description={t('acc.banks.emptyHint')} /></Card>
             ) : (
@@ -43,20 +41,20 @@ export default function Banks() {
                         <table className="w-full min-w-[640px] text-[14px]" data-testid="banks-table">
                             <caption className="sr-only">{t('acc.banks.accounts')}</caption>
                             <thead>
-                                <tr className="border-b border-line text-[12px] tracking-wide text-ink-3 uppercase">
-                                    <th scope="col" className="px-5 py-3 text-start font-semibold">{t('acc.col.name')}</th>
-                                    <th scope="col" className="px-3 py-3 text-start font-semibold">{t('acc.banks.kind')}</th>
-                                    <th scope="col" className="px-3 py-3 text-start font-semibold max-lg:hidden">{t('acc.banks.ledgerAccount')}</th>
-                                    <th scope="col" className="px-3 py-3 text-start font-semibold max-xl:hidden">{t('acc.col.branch')}</th>
-                                    <th scope="col" className="px-3 py-3 text-end font-semibold">{t('acc.col.balance')}</th>
-                                    <th scope="col" className="px-5 py-3 text-end font-semibold"><span className="sr-only">{t('acc.col.actions')}</span></th>
+                                <tr className="border-b border-line text-xs tracking-wide text-ink-3">
+                                    <th scope="col" className="px-5 py-2.5 text-start font-medium">{t('acc.col.name')}</th>
+                                    <th scope="col" className="px-3 py-2.5 text-start font-medium">{t('acc.banks.kind')}</th>
+                                    <th scope="col" className="px-3 py-2.5 text-start font-medium max-lg:hidden">{t('acc.banks.ledgerAccount')}</th>
+                                    <th scope="col" className="px-3 py-2.5 text-start font-medium max-xl:hidden">{t('acc.col.branch')}</th>
+                                    <th scope="col" className="px-3 py-2.5 text-end font-medium">{t('acc.col.balance')}</th>
+                                    <th scope="col" className="px-5 py-2.5 text-end font-medium"><span className="sr-only">{t('acc.col.actions')}</span></th>
                                 </tr>
                             </thead>
                             <tbody>
                                 {list.data.data.map((b) => (
                                     <tr key={b.id} className={cn('border-b border-line last:border-0', !b.is_active && 'text-ink-3')}>
                                         <td className="px-5 py-3">
-                                            <span className="font-medium text-ink">{b.name}</span>
+                                            <span className="me-2 font-medium text-ink">{b.name}</span>
                                             {b.is_default ? <Badge tone="accent">{t('acc.banks.default')}</Badge> : null}
                                             {!b.is_active ? <Badge>{t('acc.status.inactive')}</Badge> : null}
                                             {b.bank_name || b.account_no_masked ? <span className="block text-[12px] text-ink-3"><bdi>{b.bank_name}</bdi> <bdi dir="ltr">{b.account_no_masked}</bdi></span> : null}
@@ -68,7 +66,7 @@ export default function Banks() {
                                         <td className="px-5 py-3 text-end">
                                             <div className="flex justify-end gap-1">
                                                 {can.banks_manage && b.kind === 'bank' ? <Button size="sm" icon={<Scale className="size-4" aria-hidden />} onClick={() => setRecon(b)} data-testid={`reconcile-${b.id}`}>{t('acc.banks.reconcile')}</Button> : null}
-                                                {can.banks_manage ? <Button size="sm" variant="ghost" aria-label={t('acc.chart.edit', { name: b.name })} icon={<Pencil className="size-4" aria-hidden />} onClick={() => setEdit(b)} /> : null}
+                                                {can.banks_manage ? <IconButton className="size-8" label={t('acc.chart.edit', { name: b.name })} icon={<Pencil className="size-4" aria-hidden />} onClick={() => setEdit(b)} /> : null}
                                             </div>
                                         </td>
                                     </tr>
@@ -140,13 +138,13 @@ function Reconcile({ bank, onClose }: { bank: BankAccount; onClose: () => void }
                         <table className="w-full text-[13.5px]">
                             <caption className="sr-only">{t('acc.recon.lines')}</caption>
                             <thead className="sticky top-0 bg-surface">
-                                <tr className="border-b border-line text-[12px] tracking-wide text-ink-3 uppercase">
+                                <tr className="border-b border-line text-xs tracking-wide text-ink-3">
                                     <th scope="col" className="w-10 px-3 py-2"><input type="checkbox" aria-label={t('acc.recon.tickAll')} checked={eligible.length > 0 && ticked.size === eligible.length} onChange={(e) => toggleAll(e.target.checked)} className="size-4 accent-[var(--accent)]" /></th>
-                                    <th scope="col" className="px-2 py-2 text-start font-semibold">{t('acc.col.date')}</th>
-                                    <th scope="col" className="px-2 py-2 text-start font-semibold">{t('acc.col.voucher')}</th>
-                                    <th scope="col" className="px-2 py-2 text-start font-semibold max-md:hidden">{t('acc.col.description')}</th>
-                                    <th scope="col" className="px-2 py-2 text-end font-semibold">{t('acc.col.debit')}</th>
-                                    <th scope="col" className="px-3 py-2 text-end font-semibold">{t('acc.col.credit')}</th>
+                                    <th scope="col" className="px-2 py-2 text-start font-medium">{t('acc.col.date')}</th>
+                                    <th scope="col" className="px-2 py-2 text-start font-medium">{t('acc.col.voucher')}</th>
+                                    <th scope="col" className="px-2 py-2 text-start font-medium max-md:hidden">{t('acc.col.description')}</th>
+                                    <th scope="col" className="px-2 py-2 text-end font-medium">{t('acc.col.debit')}</th>
+                                    <th scope="col" className="px-3 py-2 text-end font-medium">{t('acc.col.credit')}</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -169,7 +167,7 @@ function Reconcile({ bank, onClose }: { bank: BankAccount; onClose: () => void }
                 )}
                 {history.data && history.data.data.length ? (
                     <div>
-                        <h3 className="mb-2 text-[13px] font-semibold tracking-wide text-ink-3 uppercase">{t('acc.recon.history')}</h3>
+                        <h3 className="mb-2 text-[14px] font-semibold text-ink">{t('acc.recon.history')}</h3>
                         <ul className="divide-y divide-line rounded-xl border border-line text-[13.5px]">
                             {history.data.data.slice(0, 6).map((h) => (
                                 <li key={h.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2"><span>{formatDate(h.statement_date)}</span><span className="text-ink-3">{t('acc.recon.book')}: <Amount value={h.book_balance} brackets /></span><Amount value={h.statement_balance} brackets strong /></li>

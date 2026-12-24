@@ -52,20 +52,20 @@ const browser = await chromium.launch({ executablePath: CHROME, args: ['--no-san
 
 // ---------------------------------------------------------------- the people: one fresh login per default role
 const ROLES = [
-    { role: 'Owner', email: 'owner@demo-lab.test', groups: ['overview', 'front_desk', 'lab', 'money', 'insurance', 'books', 'store', 'settings'],
-      must: ['New order', 'Patients', 'Orders', 'Appointments', 'Samples', 'Enter results', 'Approvals', 'Analyzer queue', 'Reports', 'Billing', 'Books', 'Inventory', 'Purchase orders', 'Suppliers', 'Quality control', 'Dashboard', 'Settings'], mustNot: ['Sample transfers', 'Transfers', 'Notifications', 'Worklist', 'Journal', 'Ledger'] },
-    { role: 'Branch Manager', email: 'nav.manager@demo-lab.test', groups: ['overview', 'front_desk', 'lab', 'money', 'insurance', 'books', 'store', 'settings'],
-      must: ['New order', 'Orders', 'Approvals', 'Billing', 'Books', 'Inventory', 'Settings'], mustNot: ['Notifications'] },
+    { role: 'Owner', email: 'owner@demo-lab.test', groups: ['overview', 'front_desk', 'lab', 'money', 'insurance', 'store', 'settings'],
+      must: ['New order', 'Patients', 'Orders', 'Appointments', 'Samples', 'Enter results', 'Approvals', 'Analyzer queue', 'Reports', 'Billing', 'Books', 'Inventory', 'Purchase orders', 'Suppliers', 'Quality control', 'Dashboard', 'All settings'], mustNot: ['Sample transfers', 'Transfers', 'Notifications', 'Worklist', 'Journal', 'Ledger'] },
+    { role: 'Branch Manager', email: 'nav.manager@demo-lab.test', groups: ['overview', 'front_desk', 'lab', 'money', 'insurance', 'store', 'settings'],
+      must: ['New order', 'Orders', 'Approvals', 'Billing', 'Books', 'Inventory', 'All settings'], mustNot: ['Notifications'] },
     { role: 'Receptionist', email: 'nav.reception@demo-lab.test', groups: ['overview', 'front_desk', 'lab', 'money', 'insurance'],
-      must: ['New order', 'Patients', 'Orders', 'Appointments', 'Billing', 'Dashboard'], mustNot: ['Books', 'Inventory', 'Purchase orders', 'Suppliers', 'Approvals', 'Analyzer queue', 'Settings', 'Commissions', 'Enter results', 'Notifications'] },
+      must: ['New order', 'Patients', 'Orders', 'Appointments', 'Billing', 'Dashboard'], mustNot: ['Books', 'Inventory', 'Purchase orders', 'Suppliers', 'Approvals', 'Analyzer queue', 'All settings', 'Commissions', 'Enter results', 'Notifications'] },
     { role: 'Technician', email: 'nav.tech@demo-lab.test', groups: ['overview', 'front_desk', 'lab', 'store'],
-      must: ['Samples', 'Enter results', 'Analyzer queue', 'Dashboard'], mustNot: ['New order', 'Patients', 'Billing', 'Books', 'Approvals', 'Settings', 'Commissions', 'Coupons and discounts', 'Purchase orders'] },
+      must: ['Samples', 'Enter results', 'Analyzer queue', 'Dashboard'], mustNot: ['New order', 'Patients', 'Billing', 'Books', 'Approvals', 'All settings', 'Commissions', 'Coupons and discounts', 'Purchase orders'] },
     { role: 'Pathologist', email: 'nav.path@demo-lab.test', groups: ['overview', 'front_desk', 'lab', 'store', 'settings'],
-      must: ['Enter results', 'Approvals', 'Reports', 'Dashboard', 'Settings'], mustNot: ['New order', 'Billing', 'Books', 'Inventory', 'Purchase orders', 'Appointments'] },
-    { role: 'Accountant', email: 'nav.acct@demo-lab.test', groups: ['overview', 'front_desk', 'money', 'insurance', 'books', 'store'],
-      must: ['Billing', 'Day close', 'Commissions', 'Books', 'Dashboard'], mustNot: ['New order', 'Enter results', 'Samples', 'Approvals', 'Settings', 'Inventory', 'Journal'] },
+      must: ['Enter results', 'Approvals', 'Reports', 'Dashboard', 'All settings'], mustNot: ['New order', 'Billing', 'Books', 'Inventory', 'Purchase orders', 'Appointments'] },
+    { role: 'Accountant', email: 'nav.acct@demo-lab.test', groups: ['overview', 'front_desk', 'money', 'insurance', 'store'],
+      must: ['Billing', 'Day close', 'Commissions', 'Books', 'Dashboard'], mustNot: ['New order', 'Enter results', 'Samples', 'Approvals', 'All settings', 'Inventory', 'Journal'] },
     { role: 'Store Keeper', email: 'nav.store@demo-lab.test', groups: ['overview', 'store'],
-      must: ['Inventory', 'Purchase orders', 'Suppliers', 'Dashboard'], mustNot: ['New order', 'Patients', 'Orders', 'Billing', 'Books', 'Enter results', 'Settings', 'Quality control'] },
+      must: ['Inventory', 'Purchase orders', 'Suppliers', 'Dashboard'], mustNot: ['New order', 'Patients', 'Orders', 'Billing', 'Books', 'Enter results', 'All settings', 'Quality control'] },
 ];
 
 const cid = psql("select company_id from users where email='owner@demo-lab.test'");
@@ -79,7 +79,8 @@ for (const r of ROLES.filter((x) => x.role !== 'Owner')) {
 }
 
 // ---------------------------------------------------------------- helpers
-const EXPECTED = [];
+// the ledger check is limited to 10 a minute; a sweep opens Books far more often than a person does
+const EXPECTED = [/\/accounting\/ledger\/verify$/];
 const wire = (p, tag) => {
     p.on('console', (m) => {
         if (m.type() !== 'error' && m.type() !== 'warning') return;
@@ -130,7 +131,7 @@ const go = async (p, locator) => {
     await settle(p);
 };
 const overflow = (p) => p.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth }));
-const title = (p) => p.evaluate(() => (document.querySelector('header h1')?.textContent ?? '').trim());
+const title = (p) => p.evaluate(() => (document.querySelector('main h1')?.textContent ?? '').trim());
 const noise = (before) => log.slice(before);
 const axe = async (p, name) => {
     const res = await new AxeBuilder({ page: p }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
@@ -204,7 +205,7 @@ async function rolePass(r, locale) {
     const keys = groups.map((g) => g.key);
     record(JSON.stringify(keys) === JSON.stringify(r.groups), `${r.role} [${locale}] sees exactly the groups ${r.groups.join(', ')}`, `got ${keys.join(', ')}`);
     // the demo company has the optional Insurance module on: that one group may make it eight
-    record(groups.filter((g) => g.key !== 'insurance').length <= 7 && groups.every((g) => g.links.length <= 7), `${r.role} [${locale}] max 7 groups (Insurance, when enabled, aside) and 7 entries per group`, groups.map((g) => `${g.key}:${g.links.length}`).join(' '));
+    record(groups.filter((g) => g.key !== 'insurance').length <= 7 && groups.every((g) => g.links.length <= (g.key === 'settings' ? 11 : 7)), `${r.role} [${locale}] max 7 groups (Insurance, when enabled, aside) and 7 entries per group (Settings 11)`, groups.map((g) => `${g.key}:${g.links.length}`).join(' '));
     const all = groups.flatMap((g) => g.links);
     if (r.role === 'Owner' && locale === 'en') ownerKeys = all.map((l) => l.key);
     record(new Set(all.map((l) => l.href)).size === all.length && new Set(all.map((l) => l.label)).size === all.length, `${r.role} [${locale}] no duplicated or orphaned entry`, all.map((l) => l.label).join(' | '));
@@ -219,7 +220,7 @@ async function rolePass(r, locale) {
     const openGroups = async () => p.evaluate(() => [...document.querySelectorAll('[data-testid=sidebar] button[data-nav-toggle][aria-expanded=true]')].map((b) => b.getAttribute('data-nav-toggle')));
     const currentGroup = await p.evaluate(() => document.querySelector('[data-testid=sidebar] a[aria-current=page]')?.closest('[data-nav-group]')?.getAttribute('data-nav-group') ?? null);
     const startOpen = await openGroups();
-    record(currentGroup !== null && JSON.stringify(startOpen) === JSON.stringify([currentGroup]), `${r.role} [${locale}] only the current page's group (${currentGroup}) starts open`, `open: ${startOpen.join(', ')}`);
+    record(currentGroup !== null && JSON.stringify([...startOpen].sort()) === JSON.stringify([...new Set(['overview', currentGroup])].sort()), `${r.role} [${locale}] only Overview and the current page's group (${currentGroup}) start open`, `open: ${startOpen.join(', ')}`);
     if (r.role === 'Owner' && locale === 'en') {
         record(await p.locator('[data-testid=sidebar] a[data-nav-key="transfers"]').count() === 0 && (await p.locator('[data-testid=sidebar] a[data-nav-key="samples"]').count()) === 1, 'Owner: no separate Sample transfers entry, Samples is still listed');
         const toggle = p.locator('[data-testid=sidebar] button[data-nav-toggle="lab"]');
@@ -260,10 +261,12 @@ async function rolePass(r, locale) {
         await reveal(p, 'settings');
         await p.locator('[data-testid=sidebar] a[data-nav-key="settings"]').click();
         await settle(p);
+        await p.waitForURL((u) => u.pathname === '/settings', { timeout: 15000 }).catch(() => undefined);
+        await p.locator('main ul li a[href]').first().waitFor({ timeout: 15000 }).catch(() => undefined);
         const cards = await hubCards(p);
         const group = await p.locator('main h2').allTextContents();
         record(cards.length > 0 && group.length > 0, `${r.role} [${locale}] Settings hub is grouped (${group.length} groups, ${cards.length} cards)`, group.join(' | '));
-        record(new Set(cards.map((c) => c.href)).size === cards.length && !cards.some((c) => all.some((l) => l.href === c.href)), `${r.role} [${locale}] hub cards are unique and never also in the sidebar`);
+        record(new Set(cards.map((c) => c.href)).size === cards.length, `${r.role} [${locale}] every setting is listed once on All settings`);
         for (const c of cards) {
             const ok = await check(p, { name: `${r.role} > Settings > ${c.label}`, locale, label: c.label, breadcrumb: !['/account/password', '/account/two-factor'].includes(c.href) && true,
                 click: async () => { await p.locator(`main a[href="${c.href}"]`).first().click(); await p.waitForURL((u) => u.pathname === c.href); } });
@@ -295,17 +298,17 @@ const TASKS = [
     ['Technician', 'enter results', ['Enter results'], 'Enter results'],
     ['Technician', 'check the analyzer queue', ['Analyzer queue'], 'Analyzer queue'],
     ['Pathologist', 'approve results', ['Approvals'], 'Approvals'],
-    ['Pathologist', 'edit a report template', ['Settings', 'Narrative templates'], 'Narrative templates'],
+    ['Pathologist', 'edit a report template', ['All settings', 'Narrative templates'], 'Narrative templates'],
     ['Accountant', 'post a journal entry', ['Books', 'Journal'], 'Journal'],
-    ['Accountant', 'see the balance sheet', ['Books', 'Reports'], 'Financial reports'],
+    ['Accountant', 'see the balance sheet', ['Books', 'Financial reports'], 'Financial reports'],
     ['Accountant', 'close the day', ['Day close'], 'Day close'],
     ['Store Keeper', 'raise a purchase order', ['Purchase orders'], 'Purchase orders'],
     ['Store Keeper', 'add a supplier', ['Suppliers'], 'Suppliers'],
-    ['Branch Manager', 'change a price list', ['Settings', 'Price lists'], 'Price lists'],
-    ['Branch Manager', 'add a user', ['Settings', 'Users and access'], 'Users and access'],
-    ['Owner', 'edit a role', ['Settings', 'Roles'], 'Roles'],
-    ['Owner', 'see the plan limits', ['Settings', 'Company and plan'], 'Company and plan'],
-    ['Owner', 'connect WhatsApp', ['Settings', 'Storage and integrations'], 'Storage and integrations'],
+    ['Branch Manager', 'change a price list', ['Price lists'], 'Price lists'],
+    ['Branch Manager', 'add a user', ['Users'], 'Users'],
+    ['Owner', 'edit a role', ['Roles & permissions'], 'Roles & permissions'],
+    ['Owner', 'see the plan limits', ['All settings', 'Company and plan'], 'Company and plan'],
+    ['Owner', 'connect WhatsApp', ['All settings', 'WhatsApp'], 'WhatsApp'],
 ];
 for (const role of PHASES.has('tasks') ? [...new Set(TASKS.map((t) => t[0]))] : []) {
     const r = ROLES.find((x) => x.role === role);
@@ -362,12 +365,13 @@ if (PHASES.has('tasks')) {
 
 // ---------------------------------------------------------------- 3. orphans: every known page is reachable from the menu or from a link on a menu page
 // AI pages exist only while AI is switched on for the company (addendum 17/23): they join the list only when the owner's menu has the entry
+// not listed: /account/password and /account/two-factor (the forced versions; people use the sheets in My settings) and /lab/notifications (opened from the bell)
 const KNOWN_PAGES = [
     '/dashboard', '/settings', '/catalog', '/catalog/review', '/catalog/packages', '/catalog/narrative-templates', '/catalog/workflow', '/catalog/price-lists', '/masters', '/instruments',
     '/inventory', '/inventory/purchase-orders', '/inventory/suppliers', '/inventory/batches', '/inventory/movements', '/qc', '/branding', '/access/users', '/access/roles', '/access/branches', '/access/plan',
-    '/account/password', '/account/two-factor', '/patients', '/patients/create', '/orders', '/orders/create', '/billing', '/billing/approvals', '/billing/shifts', '/billing/day-close', '/billing/commissions',
+    '/patients', '/patients/create', '/orders', '/orders/create', '/billing', '/billing/approvals', '/billing/shifts', '/billing/day-close', '/billing/commissions',
     '/billing/payouts', '/billing/coupons', '/billing/discounts', '/samples', '/samples/collect', '/samples/transfers', '/worklist', '/approvals/queue', '/reports', '/lab/analyzer/queue', '/lab/analyzer/messages',
-    '/lab/notifications', '/appointments', '/appointments/calendar', '/appointments/route-sheet', '/settings/appointments', '/settings/integrations',
+    '/appointments', '/appointments/calendar', '/appointments/route-sheet', '/settings/appointments', '/settings/integrations',
     '/books', '/books/accounts', '/books/banks', '/books/banks/payments', '/books/journal', '/books/journal/new', '/books/ledger', '/books/periods', '/books/periods/integrity', '/books/reports',
 ];
 if (ownerKeys.includes('ai')) KNOWN_PAGES.push('/lab/ai/analyses', '/lab/ai/settings', '/lab/ai/usage');

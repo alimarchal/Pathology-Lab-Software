@@ -28,18 +28,17 @@ export default function Packages() {
     ];
     const columns: DataListColumn<Pkg>[] = [
         { key: 'code', header: t('ad.f.code'), sortKey: 'code', required: true, card: 'subtitle', cell: (r) => <span className="ltr-iso font-medium">{r.code}</span>, value: (r) => r.code },
-        { key: 'name', header: t('ad.f.name'), sortKey: 'name', required: true, card: 'title', cell: (r) => r.name, value: (r) => r.name },
+        { key: 'name', header: t('ad.f.name'), sortKey: 'name', required: true, card: 'title', cell: (r) => <bdi>{r.name}</bdi>, value: (r) => r.name },
         { key: 'n', header: t('ad.pkg.tests'), align: 'end', cell: (r) => r.items_count, value: (r) => r.items_count },
         { key: 'price', header: t('ad.f.price'), sortKey: 'price', align: 'end', cell: (r) => money(r.price), value: (r) => trimNumber(r.price) },
         { key: 'st', header: t('ad.status'), card: 'badge', cell: (r) => <Badge tone={r.is_active ? 'success' : 'neutral'}>{r.is_active ? t('ad.active') : t('ad.inactive')}</Badge>, value: (r) => (r.is_active ? t('ad.active') : t('ad.inactive')) },
     ];
     return (
-        <AppLayout title={t('ad.settings.i.packages')} wide>
+        <AppLayout title={t('ad.settings.i.packages')} actions={can('packages.create') ? <Button variant="primary" icon={<Plus className="size-4" aria-hidden />} onClick={() => setEditing('new')} data-testid="pkg-new">{t('ad.new', { what: t('ad.n.package') })}</Button> : undefined}>
             <CatalogNav />
             <DataList<Pkg>
                 id="catalog-packages" title={t('ad.settings.i.packages')} list={list} rows={list.rows} meta={list.meta} error={list.error?.message ?? null} rowKey={(r) => r.id} filters={filters} columns={columns}
                 searchKey="search" onRowClick={(r) => setEditing(r)} emptyTitle={t('ad.pkg.empty')} emptyDescription={t('ad.pkg.emptyHint')}
-                toolbar={can('packages.create') ? <Button variant="primary" icon={<Plus className="size-4" aria-hidden />} onClick={() => setEditing('new')} data-testid="pkg-new">{t('ad.new', { what: t('ad.n.package') })}</Button> : null}
             />
             {editing ? <PackageSheet key={editing === 'new' ? 'new' : editing.id} pkg={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); list.reload(); }} /> : null}
         </AppLayout>
@@ -97,9 +96,9 @@ function PackageSheet({ pkg, onClose, onSaved }: { pkg: Pkg | null; onClose: () 
                     <h3 className="mb-2 text-[14px] font-semibold text-ink">{t('ad.pkg.included')}</h3>
                     {form.errors.test_ids ? <p role="alert" className="mb-2 text-xs text-danger">{form.errors.test_ids}</p> : null}
                     {loading ? <p className="text-[13px] text-ink-3">{t('common.loading')}</p> : (
-                        <ul className="mb-3 flex flex-col gap-1">
+                        <ul className="mb-3 divide-y divide-line">
                             {tests.map((x) => (
-                                <li key={x.test_id} className="flex items-center justify-between gap-3 rounded-lg bg-surface-2 px-3 py-2 text-sm">
+                                <li key={x.test_id} className="flex items-center justify-between gap-3 py-1.5 text-sm">
                                     <span className="min-w-0 truncate"><span className="ltr-iso text-ink-3">{x.code}</span> {x.name}</span>
                                     <span className="flex items-center gap-2"><span className="tabular-nums text-ink-2">{money(x.base_price)}</span>
                                         {readOnly ? null : <button type="button" aria-label={t('ad.removeNamed', { name: x.name })} className="grid size-7 place-items-center rounded-md text-ink-3 hover:bg-hover" onClick={() => setTests(tests.filter((y) => y.test_id !== x.test_id))}><X className="size-4" aria-hidden /></button>}</span>

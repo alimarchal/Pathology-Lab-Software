@@ -88,6 +88,8 @@ export interface SheetSection {
     status: string;
     tat_due_at: string | null;
     can: { enter: boolean; verify: boolean; approve: boolean };
+    /** this department approves only verified results */
+    verify_first: boolean;
     narrative: boolean;
     rows: SheetRow[];
     images?: SheetImageRef[];
@@ -191,11 +193,10 @@ export interface HomeVisit {
 export interface ReportRow {
     id: string;
     report_no: string;
-    /** One report per test/department group: stable key and the name to show (both already in the list endpoint). */
-    group_key?: string | null;
+    /** which part of the visit this report covers (one per report group) */
     group_label?: string | null;
-    /** Signer names and ready-made links (view / print / download); empty or null until the group has a final report. */
-    signers?: string[];
+    group_key?: string | null;
+    /** ready-made links to the PDF: open, print, download */
     urls?: { view: string; print: string; download: string } | null;
     order_id: string;
     order_no: string;

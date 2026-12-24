@@ -5,6 +5,7 @@ namespace App\Services\Results;
 use App\Models\Order\Order;
 use App\Services\PreviousResultLookup;
 use App\Support\Lab\ReferenceRangeSelector;
+use App\Support\Lab\UnitConverter;
 use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Support\Facades\DB;
 
@@ -14,7 +15,7 @@ use Illuminate\Support\Facades\DB;
  */
 class SheetLoader
 {
-    public function __construct(private CurrentTenant $tenant, private PreviousResultLookup $previous, private WorkflowResolver $workflow) {}
+    public function __construct(private CurrentTenant $tenant, private PreviousResultLookup $previous, private WorkflowResolver $workflow, private UnitConverter $units) {}
 
     public function load(string $orderId): ?SheetContext
     {
@@ -67,6 +68,13 @@ class SheetLoader
 
         // one query returns the last 5 approved values per parameter (any branch of this company); the newest is the delta-check "previous"
         $history = $this->previous->historyForPatient($order->patient_id, $leafIds->all(), $orderId)->all();
+        foreach ($paramsByTest as $params) {
+            foreach ($params as $p) {
+                if (isset($history[$p->id])) {   // compared (delta check) and drawn in the unit this parameter is entered in now
+                    $history[$p->id] = array_map(fn ($h) => $this->units->alongside($company, $p->code, $h, $p->unit, $p->decimals), $history[$p->id]);
+                }
+            }
+        }
         $previous = collect($history)->map(fn ($rows) => $rows[0])->all();
 
         $workflow = $this->workflow->forDepartments($company, $order->branch_id, $items->pluck('department_id')->unique()->values()->all());

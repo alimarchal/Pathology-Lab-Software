@@ -1,13 +1,14 @@
-import { Link } from '@inertiajs/react';
+import { ListChecks, UserRound } from 'lucide-react';
 import AppLayout from '@/layouts/AppLayout';
 import { DataList, useInertiaList, type DataListColumn, type FilterDef } from '@/components/datalist';
 import { endpointLoader, referrerLoader, testLoader } from '@/components/form';
 import { AptStatusBadge, AptTabs } from '@/components/appointments/AptBits';
-import { Badge } from '@/components/ui';
+import { Avatar, Badge } from '@/components/ui';
 import { APT_SOURCES, APT_STATUSES, APT_TYPES, type AptResource, type AptRow } from '@/types/appointments';
 import { aptSource, aptStatus, aptType, dayLabel, hm, useAptRefresh } from '@/lib/appointments';
 import { useMoney } from '@/lib/counter';
 import { useI18n } from '@/lib/i18n';
+import { usePermission } from '@/lib/permissions';
 import type { Paginated } from '@/types/shared';
 
 const ONLY = ['appointments', 'filters'];
@@ -18,6 +19,7 @@ const corporateLoader = endpointLoader<{ id: string; name: string; code?: string
 export default function AppointmentsIndex({ appointments, resources }: { appointments: Paginated<AptRow>; resources: AptResource[] }) {
     const { t } = useI18n();
     const money = useMoney();
+    const { can } = usePermission();
     const list = useInertiaList({ only: ONLY, defaults: DEFAULTS });
     useAptRefresh(ONLY);
     const filters: FilterDef[] = [
@@ -41,18 +43,18 @@ export default function AppointmentsIndex({ appointments, resources }: { appoint
     ];
     const columns: DataListColumn<AptRow>[] = [
         { key: 'when', header: t('apt.col.when'), sortKey: 'appointment_date', required: true, card: 'title', cell: (a) => <span className="whitespace-nowrap"><span className="block font-medium">{dayLabel(a.appointment_date)}</span><span className="ltr-iso block text-[13px] text-ink-2 tabular-nums">{hm(a.slot_start)}-{hm(a.slot_end)}</span></span>, value: (a) => `${a.appointment_date} ${hm(a.slot_start)}` },
-        { key: 'patient', header: t('cn.order.patient'), sortKey: 'patient_name', required: true, card: 'subtitle', cell: (a) => <span><span className="block">{a.patient_name}</span><span className="ltr-iso block text-[13px] text-ink-2">{a.patient_mrn}</span></span>, value: (a) => `${a.patient_name} (${a.patient_mrn})` },
+        { key: 'patient', header: t('cn.order.patient'), sortKey: 'patient_name', required: true, card: 'subtitle', cell: (a) => <span className="flex items-center gap-3"><Avatar name={a.patient_name} /><span className="min-w-0 whitespace-nowrap"><span className="block">{a.patient_name}</span><span className="ltr-iso block text-[12.5px] text-ink-3">{a.patient_mrn}</span></span></span>, value: (a) => `${a.patient_name} (${a.patient_mrn})` },
         { key: 'status', header: t('cn.col.status'), sortKey: 'status', card: 'badge', cell: (a) => <AptStatusBadge status={a.status} />, value: (a) => aptStatus(a.status) },
         { key: 'type', header: t('apt.col.type'), sortKey: 'type', show: 'xl', cell: (a) => <span>{aptType(a.type)}{a.resource_name ? <span className="block text-[13px] text-ink-2">{a.resource_name}</span> : null}</span>, value: (a) => aptType(a.type) },
         { key: 'no', header: t('apt.col.no'), sortKey: 'appointment_no', show: 'xl', cell: (a) => <span className="ltr-iso whitespace-nowrap tabular-nums">{a.appointment_no}</span>, value: (a) => a.appointment_no },
-        { key: 'tests', header: t('apt.col.tests'), show: 'xl', align: 'end', cell: (a) => (a.item_count > 0 ? a.item_count : ''), value: (a) => a.item_count },
+        { key: 'tests', header: t('apt.col.tests'), defaultHidden: true, align: 'end', cell: (a) => (a.item_count > 0 ? a.item_count : ''), value: (a) => a.item_count },
         { key: 'total', header: t('apt.col.estimate'), sortKey: 'estimated_total', align: 'end', cell: (a) => (Number(a.estimated_total) > 0 ? money(a.estimated_total) : ''), value: (a) => a.estimated_total },
         { key: 'advance', header: t('apt.field.advance'), align: 'end', defaultHidden: true, cell: (a) => (Number(a.advance_amount) > 0 ? money(a.advance_amount) : ''), value: (a) => a.advance_amount },
         { key: 'order', header: t('apt.col.order'), show: 'xl', cell: (a) => (a.order_id ? <Badge tone="success">{t('apt.converted')}</Badge> : ''), value: (a) => (a.order_id ? '1' : '') },
         { key: 'city', header: t('patient.city'), defaultHidden: true, cell: (a) => a.city ?? '', value: (a) => a.city ?? '' },
     ];
     return (
-        <AppLayout title={t('nav.i.appointments')} wide>
+        <AppLayout title={t('nav.i.appointments')}>
             <AptTabs current="list" />
             <DataList<AptRow>
                 id="appointments"
@@ -62,6 +64,11 @@ export default function AppointmentsIndex({ appointments, resources }: { appoint
                 meta={appointments}
                 rowKey={(a) => a.id}
                 rowHref={(a) => `/appointments/${a.id}`}
+                rowActions={(a) => [
+                    { key: 'patient', label: t('cn.order.openPatient'), icon: <UserRound className="size-4 text-ink-3" aria-hidden />, href: `/patients/${a.patient_id}`, hidden: !can('patients.view') },
+                    { key: 'order', label: t('apt.openOrder'), icon: <ListChecks className="size-4 text-ink-3" aria-hidden />, href: `/orders/${a.order_id}`, hidden: !a.order_id || !can('orders.view') },
+                ]}
+                quickKey="type"
                 searchKey="patient_name"
                 searchPlaceholder={t('apt.searchPh')}
                 filters={filters}
@@ -69,7 +76,6 @@ export default function AppointmentsIndex({ appointments, resources }: { appoint
                 emptyTitle={t('apt.empty')}
                 emptyDescription={t('apt.emptyDesc')}
             />
-            <Link href="/appointments/calendar" className="sr-only">{t('apt.tab.calendar')}</Link>
         </AppLayout>
     );
 }

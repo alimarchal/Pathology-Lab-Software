@@ -37,9 +37,9 @@ Route::middleware('guest')->group(function () {
 Route::middleware('auth')->group(function () {
     // My settings: personal, separate from the company Settings hub
     Route::get('/account/settings', [AccountSettingsController::class, 'show'])->name('account.settings');
-    Route::get('/account/preferences', [AccountSettingsController::class, 'preferences'])->middleware('throttle:60,1')->name('account.preferences.show');
-    Route::put('/account/preferences', [AccountSettingsController::class, 'update'])->middleware('throttle:60,1')->name('account.preferences');
-    Route::put('/account/default-branch', [AccountSettingsController::class, 'defaultBranch'])->middleware('throttle:30,1')->name('account.default-branch');
+    Route::get('/account/preferences', [AccountSettingsController::class, 'preferences'])->middleware('throttle:60,1,access.account.preferences.show')->name('account.preferences.show');
+    Route::put('/account/preferences', [AccountSettingsController::class, 'update'])->middleware('throttle:60,1,access.account.preferences')->name('account.preferences');
+    Route::put('/account/default-branch', [AccountSettingsController::class, 'defaultBranch'])->middleware('throttle:30,1,access.account.default-branch')->name('account.default-branch');
     Route::post('/account/sessions/sign-out-others', [AccountSettingsController::class, 'signOutOthers'])->middleware('throttle:password-change')->name('account.sessions.sign-out-others');
 
     Route::get('/account/password', [PasswordController::class, 'edit'])->name('password.change');

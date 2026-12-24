@@ -4,7 +4,7 @@ import type { integrationsEn } from '@/lib/i18n/integrations.en';
 export const integrationsUr: Record<keyof typeof integrationsEn, string> = {
     'ig.title': 'انضمام (Integrations)',
     'ig.crumb.settings': 'ترتیبات',
-    'ig.intro': 'WhatsApp جوڑیں تاکہ رپورٹس، اپائنٹمنٹ کی یاد دہانی اور رسیدیں مریضوں تک خود بخود پہنچیں۔ چابیاں سرور کی فائل .env میں ایک بار لگتی ہیں اور یہاں کبھی نہیں دکھائی جاتیں۔',
+
     'ig.tab.connection': 'کنکشن',
     'ig.tab.auto': 'خودکار ارسال',
     'ig.tab.templates': 'پیغام کے ٹیمپلیٹس',
@@ -22,13 +22,11 @@ export const integrationsUr: Record<keyof typeof integrationsEn, string> = {
     'ig.lastCheck': 'آخری چیک {when}',
     'ig.neverChecked': 'ابھی چیک نہیں ہوا',
 
-    'ig.env.title': '.env میں چابیاں',
     'ig.env.hint': 'صرف یہ دکھایا جاتا ہے کہ ہر چابی لگی ہے یا نہیں۔ انہیں بدلنے کے لیے سرور کی فائل .env کھولیں، پھر "php artisan whatsapp:check" چلائیں۔',
     'ig.env.set': 'لگی ہوئی',
     'ig.env.missing': 'موجود نہیں',
     'ig.env.missingLine': '.env میں موجود نہیں: {list}',
 
-    'ig.webhook.title': 'ویب ہک (ڈیلیوری رسید اور STOP)',
     'ig.webhook.hint': 'Meta > WhatsApp > Configuration میں یہ Callback URL اور اپنی .env والا Verify token لگائیں، پھر "messages" کو سبسکرائب کریں۔',
     'ig.webhook.url': 'Callback URL',
     'ig.webhook.https': 'Meta صرف عوامی https پتہ قبول کرتا ہے۔ APP_URL اسی کے مطابق رکھیں۔',
@@ -56,7 +54,7 @@ export const integrationsUr: Record<keyof typeof integrationsEn, string> = {
     'ig.optOuts': '{n} نمبروں نے رکنے کو کہا (STOP) اور انہیں کبھی پیغام نہیں بھیجا جاتا۔',
 
     'ig.test.title': 'ٹیسٹ پیغام بھیجیں',
-    'ig.test.hint': 'منتخب پیغام کا نمونہ آپ کے اپنے نمبر پر بھیجتا ہے۔ ٹیمپلیٹ پیغامات کا پہلے Meta سے منظور ہونا ضروری ہے۔',
+
     'ig.test.to': 'موبائل نمبر',
     'ig.test.toHint': 'مثلاً 0300 1234567 یا +92 300 1234567',
     'ig.test.message': 'پیغام',
@@ -84,7 +82,6 @@ export const integrationsUr: Record<keyof typeof integrationsEn, string> = {
     'ig.purpose.inbound_stop': 'مریض نے STOP بھیجا',
     'ig.purpose.inbound_start': 'مریض نے START بھیجا',
 
-    'ig.tpl.title': 'پیغام کے ٹیمپلیٹس',
     'ig.tpl.hint': 'WhatsApp صرف Meta سے منظور شدہ ٹیمپلیٹ کے ذریعے کاروبار کو گفتگو شروع کرنے دیتا ہے۔ ہر ایک Meta میں بالکل دکھائے گئے متن کے ساتھ بنائیں، پھر اس کا نام اور زبان کا کوڈ یہاں لکھیں۔',
     'ig.tpl.name': 'Meta میں ٹیمپلیٹ کا نام',
     'ig.tpl.codeEn': 'انگریزی کوڈ',
@@ -105,7 +102,7 @@ export const integrationsUr: Record<keyof typeof integrationsEn, string> = {
     'ig.status.MISSING': 'Meta میں نہیں ملا',
 
     'ig.auto.title': 'رپورٹس خود بخود WhatsApp پر بھیجیں',
-    'ig.auto.intro': 'رپورٹ جاری ہوتے ہی کسی کے بٹن دبائے بغیر مریض کو WhatsApp پر بھیج دی جاتی ہے۔ صرف حتمی منظور شدہ ورژن، ہر نمبر پر ایک بار بھیجا جاتا ہے۔ استقبالیہ رپورٹ سے ہاتھ سے بھی بھیج سکتا ہے۔',
+
     'ig.auto.company': 'کمپنی کی ڈیفالٹ',
     'ig.auto.mode': 'کب بھیجیں',
     'ig.auto.content': 'کیا بھیجیں',

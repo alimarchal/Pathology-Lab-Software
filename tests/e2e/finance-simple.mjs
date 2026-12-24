@@ -111,6 +111,8 @@ const openForm = async (page, form, key) => {
     if (key) { await page.locator('body').click({ position: { x: 5, y: 5 } }); await page.keyboard.press(key); } else await tile(page, form).click();
     await page.getByTestId(`form-${form}`).waitFor({ timeout: 30000 });
 };
+/** The form closed AND its toast is up: the toast alone may still be the one of the entry before. */
+const recorded = async (page) => { await page.locator('[data-testid^="form-"]').first().waitFor({ state: 'detached', timeout: 30000 }); await page.getByText(/Recorded \S*MIO-/).first().waitFor({ timeout: 30000 }); };
 const preview = async (page) => { await page.getByTestId('preview-line').waitFor({ timeout: 30000 }); return (await page.getByTestId('preview-line').innerText()).replace(/\s+/g, ' '); };
 
 // ================= setup =================
@@ -193,11 +195,11 @@ await step('receptionist records an expense by keyboard, sees the one-line previ
     await axe(page, 'expense form');
     await page.getByLabel('Note (optional)').press('Control+Enter').catch(() => undefined);
     await page.getByRole('button', { name: 'Record', exact: true }).click();
-    await page.getByText(/Recorded \S*MIO-/).first().waitFor({ timeout: 30000 });
+    await recorded(page);
     record(Number(psql(`select count(*) from finance_entries where company_id='${state.cid}'`)) === before + 1, 'one finance entry was created');
     const je = psql(`select count(*) from accounting_journal_entries where company_id='${state.cid}' and source_type='finance_entry' and status='posted'`);
     record(je === '1' && trialBalanced(), 'a balanced journal entry was posted behind the scenes', je);
-    await page.getByRole('button', { name: /Undo \S*MIO-/ }).first().waitFor({ timeout: 30000 });
+    await page.getByTestId('list-body').getByText(/MIO-/).first().waitFor({ timeout: 30000 });
     await shot(page, '03-entry-recorded');
 
     // negative: not allowed to record income or move cash, even by calling the API
@@ -208,10 +210,11 @@ await step('receptionist records an expense by keyboard, sees the one-line previ
     global.__expect4xx = false;
 
     // undo with a reason (own entry, same day)
-    await page.getByRole('button', { name: /Undo \S*MIO-/ }).first().click();
+    await page.getByTestId('row-actions').first().click();
+    await page.getByRole('menuitem', { name: 'Undo' }).click();
     await page.getByLabel('Why are you undoing it?').fill('Entered twice by mistake');
     await page.getByRole('button', { name: 'Undo', exact: true }).last().click();
-    await page.getByText('Undone').first().waitFor({ timeout: 30000 });
+    await page.getByTestId('list-body').getByText('Undone').first().waitFor({ timeout: 30000 });
     record(psql(`select status from finance_entries where company_id='${state.cid}' order by created_at desc limit 1`) === 'reversed', 'entry is marked undone');
     record(sum('utilities_expense') === 0 && trialBalanced(), 'the books are back to zero for electricity and still balanced');
     await shot(page, '04-entry-undone');
@@ -221,7 +224,7 @@ await step('receptionist records an expense by keyboard, sees the one-line previ
 await step('accountant records all six kinds of entry', async () => {
     const page = await login('acct', ACCOUNTANT);
     await go(page, '/finance/money');
-    record((await page.locator('[data-testid^="tile-"]').count()) === 6, 'six big buttons for the accountant');
+    record((await page.locator('[data-testid^="tile-"]').count()) === 6, 'six buttons for the accountant');
     await shot(page, '10-accountant-money-home');
 
     // 1 expense from bank, with a bill photo
@@ -233,7 +236,7 @@ await step('accountant records all six kinds of entry', async () => {
     record(/Bank decreases 12,000/.test(await preview(page)) && /Rent expense increases 12,000/.test(await preview(page)), 'rent from bank preview');
     await page.getByTestId('attachment').setInputFiles({ name: 'rent-bill.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64') });
     await page.getByRole('button', { name: 'Record', exact: true }).click();
-    await page.getByText(/Recorded \S*MIO-/).first().waitFor({ timeout: 30000 });
+    await recorded(page);
     record(sum('rent_expense') - rentBefore === 12000, 'rent expense 12,000 added to the books', String(sum('rent_expense') - rentBefore));
     record(psql(`select count(*) from attachments where attachable_type like '%FinanceEntry' and company_id='${state.cid}'`) === '1', 'the bill photo is stored with the entry');
 
@@ -246,7 +249,7 @@ await step('accountant records all six kinds of entry', async () => {
     const l2 = await preview(page);
     record(/Mobile wallet increases 2,500/.test(l2) && /Other income increases 2,500/.test(l2), 'income preview', l2);
     await page.getByRole('button', { name: 'Record', exact: true }).click();
-    await page.getByText(/Recorded \S*MIO-/).first().waitFor({ timeout: 30000 });
+    await recorded(page);
 
     // 3 pay supplier (clears the oldest goods receipt)
     await page.waitForTimeout(400);
@@ -259,7 +262,7 @@ await step('accountant records all six kinds of entry', async () => {
     record(/Money owed to suppliers decreases 50,000/.test(l3), 'supplier payment preview', l3);
     await shot(page, '11-pay-supplier-form');
     await page.getByRole('button', { name: 'Record', exact: true }).click();
-    await page.getByText(/Recorded \S*MIO-/).first().waitFor({ timeout: 30000 });
+    await recorded(page);
     record(sum('ap') === -(18500 * 10 - 50000), 'payable reduced by the payment', String(sum('ap')));
 
     // 4 receive from a corporate client (settles its credit invoice first, rest stays as advance)
@@ -273,7 +276,7 @@ await step('accountant records all six kinds of entry', async () => {
     record(/Receivables|Owed by corporate clients/.test(await preview(page)), 'client receipt preview mentions the receivable');
     await shot(page, '12-receive-from-client-form');
     await page.getByRole('button', { name: 'Record', exact: true }).click();
-    await page.getByText(/Recorded \S*MIO-/).first().waitFor({ timeout: 30000 });
+    await recorded(page);
     record(psql(`select count(*) from invoices where company_id='${state.cid}' and corporate_client_id is not null and status='paid'`) === '1', 'the corporate invoice is now paid');
     record(sum('customer_advances') === -(1000000 - num(psql(`select total from invoices where company_id='${state.cid}' and corporate_client_id is not null`))), 'the surplus stays on the client account as an advance');
 
@@ -283,14 +286,14 @@ await step('accountant records all six kinds of entry', async () => {
     await page.getByTestId('amount').fill('3000');
     record(/Cash in hand increases 3,000/.test(await preview(page)), 'drawer top-up preview');
     await page.getByRole('button', { name: 'Record', exact: true }).click();
-    await page.getByText(/Recorded \S*MIO-/).first().waitFor({ timeout: 30000 });
+    await recorded(page);
     await page.waitForTimeout(400);
     await openForm(page, 'drawer', 'd');
     await page.getByRole('radio', { name: /Take money out/ }).evaluate((el) => el.click());
     await page.getByTestId('amount').fill('500');
     record(/Cash in hand decreases 500/.test(await preview(page)), 'drawer withdrawal preview');
     await page.getByRole('button', { name: 'Record', exact: true }).click();
-    await page.getByText(/Recorded \S*MIO-/).first().waitFor({ timeout: 30000 });
+    await recorded(page);
 
     // 6 cash to bank
     await page.waitForTimeout(400);
@@ -300,7 +303,7 @@ await step('accountant records all six kinds of entry', async () => {
     record(/Cash in hand decreases 1,500/.test(l6) && /Bank increases 1,500/.test(l6), 'cash to bank preview', l6);
     await shot(page, '13-cash-to-bank-form');
     await page.getByRole('button', { name: 'Record', exact: true }).click();
-    await page.getByText(/Recorded \S*MIO-/).first().waitFor({ timeout: 30000 });
+    await recorded(page);
     record(trialBalanced(), 'every entry balanced: debits equal credits across the whole ledger');
     record(psql(`select count(*) from finance_entries where company_id='${state.cid}' and status='posted'`) === '7', 'seven entries recorded in total (6 kinds plus the drawer withdrawal)');
     await shot(page, '14-accountant-after-all-entries');
@@ -316,6 +319,7 @@ await step('approval limit: the receptionist waits for an approver; nobody appro
     const a = people.acct.page;
     const r = people.rec.page;
     await go(a, '/finance/money');
+    await a.getByTestId('limit-open').click();
     await a.getByTestId('limit').fill('1000');
     await a.getByRole('button', { name: 'Save limit' }).click();
     await a.getByText('Limit saved').first().waitFor();
@@ -341,6 +345,7 @@ await step('approval limit: the receptionist waits for an approver; nobody appro
     await a.getByTestId('pending-card').getByRole('button', { name: /Approve \S*MIO-/ }).click();
     await a.getByText('Approved and recorded').first().waitFor();
     record(sum('courier_expense') === 4000 && trialBalanced(), 'approval posted the expense to the courier account, balanced');
+    await a.getByTestId('limit-open').click();
     await a.getByTestId('limit').fill('');
     await a.getByRole('button', { name: 'Save limit' }).click();
     await a.getByText('Limit saved').first().waitFor();
@@ -399,6 +404,7 @@ await step('axe on the home page, every form, the approval panel', async () => {
     for (const f of ['expense', 'income', 'supplier', 'client', 'drawer', 'bank']) {
         await tile(page, f).click();
         await page.getByTestId(`form-${f}`).waitFor();
+        await page.waitForTimeout(600);   // let the sheet finish fading in: half-faded text has no real contrast yet
         await axe(page, `${f} form`);
         await page.keyboard.press('Escape');
     }

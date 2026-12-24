@@ -1,9 +1,10 @@
 import { Link } from '@inertiajs/react';
 import { AlertTriangle, ShieldCheck } from 'lucide-react';
 import AppLayout from '@/layouts/AppLayout';
-import { EmptyState } from '@/components/ui';
-import { Day, Money, Rows, Section, Stat, type Col } from '@/components/insurance/kit';
-import { amount } from '@/lib/insurance';
+import { EmptyState, Stat } from '@/components/ui';
+import { Day, Money, Rows, Section, type Col } from '@/components/insurance/kit';
+import { amount, CLAIM_STAGES, type ClaimStage } from '@/lib/insurance';
+import { usePermission } from '@/lib/permissions';
 import { useI18n, type MessageKey } from '@/lib/i18n';
 
 interface AgingRow { insurer_id: string; insurer: string; buckets: Record<string, string>; total: string; claims: number }
@@ -13,64 +14,55 @@ interface Alerts {
     overdue_payment: Array<{ id: string; claim_no: string; insurer: string; amount: string; due_date: string }>;
     days: number;
 }
-interface Dash { funnel: Array<{ key: string; count: number; amount: string }>; aging: AgingRow[]; outstanding_total: string; alerts: Alerts }
+interface Dash { funnel: Array<{ key: ClaimStage; count: number; amount: string }>; aging: AgingRow[]; outstanding_total: string; alerts: Alerts }
+interface AlertRow { id: string; href: string | null; no: string; who: string; what: string; day: string; money: string | null; late: boolean }
 
 const BUCKETS = ['0-30', '31-60', '61-90', '90+'];
 
 export default function Dashboard({ dashboard: d }: { dashboard: Dash }) {
     const { t } = useI18n();
-    const max = Math.max(1, ...d.funnel.map((f) => f.count));
+    const { canAny } = usePermission();
+    const preauths = canAny(['insurance.preauth', 'insurance.view']);
+    const alerts: AlertRow[] = [
+        ...d.alerts.claims_to_file.map((a) => ({ id: `f${a.id}`, href: `/insurance/claims/${a.id}`, no: a.claim_no, who: a.insurer, what: a.overdue ? t('ins.alert.late') : t('ins.alert.fileBy'), day: a.submit_by, money: a.amount, late: a.overdue })),
+        ...d.alerts.overdue_payment.map((a) => ({ id: `p${a.id}`, href: `/insurance/claims/${a.id}`, no: a.claim_no, who: a.insurer, what: t('ins.alert.unpaid'), day: a.due_date, money: a.amount, late: true })),
+        ...d.alerts.preauth_expiring.map((a) => ({ id: `a${a.id}`, href: preauths ? `/insurance/preauths?q=${encodeURIComponent(a.preauth_no)}` : null, no: a.preauth_no, who: a.patient, what: t('ins.alert.preExpires'), day: a.valid_until, money: a.approved_amount, late: false })),
+    ];
     const aging: Col<AgingRow>[] = [
         { key: 'insurer', header: t('ins.insurer'), primary: true, cell: (r) => r.insurer },
         ...BUCKETS.map((b) => ({ key: b, header: t('ins.days', { b }), end: true, cell: (r: AgingRow) => <Money v={r.buckets[b]} /> })),
         { key: 'total', header: t('ins.total.amount'), end: true, cell: (r) => <Money v={r.total} strong /> },
     ];
-    const alertCount = d.alerts.claims_to_file.length + d.alerts.preauth_expiring.length + d.alerts.overdue_payment.length;
 
     return (
         <AppLayout title={t('ins.dash.title')}>
             <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-                <Stat label={t('ins.dash.receivable')} value={<Money v={d.outstanding_total} />} hint={t('ins.dash.receivableHint')} />
-                {d.funnel.filter((f) => ['ready', 'sent', 'decided'].includes(f.key)).map((f) => <Stat key={f.key} label={t(`ins.funnel.${f.key}` as MessageKey)} value={f.count} hint={`PKR ${f.amount}`} />)}
+                {d.funnel.filter((f) => f.key !== 'paid').map((f) => (
+                    <Stat key={f.key} label={t(`ins.funnel.${f.key}` as MessageKey)} value={f.count} hint={<bdi dir="ltr">PKR {amount(f.amount)}</bdi>} href={`/insurance/claims?status=${CLAIM_STAGES[f.key]}`} />
+                ))}
             </div>
 
-            <Section title={t('ins.dash.funnel')}>
-                <ol className="space-y-2" aria-label={t('ins.dash.funnel')}>
-                    {d.funnel.map((f) => (
-                        <li key={f.key} className="grid grid-cols-[6.5rem_1fr_auto] items-center gap-3 text-[13px] sm:grid-cols-[13rem_1fr_9rem]">
-                            <Link href={`/insurance/claims?status=${statusesFor(f.key)}`} className="text-ink-2 hover:underline">{t(`ins.funnel.${f.key}` as MessageKey)}</Link>
-                            <span className="h-3 overflow-hidden rounded-full bg-active" aria-hidden><span className="block h-full rounded-full bg-accent-solid" style={{ width: `${Math.max(2, (f.count / max) * 100)}%` }} /></span>
-                            <span className="text-end tabular-nums"><bdi dir="ltr">{f.count} · {amount(f.amount)}</bdi></span>
-                        </li>
-                    ))}
-                </ol>
-            </Section>
-
-            <Section title={t('ins.dash.aging')}>
-                {d.aging.length === 0 ? <EmptyState icon={ShieldCheck} title={t('ins.dash.noAging')} description={t('ins.dash.noAgingHint')} /> : <Rows cols={aging} rows={d.aging} rowKey={(r) => r.insurer_id} label={t('ins.dash.aging')} />}
-            </Section>
-
-            <Section title={`${t('ins.dash.alerts')}${alertCount ? ` (${alertCount})` : ''}`}>
-                {alertCount === 0 ? <p className="text-[14px] text-ink-3">{t('ins.dash.noAlerts')}</p> : (
-                    <ul className="space-y-2 text-[14px]">
-                        {d.alerts.claims_to_file.map((a) => (
-                            <li key={a.id} className="flex items-start gap-2"><AlertTriangle className={a.overdue ? 'size-4 shrink-0 text-danger' : 'size-4 shrink-0 text-warning'} aria-hidden />
-                                <span><Link className="font-medium hover:underline" href={`/insurance/claims/${a.id}`}>{a.claim_no}</Link> · {a.insurer} · {a.overdue ? t('ins.alert.late') : t('ins.alert.fileBy')} <Day v={a.submit_by} /> · <Money v={a.amount} /></span></li>
-                        ))}
-                        {d.alerts.preauth_expiring.map((a) => (
-                            <li key={a.id} className="flex items-start gap-2"><AlertTriangle className="size-4 shrink-0 text-warning" aria-hidden /><span>{a.preauth_no} · {a.patient} · {t('ins.alert.preExpires')} <Day v={a.valid_until} /></span></li>
-                        ))}
-                        {d.alerts.overdue_payment.map((a) => (
-                            <li key={a.id} className="flex items-start gap-2"><AlertTriangle className="size-4 shrink-0 text-warning" aria-hidden />
-                                <span><Link className="font-medium hover:underline" href={`/insurance/claims/${a.id}`}>{a.claim_no}</Link> · {a.insurer} · {t('ins.alert.unpaid')} <Day v={a.due_date} /> · <Money v={a.amount} /></span></li>
-                        ))}
+            {alerts.length > 0 ? (
+                <Section title={`${t('ins.dash.alerts')} (${alerts.length})`}>
+                    <ul className="divide-y divide-line">
+                        {alerts.map((a) => {
+                            const row = (
+                                <>
+                                    <AlertTriangle className={a.late ? 'size-4 shrink-0 text-danger' : 'size-4 shrink-0 text-warning'} aria-hidden />
+                                    <span className="min-w-0 flex-1"><bdi dir="ltr" className="font-medium text-ink">{a.no}</bdi> <span className="text-ink-2">· {a.who} · {a.what} <Day v={a.day} /></span></span>
+                                    {a.money ? <Money v={a.money} /> : null}
+                                </>
+                            );
+                            const cls = 'flex items-center gap-3 px-4 py-2.5 text-[13px] sm:px-6';
+                            return <li key={a.id}>{a.href ? <Link href={a.href} className={`${cls} hover:bg-hover`}>{row}</Link> : <div className={cls}>{row}</div>}</li>;
+                        })}
                     </ul>
-                )}
+                </Section>
+            ) : null}
+
+            <Section title={t('ins.dash.aging')} action={d.aging.length > 0 ? <span className="text-[13px] text-ink-2">{t('ins.total.amount')} <Money v={d.outstanding_total} strong /></span> : undefined}>
+                {d.aging.length === 0 ? <EmptyState icon={ShieldCheck} title={t('ins.dash.noAging')} description={t('ins.dash.noAgingHint')} /> : <Rows cols={aging} rows={d.aging} rowKey={(r) => r.insurer_id} label={t('ins.dash.aging')} />}
             </Section>
         </AppLayout>
     );
-}
-
-function statusesFor(key: string): string {
-    return ({ draft: 'draft', ready: 'ready', sent: 'submitted,acknowledged,under_review,resubmitted,appealed', decided: 'approved,partially_approved,rejected', paid: 'partially_paid,paid,closed' } as Record<string, string>)[key] ?? '';
 }

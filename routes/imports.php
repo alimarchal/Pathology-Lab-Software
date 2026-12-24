@@ -12,9 +12,9 @@ use Illuminate\Support\Facades\Route;
 Route::middleware(['auth', StaffOnly::class])->prefix('settings/import')->name('settings.import.')->group(function () {
     Route::get('/', [ImportController::class, 'show'])->name('show');
     Route::get('/templates/{kind}', [ImportController::class, 'template'])->name('template');
-    Route::post('/{kind}/upload', [ImportController::class, 'upload'])->middleware('throttle:20,1')->name('upload');
-    Route::post('/{kind}/preview', [ImportController::class, 'preview'])->middleware('throttle:60,1')->name('preview');
-    Route::post('/{kind}/commit', [ImportController::class, 'commit'])->middleware('throttle:10,1')->name('commit');
+    Route::post('/{kind}/upload', [ImportController::class, 'upload'])->middleware('throttle:20,1,imports.upload')->name('upload');
+    Route::post('/{kind}/preview', [ImportController::class, 'preview'])->middleware('throttle:60,1,imports.preview')->name('preview');
+    Route::post('/{kind}/commit', [ImportController::class, 'commit'])->middleware('throttle:10,1,imports.commit')->name('commit');
 });
 
 // Legacy reports of one patient (read-only documents; the file itself opens through the normal signed attachment link).

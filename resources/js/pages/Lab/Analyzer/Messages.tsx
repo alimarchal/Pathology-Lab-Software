@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { router } from '@inertiajs/react';
+import { ImageOff } from 'lucide-react';
 import AppLayout from '@/layouts/AppLayout';
 import { AnalyzerTabs } from '@/components/lab/AnalyzerTabs';
 import { DataList, useInertiaList, type DataListColumn, type FilterDef } from '@/components/datalist';
-import { Badge, Button, Sheet, Tabs, useToast } from '@/components/ui';
+import { Badge, Button, Card, EmptyState, Sheet, Skeleton, Tabs, useToast } from '@/components/ui';
 import { ImageStrip, type SheetImage } from '@/components/lab/AnalyzerImages';
 import { OrderPicker, type OrderChoice } from '@/components/lab/OrderPicker';
 import { useLabError } from '@/components/lab/badges';
@@ -39,6 +40,7 @@ interface Detail extends Msg {
 
 interface Pic { id: string; kind: string; label: string | null; match_status: string; barcode: string | null; print_on_report: boolean; thumb_url: string | null; url: string | null; created_at: string; order_id: string | null }
 
+const STATUSES = ['received', 'processed', 'partial', 'failed', 'duplicate', 'discarded'] as const;
 const ONLY = ['messages'];
 const DEFAULTS = { sort: '-received_at' };
 
@@ -47,7 +49,7 @@ export default function AnalyzerMessages({ messages }: { messages: Paginated<Msg
     const { can } = usePermission();
     const [tab, setTab] = useState<'messages' | 'pictures'>('messages');
     return (
-        <AppLayout title={t('lab.analyzer.messages')} wide>
+        <AppLayout title={t('lab.analyzer.messages')}>
             <AnalyzerTabs />
             <div className="no-print mb-4"><Tabs items={[{ key: 'messages' as const, label: t('an.msg.tabMessages') }, { key: 'pictures' as const, label: t('an.msg.tabPictures') }]} value={tab} onChange={setTab} /></div>
             {tab === 'messages' ? <MessageList messages={messages} /> : <Pictures canLink={can('analyzer.review')} />}
@@ -62,7 +64,7 @@ function MessageList({ messages }: { messages: Paginated<Msg> }) {
     const filters = useMemo<FilterDef[]>(() => [
         { key: 'sample_barcode', type: 'text', label: t('lab.f.barcode') },
         { key: 'protocol', type: 'select', label: t('lab.analyzer.protocol'), options: [{ value: '', label: t('lab.f.any') }, { value: 'hl7', label: 'HL7' }, { value: 'astm', label: 'ASTM' }, { value: 'file', label: 'CSV' }] },
-        { key: 'status', type: 'text', label: t('lab.f.status') },
+        { key: 'status', type: 'select', label: t('lab.f.status'), options: STATUSES.map((s) => ({ value: s, label: t(`an.msg.s.${s}`) })) },
         { key: 'date', type: 'dateRange', label: t('lab.f.created'), fromKey: 'from', toKey: 'to' },
     ], [t]);
     const columns = useMemo<DataListColumn<Msg>[]>(() => [
@@ -70,7 +72,7 @@ function MessageList({ messages }: { messages: Paginated<Msg> }) {
         { key: 'protocol', header: t('lab.analyzer.protocol'), cell: (m) => m.protocol.toUpperCase(), value: (m) => m.protocol },
         { key: 'barcode', header: t('lab.f.barcode'), card: 'subtitle', cell: (m) => <span className="ltr-iso font-mono">{m.sample_barcode ?? '–'}</span>, value: (m) => m.sample_barcode ?? '' },
         { key: 'mode', header: t('an.msg.mode'), show: 'lg', cell: (m) => (m.mode_applied ? t(`an.mode.${m.mode_applied}` as MessageKey) : ''), value: (m) => m.mode_applied ?? '' },
-        { key: 'status', header: t('lab.f.status'), card: 'badge', cell: (m) => <Badge tone={m.status === 'failed' ? 'danger' : m.status === 'partial' ? 'warning' : 'neutral'}>{m.status}</Badge>, value: (m) => m.status },
+        { key: 'status', header: t('lab.f.status'), card: 'badge', cell: (m) => <Badge tone={m.status === 'failed' ? 'danger' : m.status === 'partial' ? 'warning' : 'neutral'}>{t(`an.msg.s.${m.status}` as MessageKey)}</Badge>, value: (m) => t(`an.msg.s.${m.status}` as MessageKey) },
         { key: 'created', header: t('lab.analyzer.created'), align: 'end', cell: (m) => m.results_created, value: (m) => m.results_created },
         { key: 'queued', header: t('lab.analyzer.queued'), align: 'end', cell: (m) => m.results_queued, value: (m) => m.results_queued },
         { key: 'pics', header: t('an.msg.pictures'), align: 'end', show: 'lg', cell: (m) => m.images_stored + m.images_rejected > 0 ? t('an.msg.picturesN', { n: m.images_stored, r: m.images_rejected }) : '–', value: (m) => m.images_stored },
@@ -78,7 +80,7 @@ function MessageList({ messages }: { messages: Paginated<Msg> }) {
     ], [t]);
     return (
         <>
-            <DataList<Msg> id="analyzer-messages" title={t('lab.analyzer.messages')} list={list} rows={messages.data} meta={messages} rowKey={(m) => m.id} filters={filters} columns={columns} onRowClick={(m) => setOpen(m.id)} />
+            <DataList<Msg> id="analyzer-messages" title={t('lab.analyzer.messages')} list={list} rows={messages.data} meta={messages} rowKey={(m) => m.id} searchKey="sample_barcode" searchPlaceholder={t('xfer.searchPh')} filters={filters} columns={columns} onRowClick={(m) => setOpen(m.id)} />
             {open ? <MessageDetail id={open} onClose={() => setOpen(null)} /> : null}
         </>
     );
@@ -127,7 +129,7 @@ function MessageDetail({ id, onClose }: { id: string; onClose: () => void }) {
                         {d.payload_truncated ? <p className="mt-1 text-[12px] text-ink-3">{t('an.msg.payloadCut')}</p> : null}
                     </div>
                 </div>
-            ) : <p className="text-sm text-ink-3">…</p>}
+            ) : <Skeleton className="h-40 w-full" />}
         </Sheet>
     );
 }
@@ -165,19 +167,20 @@ function Pictures({ canLink }: { canLink: boolean }) {
 
     return (
         <section aria-label={t('an.img.unmatched')} data-testid="unmatched-pictures">
-            <h2 className="mb-1 text-[16px] font-semibold text-ink">{t('an.img.unmatched')}</h2>
-            <p className="mb-4 text-[13px] text-ink-2">{t('an.img.unmatchedHint')}</p>
-            {rows === null ? null : rows.length === 0 ? <p className="rounded-xl bg-surface-2 px-4 py-6 text-center text-sm text-ink-3">{t('an.img.none')}</p> : (
+            {rows === null ? <Skeleton className="h-40 w-full" /> : rows.length === 0 ? <Card><EmptyState icon={ImageOff} title={t('an.img.none')} /></Card> : (
+                <>
+                <p className="mb-3 px-1 text-[13px] text-ink-2">{t('an.img.unmatchedHint')}</p>
                 <ul className="grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-3">
                     {rows.map((p) => (
                         <li key={p.id} className="flex flex-col gap-2 rounded-xl border border-line bg-surface p-3" data-testid="unmatched-picture">
                             <div className="h-28 overflow-hidden rounded-lg bg-white">{p.thumb_url ? <img src={p.thumb_url} alt={p.label ?? t(`an.kind.${p.kind}` as MessageKey)} className="size-full object-contain" /> : null}</div>
                             <p className="text-[13px] font-medium text-ink">{p.kind === 'other' ? (p.label ?? t('an.kind.other')) : t(`an.kind.${p.kind}` as MessageKey)}</p>
                             <p className="text-[12px] text-ink-3">{t('an.img.barcode')}: <span className="ltr-iso font-mono">{p.barcode ?? '–'}</span></p>
-                            {canLink ? <div className="mt-auto flex flex-wrap gap-2"><Button size="sm" variant="primary" onClick={() => { setTarget(p); setChoice(null); }} data-testid="link-picture">{t('an.img.link')}</Button><Button size="sm" variant="ghost" onClick={() => void remove(p)}>{t('an.img.delete')}</Button></div> : null}
+                            {canLink ? <div className="mt-auto flex flex-wrap gap-2"><Button size="sm" onClick={() => { setTarget(p); setChoice(null); }} data-testid="link-picture">{t('an.img.link')}</Button><Button size="sm" variant="ghost" onClick={() => void remove(p)}>{t('an.img.delete')}</Button></div> : null}
                         </li>
                     ))}
                 </ul>
+                </>
             )}
             <Sheet open={target !== null} onClose={() => setTarget(null)} placement="center" title={t('an.img.link')} footer={<><Button onClick={() => setTarget(null)}>{t('common.cancel')}</Button><Button variant="primary" disabled={!choice} onClick={() => void link()} data-testid="link-confirm">{t('an.img.link')}</Button></>}>
                 <div className="w-[min(90vw,520px)]"><OrderPicker requireLine={false} value={choice} onChange={setChoice} /></div>

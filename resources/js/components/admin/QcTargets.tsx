@@ -44,9 +44,8 @@ export function QcTargets({ materialId }: { materialId: string }) {
     };
 
     return (
-        <section className="rounded-xl bg-active/60 p-4" aria-label={t('ad.qc.targets')}>
+        <section className="border-t border-line pt-4" aria-label={t('ad.qc.targets')}>
             <h3 className="text-[15px] font-semibold text-ink">{t('ad.qc.targets')}</h3>
-            <p className="mb-3 text-[13px] text-ink-3">{t('ad.qc.targetsHint')}</p>
             <FormAlert message={error} />
             {rows === null ? null : rows.length === 0 ? <p className="py-2 text-sm text-ink-3">{t('ad.qc.noTargets')}</p> : (
                 <ul className="divide-y divide-[var(--border)]">

@@ -14,6 +14,7 @@ use App\Http\Middleware\ResolveTenant;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\TokenPermission;
 use App\Support\Api\ApiErrors;
+use App\Support\Http\ErrorPage;
 use App\Support\Install\EnvBootstrap;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -24,6 +25,7 @@ use Laravel\Sanctum\Http\Middleware\CheckForAnyAbility;
 use Spatie\Permission\Middleware\PermissionMiddleware;
 use Spatie\Permission\Middleware\RoleMiddleware;
 use Spatie\Permission\Middleware\RoleOrPermissionMiddleware;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 // Not installed yet: create .env from .env.example, generate APP_KEY and the runtime folders before the framework reads them (no-op once installed).
@@ -95,4 +97,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
+        // A page opened directly (typed address, old bookmark, no permission) gets the app's own error page instead of the framework's plain one.
+        // Inertia visits keep the raw response: the client shows its overlay for those (components/shell/AppProviders.tsx).
+        $exceptions->respond(fn (Response $response, Throwable $e, Request $request) => ErrorPage::for($response, $request));
     })->create();

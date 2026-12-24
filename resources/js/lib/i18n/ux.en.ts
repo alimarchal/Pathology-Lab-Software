@@ -5,7 +5,6 @@ export const uxEn = {
     'ux.step.tests': 'Tests',
     'ux.step.pay': 'Pay',
     'ux.step.of': 'Step {n} of 3',
-    'ux.tests.locked': 'Choose a patient first, then add the tests.',
     'ux.recent.title': 'Recent patients',
     'ux.recent.hint': 'Type a phone number, MRN, CNIC or name. Patients you open appear here for quick access.',
     'ux.recent.clear': 'Clear list',

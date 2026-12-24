@@ -25,7 +25,7 @@ class GrantGuard
 
         // a permission of a module the company does not use (for example Insurance while it is switched off) does nothing yet, so it never blocks a grant
         $permissions = array_values(array_filter($permissions, fn (string $p) => ! $this->effective->moduleOff($actor, $p)));
-        $missing = array_values(array_diff($permissions, $this->effective->names($actor)));
+        $missing = array_values(array_diff($permissions, $this->effective->names($actor, delegated: false)));
 
         if ($missing !== []) {
             throw ValidationException::withMessages([$field => 'You cannot grant permissions you do not have yourself: '.implode(', ', array_slice($missing, 0, 5)).(count($missing) > 5 ? '…' : '')]);

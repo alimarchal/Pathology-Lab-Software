@@ -174,7 +174,7 @@ await step('new order: three steps, recents', async () => {
     await settle();
     const steps = page.getByTestId('order-steps');
     record((await steps.locator('[data-state=current]').getAttribute('data-step')) === '1', 'step 1 (patient) is current on a fresh order');
-    record((await page.getByTestId('tests-locked').count()) === 1 && (await page.getByTestId('test-search').count()) === 0, 'tests stay hidden until a patient is chosen (progressive disclosure)');
+    record((await page.getByTestId('test-search').count()) === 0 && (await page.getByTestId('order-summary').count()) === 0, 'tests stay hidden until a patient is chosen (progressive disclosure)');
     await shot('03-new-order-step1-recents');
     await axe('new order step 1');
     const chips = page.getByTestId('recent-chip');

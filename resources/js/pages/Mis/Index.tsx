@@ -1,7 +1,8 @@
+import { useState } from 'react';
 import { Link } from '@inertiajs/react';
-import { BarChart3, Banknote, Boxes, FlaskConical, ShieldCheck, TrendingUp, type LucideIcon } from 'lucide-react';
+import { BarChart3, ChevronRight, Search, SearchX } from 'lucide-react';
 import AppLayout from '@/layouts/AppLayout';
-import { Badge, Card, EmptyState } from '@/components/ui';
+import { Card, EmptyState } from '@/components/ui';
 import { useI18n, type MessageKey } from '@/lib/i18n';
 
 interface Entry {
@@ -12,45 +13,50 @@ interface Entry {
     summary: boolean;
 }
 
-const ICON: Record<string, LucideIcon> = { money: Banknote, sales: TrendingUp, lab: FlaskConical, quality: ShieldCheck, store: Boxes };
-
+/** Every business report the user may open, grouped, in one plain list. */
 export default function MisIndex({ reports, groups }: { reports: Entry[]; groups: string[] }) {
     const { t } = useI18n();
-    const title = t('mis.title');
+    const [q, setQ] = useState('');
+    const rows = reports.map((r) => ({ key: r.key, group: r.group, title: t(`mis.r.${r.key}.title` as MessageKey), desc: t(`mis.r.${r.key}.desc` as MessageKey) }));
+    const needle = q.trim().toLowerCase();
+    const found = needle === '' ? rows : rows.filter((r) => `${r.title} ${r.desc}`.toLowerCase().includes(needle));
 
     return (
-        <AppLayout title={title} wide>
-            <div className="mb-5">
-                <h1 className="text-xl font-semibold text-ink">{title}</h1>
-                <p className="max-w-3xl text-[14px] text-ink-2">{t('mis.intro')}</p>
-            </div>
+        <AppLayout title={t('mis.title')}>
             {reports.length === 0 ? (
                 <Card><EmptyState icon={BarChart3} title={t('mis.none')} description={t('mis.noneHint')} /></Card>
             ) : (
-                <div className="flex flex-col gap-7">
+                <Card className="overflow-hidden">
+                    <div className="border-b border-line px-4 py-4 sm:px-6">
+                        <div className="relative sm:max-w-md">
+                            <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-ink-3" aria-hidden />
+                            <input
+                                type="search"
+                                value={q}
+                                onChange={(e) => setQ(e.target.value)}
+                                placeholder={t('mis.search')}
+                                aria-label={t('mis.search')}
+                                data-testid="mis-search"
+                                className="h-9 w-full rounded-[10px] bg-active ps-9 pe-3 text-sm text-ink placeholder:text-ink-3 focus:shadow-[0_0_0_1px_var(--accent),var(--ring)]"
+                            />
+                        </div>
+                    </div>
+                    {found.length === 0 ? <EmptyState icon={SearchX} title={t('mis.noMatch')} /> : null}
                     {groups.map((g) => {
-                        const list = reports.filter((r) => r.group === g);
+                        const list = found.filter((r) => r.group === g);
                         if (list.length === 0) return null;
-                        const Icon = ICON[g] ?? BarChart3;
                         return (
-                            <section key={g} aria-labelledby={`mis-g-${g}`} data-testid={`mis-group-${g}`}>
-                                <h2 id={`mis-g-${g}`} className="mb-3 flex items-center gap-2 text-[13px] font-semibold tracking-wide text-ink-3 uppercase">
-                                    <Icon className="size-4" aria-hidden />
-                                    {t(`mis.group.${g}` as MessageKey)}
-                                </h2>
-                                <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+                            <section key={g} aria-labelledby={`mis-g-${g}`} data-testid={`mis-group-${g}`} className="border-b border-line pb-2 last:border-0">
+                                <h2 id={`mis-g-${g}`} className="px-4 pt-4 pb-1 text-xs font-medium tracking-wide text-ink-3 sm:px-6">{t(`mis.group.${g}` as MessageKey)}</h2>
+                                <ul>
                                     {list.map((r) => (
                                         <li key={r.key}>
-                                            <Link
-                                                href={`/mis/${r.key}`}
-                                                data-testid={`mis-open-${r.key}`}
-                                                className="focus-ring flex h-full flex-col gap-1.5 rounded-2xl bg-surface p-4 shadow-sm transition hover:shadow-md"
-                                            >
-                                                <span className="flex items-start justify-between gap-2">
-                                                    <span className="text-[15px] font-semibold text-ink">{t(`mis.r.${r.key}.title` as MessageKey)}</span>
-                                                    {r.money ? <Badge tone="accent">{t('mis.money')}</Badge> : null}
+                                            <Link href={`/mis/${r.key}`} data-testid={`mis-open-${r.key}`} className="flex items-center gap-4 px-4 py-2.5 transition hover:bg-hover focus-visible:bg-hover sm:px-6">
+                                                <span className="min-w-0 flex-1 md:grid md:grid-cols-[17rem_minmax(0,1fr)] md:items-baseline md:gap-4">
+                                                    <span className="block text-[14px] font-medium text-ink">{r.title}</span>
+                                                    <span className="block text-[13px] text-ink-3">{r.desc}</span>
                                                 </span>
-                                                <span className="text-[13px] leading-snug text-ink-2">{t(`mis.r.${r.key}.desc` as MessageKey)}</span>
+                                                <ChevronRight className="size-4 shrink-0 text-ink-3 rtl:rotate-180" aria-hidden />
                                             </Link>
                                         </li>
                                     ))}
@@ -58,7 +64,7 @@ export default function MisIndex({ reports, groups }: { reports: Entry[]; groups
                             </section>
                         );
                     })}
-                </div>
+                </Card>
             )}
         </AppLayout>
     );

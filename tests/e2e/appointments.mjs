@@ -88,6 +88,7 @@ const settle = async () => {
     await page.waitForTimeout(250);
 };
 const axe = async (name) => {
+    await page.evaluate(() => Promise.race([Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))), new Promise((r) => setTimeout(r, 2000))])); // judge colours after fades
     const res = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
     const v = res.violations.map((x) => `${x.id}[${x.impact}] x${x.nodes.length} ${x.nodes[0]?.target?.join(' ')}`);
     record(v.length === 0, `axe ${name}`, v.join(' ; '));
@@ -181,7 +182,7 @@ await step('keyboard-only phone booking in under 20 seconds', async () => {
     const t0 = Date.now();
     await page.keyboard.press('Alt+B');
     await page.getByTestId('quick-book').waitFor();
-    record(await page.evaluate(() => document.activeElement?.getAttribute('data-testid') === 'patient-search'), 'the drawer opens with the focus in the one-box lookup');
+    record(await page.waitForFunction(() => document.activeElement?.getAttribute('data-testid') === 'patient-search', null, { timeout: 3000 }).then(() => true, () => false), 'the drawer opens with the focus in the one-box lookup');
     await shot('02-quick-book-empty');
     await page.keyboard.type(PHONE, { delay: 15 });
     await page.waitForFunction(() => document.querySelectorAll('[data-testid=patient-option]').length === 2);
@@ -426,6 +427,8 @@ await step('settings: hours, scanners and routes, closed days, online booking', 
     await page.getByTestId('resource-add').click();
     await page.getByTestId('resource-form').waitFor();
     await shot('22-settings-resource-form');
+    await page.keyboard.press('Escape'); // the form is a side sheet
+    await page.getByTestId('resource-form').waitFor({ state: 'detached' });
     await page.getByRole('tab', { name: 'Closed days' }).click();
     await shot('23-settings-closed-days');
     await page.getByRole('tab', { name: 'Online booking' }).click();

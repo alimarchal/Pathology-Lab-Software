@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { Plus, Trash2 } from 'lucide-react';
-import { DataList, useFetchList, type DataListColumn, type FilterDef } from '@/components/datalist';
+import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { DataList, useFetchList, type DataListColumn, type FilterDef, type RowAction } from '@/components/datalist';
 import { FormAlert, useApiForm, useConfirm } from '@/components/form';
 import { Badge, Button, Sheet, useToast } from '@/components/ui';
 import { SpecField, More, type FieldSpec } from '@/components/admin/kit';
@@ -30,8 +30,19 @@ export function activeBadge(t: (k: 'ad.active' | 'ad.inactive') => string, on: u
     return <Badge tone={on ? 'success' : 'neutral'}>{on ? t('ad.active') : t('ad.inactive')}</Badge>;
 }
 
+interface MasterListProps {
+    spec: MasterSpec;
+    toolbar?: ReactNode;
+    /** Lay out the page yourself: receives the "New ..." button (for the page header) and the list. Without it the button sits in the list toolbar. */
+    page?: (parts: { action: ReactNode; list: ReactNode }) => ReactNode;
+    /** What a click on a row does (default: open the edit sheet). */
+    onOpen?: (row: Row) => void;
+    /** Extra "..." entries before Edit and Delete. */
+    rowActions?: (row: Row) => RowAction[];
+}
+
 /** Generic list + create/edit sheet for one master (served by MasterController). */
-export function MasterList({ spec, toolbar }: { spec: MasterSpec; toolbar?: ReactNode }) {
+export function MasterList({ spec, toolbar, page, onOpen, rowActions }: MasterListProps) {
     const { t } = useI18n();
     const { can } = usePermission();
     const toast = useToast();
@@ -49,7 +60,21 @@ export function MasterList({ spec, toolbar }: { spec: MasterSpec; toolbar?: Reac
         return o;
     };
 
-    return (
+    const remove = async (row: Row) => {
+        const r = await confirm({ title: t('ad.delete.title', { what: spec.noun }), description: t('ad.delete.body'), danger: true, confirmLabel: t('ad.delete') });
+        if (!r.confirmed) return;
+        try {
+            await api.delete(`${endpoint}/${row.id}`);
+            toast.success(t('ad.deleted'));
+            setEditing(null);
+            list.reload();
+        } catch (e) {
+            toast.error(e instanceof HttpError && e.reason === 'in_use' ? t('ad.inUse') : e instanceof HttpError ? e.message : t('common.error'));
+        }
+    };
+    const action = canCreate ? <Button variant={page ? 'primary' : 'secondary'} icon={<Plus className="size-4" aria-hidden />} onClick={() => setEditing('new')} data-testid="master-new">{t('ad.new', { what: spec.noun })}</Button> : null;
+
+    const body = (
         <>
             <DataList<Row>
                 id={`master-${spec.slug}`}
@@ -62,16 +87,16 @@ export function MasterList({ spec, toolbar }: { spec: MasterSpec; toolbar?: Reac
                 filters={spec.filters}
                 columns={spec.columns}
                 searchKey={spec.searchKey ?? 'search'}
-                onRowClick={(r) => setEditing(r)}
+                onRowClick={onOpen ?? ((r) => setEditing(r))}
+                rowActions={canUpdate || can(spec.perms.delete) || rowActions ? (r) => [
+                    ...(rowActions?.(r) ?? []),
+                    { key: 'edit', label: t('ad.edit'), icon: <Pencil className="size-4 text-ink-3" aria-hidden />, onClick: () => setEditing(r), hidden: !canUpdate },
+                    { key: 'delete', label: t('ad.delete'), icon: <Trash2 className="size-4" aria-hidden />, danger: true, onClick: () => void remove(r), hidden: !can(spec.perms.delete) },
+                ] : undefined}
                 emptyTitle={t('ad.empty.title', { what: spec.title.toLowerCase() })}
                 emptyDescription={canCreate ? t('ad.empty.hint') : undefined}
                 emptyAction={canCreate ? <Button variant="primary" icon={<Plus className="size-4" aria-hidden />} onClick={() => setEditing('new')}>{t('ad.new', { what: spec.noun })}</Button> : undefined}
-                toolbar={
-                    <>
-                        {toolbar}
-                        {canCreate ? <Button variant="primary" icon={<Plus className="size-4" aria-hidden />} onClick={() => setEditing('new')} data-testid="master-new">{t('ad.new', { what: spec.noun })}</Button> : null}
-                    </>
-                }
+                toolbar={<>{toolbar}{page ? null : action}</>}
             />
             {editing ? (
                 <MasterSheet
@@ -86,24 +111,13 @@ export function MasterList({ spec, toolbar }: { spec: MasterSpec; toolbar?: Reac
                         setEditing(null);
                         list.reload();
                     }}
-                    onDelete={async () => {
-                        if (editing === 'new') return;
-                        const r = await confirm({ title: t('ad.delete.title', { what: spec.noun }), description: t('ad.delete.body'), danger: true, confirmLabel: t('ad.delete') });
-                        if (!r.confirmed) return;
-                        try {
-                            await api.delete(`${endpoint}/${editing.id}`);
-                            toast.success(t('ad.deleted'));
-                            setEditing(null);
-                            list.reload();
-                        } catch (e) {
-                            toast.error(e instanceof HttpError && e.reason === 'in_use' ? t('ad.inUse') : e instanceof HttpError ? e.message : t('common.error'));
-                        }
-                    }}
+                    onDelete={() => { if (editing !== 'new') void remove(editing); }}
                     reload={list.reload}
                 />
             ) : null}
         </>
     );
+    return <>{page ? page({ action, list: body }) : body}</>;
 }
 
 function MasterSheet({ spec, row, initial, readOnly, canDelete, onClose, onSaved, onDelete, reload }: {
