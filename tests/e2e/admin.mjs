@@ -193,7 +193,7 @@ await step('behaviour: create user shows one-time password', async () => {
     await page.getByRole('dialog').getByRole('textbox', { name: /^Name/ }).fill('E2E Tester');
     await page.getByRole('dialog').getByLabel('Email').fill(email);
     await page.getByTestId('user-role').selectOption({ index: 1 });
-    const branch = page.getByRole('dialog').getByLabel('Branch', { exact: true });
+    const branch = page.getByRole('dialog').getByLabel(/^Branch/);
     if (await branch.count()) await branch.selectOption({ index: 1 });
     await shot('users-new-sheet');
     await page.getByTestId('user-save').click();

@@ -73,6 +73,8 @@ record(!page.url().includes('/login'), 'login succeeds', page.url());
 // ---- dashboard hint
 current = 'dashboard';
 await page.goto(`${BASE}/dashboard`);
+await page.getByTestId('dash-attention').waitFor();
+if (!(await page.getByTestId('range-coverage-hint').count())) await page.getByTestId('dash-attention').getByRole('button').click(); // the rest of the list opens on demand
 await page.getByTestId('range-coverage-hint').waitFor();
 record(await page.getByTestId('range-coverage-hint').isVisible(), 'dashboard shows the range coverage hint');
 await shot('dashboard-hint');
