@@ -14,7 +14,6 @@ use App\Services\Ai\AiAnalysisService;
 use App\Services\Ai\AiPayloadBuilder;
 use App\Services\Ai\AiSettings;
 use App\Support\Access\NavBuilder;
-use App\Support\Access\NavBuilder;
 use App\Support\Ai\AiWarning;
 use App\Support\Rbac\PermissionCatalog;
 use Illuminate\Foundation\Testing\RefreshDatabase;
