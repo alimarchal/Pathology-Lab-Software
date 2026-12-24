@@ -21,7 +21,7 @@ class NavigationIaTest extends AccessTestCase
         'Phlebotomist' => ['overview', 'front_desk', 'lab'],
         'Technician' => ['overview', 'front_desk', 'lab', 'store'],
         'Radiologist' => ['overview', 'front_desk', 'lab', 'settings'],
-        'Pathologist' => ['overview', 'front_desk', 'lab', 'store', 'settings'],
+        'Pathologist' => ['overview', 'front_desk', 'lab', 'money', 'store', 'settings'], // money: only the waivers this role approves
         'Accountant' => ['overview', 'front_desk', 'money', 'store'],
         'Store Keeper' => ['overview', 'store'],
     ];
@@ -73,6 +73,7 @@ class NavigationIaTest extends AccessTestCase
     {
         $lab = $this->createLab();
         $keys = fn (string $role) => collect($this->nav($this->staff($lab, $role))['items'])->pluck('key');
+        $this->assertSame(['money_approvals'], collect($this->nav($this->staff($lab, 'Pathologist'))['items'])->where('group', 'money')->pluck('key')->all());
 
         $rec = $keys('Receptionist');
         $this->assertTrue($rec->contains('new_order') && $rec->contains('patients') && $rec->contains('orders') && $rec->contains('appointments'));
