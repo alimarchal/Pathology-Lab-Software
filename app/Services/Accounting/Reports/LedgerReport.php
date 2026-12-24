@@ -73,6 +73,15 @@ abstract class LedgerReport
         return $normalBalance === 'debit' ? $debitMinusCredit : -$debitMinusCredit;
     }
 
+    /**
+     * Amount of an account in cents as its statement section counts it: income, liabilities and equity credit-debit, the rest debit-credit. A contra
+     * account (drawings, accumulated depreciation, a return under revenue) is negative there and so reduces its section.
+     */
+    protected function inSection(string $section, int $debitMinusCredit): int
+    {
+        return in_array($section, ['revenue', 'other_income', 'current_liability', 'noncurrent_liability', 'equity'], true) ? -$debitMinusCredit : $debitMinusCredit;
+    }
+
     /** First day of the financial year that contains $asOf (Pakistan default: 1 July). */
     protected function fiscalYearStart(string $companyId, string $asOf): string
     {

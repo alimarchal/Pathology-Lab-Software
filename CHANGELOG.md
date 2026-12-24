@@ -56,6 +56,7 @@ wrote it (2026-12-18); earlier waves were built over the preceding days and are 
 
 ### Fixed
 
+- **Contra accounts on the statements.** Owner's drawings and accumulated depreciation were added to equity and assets instead of taken off, so the balance sheet did not balance after cash was taken out of the drawer; a contra account opened under Revenue or an expense group was added to its section. Old entries are unchanged; the reports now show them right.
 - **Bills and payments at the same moment** no longer cancel each other ("deadlock detected"): everything that posts to the books now queues at the ledger before it takes a document number or a row. Same for stock issues, shift closing, refunds, payouts and insurer payments.
 - **Counter: Enter adds the best match.** A mouse resting over the test list no longer changes which row Enter adds.
 - **A package without a price is no longer sold for 0.** It shows "Price needed", like a test; a manager may type the price.

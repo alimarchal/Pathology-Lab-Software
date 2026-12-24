@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Accounting;
 
+use App\Services\Accounting\JournalService;
 use App\Services\Accounting\Reports\ReportCatalog;
 use App\Services\Accounting\ReportScope;
 use App\Support\Tenancy\CurrentTenant;
@@ -203,5 +204,46 @@ class ReportsTest extends TestCase
     {
         $this->as($this->lab['accountant'])->getJson('/accounting/reports')->assertOk()->assertJsonCount(11, 'reports');
         $this->as($this->lab['accountant'])->getJson('/accounting/reports/nonsense')->assertNotFound();
+    }
+
+    /** @param  array<string, mixed>  $extra */
+    private function contraAccount(string $parentCode, string $code, array $extra = []): string
+    {
+        $parent = DB::table('accounting_chart_of_accounts')->where('company_id', $this->lab['company']->id)->where('code', $parentCode)->value('id');
+
+        return $this->as($this->lab['accountant'])->postJson('/accounting/accounts', $extra + ['code' => $code, 'name' => 'Contra '.$code, 'parent_id' => $parent, 'is_contra' => true])->assertCreated()->json('data.id');
+    }
+
+    private function jv(string $debit, string $credit, int $amount): void
+    {
+        $this->inLab($this->lab, fn () => app(JournalService::class)->record(['branch_id' => $this->lab['branch']->id, 'entry_date' => now()->toDateString(), 'description' => 'contra', 'voucher_type' => 'JV'], [
+            ['account_id' => $debit, 'debit' => $amount], ['account_id' => $credit, 'credit' => $amount],
+        ]));
+    }
+
+    public function test_a_contra_account_reduces_its_own_section_of_the_income_statement(): void
+    {
+        $cash = $this->role($this->lab, 'cash', $this->lab['branch']->id);
+        $this->jv($this->contraAccount('4100', '4199'), $cash, 100);  // revenue given back, under the revenue group
+        $this->jv($cash, $this->contraAccount('5100', '5199'), 30);   // returns to the supplier, under cost of services
+
+        $is = $this->report('income-statement');
+        $this->assertSame('2000.00', $is['sections']['revenue']['total']);
+        $this->assertSame('1752.00', $is['net_profit']); // 1822 - 100 + 30
+        $this->assertSame($is['net_profit'], $this->report('branch-pnl')['totals']['net_profit']);
+        $this->assertSame($is['net_profit'], $this->report('equity-changes')['profit_for_period']);
+    }
+
+    public function test_drawings_and_depreciation_reduce_equity_and_assets(): void
+    {
+        $this->jv($this->role($this->lab, 'drawings'), $this->role($this->lab, 'cash', $this->lab['branch']->id), 300);
+        $this->jv($this->role($this->lab, 'depreciation_expense'), $this->role($this->lab, 'accumulated_depreciation'), 50);
+
+        $bs = $this->report('balance-sheet');
+        $this->assertTrue($bs['balanced'], $bs['assets']['total'].' against '.$bs['liabilities_and_equity']);
+        $this->assertSame('-50.00', $this->flat($bs['assets']['noncurrent']['accounts'])['1519']);
+        $this->assertSame('-300.00', $this->flat($bs['equity']['accounts'])['3300']);
+        $this->assertSame('1972.00', $bs['assets']['total']); // 2322 - 300 - 50
+        $this->assertSame($bs['equity']['total'], $this->report('equity-changes')['closing_equity']);
     }
 }
