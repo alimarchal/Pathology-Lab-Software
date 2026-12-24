@@ -140,7 +140,7 @@ export default function RoleShow({ role, catalogue, landings }: { role: RoleRow;
                 ) : null}
             </div>
 
-            <Sheet open={sheet === 'review'} onClose={close} title={t('rm.confirmTitle', { name: role.name })} description={role.users_count > 0 ? t('rm.confirmUsers', { n: role.users_count }) : undefined} placement="center"
+            <Sheet open={sheet === 'review'} onClose={close} title={t('rm.confirmTitle', { name: role.name })} description={role.users_count > 0 ? t('rm.confirmUsers', { n: role.users_count }) : undefined}
                 footer={<><Button onClick={close}>{t('common.cancel')}</Button><Button variant="primary" loading={busy} onClick={() => void save()} data-testid="role-save">{t('ad.save')}</Button></>}>
                 <div className="flex flex-col gap-4 text-[14px]">
                     {[{ names: added, title: t('rm.adds', { n: added.length }), tone: 'text-success' }, { names: removed, title: t('rm.removes', { n: removed.length }), tone: 'text-danger' }].filter((b) => b.names.length > 0).map((b) => (

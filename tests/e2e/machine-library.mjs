@@ -14,6 +14,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { choose } from './support/select.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const OUT = process.env.SHOT_DIR ?? join(ROOT, 'docs', 'screenshots', 'analyzer-library');
@@ -94,12 +95,12 @@ await step('wizard: search and pick', async () => {
     record(names.length > 3 && names.every((n) => /XN/i.test(n)), 'search narrows the list', names.join(','));
     await search('');
     const waitList = page.waitForResponse((r) => /instruments\/library\?/.test(r.url()) && /molecular/.test(decodeURIComponent(r.url())));
-    await page.getByTestId('machine-category').selectOption('molecular');
+    await choose(page.getByTestId('machine-category'), 'molecular');
     await waitList;
     await page.waitForTimeout(300);
     const mol = await page.getByTestId('machine-list').locator('li p.font-semibold').allInnerTexts();
     record(mol.some((n) => /GeneXpert/.test(n)), 'category filter shows GeneXpert', mol.slice(0, 4).join(','));
-    await page.getByTestId('machine-category').selectOption('');
+    await choose(page.getByTestId('machine-category'), '');
     await search('mindray bc-5000');
     await page.getByTestId('pick-mindray-bc-5000').click();
     await page.getByTestId('machine-create').waitFor();
@@ -109,7 +110,7 @@ await step('wizard: search and pick', async () => {
 });
 
 await step('wizard: create and flow', async () => {
-    await page.getByLabel(/^Branch/).selectOption({ index: 1 });
+    await choose(page.getByLabel(/^Branch/), { index: 1 });
     await page.getByLabel(/Short code/).fill(`BC${Date.now() % 1000000}`);
     await page.getByLabel(/Analyzer \(or gateway\) IP/).fill('192.168.10.21');
     await page.getByTestId('machine-create').click();
@@ -181,7 +182,7 @@ await step('serial model flow shows the built-in bridge', async () => {
     await page.goto(`${BASE}/instruments/add-machine`);
     await search('sysmex kx-21');
     await page.getByTestId('pick-sysmex-kx-21n').click();
-    await page.getByLabel(/^Branch/).selectOption({ index: 1 });
+    await choose(page.getByLabel(/^Branch/), { index: 1 });
     await page.getByLabel(/Short code/).fill(`KX${Date.now() % 1000000}`);
     await page.getByLabel(/Analyzer \(or gateway\) IP/).fill('127.0.0.1');
     await page.getByTestId('machine-create').click();
@@ -197,7 +198,7 @@ await step('flow diagram for a file-drop machine', async () => {
     await page.goto(`${BASE}/instruments/add-machine`);
     await search('dc-n3');
     await page.getByTestId('pick-mindray-dc-n3').click();
-    await page.getByLabel(/^Branch/).selectOption({ index: 1 });
+    await choose(page.getByLabel(/^Branch/), { index: 1 });
     await page.getByLabel(/Short code/).fill(`US${Date.now() % 1000000}`);
     await page.getByTestId('machine-create').click();
     await page.getByTestId('flow-diagram').waitFor();

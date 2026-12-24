@@ -70,9 +70,10 @@ const login = async (ctx, [email, password]) => {
     const p = await ctx.newPage();
     wire(p);
     await p.goto(`${BASE}/login`);
-    await p.getByLabel('Email').fill(email);
-    await p.getByLabel('Password').fill(password);
-    await p.getByRole('button', { name: 'Continue' }).click();
+    // by type, not by label: the page may be in Urdu
+    await p.locator('input[type=email], input[name=email]').first().fill(email);
+    await p.locator('input[type=password]').fill(password);
+    await p.locator('form button[type=submit]').click();
     await p.waitForURL((u) => !u.pathname.startsWith('/login'));
     await p.waitForLoadState('networkidle');
     return p;
@@ -213,12 +214,20 @@ if (PHASES.has('lazy')) {
     await p.waitForLoadState('networkidle');
     await p.waitForTimeout(400);
     record(fontRequests.length === 0, 'lazy: English UI requests no Urdu font file', fontRequests.join(','));
-    await p.evaluate(() => { localStorage.setItem('locale', 'ur'); });
+    await ctx.addInitScript(() => localStorage.setItem('locale', 'ur')); // the context's own script writes 'en' on every load, so a plain setItem is lost on reload
     await p.reload();
     await p.waitForLoadState('networkidle');
     await p.waitForTimeout(500);
     const got = [...new Set(fontRequests)].sort();
     record(got.length === 2 && got.every((u) => u.startsWith('/fonts/urdu/nastaliq/')), 'lazy: Urdu requests only the chosen font (regular + bold)', got.join(','));
+    // lab font switched off: the device's own font, nothing downloaded
+    const off = await call(p, 'PUT', '/settings/urdu-font', { font: 'nastaliq', enabled: false });
+    fontRequests.length = 0;
+    await p.reload();
+    await p.waitForLoadState('networkidle');
+    await p.waitForTimeout(500);
+    record(off.status === 200 && fontRequests.length === 0 && (await p.evaluate(() => document.documentElement.dataset.urduFont)) === 'system', 'switched off: the device font is used and no Urdu font is requested', fontRequests.join(','));
+    await call(p, 'PUT', '/settings/urdu-font', { font: 'nastaliq', enabled: true });
     // network off: the font is already cached by the browser and a new font file is still reachable on the same host only
     await ctx.close();
 }

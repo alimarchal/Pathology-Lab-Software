@@ -3,7 +3,7 @@ import { router } from '@inertiajs/react';
 import { Search } from 'lucide-react';
 import AppLayout from '@/layouts/AppLayout';
 import { FormAlert, useApiForm } from '@/components/form';
-import { Button, Card, Skeleton, controlClass, useToast } from '@/components/ui';
+import { Button, Card, Skeleton, controlClass, useToast, SelectBox } from '@/components/ui';
 import { SpecField, Section, type FieldSpec } from '@/components/admin/kit';
 import { MachineConnect } from '@/components/analyzer/MachineConnect';
 import { A, type Envelope } from '@/lib/admin/api';
@@ -62,10 +62,10 @@ function Pick({ onPick }: { onPick: (m: Model) => void }) {
                     <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-ink-3" aria-hidden />
                     <input type="search" aria-label={t('mc.search')} placeholder={t('mc.searchPh')} value={q} onChange={(e) => setQ(e.target.value)} className="h-10 w-full rounded-[10px] bg-active ps-9 pe-3 text-sm text-ink placeholder:text-ink-3" data-testid="machine-search" autoComplete="off" />
                 </div>
-                <select aria-label={t('mc.allCategories')} value={cat} onChange={(e) => setCat(e.target.value)} className={cn(controlClass, '!w-auto max-w-full')} data-testid="machine-category">
+                <SelectBox aria-label={t('mc.allCategories')} value={cat} onChange={(e) => setCat(e.target.value)} className={cn(controlClass, '!w-auto max-w-full')} data-testid="machine-category">
                     <option value="">{t('mc.allCategories')}</option>
                     {Object.entries(facets?.categories ?? {}).map(([c, n]) => <option key={c} value={c}>{t(`mc.cat.${c}` as MessageKey)} ({n})</option>)}
-                </select>
+                </SelectBox>
                 {page ? <p className="text-[13px] text-ink-3" role="status">{t('mc.found', { n: page.total })}</p> : null}
             </div>
             <div className="border-t border-line">

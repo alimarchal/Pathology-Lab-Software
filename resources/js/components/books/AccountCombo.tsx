@@ -1,7 +1,8 @@
 import { forwardRef, useEffect, useId, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { accountName, type Account } from '@/lib/accounting';
 import { cn } from '@/lib/cn';
-import { controlClass } from '@/components/ui';
+import { controlClass, useAnchoredPanel } from '@/components/ui';
 import { useI18n } from '@/lib/i18n';
 
 interface Props {
@@ -29,6 +30,7 @@ export const AccountCombo = forwardRef<ComboHandle, Props>(function AccountCombo
     const [text, setText] = useState(selected ? `${selected.code}  ${accountName(selected)}` : '');
     const [open, setOpen] = useState(false);
     const [active, setActive] = useState(0);
+    const box = useAnchoredPanel(input, open, 440);
     useImperativeHandle(ref, () => ({ focus: () => input.current?.focus() }));
 
     useEffect(() => {
@@ -86,8 +88,8 @@ export const AccountCombo = forwardRef<ComboHandle, Props>(function AccountCombo
                 }}
                 className={cn(controlClass, 'h-9 min-w-0')}
             />
-            {open && matches.length ? (
-                <ul id={`${id}-list`} role="listbox" aria-label={label} className="absolute start-0 top-full z-30 mt-1 max-h-64 w-[min(28rem,90vw)] overflow-auto rounded-xl bg-surface p-1 shadow-[var(--shadow-lg)]">
+            {open && matches.length ? createPortal(
+                <ul id={`${id}-list`} style={box} data-select-panel role="listbox" aria-label={label} className="no-print fixed z-[90] overflow-auto glass glass-panel rounded-[14px] p-1 shadow-[var(--shadow-lg)]">
                     {matches.map((a, i) => (
                         <li
                             key={a.id}
@@ -95,14 +97,15 @@ export const AccountCombo = forwardRef<ComboHandle, Props>(function AccountCombo
                             role="option"
                             aria-selected={i === active}
                             onMouseDown={(e) => { e.preventDefault(); pick(a); }}
-                            onMouseEnter={() => setActive(i)}
+                            onMouseMove={(e) => { if (e.movementX !== 0 || e.movementY !== 0) setActive(i); /* not when the list changes under a resting mouse */ }}
                             className={cn('flex cursor-pointer items-center gap-3 rounded-lg px-3 py-1.5 text-sm', i === active ? 'bg-accent-solid text-white' : 'text-ink')}
                         >
-                            <bdi dir="ltr" className={cn('font-mono text-[12px]', i === active ? 'text-white/80' : 'text-ink-3')}>{a.code}</bdi>
+                            <bdi dir="ltr" className={cn('font-mono text-[12px]', i === active ? 'text-white' : 'text-ink-3')}>{a.code}</bdi>
                             <span className="min-w-0 flex-1 truncate">{accountName(a)}</span>
                         </li>
                     ))}
-                </ul>
+                </ul>,
+                document.body,
             ) : null}
             {error ? <p role="alert" className="mt-1 text-xs text-danger">{error}</p> : null}
         </div>

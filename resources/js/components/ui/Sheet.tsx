@@ -4,7 +4,7 @@ import { X } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { useI18n } from '@/lib/i18n';
 
-export type SheetPlacement = 'right' | 'start' | 'center' | 'bottom' | 'responsive-bottom';
+export type SheetPlacement = 'center' | 'start' | 'bottom';
 
 interface SheetProps {
     open: boolean;
@@ -12,16 +12,18 @@ interface SheetProps {
     title: string;
     description?: string;
     /**
-     * "right" = side sheet (logical: slides from the end edge), "start" = drawer from the start edge, "center" = modal dialog, "bottom" = bottom sheet,
-     * "responsive-bottom" = bottom sheet below the md breakpoint, side sheet from md up (used by filter panels).
+     * "center" (default) = dialog in the middle of the screen, a bottom sheet on phones. Its size follows the screen and the content: a form with
+     * four or more fields gets a broader dialog with two columns (see .dlg in app.css). "start" = the menu drawer, "bottom" = bottom sheet everywhere.
      */
     placement?: SheetPlacement;
-    children: ReactNode;
+    children?: ReactNode;
     footer?: ReactNode;
-    /** Translucent blurred surface (AI confirmation sheets, addendum 17b); solid fallback is in CSS. */
-    glass?: boolean;
-    /** Wider dialog (center placement only), for tables inside a dialog. */
+    /** The broadest dialog, for tables, documents and two-part screens. */
     wide?: boolean;
+    /** Most of the screen, at a steady height (booking: patient beside a day and time picker). */
+    large?: boolean;
+    /** Icon above the title and a centred header: alerts and confirmations. */
+    icon?: ReactNode;
 }
 
 /** Open sheets (stacked ones count): the page behind is frozen (no scroll) and inert (no focus, no clicks, hidden from screen readers) while one is open. */
@@ -44,7 +46,7 @@ function lockBackground(): () => void {
 
 const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
 
-export function Sheet({ open, onClose, title, description, placement = 'right', children, footer, glass, wide }: SheetProps) {
+export function Sheet({ open, onClose, title, description, placement = 'center', children, footer, wide, large, icon }: SheetProps) {
     const panel = useRef<HTMLDivElement>(null);
     const titleId = useId();
     const { t } = useI18n();
@@ -87,8 +89,8 @@ export function Sheet({ open, onClose, title, description, placement = 'right', 
     if (!open) return null;
 
     const bottom = placement === 'bottom';
-    const responsive = placement === 'responsive-bottom';
     const center = placement === 'center';
+    const sheetOnPhone = bottom || center;
 
     return createPortal(
         <div
@@ -96,12 +98,10 @@ export function Sheet({ open, onClose, title, description, placement = 'right', 
                 'no-print fixed inset-0 z-50 flex',
                 center && 'items-end justify-center sm:items-center sm:p-6',   // below sm a centred dialog is a bottom sheet
                 bottom && 'items-end justify-center',
-                responsive && 'items-end justify-center md:items-stretch md:justify-end',
-                placement === 'right' && 'justify-end',
                 placement === 'start' && 'justify-start',
             )}
         >
-            <div className={cn('anim-fade absolute inset-0', glass ? 'ai-backdrop' : 'bg-black/30 backdrop-blur-[2px]')} onClick={onClose} aria-hidden />
+            <div className="glass-scrim anim-fade absolute inset-0" onClick={onClose} aria-hidden />
             <div
                 ref={panel}
                 role="dialog"
@@ -109,30 +109,31 @@ export function Sheet({ open, onClose, title, description, placement = 'right', 
                 aria-labelledby={titleId}
                 tabIndex={-1}
                 className={cn(
-                    'relative flex flex-col shadow-[var(--shadow-lg)]',
-                    glass ? 'ai-glass' : 'bg-surface',
-                    center && 'anim-sheet max-h-[92dvh] w-full max-w-full rounded-t-2xl sm:anim-pop sm:max-h-full sm:rounded-2xl',
-                    center && (wide ? 'sm:w-[920px]' : 'sm:w-[520px]'),
-                    placement === 'right' && 'anim-slide h-full max-h-full w-[440px] max-w-full',
-                    placement === 'start' && 'anim-drawer h-full max-h-full w-[300px] max-w-[88vw]',
-                    bottom && 'anim-sheet max-h-[88dvh] w-full rounded-t-2xl',
-                    responsive && 'anim-sheet max-h-[88dvh] w-full rounded-t-2xl md:anim-slide md:h-full md:max-h-full md:w-[440px] md:max-w-full md:rounded-none',
+                    'glass glass-panel relative flex max-h-[92dvh] w-full flex-col overflow-hidden shadow-[var(--shadow-lg)] outline-none',
+                    sheetOnPhone && 'rounded-t-[22px] pb-safe',
+                    center && 'dlg anim-dialog sm:rounded-[20px] sm:pb-0',
+                    center && (icon ? 'dlg-alert' : large ? 'dlg-large' : wide && 'dlg-wide'),
+                    placement === 'start' && 'anim-drawer h-full max-h-full w-[300px] max-w-[88vw] border-e border-line',
+                    bottom && 'anim-sheet max-h-[88dvh]',
                 )}
             >
-                {bottom || responsive || center ? <div className={cn('mx-auto mt-2 h-1 w-9 rounded-full bg-line-strong', center ? 'sm:hidden' : 'md:hidden')} aria-hidden /> : null}
-                <div className="flex items-start justify-between gap-4 px-5 pt-4 pb-3 sm:px-6 sm:pt-5">
+                {sheetOnPhone ? <div className={cn('mx-auto mt-2 h-1 w-9 shrink-0 rounded-full bg-line-strong', center && 'sm:hidden')} aria-hidden /> : null}
+                <div className={cn('flex shrink-0 gap-3 px-5 pt-4 pb-3 sm:px-6 sm:pt-5', icon ? 'flex-col items-center text-center' : 'items-start justify-between')}>
+                    {icon}
                     <div className="min-w-0">
-                        <h2 id={titleId} className="text-lg font-semibold tracking-tight text-ink">
+                        <h2 id={titleId} className="text-[19px] leading-snug font-semibold tracking-tight text-ink">
                             {title}
                         </h2>
-                        {description ? <p className="text-[13px] text-ink-3">{description}</p> : null}
+                        {description ? <p className="mt-1 text-[14px] text-ink-2">{description}</p> : null}
                     </div>
-                    <button onClick={onClose} aria-label={t('common.close')} className="-me-2 shrink-0 rounded-full p-2 text-ink-3 hover:bg-hover hover:text-ink">
-                        <X className="size-4" aria-hidden />
-                    </button>
+                    {icon ? null : (
+                        <button type="button" onClick={onClose} aria-label={t('common.close')} className="-me-2 -mt-1 grid size-9 shrink-0 place-items-center rounded-full bg-active text-ink-2 transition hover:text-ink">
+                            <X className="size-4" aria-hidden />
+                        </button>
+                    )}
                 </div>
-                <div className="flex-1 overflow-auto px-5 pb-5 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--accent)] sm:px-6 sm:pb-6" tabIndex={0}>{children}</div>
-                {footer ? <div className="flex flex-wrap justify-end gap-2 border-t border-line px-5 py-3 sm:px-6 sm:py-4">{footer}</div> : null}
+                {children ? <div className="dlg-body min-h-0 flex-1 overflow-auto overscroll-contain px-5 pb-5 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--accent)] sm:px-6 sm:pb-6" tabIndex={0}>{children}</div> : null}
+                {footer ? <div className={cn('flex shrink-0 flex-wrap gap-2 border-t border-line px-5 py-3 sm:px-6 sm:py-3.5', icon ? 'justify-center *:flex-1' : 'justify-end')}>{footer}</div> : null}
             </div>
         </div>,
         document.body,

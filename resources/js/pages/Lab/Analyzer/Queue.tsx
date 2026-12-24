@@ -122,7 +122,7 @@ export default function AnalyzerQueue({ items }: { items: Paginated<Item> }) {
                 filters={filters} columns={columns} emptyTitle={t('lab.analyzer.empty')}
             />
             <Sheet
-                open={target !== null} onClose={() => setTarget(null)} placement="center" title={t('lab.analyzer.acceptTitle')} description={target ? `${target.analyzer_code} = ${target.value_text ?? ''} ${target.unit ?? ''}` : undefined}
+                open={target !== null} onClose={() => setTarget(null)} title={t('lab.analyzer.acceptTitle')} description={target ? `${target.analyzer_code} = ${target.value_text ?? ''} ${target.unit ?? ''}` : undefined}
                 footer={<><Button onClick={() => setTarget(null)}>{t('common.cancel')}</Button><Button variant="primary" loading={busy} onClick={() => void accept()}>{t('lab.analyzer.accept')}</Button></>}
             >
                 <div className="flex flex-col gap-3">

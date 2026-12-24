@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { CalendarRange, Lock, LockOpen, ShieldCheck, XCircle } from 'lucide-react';
 import { BooksPage, ErrorBox, PeriodPill, SkeletonBlock } from '@/components/books/kit';
 import { FormAlert, useConfirm } from '@/components/form';
-import { Button, Card, EmptyState, LinkButton, Tabs, controlClass, useToast } from '@/components/ui';
+import { Button, Card, EmptyState, LinkButton, Tabs, controlClass, useToast, SelectBox } from '@/components/ui';
 import { ACC, useApi, useBooksCan, type Paged, type Period } from '@/lib/accounting';
 import { api, HttpError } from '@/lib/http';
 import { formatDate } from '@/lib/format';
@@ -49,10 +49,10 @@ export default function Periods() {
                 <Card className={loading ? 'opacity-70' : ''}>
                     <div className="no-print flex flex-wrap items-center gap-3 border-b border-line px-4 py-3 sm:px-5">
                         <div role="group" aria-label={t('acc.col.status')} className="max-w-full whitespace-nowrap"><Tabs<string> items={[{ key: '', label: t('acc.all') }, ...(['open', 'closed', 'locked'] as const).map((s) => ({ key: s, label: t(`acc.status.${s}`) }))]} value={status} onChange={setStatus} /></div>
-                        <div className="ms-auto"><select aria-label={t('acc.period.year')} value={year} onChange={(e) => setYear(e.target.value)} className={controlClass}>
+                        <div className="ms-auto"><SelectBox aria-label={t('acc.period.year')} value={year} onChange={(e) => setYear(e.target.value)} className={controlClass}>
                             <option value="">{t('acc.period.year')}: {t('acc.all')}</option>
                             {years.map((y) => <option key={y} value={y}>{y}</option>)}
-                        </select></div>
+                        </SelectBox></div>
                     </div>
                     {data.data.length === 0 ? <EmptyState icon={CalendarRange} title={t('acc.period.emptyTitle')} description={status || year ? undefined : t('acc.period.emptyHint')} /> : (
                     <div className="relative overflow-x-auto">

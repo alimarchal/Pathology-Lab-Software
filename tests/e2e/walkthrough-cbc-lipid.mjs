@@ -13,6 +13,7 @@ import { mkdirSync, writeFileSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
+import { choose } from './support/select.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const OUT = join(ROOT, 'docs', 'screenshots', 'walkthrough-cbc-lipid');
@@ -133,7 +134,7 @@ async function patientFlow(P) {
     await R().goto(`${BASE}/patients/create`);
     await settle(R());
     await R().getByLabel('Full name').fill(P.name);
-    await R().getByLabel('Sex').selectOption(P.sex);
+    await choose(R().getByLabel('Sex'), P.sex);
     await R().getByLabel('Age (years)').fill(String(P.age));
     await R().getByLabel('Phone').fill(P.phone);
     await R().getByLabel('CNIC').fill(P.cnic);
@@ -213,7 +214,7 @@ async function patientFlow(P) {
         await settle(R());
         await R().getByTestId('take-payment').click();
         await R().getByRole('dialog').waitFor();
-        await R().getByRole('dialog').getByLabel('Method').selectOption('cash');
+        await choose(R().getByRole('dialog').getByLabel('Method'), 'cash');
         await R().getByRole('dialog').getByLabel('Amount').fill('1600');
         await shot(R(), '05d-take-rest-cash-1600');
         await R().getByRole('dialog').getByRole('button', { name: 'Take payment' }).click();

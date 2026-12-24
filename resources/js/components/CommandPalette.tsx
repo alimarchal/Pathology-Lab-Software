@@ -148,8 +148,8 @@ export function CommandPalette({ open, onClose, onToggleTheme, isDark }: Props) 
 
     return (
         <div className="no-print fixed inset-0 z-[60] flex items-start justify-center px-4 pt-[14vh]" onKeyDown={onKeyDown}>
-            <div className="anim-fade absolute inset-0 bg-black/30 backdrop-blur-[2px]" onClick={onClose} aria-hidden />
-            <div role="dialog" aria-modal="true" aria-label={t('palette.title')} className="anim-pop relative w-full max-w-xl overflow-hidden rounded-2xl bg-surface shadow-[var(--shadow-lg)]">
+            <div className="glass-scrim anim-fade absolute inset-0" onClick={onClose} aria-hidden />
+            <div role="dialog" aria-modal="true" aria-label={t('palette.title')} className="glass glass-panel anim-dialog relative w-full max-w-xl overflow-hidden rounded-[20px] shadow-[var(--shadow-lg)]">
                 <div className="flex items-center gap-3 border-b border-line px-4">
                     <Search className="size-[18px] text-ink-3" aria-hidden />
                     <input
@@ -201,7 +201,7 @@ export function CommandPalette({ open, onClose, onToggleTheme, isDark }: Props) 
                                 <c.icon className={cn('size-4', i === index ? 'text-white' : 'text-ink-3')} aria-hidden />
                                 <span className="min-w-0 flex-1">
                                     <span className="block truncate">{c.label}</span>
-                                    {c.meta ? <span className={cn('block truncate text-xs', i === index ? 'text-white/85' : 'text-ink-3')}>{c.meta}</span> : null}
+                                    {c.meta ? <span className={cn('block truncate text-xs', i === index ? 'text-white' : 'text-ink-3')}>{c.meta}</span> : null}
                                 </span>
                                 {i === index ? <CornerDownLeft className="size-3.5 opacity-80 rtl:-scale-x-100" aria-hidden /> : null}
                             </li>,

@@ -135,7 +135,6 @@ export function SuspendSheet({ company, onClose, onDone }: { company: CompanyRow
         <Sheet
             open={company !== null}
             onClose={onClose}
-            placement="center"
             title={suspended ? t('pt.react.title', { name: company?.name ?? '' }) : t('pt.suspend.title', { name: company?.name ?? '' })}
             description={suspended ? t('pt.react.intro') : t('pt.suspend.intro')}
             footer={

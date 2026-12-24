@@ -80,7 +80,7 @@ export default function PreauthIndex({ preauths }: { preauths: Paginated<Row> })
             />
 
             <Sheet open={newOpen} onClose={() => setNewOpen(false)} title={t('ins.pre.new')} description={t('ins.pre.newHint')}
-                footer={<div className="flex gap-2"><Button variant="primary" loading={busy} disabled={!cov || tests.length === 0} onClick={() => void request()} data-testid="save-preauth">{t('ins.pre.send')}</Button><Button onClick={() => setNewOpen(false)}>{t('ins.cancel')}</Button></div>}>
+                footer={<div className="flex gap-2"><Button onClick={() => setNewOpen(false)}>{t('ins.cancel')}</Button><Button variant="primary" loading={busy} disabled={!cov || tests.length === 0} onClick={() => void request()} data-testid="save-preauth">{t('ins.pre.send')}</Button></div>}>
                 <div className="flex flex-col gap-4">
                     <AsyncSelect label={t('ins.patient')} value={patient} onChange={setPatient} loader={patientLoader} placeholder={t('ins.patient.search')} />
                     {patient ? (covs.length === 0 ? <p className="text-[13px] text-warning">{t('ins.cov.none')}</p> : <Select label={t('ins.cov.title')} value={cov} onChange={(e) => setCov(e.target.value)} options={covs.map((c) => ({ value: c.id, label: `${c.insurer} · ${c.plan} · ${c.member_no}${c.usable ? '' : ` (${t('ins.cov.notUsable')})`}` }))} error={errors.patient_coverage_id} />) : null}
@@ -92,7 +92,7 @@ export default function PreauthIndex({ preauths }: { preauths: Paginated<Row> })
             </Sheet>
 
             <Sheet open={decide !== null} onClose={() => setDecide(null)} title={t('ins.pre.record')} description={decide?.preauth_no}
-                footer={<div className="flex gap-2"><Button variant="primary" loading={busy} onClick={() => void decideNow()} data-testid="save-decision">{t('ins.save')}</Button><Button onClick={() => setDecide(null)}>{t('ins.cancel')}</Button></div>}>
+                footer={<div className="flex gap-2"><Button onClick={() => setDecide(null)}>{t('ins.cancel')}</Button><Button variant="primary" loading={busy} onClick={() => void decideNow()} data-testid="save-decision">{t('ins.save')}</Button></div>}>
                 <div className="flex flex-col gap-4">
                     <Select label={t('ins.pre.decision')} value={d.decision} onChange={(e) => setD({ ...d, decision: e.target.value })} options={[{ value: 'approved', label: t('ins.pre.st.approved') }, { value: 'rejected', label: t('ins.pre.st.rejected') }]} />
                     <Input label={t('ins.pre.code')} hint={t('ins.pre.codeHint')} value={d.approval_code} onChange={(e) => setD({ ...d, approval_code: e.target.value })} error={errors.approval_code} />

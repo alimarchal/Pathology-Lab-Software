@@ -96,7 +96,6 @@ export function PrintPreviewSheet({ open, onClose, url, kind }: { open: boolean;
         <Sheet
             open={open}
             onClose={onClose}
-            placement="center"
             wide
             title={t('cn.print.preview')}
             footer={

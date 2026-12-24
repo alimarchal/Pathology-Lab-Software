@@ -1,6 +1,6 @@
 export { Button, LinkButton, IconButton, buttonClass, type ButtonProps, type IconButtonProps } from './Button';
 export { Card, CardHeader } from './Card';
-export { Input, Select, Textarea, Checkbox, Switch, Field, describe, controlClass, type InputProps, type SelectProps, type TextareaProps, type CheckboxProps, type FieldMeta } from './Field';
+export { Input, Textarea, Checkbox, Switch, Field, describe, controlClass, type InputProps, type TextareaProps, type CheckboxProps, type FieldMeta } from './Field';
 export { Badge, type Tone } from './Badge';
 export { Table, type Column } from './Table';
 export { Sheet, type SheetPlacement } from './Sheet';
@@ -12,3 +12,4 @@ export { Skeleton } from './Skeleton';
 export { Stat } from './Stat';
 export { Avatar } from './Avatar';
 export { SettingsGroup, SettingRow } from './SettingsGroup';
+export { Select, SelectBox, MultiSelect, useAnchoredPanel, type SelectProps, type SelectOption } from './SelectPicker';

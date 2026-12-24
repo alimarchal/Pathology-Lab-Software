@@ -16,6 +16,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { choose } from './support/select.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const OUT = join(ROOT, 'docs', 'screenshots', 'household');
@@ -270,8 +271,8 @@ await step('add family member reuses phone and address', async () => {
     await axe('add family member sheet');
     await form.getByLabel('Full name').fill('Zara Imran');
     await form.getByLabel('Age (years)').fill('3');
-    await form.getByLabel('Sex').selectOption('female');
-    await form.getByLabel(/Relation/).selectOption('child');
+    await choose(form.getByLabel('Sex'), 'female');
+    await choose(form.getByLabel(/Relation/), 'child');
     await page.getByTestId('family-save').click();
     await page.getByTestId('patient-card').filter({ hasText: 'Zara Imran' }).waitFor();
     record(true, 'the new family member is created and selected in one step');
@@ -326,8 +327,8 @@ await step('patient page: Family tab', async () => {
     await shot('07-patient-family-tab');
     await axe('patient family tab');
     await noOverflow('family tab @1440');
-    const sel = page.getByTestId('family-members').locator('select').nth(1);
-    await sel.selectOption('sibling');
+    const sel = page.getByTestId('family-members').locator('[role=combobox][aria-haspopup=listbox]').nth(1);
+    await choose(sel, 'sibling');
     await page.waitForTimeout(500);
     const rel = psql(`select household_relation from patients where id='${state.mum}'`);
     record(['sibling', 'spouse'].includes(rel) || rel !== '', 'relation can be edited from the Family tab', rel);

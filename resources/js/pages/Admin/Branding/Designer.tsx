@@ -4,7 +4,7 @@ import AppLayout from '@/layouts/AppLayout';
 import { FormAlert } from '@/components/form';
 import { PrintColourSetting } from '@/components/admin/PrintColourSetting';
 import { SignaturePad } from '@/components/admin/SignaturePad';
-import { Badge, Button, Input, Select, SettingRow, SettingsGroup, Sheet, Skeleton, Tabs, Textarea, EmptyState, controlClass, useToast } from '@/components/ui';
+import { Badge, Button, Input, Select, SettingRow, SettingsGroup, Sheet, Skeleton, Tabs, Textarea, EmptyState, controlClass, useToast, SelectBox } from '@/components/ui';
 import { Disclosure, RowInput, RowSelect, RowSwitch, RowTextarea, StickyBar, ToggleRow, useUnsavedGuard, useUrlTab } from '@/components/admin/kit';
 import { api, HttpError, httpBlob } from '@/lib/http';
 import { useI18n, type MessageKey } from '@/lib/i18n';
@@ -284,7 +284,7 @@ function ProfileDesigner({ part, canManage }: { part: Part; canManage: boolean }
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                         <h2 className="text-[15px] font-semibold text-ink">{t('ad.br.preview')}</h2>
                         {dirty ? <Badge tone="warning">{t('ad.br.previewStale')}</Badge> : null}
-                        <select aria-label={t('ad.br.sample')} value={kind} onChange={(e) => setKind(e.target.value)} className={cn(controlClass, 'ms-auto !h-9 !w-auto max-w-44')}>{KINDS.map((k) => <option key={k} value={k}>{t(`ad.br.kind.${k}` as MessageKey)}</option>)}</select>
+                        <SelectBox aria-label={t('ad.br.sample')} value={kind} onChange={(e) => setKind(e.target.value)} className={cn(controlClass, 'ms-auto !h-9 !w-auto max-w-44')}>{KINDS.map((k) => <option key={k} value={k}>{t(`ad.br.kind.${k}` as MessageKey)}</option>)}</SelectBox>
                     </div>
                     <div className="flex flex-wrap gap-x-5 gap-y-1 text-[13px] text-ink-2">
                         <label className="flex items-center gap-2" title={t('ad.br.historyHint')}><input type="checkbox" checked={history} onChange={(e) => setHistory(e.target.checked)} className="size-4 accent-[var(--accent)]" data-testid="preview-history" />{t('ad.br.history')}</label>
@@ -371,7 +371,7 @@ function SigSheet({ sig, canManage, existing, onClose, onSaved }: { sig: Sig | '
     };
     const set = (k: keyof typeof f, v: string | boolean) => setF((x) => ({ ...x, [k]: v }));
     return (
-        <Sheet open onClose={onClose} title={isNew ? t('ad.br.sigNew') : f.display_name} placement="right" footer={canManage ? <Button variant="primary" loading={busy} onClick={() => void save()}>{t('ad.save')}</Button> : undefined}>
+        <Sheet open onClose={onClose} title={isNew ? t('ad.br.sigNew') : f.display_name} footer={canManage ? <Button variant="primary" loading={busy} onClick={() => void save()}>{t('ad.save')}</Button> : undefined}>
             <div className="flex flex-col gap-4">
                 <FormAlert message={err} />
                 {isNew ? <Select label={t('ad.br.sigUser')} value={f.user_id} onChange={(e) => { set('user_id', e.target.value); const u = users.find((x) => x.id === e.target.value); if (u && !f.display_name) set('display_name', u.name); }} error={errors.user_id} options={[{ value: '', label: t('ad.choose') }, ...free.map((u) => ({ value: u.id, label: u.name }))]} /> : null}

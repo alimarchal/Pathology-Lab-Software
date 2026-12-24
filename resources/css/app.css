@@ -9,7 +9,9 @@
     --surface: #ffffff;
     --surface-2: #f5f5f7;
     --surface-3: #ebebef;
-    --surface-glass: rgb(255 255 255 / 0.72);
+    --glass: rgb(255 255 255 / 0.72);
+    --glass-strong: rgb(255 255 255 / 0.86);
+    --scrim: rgb(0 0 0 / 0.22);
     --sidebar: #fcfcfd;
     --text: #1d1d1f;
     --text-2: #515154;
@@ -18,27 +20,28 @@
     --border-strong: rgb(0 0 0 / 0.16);
     --hover: rgb(0 0 0 / 0.04);
     --active: rgb(0 0 0 / 0.07);
-    --accent: #005ec2;
-    --accent-solid: #005ec2; /* fills that carry white text */
-    --accent-hover: #004fa8;
-    --accent-soft: rgb(0 103 214 / 0.1);
+    --accent: #0062cc;
+    --accent-solid: #0071e3; /* fills that carry white text */
+    --accent-hover: #0062cc;
+    --accent-soft: rgb(0 113 227 / 0.1);
     --accent-text: #ffffff;
     --success: #116329;
     --success-soft: rgb(26 127 55 / 0.11);
     --warning: #7a4500;
     --warning-soft: rgb(210 130 0 / 0.14);
     --danger: #c4001a;
-    --danger-solid: #c4001a;
+    --danger-solid: #d70015;
     --danger-soft: rgb(215 0 21 / 0.09);
     --info: #4f46c8;
     --info-soft: rgb(94 92 230 / 0.12);
     --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.04), 0 0 0 1px rgb(0 0 0 / 0.04);
     --shadow-md: 0 4px 16px rgb(0 0 0 / 0.07), 0 0 0 1px rgb(0 0 0 / 0.04);
-    --shadow-lg: 0 24px 64px rgb(0 0 0 / 0.18), 0 0 0 1px rgb(0 0 0 / 0.06);
+    --shadow-lg: 0 8px 20px rgb(0 0 0 / 0.08), 0 28px 72px rgb(0 0 0 / 0.18), 0 0 0 1px rgb(0 0 0 / 0.06);
+    --ease-spring: cubic-bezier(0.32, 0.72, 0, 1);
     --radius-sm: 8px;
     --radius-md: 12px;
     --radius-lg: 16px;
-    --ring: 0 0 0 4px rgb(0 103 214 / 0.28);
+    --ring: 0 0 0 4px rgb(0 113 227 / 0.28);
     color-scheme: light;
 }
 
@@ -47,7 +50,9 @@
     --surface: #1c1c1e;
     --surface-2: #2c2c2e;
     --surface-3: #3a3a3c;
-    --surface-glass: rgb(44 44 46 / 0.72);
+    --glass: rgb(36 36 38 / 0.72);
+    --glass-strong: rgb(40 40 42 / 0.86);
+    --scrim: rgb(0 0 0 / 0.5);
     --sidebar: #151517;
     --text: #f5f5f7;
     --text-2: #c7c7cc;
@@ -152,15 +157,56 @@ body {
     to { background-position: -200% 0; }
 }
 
-.anim-fade { animation: fade-in 0.16s ease-out; }
-.anim-pop { animation: pop-in 0.2s cubic-bezier(0.2, 0.8, 0.2, 1); }
-.anim-slide { animation: slide-in-right 0.24s cubic-bezier(0.2, 0.8, 0.2, 1); }
-
-.glass {
-    background: var(--surface-glass);
-    -webkit-backdrop-filter: saturate(180%) blur(24px);
-    backdrop-filter: saturate(180%) blur(24px);
+@keyframes dialog-in {
+    from { opacity: 0; transform: scale(0.94); }
+    to { opacity: 1; transform: none; }
 }
+
+.anim-fade { animation: fade-in 0.18s ease-out; }
+.anim-pop { animation: pop-in 0.22s var(--ease-spring); }
+.anim-dialog { animation: dialog-in 0.28s var(--ease-spring); }
+.anim-slide { animation: slide-in-right 0.3s var(--ease-spring); }
+
+/* Frosted surfaces, the same as in the IMS app: solid fallback without backdrop-filter, flattened in print */
+.glass { background: var(--glass-strong); }
+.glass-scrim { background: rgb(0 0 0 / 0.38); }
+@supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+    .glass {
+        background: var(--glass);
+        -webkit-backdrop-filter: saturate(180%) blur(24px);
+        backdrop-filter: saturate(180%) blur(24px);
+    }
+    .glass-scrim {
+        background: var(--scrim);
+        -webkit-backdrop-filter: blur(8px) saturate(120%);
+        backdrop-filter: blur(8px) saturate(120%);
+    }
+}
+/* Dialogs: the width and height follow the screen (13" laptop to 27" monitor) and the content, never edge to edge. */
+.dlg { max-height: 92dvh; }
+.dlg-body { container: dlg / inline-size; }
+@media (min-width: 640px) {
+    .dlg { width: clamp(30rem, 40vw, 38rem); max-width: 100%; max-height: min(86dvh, 60rem); }
+    .dlg:has([data-field] ~ [data-field] ~ [data-field] ~ [data-field]) { width: clamp(38rem, 56vw, 54rem); }
+    .dlg.dlg-wide { width: clamp(40rem, 74vw, 76rem); }
+    .dlg.dlg-alert { width: 25rem; }
+    /* booking: uses most of the screen, keeps its height while days and times load */
+    .dlg.dlg-large { width: clamp(44rem, 88vw, 92rem); height: min(90dvh, 58rem); max-height: 90dvh; }
+}
+/* A long form becomes two columns when there is room; text areas and everything that is not a field keep the full width. */
+@container dlg (min-width: 34rem) {
+    .dlg-body :is(div, form, section).flex-col:has(> [data-field] ~ [data-field] ~ [data-field] ~ [data-field]) {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        align-items: start;
+        column-gap: 1.25rem;
+    }
+    .dlg-body :is(div, form, section).flex-col:has(> [data-field] ~ [data-field] ~ [data-field] ~ [data-field]) > :is(:not([data-field]), [data-field]:has(textarea), [data-field]:first-child:has(+ :not([data-field]))) { grid-column: 1 / -1; }
+}
+/* A panel inside a frosted one (a menu in the header or in a dialog) cannot blur what lies outside its parent, so it is nearly solid. */
+.glass .glass { background: color-mix(in srgb, var(--surface) 96%, transparent); }
+/* Grey text on a frosted dialog sits on a slightly darker mix than on a white card. */
+:root:not(.dark) .glass-panel { --text-3: #5c5c61; --accent: #0055b3; }
 
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
@@ -172,7 +218,7 @@ body {
 
 /* ---------- i18n / RTL ---------- */
 :lang(ur) {
-    --font-sans: 'Noto Nastaliq Urdu', 'Jameel Noori Nastaleeq', 'Noto Naskh Arabic', 'Segoe UI', Tahoma, -apple-system, sans-serif;
+    --font-sans: -apple-system, 'Segoe UI', system-ui, Tahoma, sans-serif;
 }
 :lang(ur) body {
     font-family: var(--font-sans);
@@ -187,7 +233,7 @@ body {
 }
 
 @keyframes slide-in-bottom {
-    from { transform: translateY(32px); opacity: 0; }
+    from { transform: translateY(100%); }
     to { transform: none; opacity: 1; }
 }
 @keyframes slide-in-start {
@@ -195,8 +241,11 @@ body {
     to { transform: none; opacity: 1; }
 }
 [dir='rtl'] .anim-slide { animation-name: slide-in-start; }
-.anim-sheet { animation: slide-in-bottom 0.24s cubic-bezier(0.2, 0.8, 0.2, 1); }
-.anim-drawer { animation: slide-in-start 0.22s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.anim-sheet { animation: slide-in-bottom 0.34s var(--ease-spring); }
+.anim-drawer { animation: slide-in-start 0.3s var(--ease-spring); }
+@media (max-width: 639.98px) {
+    .anim-dialog { animation: slide-in-bottom 0.34s var(--ease-spring); }
+}
 [dir='rtl'] .anim-drawer { animation-name: slide-in-right; }
 
 /* ---------- Print kit ---------- */
@@ -222,7 +271,7 @@ body {
     .print-only { display: block !important; }
     table.print-only { display: table !important; }
     .print-shell-reset { padding: 0 !important; margin: 0 !important; max-width: none !important; }
-    .glass { background: transparent !important; backdrop-filter: none !important; }
+    .glass, .glass-scrim { background: transparent !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 
     /* Mono-laser tables: black hairlines, zebra + shaded totals that still read in B&W, header repeats, rows never split. Structure (borders, bold, caps) carries meaning; fills are a bonus. */
     .print-table {
@@ -330,7 +379,7 @@ body {
 :root {
     --ai-glass: var(--surface);
     --ai-glass-border: var(--border);
-    --ai-tint: rgb(0 94 194 / 0.05);
+    --ai-tint: rgb(0 113 227 / 0.05);
 }
 .dark {
     --ai-glass: var(--surface-2);
@@ -352,16 +401,6 @@ body {
 .ai-panel {
     background-image: linear-gradient(180deg, var(--ai-tint), transparent 140px);
 }
-.ai-backdrop {
-    background: rgb(0 0 0 / 0.38);
-}
-@supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
-    .ai-backdrop {
-        background: rgb(0 0 0 / 0.22);
-        -webkit-backdrop-filter: blur(6px);
-        backdrop-filter: blur(6px);
-    }
-}
 @media print {
     .ai-glass { background: #fff !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; box-shadow: none !important; border: 0.5pt solid #000; }
     .ai-panel { background-image: none !important; }
@@ -381,7 +420,7 @@ body {
    its own line-height set: Nastaliq stacks letters diagonally and its dots/ascenders reach far above and below the line, so it needs ~2.2 for
    body text where a Naskh/Sans face is happy with ~1.7. Latin text and digits keep the UI font (the files carry the Arabic block only). */
 :root {
-    --urdu-family: 'UrduUI-nastaliq', 'Noto Nastaliq Urdu', 'Noto Naskh Arabic', 'Segoe UI', Tahoma, sans-serif;
+    --urdu-family: 'UrduUI-nastaliq', -apple-system, 'Segoe UI', system-ui, Tahoma, sans-serif;
     --ur-lh-body: 2.2;
     --ur-lh-head: 1.9;
     --ur-lh-table: 1.95;
@@ -389,14 +428,24 @@ body {
     --ur-lh-tight: 1.8; /* buttons, badges, tabs, menu rows */
     --ur-pad: 0.3em; /* vertical room added around single-line chrome so dots and tails are never cut */
 }
-html[data-urdu-font='nastaliq'], [data-urdu-preview='nastaliq'] { --urdu-family: 'UrduUI-nastaliq', 'Noto Nastaliq Urdu', 'Segoe UI', Tahoma, sans-serif; --ur-lh-body: 2.3; --ur-lh-head: 1.95; --ur-lh-table: 2; --ur-lh-input: 1.85; --ur-lh-tight: 1.95; --ur-pad: 0.34em; }
-html[data-urdu-font='naskh'], [data-urdu-preview='naskh'] { --urdu-family: 'UrduUI-naskh', 'Noto Naskh Arabic', 'Segoe UI', Tahoma, sans-serif; --ur-lh-body: 1.95; --ur-lh-head: 1.6; --ur-lh-table: 1.7; --ur-lh-input: 1.55; --ur-lh-tight: 1.6; --ur-pad: 0.18em; }
-html[data-urdu-font='notosans'], [data-urdu-preview='notosans'] { --urdu-family: 'UrduUI-notosans', 'Noto Sans Arabic', 'Segoe UI', Tahoma, sans-serif; --ur-lh-body: 1.95; --ur-lh-head: 1.6; --ur-lh-table: 1.7; --ur-lh-input: 1.55; --ur-lh-tight: 1.6; --ur-pad: 0.16em; }
-html[data-urdu-font='amiri'], [data-urdu-preview='amiri'] { --urdu-family: 'UrduUI-amiri', 'Amiri', 'Segoe UI', Tahoma, sans-serif; --ur-lh-body: 2; --ur-lh-head: 1.7; --ur-lh-table: 1.75; --ur-lh-input: 1.6; --ur-lh-tight: 1.7; --ur-pad: 0.2em; }
-html[data-urdu-font='lateef'], [data-urdu-preview='lateef'] { --urdu-family: 'UrduUI-lateef', 'Lateef', 'Segoe UI', Tahoma, sans-serif; --ur-lh-body: 1.95; --ur-lh-head: 1.65; --ur-lh-table: 1.7; --ur-lh-input: 1.55; --ur-lh-tight: 1.65; --ur-pad: 0.2em; }
-html[data-urdu-font='scheherazade'], [data-urdu-preview='scheherazade'] { --urdu-family: 'UrduUI-scheherazade', 'Scheherazade New', 'Segoe UI', Tahoma, sans-serif; --ur-lh-body: 2.05; --ur-lh-head: 1.75; --ur-lh-table: 1.8; --ur-lh-input: 1.65; --ur-lh-tight: 1.75; --ur-pad: 0.22em; }
-html[data-urdu-font='harmattan'], [data-urdu-preview='harmattan'] { --urdu-family: 'UrduUI-harmattan', 'Harmattan', 'Segoe UI', Tahoma, sans-serif; --ur-lh-body: 2; --ur-lh-head: 1.7; --ur-lh-table: 1.75; --ur-lh-input: 1.6; --ur-lh-tight: 1.7; --ur-pad: 0.2em; }
-html[data-urdu-font='vazirmatn'], [data-urdu-preview='vazirmatn'] { --urdu-family: 'UrduUI-vazirmatn', 'Vazirmatn', 'Segoe UI', Tahoma, sans-serif; --ur-lh-body: 1.9; --ur-lh-head: 1.55; --ur-lh-table: 1.65; --ur-lh-input: 1.5; --ur-lh-tight: 1.55; --ur-pad: 0.16em; }
+html[data-urdu-font='nastaliq'], [data-urdu-preview='nastaliq'] { --urdu-family: 'UrduUI-nastaliq', -apple-system, 'Segoe UI', system-ui, Tahoma, sans-serif; --ur-lh-body: 2.3; --ur-lh-head: 1.95; --ur-lh-table: 2; --ur-lh-input: 2.5; --ur-lh-tight: 1.95; --ur-pad: 0.42em; }
+html[data-urdu-font='naskh'], [data-urdu-preview='naskh'] { --urdu-family: 'UrduUI-naskh', -apple-system, 'Segoe UI', system-ui, Tahoma, sans-serif; --ur-lh-body: 1.95; --ur-lh-head: 1.6; --ur-lh-table: 1.7; --ur-lh-input: 1.55; --ur-lh-tight: 1.6; --ur-pad: 0.18em; }
+html[data-urdu-font='notosans'], [data-urdu-preview='notosans'] { --urdu-family: 'UrduUI-notosans', -apple-system, 'Segoe UI', system-ui, Tahoma, sans-serif; --ur-lh-body: 1.95; --ur-lh-head: 1.6; --ur-lh-table: 1.7; --ur-lh-input: 1.55; --ur-lh-tight: 1.6; --ur-pad: 0.16em; }
+html[data-urdu-font='amiri'], [data-urdu-preview='amiri'] { --urdu-family: 'UrduUI-amiri', -apple-system, 'Segoe UI', system-ui, Tahoma, sans-serif; --ur-lh-body: 2; --ur-lh-head: 1.7; --ur-lh-table: 1.75; --ur-lh-input: 1.6; --ur-lh-tight: 1.7; --ur-pad: 0.2em; }
+html[data-urdu-font='lateef'], [data-urdu-preview='lateef'] { --urdu-family: 'UrduUI-lateef', -apple-system, 'Segoe UI', system-ui, Tahoma, sans-serif; --ur-lh-body: 1.95; --ur-lh-head: 1.65; --ur-lh-table: 1.7; --ur-lh-input: 1.55; --ur-lh-tight: 1.65; --ur-pad: 0.2em; }
+html[data-urdu-font='scheherazade'], [data-urdu-preview='scheherazade'] { --urdu-family: 'UrduUI-scheherazade', -apple-system, 'Segoe UI', system-ui, Tahoma, sans-serif; --ur-lh-body: 2.05; --ur-lh-head: 1.75; --ur-lh-table: 1.8; --ur-lh-input: 1.65; --ur-lh-tight: 1.75; --ur-pad: 0.22em; }
+html[data-urdu-font='harmattan'], [data-urdu-preview='harmattan'] { --urdu-family: 'UrduUI-harmattan', -apple-system, 'Segoe UI', system-ui, Tahoma, sans-serif; --ur-lh-body: 2; --ur-lh-head: 1.7; --ur-lh-table: 1.75; --ur-lh-input: 1.6; --ur-lh-tight: 1.7; --ur-pad: 0.2em; }
+html[data-urdu-font='vazirmatn'], [data-urdu-preview='vazirmatn'] { --urdu-family: 'UrduUI-vazirmatn', -apple-system, 'Segoe UI', system-ui, Tahoma, sans-serif; --ur-lh-body: 1.9; --ur-lh-head: 1.55; --ur-lh-table: 1.65; --ur-lh-input: 1.5; --ur-lh-tight: 1.55; --ur-pad: 0.16em; }
+
+/* lab font switched off: the Urdu font installed on the device, else whatever the system uses for Urdu */
+@font-face {
+    font-family: 'UrduNative';
+    src: local('Jameel Noori Nastaleeq'), local('Noto Nastaliq Urdu'), local('NotoNastaliqUrdu'), local('Urdu Typesetting');
+    unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF;
+    ascent-override: 140%; /* same vertical centring as lib/urduFont.ts */
+    descent-override: 56%;
+}
+html[data-urdu-font='system'], [data-urdu-preview='system'] { --font-sans: -apple-system, 'Segoe UI', system-ui, Tahoma, sans-serif; --urdu-family: 'UrduNative', -apple-system, 'Segoe UI', system-ui, Tahoma, sans-serif; --ur-lh-body: 2.3; --ur-lh-head: 1.95; --ur-lh-table: 2; --ur-lh-input: 2.5; --ur-lh-tight: 1.95; --ur-pad: 0.42em; }
 
 html[lang='ur'] body,
 html[lang='ur'] :is(input, select, textarea, button, optgroup) {
@@ -405,8 +454,12 @@ html[lang='ur'] :is(input, select, textarea, button, optgroup) {
 }
 html[lang='ur'] body { line-height: var(--ur-lh-body); }
 html[lang='ur'] :is(h1, h2, h3, h4, h5, h6) { line-height: var(--ur-lh-head); }
+html[lang='ur'] h1 { padding-top: var(--ur-pad); } /* the highest letters of a page heading stay clear of the top bar */
 html[lang='ur'] :is(table, th, td, li) { line-height: var(--ur-lh-table); }
 html[lang='ur'] :is(input, select, textarea) { line-height: var(--ur-lh-input); }
+html[lang='ur'] input::placeholder { line-height: inherit; font-size: 0.93em; }
+/* Nastaliq: letters such as the k and l strokes rise 1.8em above the baseline, a 42px field cuts them */
+html[lang='ur']:is([data-urdu-font='nastaliq'], [data-urdu-font='system']) [data-field] :is(input:not([type='checkbox'], [type='radio']), select, button[aria-haspopup]) { min-height: 2.875rem; }
 /* single-line chrome: line-height set by the utility classes (leading-none, text-xs ...) is too tight for Urdu */
 html[lang='ur'] :is(button, a, label, summary, [role='tab'], [role='menuitem'], [role='option'], [role='button'], .truncate, .badge, .tabular-nums) { line-height: var(--ur-lh-tight); }
 /* utility classes (text-xs, text-sm, leading-*) pin a Latin-sized line height; Urdu needs the font's own set */

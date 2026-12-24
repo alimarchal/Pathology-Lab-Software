@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { router } from '@inertiajs/react';
 import AppLayout from '@/layouts/AppLayout';
-import { Badge, Button, SettingRow, SettingsGroup, Switch, controlClass, useToast } from '@/components/ui';
+import { Badge, Button, SettingRow, SettingsGroup, Switch, controlClass, useToast, SelectBox } from '@/components/ui';
 import { FormAlert } from '@/components/form';
 import { api, HttpError } from '@/lib/http';
 import { useI18n, type MessageKey } from '@/lib/i18n';
@@ -21,7 +21,7 @@ interface Props {
     catalog: CatalogItem[];
     sample: string;
     default: string;
-    company: { font: string; user_override: boolean };
+    company: { font: string; user_override: boolean; enabled: boolean };
     mine: { choice: string | null; effective: string };
     can_company: boolean;
 }
@@ -90,6 +90,19 @@ export default function UrduFontPage({ catalog, sample, default: def, company, m
                 <SettingsGroup title={t('uf.preview')}><Preview font={shown} sample={sample} /></SettingsGroup>
 
                 {can_company ? (
+                    <SettingsGroup>
+                        <SettingRow inline label={t('uf.enabled')} help={t(company.enabled ? 'uf.enabledOn' : 'uf.enabledOff')}>
+                            <Switch checked={company.enabled} disabled={busy} label={t('uf.enabled')} data-testid="urdu-font-enabled"
+                                onChange={(on) => {
+                                    const effective = on ? (company.user_override && mine.choice ? mine.choice : company.font) : 'system';
+                                    setShown(effective);
+                                    void run(() => api.put('/settings/urdu-font', { font: company.font, enabled: on }), effective);
+                                }} />
+                        </SettingRow>
+                    </SettingsGroup>
+                ) : null}
+
+                {can_company && company.enabled ? (
                     <SettingsGroup title={t('uf.company')} description={t('uf.companyHint')}>
                         <fieldset className="divide-y divide-line" data-testid="urdu-font-list">
                             <legend className="sr-only">{t('uf.choose')}</legend>
@@ -112,18 +125,18 @@ export default function UrduFontPage({ catalog, sample, default: def, company, m
                             <Button variant="primary" disabled={busy || !dirty} onClick={() => void run(() => api.put('/settings/urdu-font', { font, user_override: override }), mine.choice ?? font)} data-testid="urdu-font-save">{t('uf.save')}</Button>
                         </div>
                     </SettingsGroup>
-                ) : (
-                    <SettingsGroup><SettingRow label={t('uf.company')}><p className="text-[14px] text-ink-2 sm:text-end" data-testid="urdu-font-company-readonly"><bdi dir="ltr" className="ltr-iso">{byId(company.font)?.label}</bdi></p></SettingRow></SettingsGroup>
+                ) : can_company ? null : (
+                    <SettingsGroup><SettingRow label={t('uf.company')}><p className="text-[14px] text-ink-2 sm:text-end" data-testid="urdu-font-company-readonly"><bdi dir="ltr" className="ltr-iso">{company.enabled ? byId(company.font)?.label : t('uf.system')}</bdi></p></SettingRow></SettingsGroup>
                 )}
 
                 <SettingsGroup title={t('uf.mine')}>
-                    {company.user_override ? (
+                    {company.enabled && company.user_override ? (
                         <>
                             <SettingRow label={t('uf.mine.label')} help={t('uf.mineHint')}>
-                                <select aria-label={t('uf.mine.label')} className={controlClass} value={mineChoice} onChange={(e) => { setMineChoice(e.target.value); setShown(e.target.value || company.font); }} data-testid="urdu-font-mine">
+                                <SelectBox aria-label={t('uf.mine.label')} className={controlClass} value={mineChoice} onChange={(e) => { setMineChoice(e.target.value); setShown(e.target.value || company.font); }} data-testid="urdu-font-mine">
                                     <option value="">{t('uf.followLab')}</option>
                                     {catalog.map((c) => <option key={c.id} value={c.id}>{label(c)}</option>)}
-                                </select>
+                                </SelectBox>
                             </SettingRow>
                             {mineChoice !== (mine.choice ?? '') ? (
                                 <div className="flex justify-end px-4 py-3 sm:px-5">
@@ -132,7 +145,7 @@ export default function UrduFontPage({ catalog, sample, default: def, company, m
                             ) : null}
                         </>
                     ) : (
-                        <p className="px-4 py-3 text-[14px] text-ink-2 sm:px-5" data-testid="urdu-font-no-override">{t('uf.noOverride')}</p>
+                        <p className="px-4 py-3 text-[14px] text-ink-2 sm:px-5" data-testid="urdu-font-no-override">{t(company.enabled ? 'uf.noOverride' : 'uf.systemUsed')}</p>
                     )}
                 </SettingsGroup>
             </div>

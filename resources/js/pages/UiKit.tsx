@@ -331,7 +331,7 @@ export default function UiKit() {
 
             <Sheet open={sheet === 'right'} onClose={() => setSheet(null)} title="Side sheet" description="Slides in from the end edge (left in RTL)." footer={<Button variant="primary" onClick={() => setSheet(null)}>Done</Button>}><p className="text-sm text-ink-2">Focus is trapped; Escape closes.</p></Sheet>
             <Sheet open={sheet === 'bottom'} onClose={() => setSheet(null)} placement="bottom" title="Bottom sheet"><p className="text-sm text-ink-2">Used for the filter panel on phones.</p></Sheet>
-            <Sheet open={sheet === 'center'} onClose={() => setSheet(null)} placement="center" title="Dialog" footer={<Button onClick={() => setSheet(null)}>Close</Button>}><p className="text-sm text-ink-2">Centered modal dialog.</p></Sheet>
+            <Sheet open={sheet === 'center'} onClose={() => setSheet(null)} title="Dialog" footer={<Button onClick={() => setSheet(null)}>Close</Button>}><p className="text-sm text-ink-2">Centered modal dialog.</p></Sheet>
             <PatientQuickCreateSheet open={quick} onClose={() => setQuick(false)} onCreated={(p) => { setPatient(toOption(p)); toast.success(`Selected ${p.name}`); }} />
         </AppLayout>
     );

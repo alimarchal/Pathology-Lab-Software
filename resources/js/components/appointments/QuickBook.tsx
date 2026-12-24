@@ -8,7 +8,7 @@ import { FamilyMemberSheet } from '@/components/counter/FamilyMemberSheet';
 import { PatientCardBody, PatientFinder } from '@/components/counter/PatientFinder';
 import { RepeatBadge, PreviousResultSheet, useRepeatCheck } from '@/components/counter/RepeatBadge';
 import { TestPicker } from '@/components/counter/TestPicker';
-import { SlotPicker } from '@/components/appointments/SlotPicker';
+import { DayStrip, SlotPicker } from '@/components/appointments/SlotPicker';
 import { HttpError, api } from '@/lib/http';
 import { useI18n } from '@/lib/i18n';
 import { useFeature, usePermission } from '@/lib/permissions';
@@ -81,12 +81,12 @@ export function QuickBookLauncher() {
                 <kbd className="rounded-md bg-surface px-1.5 py-0.5 text-[11px] text-ink-3 max-lg:hidden">Alt B</kbd>
             </button>
             {/* portal: the header is a backdrop-filter (glass) box, which would trap a fixed drawer inside the 56 px bar */}
-            {open ? createPortal(<QuickBookDrawer onClose={close} prefill={prefill} />, document.body) : null}
+            {open ? createPortal(<QuickBookDialog onClose={close} prefill={prefill} />, document.body) : null}
         </>
     );
 }
 
-function QuickBookDrawer({ onClose, prefill }: { onClose: () => void; prefill?: QuickBookPrefill }) {
+function QuickBookDialog({ onClose, prefill }: { onClose: () => void; prefill?: QuickBookPrefill }) {
     const waOn = useFeature('whatsapp');
     const { t, locale } = useI18n();
     const toast = useToast();
@@ -316,6 +316,7 @@ function QuickBookDrawer({ onClose, prefill }: { onClose: () => void; prefill?: 
             <Sheet
                 open
                 onClose={onClose}
+                large
                 title={t('apt.quick.title')}
                 description={t('apt.quick.desc')}
                 footer={
@@ -332,7 +333,8 @@ function QuickBookDrawer({ onClose, prefill }: { onClose: () => void; prefill?: 
                     </>
                 }
             >
-                <div className="flex flex-col gap-5" data-testid="quick-book">
+                <div className="grid gap-6 md:min-h-full md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] md:grid-rows-[auto_1fr] md:gap-x-8 xl:gap-x-10" data-testid="quick-book">
+                    <div className="flex min-w-0 flex-col gap-6">
                     {/* 1. who */}
                     <section aria-label={t('apt.quick.who')}>
                         {patient ? (
@@ -370,7 +372,7 @@ function QuickBookDrawer({ onClose, prefill }: { onClose: () => void; prefill?: 
                         <div role="radiogroup" aria-label={t('apt.quick.kind')} className="flex flex-wrap gap-1.5" data-testid="quick-book-types">
                             {APT_TYPES.map((x) => (
                                 <button key={x} type="button" role="radio" aria-checked={type === x} onClick={() => { setType(x); setSlotStart(''); setNeedsOverride(false); }}
-                                    className={cn('h-9 rounded-full px-3.5 text-[13px] font-medium transition', type === x ? 'bg-accent-solid text-white shadow-sm' : 'bg-surface text-ink-2 ring-1 ring-line hover:bg-hover')}>
+                                    className={cn('h-10 rounded-full px-4 text-[14px] font-medium transition', type === x ? 'bg-accent-solid text-white shadow-sm' : 'bg-surface text-ink-2 ring-1 ring-line hover:bg-hover')}>
                                     {typeLabel(x)}
                                 </button>
                             ))}
@@ -394,14 +396,14 @@ function QuickBookDrawer({ onClose, prefill }: { onClose: () => void; prefill?: 
                         </div>
                     </section>
 
-                    {/* 3. when */}
-                    <section aria-label={t('apt.quick.when')} ref={slotRef}>
-                        <div className="mb-2 flex flex-wrap items-end gap-2">
-                            <DateField label={t('apt.field.date')} value={date} onChange={(v) => { dateChosen.current = true; setDate(v); setSlotStart(''); }} min={today()} error={errors.date} className="w-44" data-testid="quick-book-date" />
-                            <Button size="sm" onClick={() => { dateChosen.current = true; setDate(today()); }} aria-pressed={date === today()}>{t('apt.today')}</Button>
-                            <Button size="sm" onClick={() => { dateChosen.current = true; setDate(shiftDay(today(), 1)); }} aria-pressed={date === shiftDay(today(), 1)}>{t('apt.tomorrow')}</Button>
+                    </div>
+
+                    {/* 3. when: beside the patient on a computer, below on a phone */}
+                    <section aria-label={t('apt.quick.when')} ref={slotRef} className="min-w-0 md:col-start-2 md:row-span-2 md:row-start-1 md:border-s md:border-line md:ps-8 xl:ps-10">
+                        <div className="mb-5 flex flex-col gap-4">
+                            <DateField label={t('apt.field.date')} value={date} onChange={(v) => { dateChosen.current = true; setDate(v); setSlotStart(''); }} min={today()} error={errors.date} data-testid="quick-book-date" />
+                            <DayStrip value={date} onChange={(d) => { dateChosen.current = true; setDate(d); setSlotStart(''); }} />
                         </div>
-                        <p className="mb-2 text-[13px] text-ink-3">{dayLabel(date)}</p>
                         <SlotPicker label={t('apt.field.slot')} slots={day?.slots ?? []} value={slotStart} onChange={setSlotStart} allowFull={canOverride} closed={day?.closed} loading={loadingSlots} />
                         {errors.slot_start ? <p role="alert" className="mt-1 text-xs text-danger">{errors.slot_start}</p> : null}
                         {nextFree.length > 0 ? (
@@ -413,6 +415,7 @@ function QuickBookDrawer({ onClose, prefill }: { onClose: () => void; prefill?: 
                         {day?.daily ? <p className="mt-2 text-xs text-ink-3">{t('apt.routeDay', { booked: day.daily.booked, capacity: day.daily.capacity })}</p> : null}
                     </section>
 
+                    <div className="flex min-w-0 flex-col gap-6">
                     {/* 4. tests, optional */}
                     <section aria-label={t('apt.quick.tests')}>
                         <button type="button" onClick={() => setTests((v) => !v)} aria-expanded={tests || basket.length > 0} className="flex w-full items-center justify-between text-start text-[14px] font-semibold text-ink" data-testid="quick-book-tests-toggle">
@@ -453,6 +456,7 @@ function QuickBookDrawer({ onClose, prefill }: { onClose: () => void; prefill?: 
                         </div>
                     </details>
                     <p className="text-xs text-ink-3" lang={locale}>{t('apt.quick.sendNote')}</p>
+                    </div>
                 </div>
             </Sheet>
             <FamilyMemberSheet

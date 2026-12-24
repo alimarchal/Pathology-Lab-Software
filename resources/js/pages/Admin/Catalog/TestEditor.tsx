@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { BadgeCheck, Plus, Trash2, X } from 'lucide-react';
 import AppLayout from '@/layouts/AppLayout';
 import { FormAlert, sanitizeDecimal, useConfirm } from '@/components/form';
-import { Badge, Button, Input, SettingsGroup, Skeleton, Tabs, controlClass, useToast } from '@/components/ui';
+import { Badge, Button, Input, SettingsGroup, Skeleton, Tabs, controlClass, useToast, SelectBox } from '@/components/ui';
 import { Disclosure, RowInput, RowSwitch, Section, SpecField, StickyBar, useUnsavedGuard, useUrlTab, type FieldSpec } from '@/components/admin/kit';
 import { ParameterCard } from '@/components/admin/test/ParameterCard';
 import { A, useLookup } from '@/lib/admin/api';
@@ -240,10 +240,10 @@ export default function TestEditor({ testId, can: pageCan }: { testId: string; c
                                     {cons.map((c, i) => (
                                         <tr key={i}>
                                             <td className="py-1">
-                                                <select aria-label={t('ad.test.item')} className={controlClass} value={c.item_id} disabled={!canEdit} onChange={(e) => setCons((cs) => cs.map((x, k) => (k === i ? { ...x, item_id: e.target.value } : x)))}>
+                                                <SelectBox aria-label={t('ad.test.item')} className={controlClass} value={c.item_id} disabled={!canEdit} onChange={(e) => setCons((cs) => cs.map((x, k) => (k === i ? { ...x, item_id: e.target.value } : x)))}>
                                                     <option value="">{t('ad.choose')}</option>
                                                     {items.rows.map((it) => <option key={it.id} value={it.id}>{it.name}{it.code ? ` (${it.code})` : ''}</option>)}
-                                                </select>
+                                                </SelectBox>
                                             </td>
                                             <td className="py-1 ps-3"><input aria-label={t('ad.test.qtyPer')} className={controlClass} type="number" step="any" min="0" value={c.quantity_per_test} disabled={!canEdit} onChange={(e) => setCons((cs) => cs.map((x, k) => (k === i ? { ...x, quantity_per_test: e.target.value } : x)))} /></td>
                                             <td className="py-1 text-end">{canEdit ? <Button variant="ghost" size="sm" aria-label={t('ad.remove')} icon={<Trash2 className="size-4" aria-hidden />} onClick={() => setCons((cs) => cs.filter((_, k) => k !== i))} /> : null}</td>

@@ -56,7 +56,6 @@ function AppEffects() {
             <Sheet
                 open={expired}
                 onClose={clearSessionExpired}
-                placement="center"
                 title={t('session.expired.title')}
                 description={t('session.expired.body')}
                 footer={

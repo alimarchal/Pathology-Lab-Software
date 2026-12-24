@@ -146,7 +146,7 @@ export function UserPermissions({ user, overrides, effective, canAssign, onSaved
                 </StickyBar>
             ) : null}
 
-            <Sheet open={review} onClose={() => setReview(false)} title={t('um.confirmTitle', { name: user.name })} placement="center"
+            <Sheet open={review} onClose={() => setReview(false)} title={t('um.confirmTitle', { name: user.name })}
                 footer={<><Button onClick={() => setReview(false)}>{t('common.cancel')}</Button><Button variant="primary" loading={busy} onClick={() => void save()} data-testid="perm-confirm">{t('ad.save')}</Button></>}>
                 <ul className="flex flex-col divide-y divide-line text-[14px]" data-testid="perm-changes">
                     {changed.map((p) => (

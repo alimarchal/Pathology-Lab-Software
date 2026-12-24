@@ -57,7 +57,7 @@ export function PatientCoverage({ patientId }: { patientId: string }) {
             )}
             <CoverageSheet open={adding} patientId={patientId} onClose={() => setAdding(false)} onSaved={() => { setAdding(false); load(); }} />
             <Sheet open={verify !== null} onClose={() => setVerify(null)} title={t('ins.cov.verify')} description={t('ins.cov.verifyHint')}
-                footer={<div className="flex gap-2"><Button variant="primary" loading={busy} onClick={() => void check()} data-testid="save-verification">{t('ins.save')}</Button><Button onClick={() => setVerify(null)}>{t('ins.cancel')}</Button></div>}>
+                footer={<div className="flex gap-2"><Button onClick={() => setVerify(null)}>{t('ins.cancel')}</Button><Button variant="primary" loading={busy} onClick={() => void check()} data-testid="save-verification">{t('ins.save')}</Button></div>}>
                 <div className="flex flex-col gap-4">
                     <Select label={t('ins.ver.method')} value={v.method} onChange={(e) => setV({ ...v, method: e.target.value })} options={['phone', 'portal', 'email', 'manual'].map((k) => ({ value: k, label: t(`ins.ver.m.${k}` as MessageKey) }))} />
                     <Select label={t('ins.ver.result')} value={v.result} onChange={(e) => setV({ ...v, result: e.target.value })} options={['active', 'inactive', 'not_found', 'limit_reached'].map((k) => ({ value: k, label: t(`ins.ver.${k}` as MessageKey) }))} />

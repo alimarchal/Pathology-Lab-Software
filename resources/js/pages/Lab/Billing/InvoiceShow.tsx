@@ -210,7 +210,7 @@ function RefundSheet({ payment, refundedSoFar, onClose, onDone }: { payment: Pro
         }
     };
     return (
-        <Sheet open onClose={onClose} placement="center" title={t('cn.refund.title')} description={t('cn.refund.desc', { receipt: payment.receipt_no, amount: money(left) })} footer={<><Button onClick={onClose}>{t('common.cancel')}</Button><Button variant="primary" loading={form.processing} onClick={() => void save()} data-testid="send-refund">{t('cn.refund.send')}</Button></>}>
+        <Sheet open onClose={onClose} title={t('cn.refund.title')} description={t('cn.refund.desc', { receipt: payment.receipt_no, amount: money(left) })} footer={<><Button onClick={onClose}>{t('common.cancel')}</Button><Button variant="primary" loading={form.processing} onClick={() => void save()} data-testid="send-refund">{t('cn.refund.send')}</Button></>}>
             <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); void save(); }}>
                 <FormAlert message={form.formError ? reasonText(form.reason, form.formError) : null} />
                 <MoneyInput label={t('cn.pay.amount')} value={form.data.amount} onChange={(v) => form.set('amount', v)} error={form.errors['payload.amount']} data-autofocus />
@@ -242,7 +242,7 @@ function WaiveSheet({ open, onClose, invoiceId, balance, onDone }: { open: boole
         }
     };
     return (
-        <Sheet open={open} onClose={onClose} placement="center" title={t('cn.waive.title')} description={t('cn.waive.desc')} footer={<><Button onClick={onClose}>{t('common.cancel')}</Button><Button variant="primary" loading={form.processing} onClick={() => void save()}>{t('cn.waive.send')}</Button></>}>
+        <Sheet open={open} onClose={onClose} title={t('cn.waive.title')} description={t('cn.waive.desc')} footer={<><Button onClick={onClose}>{t('common.cancel')}</Button><Button variant="primary" loading={form.processing} onClick={() => void save()}>{t('cn.waive.send')}</Button></>}>
             <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); void save(); }}>
                 <FormAlert message={form.formError ? reasonText(form.reason, form.formError) : null} />
                 <Select label={t('cn.waive.category')} value={form.data.category} onChange={(e) => form.set('category', e.target.value)} options={['charity', 'staff', 'owner', 'other'].map((c) => ({ value: c, label: t(`cn.waive.${c}` as 'cn.waive.charity') }))} />

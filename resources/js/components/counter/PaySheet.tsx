@@ -43,7 +43,6 @@ export function PaySheet({ open, onClose, invoice, onPaid }: Props) {
             <Sheet
                 open={open && !shiftOpen}
                 onClose={onClose}
-                placement="center"
                 title={t('cn.pay.title', { no: invoice.invoice_no })}
                 description={t('cn.pay.due', { amount: money(invoice.balance) })}
                 footer={

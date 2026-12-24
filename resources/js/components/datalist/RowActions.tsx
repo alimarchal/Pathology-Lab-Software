@@ -87,7 +87,7 @@ export function RowActions({ actions, label }: { actions: ReadonlyArray<RowActio
                           role="menu"
                           aria-label={label ?? t('list.rowActions')}
                           style={{ top: pos.top, left: pos.left, transform: pos.up ? 'translateY(-100%)' : undefined }}
-                          className="anim-pop fixed z-[60] w-56 rounded-xl bg-surface p-1.5 text-sm shadow-[var(--shadow-md)] ring-1 ring-line"
+                          className="glass glass-panel anim-pop fixed z-[60] w-56 rounded-[14px] p-1.5 text-sm shadow-[var(--shadow-lg)]"
                       >
                           {visible.map((a) => (
                               <MenuItem

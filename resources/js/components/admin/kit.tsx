@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type InputHTMLAttributes, type ReactNode }
 import { Link, router, usePage } from '@inertiajs/react';
 import { ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/cn';
-import { Button, Select, Input, MenuItem, Popover, SettingRow, Textarea, Switch, controlClass } from '@/components/ui';
+import { Button, Select, Input, MenuItem, Popover, SettingRow, Textarea, Switch, controlClass, SelectBox } from '@/components/ui';
 import { MoneyInput } from '@/components/form';
 import { useI18n } from '@/lib/i18n';
 import { usePermission } from '@/lib/permissions';
@@ -108,9 +108,9 @@ export function RowSelect({ label, help, error, disabled, value, onChange, optio
     return (
         <SettingRow label={label} help={help} error={error}>
             <div className="relative">
-                <select aria-label={label} aria-invalid={error ? true : undefined} disabled={disabled} value={value} onChange={(e) => onChange(e.target.value)} className={cn(controlClass, 'appearance-none pe-9')} {...rest}>
+                <SelectBox aria-label={label} aria-invalid={error ? true : undefined} disabled={disabled} value={value} onChange={(e) => onChange(e.target.value)} className={cn(controlClass, 'appearance-none pe-9')} {...rest}>
                     {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-                </select>
+                </SelectBox>
                 <ChevronDown className="pointer-events-none absolute end-3 top-1/2 size-4 -translate-y-1/2 text-ink-3" aria-hidden />
             </div>
         </SettingRow>

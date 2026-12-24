@@ -117,7 +117,7 @@ function Reconcile({ bank, onClose }: { bank: BankAccount; onClose: () => void }
     };
 
     return (
-        <Sheet open onClose={onClose} placement="center" wide title={t('acc.recon.title', { name: bank.name })} description={t('acc.recon.intro')}
+        <Sheet open onClose={onClose} wide title={t('acc.recon.title', { name: bank.name })} description={t('acc.recon.intro')}
             footer={<><Button onClick={onClose}>{t('common.close')}</Button><Button variant="primary" icon={<CheckCircle2 className="size-4" aria-hidden />} disabled={!ready} loading={busy} onClick={submit} data-testid="reconcile-submit">{t('acc.recon.submit')}</Button></>}>
             <div className="flex w-full flex-col gap-4" data-testid="recon-body">
                 <FormAlert message={problem} />

@@ -286,7 +286,7 @@ export default function NarrativeEdit({ report }: { report: Report }) {
                 </Card>
             </div>
 
-            <Sheet open={preview} onClose={() => setPreview(false)} placement="right" title={t('lab.narr.preview')} description={`${report.template.name} · ${formatDate(new Date())}`}>
+            <Sheet open={preview} wide onClose={() => setPreview(false)} title={t('lab.narr.preview')} description={`${report.template.name} · ${formatDate(new Date())}`}>
                 <div className="flex flex-col gap-3 text-[14px]" data-testid="narr-preview-body">
                     <p className="font-semibold">{report.patient.name} <span className="ltr-iso font-normal text-ink-3">{report.patient.mrn}</span></p>
                     {report.sections.map((s) => (
@@ -301,7 +301,7 @@ export default function NarrativeEdit({ report }: { report: Report }) {
                 </div>
             </Sheet>
             <Sheet
-                open={amendOpen} onClose={() => setAmendOpen(false)} placement="center" title={t('lab.amend.title')} description={t('lab.narr.amendDesc')}
+                open={amendOpen} onClose={() => setAmendOpen(false)} title={t('lab.amend.title')} description={t('lab.narr.amendDesc')}
                 footer={<><Button onClick={() => setAmendOpen(false)}>{t('common.cancel')}</Button><Button variant="primary" loading={busy === 'amend'} onClick={() => void amend()}>{t('lab.amend.save')}</Button></>}
             >
                 <Textarea label={t('lab.amend.reason')} value={amendReason} onChange={(e) => setAmendReason(e.target.value)} hint={t('lab.amend.reasonHint')} rows={3} data-autofocus />

@@ -14,6 +14,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { choose } from './support/select.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const OUT = join(ROOT, 'docs', 'screenshots', 'admin');
@@ -192,9 +193,9 @@ await step('behaviour: create user shows one-time password', async () => {
     const email = `e2e${Date.now()}@demo-lab.test`;
     await page.getByRole('dialog').getByRole('textbox', { name: /^Name/ }).fill('E2E Tester');
     await page.getByRole('dialog').getByLabel('Email').fill(email);
-    await page.getByTestId('user-role').selectOption({ index: 1 });
+    await choose(page.getByTestId('user-role'), { index: 1 });
     const branch = page.getByRole('dialog').getByLabel(/^Branch/);
-    if (await branch.count()) await branch.selectOption({ index: 1 });
+    if (await branch.count()) await choose(branch, { index: 1 });
     await shot('users-new-sheet');
     await page.getByTestId('user-save').click();
     await page.getByTestId('one-time-secret').waitFor({ timeout: 8000 });

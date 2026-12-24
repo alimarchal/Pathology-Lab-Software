@@ -66,7 +66,7 @@ export function BranchForm({ branch, priceLists, onClose, onSaved }: { branch?: 
     };
     const s = (k: string) => String(form.data[k] ?? '');
     return (
-        <Sheet open onClose={onClose} title={branch ? branch.name : t('br.new')} placement="right" footer={<><Button onClick={onClose}>{t('common.cancel')}</Button><Button variant="primary" loading={form.processing} onClick={() => void save()} data-testid="branch-save">{t('ad.save')}</Button></>}>
+        <Sheet open onClose={onClose} title={branch ? branch.name : t('br.new')} footer={<><Button onClick={onClose}>{t('common.cancel')}</Button><Button variant="primary" loading={form.processing} onClick={() => void save()} data-testid="branch-save">{t('ad.save')}</Button></>}>
             <form onSubmit={(e) => void save(e)} className="flex flex-col gap-4" noValidate>
                 <FormAlert message={form.formError} />
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">

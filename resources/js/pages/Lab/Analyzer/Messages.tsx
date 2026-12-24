@@ -112,7 +112,7 @@ function MessageDetail({ id, onClose }: { id: string; onClose: () => void }) {
     const images: SheetImage[] = (d?.images ?? []).map((i) => ({ ...i, instrument: d?.instrument ?? null, width: null, height: null }));
 
     return (
-        <Sheet open onClose={onClose} placement="center" title={t('an.msg.detail')} description={d ? `${d.instrument ?? ''} · ${formatDate(d.received_at, true)}` : undefined} footer={<><Button onClick={onClose}>{t('common.close')}</Button>{d?.can_reprocess ? <Button variant="primary" loading={busy} onClick={() => void reprocess()} data-testid="reprocess">{t('an.msg.reprocess')}</Button> : null}</>}>
+        <Sheet open onClose={onClose} title={t('an.msg.detail')} description={d ? `${d.instrument ?? ''} · ${formatDate(d.received_at, true)}` : undefined} footer={<><Button onClick={onClose}>{t('common.close')}</Button>{d?.can_reprocess ? <Button variant="primary" loading={busy} onClick={() => void reprocess()} data-testid="reprocess">{t('an.msg.reprocess')}</Button> : null}</>}>
             {d ? (
                 <div className="flex w-full flex-col gap-4" data-testid="message-detail">
                     <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
@@ -182,7 +182,7 @@ function Pictures({ canLink }: { canLink: boolean }) {
                 </ul>
                 </>
             )}
-            <Sheet open={target !== null} onClose={() => setTarget(null)} placement="center" title={t('an.img.link')} footer={<><Button onClick={() => setTarget(null)}>{t('common.cancel')}</Button><Button variant="primary" disabled={!choice} onClick={() => void link()} data-testid="link-confirm">{t('an.img.link')}</Button></>}>
+            <Sheet open={target !== null} onClose={() => setTarget(null)} title={t('an.img.link')} footer={<><Button onClick={() => setTarget(null)}>{t('common.cancel')}</Button><Button variant="primary" disabled={!choice} onClick={() => void link()} data-testid="link-confirm">{t('an.img.link')}</Button></>}>
                 <div className="w-[min(90vw,520px)]"><OrderPicker requireLine={false} value={choice} onChange={setChoice} /></div>
             </Sheet>
         </section>

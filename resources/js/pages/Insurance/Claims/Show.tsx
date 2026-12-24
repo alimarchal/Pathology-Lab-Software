@@ -116,22 +116,22 @@ export default function ClaimShow({ claim: c, lines, events, payments, write_off
             </Section>
 
             <Sheet open={dlg === 'ready'} onClose={() => setDlg(null)} title={t('ins.act.ready')} description={t('ins.act.readyHint')}
-                footer={<div className="flex gap-2"><Button variant="primary" loading={busy} onClick={() => void post('ready', { late_reason: f.late_reason || null, duplicate_reason: f.duplicate_reason || null })} data-testid="confirm-ready">{t('ins.act.ready')}</Button><Button onClick={() => setDlg(null)}>{t('ins.cancel')}</Button></div>}>
+                footer={<div className="flex gap-2"><Button onClick={() => setDlg(null)}>{t('ins.cancel')}</Button><Button variant="primary" loading={busy} onClick={() => void post('ready', { late_reason: f.late_reason || null, duplicate_reason: f.duplicate_reason || null })} data-testid="confirm-ready">{t('ins.act.ready')}</Button></div>}>
                 <div className="flex flex-col gap-4">
                     <Input label={t('ins.act.lateReason')} hint={t('ins.act.lateReasonHint')} value={f.late_reason} onChange={(e) => set('late_reason', e.target.value)} error={errors.late_reason} />
                     <Input label={t('ins.act.dupReason')} hint={t('ins.act.dupReasonHint')} value={f.duplicate_reason} onChange={(e) => set('duplicate_reason', e.target.value)} error={errors.duplicate_reason} />
                 </div>
             </Sheet>
             <Sheet open={dlg === 'cancel'} onClose={() => setDlg(null)} title={t('ins.act.cancel')}
-                footer={<div className="flex gap-2"><Button variant="danger" loading={busy} onClick={() => void post('cancel', { reason: f.reason })}>{t('ins.act.cancel')}</Button><Button onClick={() => setDlg(null)}>{t('ins.cancel')}</Button></div>}>
+                footer={<div className="flex gap-2"><Button onClick={() => setDlg(null)}>{t('ins.cancel')}</Button><Button variant="danger" loading={busy} onClick={() => void post('cancel', { reason: f.reason })}>{t('ins.act.cancel')}</Button></div>}>
                 <Input label={t('ins.reason')} required value={f.reason} onChange={(e) => set('reason', e.target.value)} error={errors.reason} />
             </Sheet>
             <Sheet open={dlg === 'ack'} onClose={() => setDlg(null)} title={t('ins.act.ack')}
-                footer={<div className="flex gap-2"><Button variant="primary" loading={busy} onClick={() => void post('acknowledge', { insurer_claim_ref: f.ref || null })} data-testid="confirm-ack">{t('ins.save')}</Button><Button onClick={() => setDlg(null)}>{t('ins.cancel')}</Button></div>}>
+                footer={<div className="flex gap-2"><Button onClick={() => setDlg(null)}>{t('ins.cancel')}</Button><Button variant="primary" loading={busy} onClick={() => void post('acknowledge', { insurer_claim_ref: f.ref || null })} data-testid="confirm-ack">{t('ins.save')}</Button></div>}>
                 <Input label={t('ins.claim.insurerRef')} hint={t('ins.claim.insurerRefHint')} value={f.ref} onChange={(e) => set('ref', e.target.value)} error={errors.insurer_claim_ref} />
             </Sheet>
             <Sheet open={dlg === 'decide'} onClose={() => setDlg(null)} title={t('ins.act.decide')} description={t('ins.act.decideHint')}
-                footer={<div className="flex gap-2"><Button variant="primary" loading={busy} data-testid="confirm-decide" onClick={() => void post('decide', { decision: f.decision, denial_reason_id: f.denial || null, note: f.note || null, lines: f.decision === 'partially_approved' ? Object.fromEntries(Object.entries(per).map(([id, v]) => [id, { approved_amount: v.approved_amount, denial_reason_id: v.denial_reason_id || null }])) : undefined })}>{t('ins.save')}</Button><Button onClick={() => setDlg(null)}>{t('ins.cancel')}</Button></div>}>
+                footer={<div className="flex gap-2"><Button onClick={() => setDlg(null)}>{t('ins.cancel')}</Button><Button variant="primary" loading={busy} data-testid="confirm-decide" onClick={() => void post('decide', { decision: f.decision, denial_reason_id: f.denial || null, note: f.note || null, lines: f.decision === 'partially_approved' ? Object.fromEntries(Object.entries(per).map(([id, v]) => [id, { approved_amount: v.approved_amount, denial_reason_id: v.denial_reason_id || null }])) : undefined })}>{t('ins.save')}</Button></div>}>
                 <div className="flex flex-col gap-4">
                     <Select label={t('ins.act.decision')} value={f.decision} onChange={(e) => set('decision', e.target.value)} options={['approved', 'partially_approved', 'rejected'].map((k) => ({ value: k, label: t(`ins.status.${k}` as MessageKey) }))} />
                     {f.decision !== 'approved' ? <Select label={t('ins.act.denial')} value={f.denial} onChange={(e) => set('denial', e.target.value)} options={reasonOpts} error={errors.denial_reason_id} /> : null}
@@ -149,7 +149,7 @@ export default function ClaimShow({ claim: c, lines, events, payments, write_off
             </Sheet>
             {(['appeal', 'resubmit'] as const).map((k) => (
                 <Sheet key={k} open={dlg === k} onClose={() => setDlg(null)} title={t(`ins.act.${k}` as MessageKey)} description={t(`ins.act.${k}Hint` as MessageKey)}
-                    footer={<div className="flex gap-2"><Button variant="primary" loading={busy} data-testid={`confirm-${k}`} onClick={() => void post(k, k === 'appeal' ? { reason: f.reason, denial_reason_id: f.denial || null } : { note: f.reason, denial_reason_id: f.denial || null })}>{t('ins.save')}</Button><Button onClick={() => setDlg(null)}>{t('ins.cancel')}</Button></div>}>
+                    footer={<div className="flex gap-2"><Button onClick={() => setDlg(null)}>{t('ins.cancel')}</Button><Button variant="primary" loading={busy} data-testid={`confirm-${k}`} onClick={() => void post(k, k === 'appeal' ? { reason: f.reason, denial_reason_id: f.denial || null } : { note: f.reason, denial_reason_id: f.denial || null })}>{t('ins.save')}</Button></div>}>
                     <div className="flex flex-col gap-4">
                         <Textarea label={t('ins.reason')} required value={f.reason} onChange={(e) => set('reason', e.target.value)} error={errors.reason ?? errors.note} />
                         <Select label={t('ins.act.denial')} value={f.denial} onChange={(e) => set('denial', e.target.value)} options={reasonOpts} />
@@ -157,7 +157,7 @@ export default function ClaimShow({ claim: c, lines, events, payments, write_off
                 </Sheet>
             ))}
             <Sheet open={dlg === 'writeoff'} onClose={() => setDlg(null)} title={t('ins.act.writeoff')} description={t('ins.act.writeoffHint')}
-                footer={<div className="flex gap-2"><Button variant="danger" loading={busy} data-testid="confirm-writeoff" onClick={() => void post('write-off', { kind: f.kind, amount: f.amount, reason: f.reason, denial_reason_id: f.denial || null })}>{t('ins.act.writeoff')}</Button><Button onClick={() => setDlg(null)}>{t('ins.cancel')}</Button></div>}>
+                footer={<div className="flex gap-2"><Button onClick={() => setDlg(null)}>{t('ins.cancel')}</Button><Button variant="danger" loading={busy} data-testid="confirm-writeoff" onClick={() => void post('write-off', { kind: f.kind, amount: f.amount, reason: f.reason, denial_reason_id: f.denial || null })}>{t('ins.act.writeoff')}</Button></div>}>
                 <div className="flex flex-col gap-4">
                     <Select label={t('ins.wo.kind')} value={f.kind} onChange={(e) => set('kind', e.target.value)} options={['contractual', 'short_pay', 'bad_debt'].map((k) => ({ value: k, label: t(`ins.wo.${k}` as MessageKey) }))} error={errors.kind} />
                     <Input type="number" min={0} step="0.01" label={t('ins.rem.amount')} value={f.amount} onChange={(e) => set('amount', e.target.value)} error={errors.amount} />

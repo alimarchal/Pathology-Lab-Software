@@ -64,6 +64,26 @@ class UrduFontTest extends AccessTestCase
         $this->assertDatabaseHas('audit_logs', ['event' => 'custom']);
     }
 
+    public function test_switching_the_lab_font_off_uses_the_device_font_on_screens_only(): void
+    {
+        $lab = $this->createLab();
+        $desk = $this->staff($lab, 'Receptionist');
+        $this->signIn($desk)->putJson('/settings/urdu-font/me', ['font' => 'vazirmatn'])->assertOk();
+
+        $this->signIn($lab['owner'])->putJson('/settings/urdu-font', ['font' => 'amiri', 'enabled' => false])->assertOk();
+        $this->assertSame('amiri', UrduFonts::companyOrDefault(), 'printed documents keep the lab font');
+
+        $this->signIn($desk);
+        $this->get('/dashboard')->assertSee('data-urdu-font="system"', false);
+        $this->assertSame('system', $this->get('/dashboard')->viewData('page')['props']['urdu_font']);
+        $this->putJson('/settings/urdu-font/me', ['font' => 'amiri'])->assertStatus(409);
+        $this->putJson('/settings/urdu-font', ['font' => 'amiri', 'enabled' => true])->assertForbidden();
+
+        $this->signIn($lab['owner'])->putJson('/settings/urdu-font', ['font' => 'amiri', 'enabled' => true])->assertOk();
+        $this->signIn($desk);
+        $this->assertSame('vazirmatn', $this->get('/dashboard')->viewData('page')['props']['urdu_font'], 'the personal choice is back');
+    }
+
     public function test_settings_page_opens_for_everyone_and_lists_every_font(): void
     {
         $lab = $this->createLab();

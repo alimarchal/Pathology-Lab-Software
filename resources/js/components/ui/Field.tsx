@@ -1,5 +1,4 @@
-import { forwardRef, useId, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
-import { ChevronDown } from 'lucide-react';
+import { forwardRef, useId, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react';
 import { cn } from '@/lib/cn';
 
 export const controlClass =
@@ -23,7 +22,7 @@ interface FieldProps extends FieldMeta {
 /** Label + control slot + hint/error. Every form control in the kit is built on this. */
 export function Field({ label, hint, error, required, id, children, className }: FieldProps) {
     return (
-        <div className={cn('flex flex-col gap-1.5', className)}>
+        <div data-field className={cn('flex flex-col gap-1.5', className)}>
             <label htmlFor={id} className="text-[13px] font-medium text-ink-2">
                 {label}
                 {required ? (
@@ -62,32 +61,6 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input({ l
     return (
         <Field id={fieldId} label={label} hint={hint} error={error} required={required}>
             <input ref={ref} id={fieldId} required={required} {...describe(fieldId, error, hint)} className={cn(controlClass, className)} {...rest} />
-        </Field>
-    );
-});
-
-export interface SelectProps extends SelectHTMLAttributes<HTMLSelectElement>, FieldMeta {
-    options: ReadonlyArray<{ value: string; label: string }>;
-}
-
-export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select(
-    { label, hint, error, options, className, id, required, ...rest },
-    ref,
-) {
-    const auto = useId();
-    const fieldId = id ?? auto;
-    return (
-        <Field id={fieldId} label={label} hint={hint} error={error} required={required}>
-            <div className="relative">
-                <select ref={ref} id={fieldId} required={required} {...describe(fieldId, error, hint)} className={cn(controlClass, 'appearance-none pe-9', className)} {...rest}>
-                    {options.map((o) => (
-                        <option key={o.value} value={o.value}>
-                            {o.label}
-                        </option>
-                    ))}
-                </select>
-                <ChevronDown className="pointer-events-none absolute end-3 top-1/2 size-4 -translate-y-1/2 text-ink-3" aria-hidden />
-            </div>
         </Field>
     );
 });

@@ -13,9 +13,14 @@ concurrency:
 
 jobs:
   test:
-    name: PHP tests, TypeScript, build, Pint
+    name: PHP tests, TypeScript, build, Pint (part ${{ matrix.part }} of 6)
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    # The whole suite takes longer than 45 minutes in one job; every part runs its own share of the test files on its own database.
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5, 6]
     services:
       postgres:
         # PostgreSQL 19 is the primary target. If the `postgres:19` image tag is not available to your runner, use `postgres:18`
@@ -55,7 +60,7 @@ jobs:
       - name: PostgreSQL client tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y postgresql-common
+          sudo apt-get install -y postgresql-common poppler-utils zbar-tools
           sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
           sudo apt-get install -y postgresql-client-19 || sudo apt-get install -y postgresql-client-18 || sudo apt-get install -y postgresql-client
 
@@ -74,6 +79,7 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm run build
       - run: npx tsc --noEmit
+        if: matrix.part == 1
 
       - name: Prepare environment
         run: |
@@ -81,10 +87,14 @@ jobs:
           php artisan key:generate
 
       - name: Pint (style, no changes made)
+        if: matrix.part == 1
         run: vendor/bin/pint --test
 
       - name: Test suite
-        run: php artisan test
+        run: |
+          find tests/Feature tests/Unit -name '*Test.php' | sort | awk 'NR % 6 == ${{ matrix.part }} - 1' > part.txt
+          test -s part.txt
+          php artisan test $(cat part.txt)
 
   e2e:
     name: Playwright subset (manual)

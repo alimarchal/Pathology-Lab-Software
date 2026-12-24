@@ -131,7 +131,7 @@ export default function ClinicalSignoffPage(initial: Props) {
                 </div>
             </div>
 
-            <Sheet open={target !== null} onClose={() => setTarget(null)} placement="center" title={t('cso.confirm.title')} description={target ? t('cso.confirm.body', { scope: target.label, ranges: target.ranges, templates: target.templates }) : undefined}
+            <Sheet open={target !== null} onClose={() => setTarget(null)} title={t('cso.confirm.title')} description={target ? t('cso.confirm.body', { scope: target.label, ranges: target.ranges, templates: target.templates }) : undefined}
                 footer={<><Button variant="ghost" onClick={() => setTarget(null)}>{t('common.cancel')}</Button><Button variant="primary" loading={busy} onClick={() => void sign()} data-testid="cso-confirm">{t('cso.confirm.go')}</Button></>}>
                 <div className="flex flex-col gap-3">
                     <p className="text-[14px] text-ink-2">{t('cso.confirm.warn')}</p>

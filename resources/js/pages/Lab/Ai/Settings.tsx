@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { router } from '@inertiajs/react';
 import { BarChart3, CheckCircle2, ChevronDown, CloudOff } from 'lucide-react';
 import AppLayout from '@/layouts/AppLayout';
-import { Badge, Button, Checkbox, LinkButton, SettingRow, SettingsGroup, Switch, useToast } from '@/components/ui';
+import { Badge, Button, Checkbox, LinkButton, SettingRow, SettingsGroup, Switch, useToast, SelectBox } from '@/components/ui';
 import { controlClass } from '@/components/ui/Field';
 import { FormAlert } from '@/components/form';
 import { AiWarningBox } from '@/components/ai/parts';
@@ -136,11 +136,11 @@ export default function AiSettings({ settings: s, terms, ai_warning }: Props) {
                         </details>
                     </div>
                     <SettingRow label={t('ai.settings.language')} help={t('ai.settings.languageHint')}>
-                        <select className={controlClass} aria-label={t('ai.settings.language')} value={language} onChange={(e) => setLanguage(e.target.value as LanguageSetting)}>
+                        <SelectBox className={controlClass} aria-label={t('ai.settings.language')} value={language} onChange={(e) => setLanguage(e.target.value as LanguageSetting)}>
                             <option value="both">{t('ai.lang.bothFull')}</option>
                             <option value="en">English</option>
                             <option value="ur">اردو (Urdu)</option>
-                        </select>
+                        </SelectBox>
                     </SettingRow>
                     <SettingRow label={t('ai.settings.budget')} help={t('ai.settings.budgetHint')} error={fields.monthly_budget_usd}>
                         <input className={controlClass} aria-label={t('ai.settings.budget')} type="number" min={1} step={1} inputMode="decimal" value={budget} onChange={(e) => setBudget(e.target.value)} dir="ltr" />

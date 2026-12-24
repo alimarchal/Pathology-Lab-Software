@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import { Field, controlClass } from '@/components/ui';
+import { Field, controlClass, SelectBox } from '@/components/ui';
 import { useI18n } from '@/lib/i18n';
 import { cn } from '@/lib/cn';
 
@@ -25,11 +25,11 @@ export function AgeInput({ label, days, onChange, error, disabled, emptyLabel }:
             <div className="flex gap-1.5">
                 <input id={id} type="number" min="0" step="any" inputMode="decimal" value={shown} disabled={disabled} placeholder={emptyLabel} aria-invalid={error ? true : undefined}
                     onChange={(e) => set(e.target.value, unit)} className={cn(controlClass, 'min-w-0 flex-1')} />
-                <select aria-label={`${label} (${t('ad.age.unit')})`} value={unit} disabled={disabled} onChange={(e) => set(shown, e.target.value as Unit)} className={cn(controlClass, '!w-[92px] shrink-0 !px-2')}>
+                <SelectBox aria-label={`${label} (${t('ad.age.unit')})`} value={unit} disabled={disabled} onChange={(e) => set(shown, e.target.value as Unit)} className={cn(controlClass, '!w-[92px] shrink-0 !px-2')}>
                     <option value="days">{t('ad.age.days')}</option>
                     <option value="months">{t('ad.age.months')}</option>
                     <option value="years">{t('ad.age.years')}</option>
-                </select>
+                </SelectBox>
             </div>
         </Field>
     );

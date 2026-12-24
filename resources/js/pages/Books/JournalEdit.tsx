@@ -4,7 +4,7 @@ import { CheckCircle2, Plus, Save, Scale, Send, Trash2, TriangleAlert } from 'lu
 import { AccountCombo, type ComboHandle } from '@/components/books/AccountCombo';
 import { Amount, BooksPage, ErrorBox, SkeletonBlock } from '@/components/books/kit';
 import { DateField, FormAlert, sanitizeDecimal } from '@/components/form';
-import { Button, Card, Checkbox, Input, Select, Textarea, useToast } from '@/components/ui';
+import { Button, Card, Checkbox, Input, Select, Textarea, useToast, SelectBox } from '@/components/ui';
 import { ACC, BIG, cents, fmt, fromCents, MANUAL_VOUCHERS, today, useApi, useBooksCan, useCurrentBranchId, useBranches, type Account, type JournalEntry, type Paged } from '@/lib/accounting';
 import { cn } from '@/lib/cn';
 import { api, HttpError, http } from '@/lib/http';
@@ -197,18 +197,18 @@ export default function JournalEdit({ entryId }: { entryId: string | null }) {
                                         <td className="py-1.5 pe-2 max-lg:hidden"><input aria-label={t('acc.entry.narrationN', { n: i + 1 })} value={l.description} onChange={(e) => upd(l.key, { description: e.target.value })} maxLength={255} className={cn(num, 'text-start')} /></td>
                                         {dims ? (
                                             <td className="py-1.5 pe-2 max-xl:hidden">
-                                                <select aria-label={t('acc.entry.branchN', { n: i + 1 })} value={l.branch_id} onChange={(e) => upd(l.key, { branch_id: e.target.value })} className={cn(num, 'text-start')}>
+                                                <SelectBox aria-label={t('acc.entry.branchN', { n: i + 1 })} value={l.branch_id} onChange={(e) => upd(l.key, { branch_id: e.target.value })} className={cn(num, 'text-start')}>
                                                     <option value="">{t('acc.entry.sameBranch')}</option>
                                                     {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-                                                </select>
+                                                </SelectBox>
                                             </td>
                                         ) : null}
                                         {dims ? (
                                             <td className="py-1.5 pe-2 max-xl:hidden">
-                                                <select aria-label={t('acc.entry.deptN', { n: i + 1 })} value={l.department_id} onChange={(e) => upd(l.key, { department_id: e.target.value })} className={cn(num, 'text-start')}>
+                                                <SelectBox aria-label={t('acc.entry.deptN', { n: i + 1 })} value={l.department_id} onChange={(e) => upd(l.key, { department_id: e.target.value })} className={cn(num, 'text-start')}>
                                                     <option value="">-</option>
                                                     {(depts.data?.data ?? []).map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-                                                </select>
+                                                </SelectBox>
                                             </td>
                                         ) : null}
                                         <td className="py-1.5 pe-2">

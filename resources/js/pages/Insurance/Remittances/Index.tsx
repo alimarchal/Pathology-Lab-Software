@@ -89,8 +89,8 @@ export default function RemittancesIndex({ remittances, insurers, bank_accounts 
                 emptyTitle={t('ins.rem.empty')} emptyDescription={t('ins.rem.lead')}
             />
 
-            <Sheet open={mode !== null} onClose={() => setMode(null)} title={mode?.kind === 'apply' ? t('ins.rem.apply') : t('ins.rem.new')} description={mode?.kind === 'apply' ? mode.rem.remittance_no : t('ins.rem.newHint')} wide placement="right"
-                footer={<div className="flex flex-wrap items-center gap-3"><Button variant="primary" loading={busy} disabled={left < 0} onClick={() => void save()} data-testid="save-remittance">{t('ins.save')}</Button><Button onClick={() => setMode(null)}>{t('ins.cancel')}</Button><span className={left < 0 ? 'text-[13px] text-danger' : 'text-[13px] text-ink-3'} role="status">{left < 0 ? t('ins.rem.over') : t('ins.rem.left', { n: amount(left / 100) })}</span></div>}>
+            <Sheet open={mode !== null} onClose={() => setMode(null)} title={mode?.kind === 'apply' ? t('ins.rem.apply') : t('ins.rem.new')} description={mode?.kind === 'apply' ? mode.rem.remittance_no : t('ins.rem.newHint')} wide
+                footer={<div className="flex flex-1 flex-wrap items-center justify-end gap-2"><span className={left < 0 ? 'me-auto text-[13px] text-danger' : 'me-auto text-[13px] text-ink-3'} role="status">{left < 0 ? t('ins.rem.over') : t('ins.rem.left', { n: amount(left / 100) })}</span><Button onClick={() => setMode(null)}>{t('ins.cancel')}</Button><Button variant="primary" loading={busy} disabled={left < 0} onClick={() => void save()} data-testid="save-remittance">{t('ins.save')}</Button></div>}>
                 <div className="flex flex-col gap-4">
                     {mode?.kind === 'new' ? (
                         <div className="grid gap-4 sm:grid-cols-2">
@@ -121,7 +121,7 @@ export default function RemittancesIndex({ remittances, insurers, bank_accounts 
                 </div>
             </Sheet>
             <Sheet open={voiding !== null} onClose={() => setVoiding(null)} title={t('ins.rem.void')} description={t('ins.rem.voidHint')}
-                footer={<div className="flex gap-2"><Button variant="danger" loading={busy} onClick={() => void doVoid()}>{t('ins.rem.void')}</Button><Button onClick={() => setVoiding(null)}>{t('ins.cancel')}</Button></div>}>
+                footer={<div className="flex gap-2"><Button onClick={() => setVoiding(null)}>{t('ins.cancel')}</Button><Button variant="danger" loading={busy} onClick={() => void doVoid()}>{t('ins.rem.void')}</Button></div>}>
                 <Input label={t('ins.reason')} required value={why} onChange={(e) => setWhy(e.target.value)} error={errors.reason} />
             </Sheet>
         </AppLayout>

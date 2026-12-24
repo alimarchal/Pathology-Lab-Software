@@ -85,7 +85,9 @@ final class InstallTasks
         }
 
         try {
-            @set_time_limit(300);
+            if (PHP_SAPI !== 'cli') { // the command line has no limit; setting one here would end a longer process (the installer command, the test suite)
+                @set_time_limit(300);
+            }
             @ignore_user_abort(true);
             $state = InstallerState::load();
             $next = null;

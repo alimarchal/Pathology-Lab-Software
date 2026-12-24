@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
+import { createPortal } from 'react-dom';
 import { Loader2, Search, X } from 'lucide-react';
-import { Field, controlClass, describe } from '@/components/ui';
+import { Field, controlClass, describe, useAnchoredPanel } from '@/components/ui';
 import { api } from '@/lib/http';
 import { useI18n } from '@/lib/i18n';
 import { cn } from '@/lib/cn';
@@ -69,6 +70,8 @@ export function AsyncSelect({ label, value, onChange, loader, placeholder, hint,
     const [failed, setFailed] = useState(false);
     const [active, setActive] = useState(0);
     const root = useRef<HTMLDivElement>(null);
+    const panel = useRef<HTMLElement | null>(null);
+    const box = useAnchoredPanel(root, open);
 
     useEffect(() => {
         if (!open || text.trim().length < minChars) {
@@ -101,7 +104,7 @@ export function AsyncSelect({ label, value, onChange, loader, placeholder, hint,
     useEffect(() => {
         if (!open) return;
         const onDown = (e: PointerEvent) => {
-            if (root.current && !root.current.contains(e.target as Node)) setOpen(false);
+            if (!root.current?.contains(e.target as Node) && !panel.current?.contains(e.target as Node)) setOpen(false);
         };
         document.addEventListener('pointerdown', onDown);
         return () => document.removeEventListener('pointerdown', onDown);
@@ -170,9 +173,9 @@ export function AsyncSelect({ label, value, onChange, loader, placeholder, hint,
                             className={cn(controlClass, 'ps-9')}
                         />
                         {busy ? <Loader2 className="absolute end-3 top-1/2 size-4 -translate-y-1/2 animate-spin text-ink-3" aria-hidden /> : null}
-                        {open && options.length === 0 ? (
+                        {open && options.length === 0 ? createPortal(
                             // no options: a plain status panel (a listbox must contain options, axe aria-required-children)
-                            <div id={listId} role="status" className="anim-pop absolute inset-x-0 top-full z-40 mt-1.5 max-h-64 overflow-auto rounded-xl bg-surface p-1 shadow-[var(--shadow-md)] ring-1 ring-line">
+                            <div ref={(el) => { panel.current = el; }} style={box} data-select-panel id={listId} role="status" className="no-print glass glass-panel anim-pop fixed z-[90] overflow-auto rounded-[14px] p-1 shadow-[var(--shadow-lg)]">
                                 {tooShort ? (
                                     <p className="px-3 py-2.5 text-[13px] text-ink-3">{t('async.minChars', { n: minChars })}</p>
                                 ) : failed ? (
@@ -187,10 +190,11 @@ export function AsyncSelect({ label, value, onChange, loader, placeholder, hint,
                                         </button>
                                     </div>
                                 ) : null}
-                            </div>
+                            </div>,
+                            document.body,
                         ) : null}
-                        {open && options.length > 0 ? (
-                            <ul id={listId} role="listbox" aria-label={label} className="anim-pop absolute inset-x-0 top-full z-40 mt-1.5 max-h-64 overflow-auto rounded-xl bg-surface p-1 shadow-[var(--shadow-md)] ring-1 ring-line">
+                        {open && options.length > 0 ? createPortal(
+                            <ul ref={(el) => { panel.current = el; }} style={box} data-select-panel id={listId} role="listbox" aria-label={label} className="no-print glass glass-panel anim-pop fixed z-[90] overflow-auto rounded-[14px] p-1 shadow-[var(--shadow-lg)]">
                                 {options.map((o, i) => (
                                     <li
                                         key={o.value}
@@ -203,7 +207,7 @@ export function AsyncSelect({ label, value, onChange, loader, placeholder, hint,
                                         className={cn('cursor-pointer rounded-lg px-3 py-2 text-sm', i === active ? 'bg-accent-solid text-white' : 'text-ink')}
                                     >
                                         <span className="block truncate">{o.label}</span>
-                                        {o.description ? <span className={cn('block truncate text-xs', i === active ? 'text-white/80' : 'text-ink-3')}>{o.description}</span> : null}
+                                        {o.description ? <span className={cn('block truncate text-xs', i === active ? 'text-white' : 'text-ink-3')}>{o.description}</span> : null}
                                     </li>
                                 ))}
                                 {footerAction ? (
@@ -213,7 +217,8 @@ export function AsyncSelect({ label, value, onChange, loader, placeholder, hint,
                                         </button>
                                     </li>
                                 ) : null}
-                            </ul>
+                            </ul>,
+                            document.body,
                         ) : null}
                     </>
                 )}

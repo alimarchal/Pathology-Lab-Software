@@ -44,10 +44,11 @@ class UrduFontController extends Controller
         $d = $request->validate([
             'font' => ['nullable', 'string', Rule::in(UrduFonts::ids())],
             'user_override' => ['sometimes', 'boolean'],
+            'enabled' => ['sometimes', 'boolean'],
         ]);
 
         $old = UrduFonts::company();
-        $new = ['font' => UrduFonts::normalise($d['font'] ?? null), 'user_override' => (bool) ($d['user_override'] ?? $old['user_override'])];
+        $new = ['font' => UrduFonts::normalise($d['font'] ?? null), 'user_override' => (bool) ($d['user_override'] ?? $old['user_override']), 'enabled' => (bool) ($d['enabled'] ?? $old['enabled'])];
         $row = UrduFonts::write(UrduFonts::KEY, $new);
         UrduFonts::forget($request->user());
 
@@ -64,7 +65,9 @@ class UrduFontController extends Controller
         $user = $request->user();
         $d = $request->validate(['font' => ['nullable', 'string', Rule::in(UrduFonts::ids())]]);
 
-        if (! UrduFonts::company()['user_override']) {
+        $company = UrduFonts::company();
+
+        if (! $company['user_override'] || ! $company['enabled']) {
             return $request->expectsJson()
                 ? response()->json(['message' => 'Your lab uses one Urdu font for everyone.', 'reason' => 'user_override_off'], 409)
                 : back()->with('error', 'Your lab uses one Urdu font for everyone.');

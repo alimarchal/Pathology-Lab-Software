@@ -3,13 +3,14 @@ import { router } from '@inertiajs/react';
 import { Plus } from 'lucide-react';
 import AppLayout from '@/layouts/AppLayout';
 import { AptStatusBadge, AptTabs, DayNav } from '@/components/appointments/AptBits';
+import { WeekCalendar, type WeekDay } from '@/components/appointments/WeekCalendar';
 import { Button, Card, Tabs } from '@/components/ui';
 import { api } from '@/lib/http';
 import { useI18n } from '@/lib/i18n';
-import { APT_CHANGED_EVENT, dayLabel, openQuickBook } from '@/lib/appointments';
+import { APT_CHANGED_EVENT, dayLabel, openQuickBook, shiftDay } from '@/lib/appointments';
 import type { AptChannel, AptResource, CalendarColumn } from '@/types/appointments';
 import { cn } from '@/lib/cn';
-import { Can } from '@/lib/permissions';
+import { Can, usePermission } from '@/lib/permissions';
 
 interface Props {
     date: string;
@@ -24,22 +25,43 @@ interface Payload {
 
 const TYPE_OF: Record<AptChannel, 'lab_visit' | 'home_collection' | 'imaging'> = { lab: 'lab_visit', home: 'home_collection', imaging: 'imaging' };
 
-/** Day calendar: time rows x resource columns. An empty cell with free capacity opens the quick-book drawer prefilled with that slot. */
+type View = 'day' | 'week';
+const VIEW_KEY = 'appointments.calendar.view';
+const savedView = (): View => { try { return localStorage.getItem(VIEW_KEY) === 'day' ? 'day' : 'week'; } catch { return 'week'; } };
+const monday = (d: string) => shiftDay(d, -((new Date(`${d}T00:00:00`).getDay() + 6) % 7));
+
+/** Week timetable, or one day with a column per room / scanner / route. Free time opens the booking dialog filled in with that slot. */
 export default function Calendar({ date, channel }: Props) {
     const { t } = useI18n();
+    const { can } = usePermission();
+    const [view, setView] = useState<View>(savedView);
+    const [week, setWeek] = useState<WeekDay[] | null>(null);
     const [data, setData] = useState<Payload | null>(null);
     const [error, setError] = useState<string | null>(null);
 
     const go = useCallback((d: string, c: AptChannel) => router.get('/appointments/calendar', { date: d, channel: c }, { preserveState: false, preserveScroll: true }), []);
 
+    const pickView = (v: View) => {
+        setView(v);
+        try { localStorage.setItem(VIEW_KEY, v); } catch { /* storage unavailable */ }
+    };
+
     const load = useCallback(() => {
+        if (view === 'week') {
+            const first = monday(date);
+            Promise.all(Array.from({ length: 7 }, (_, i) => api.get<Payload>('/appointments/calendar', { date: shiftDay(first, i), channel })))
+                .then((r) => { setWeek(r.map((d) => ({ date: d.date, columns: d.columns }))); setError(null); })
+                .catch((e: Error) => setError(e.message));
+            return;
+        }
         api.get<Payload>('/appointments/calendar', { date, channel })
             .then((r) => { setData(r); setError(null); })
             .catch((e: Error) => setError(e.message));
-    }, [date, channel]);
+    }, [date, channel, view]);
 
     useEffect(() => {
         setData(null);
+        setWeek(null);
         load();
         window.addEventListener(APT_CHANGED_EVENT, load);
         return () => window.removeEventListener(APT_CHANGED_EVENT, load);
@@ -61,17 +83,24 @@ export default function Calendar({ date, channel }: Props) {
     return (
         <AppLayout
             title={t('nav.i.appointments')}
-            subtitle={<span data-testid="cal-day">{dayLabel(date)}</span>}
+            subtitle={<span data-testid="cal-day">{view === 'week' ? `${dayLabel(monday(date))} – ${dayLabel(shiftDay(monday(date), 6))}` : dayLabel(date)}</span>}
             actions={<Can perm="appointments.create"><Button variant="primary" icon={<Plus className="size-4" aria-hidden />} onClick={() => openQuickBook({ date, type: TYPE_OF[channel] })}>{t('apt.quick.open')}</Button></Can>}
         >
             <AptTabs current="calendar" />
             <div className="no-print mb-4 flex flex-wrap items-end justify-between gap-3">
-                <DayNav date={date} onChange={(d) => go(d, channel)} />
-                <Tabs<AptChannel> items={channels} value={channel} onChange={(c) => go(date, c)} />
+                <DayNav date={date} step={view === 'week' ? 7 : 1} onChange={(d) => go(d, channel)} />
+                <div className="flex flex-wrap gap-2">
+                    <Tabs<View> items={[{ key: 'day', label: t('apt.cal.day') }, { key: 'week', label: t('apt.cal.week') }]} value={view} onChange={pickView} />
+                    <Tabs<AptChannel> items={channels} value={channel} onChange={(c) => go(date, c)} />
+                </div>
             </div>
 
             {error ? <Card className="p-6 text-danger" role="alert">{error}</Card> : null}
-            {!data && !error ? <Card className="p-6 text-ink-3">{t('common.loading')}</Card> : null}
+            {!(view === 'week' ? week : data) && !error ? <Card className="p-6 text-ink-3">{t('common.loading')}</Card> : null}
+            {view === 'week' && week ? (
+                <WeekCalendar days={week} onOpen={(id) => router.visit(`/appointments/${id}`)}
+                    onFree={can('appointments.create') ? (d, start, resource) => openQuickBook({ date: d, slot_start: start, type: TYPE_OF[channel], resource_id: resource }) : undefined} />
+            ) : null}
             {data && data.columns.length === 0 ? <Card className="p-6 text-ink-2">{t('apt.cal.noResources')}</Card> : null}
             {allClosed ? <Card className="p-6 text-ink-2" role="status">{t('apt.slot.closed', { reason: data.columns[0]!.closed ?? '' })}</Card> : null}
 

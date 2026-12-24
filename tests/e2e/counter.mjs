@@ -15,6 +15,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { choose } from './support/select.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const OUT = join(ROOT, 'docs', 'screenshots', 'counter');
@@ -107,6 +108,8 @@ const settle = async () => {
     await page.waitForTimeout(250);
 };
 const axe = async (name, extra = {}) => {
+    // colours are only final when fades are over (a dialog opens in 0.28 s, a button fades from disabled to enabled); endless spinners are skipped
+    await page.evaluate(() => Promise.all(document.getAnimations().filter((x) => x.effect?.getTiming().iterations !== Infinity).map((x) => x.finished.catch(() => undefined))));
     let b = new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']);
     if (extra.exclude) b = b.exclude(extra.exclude);
     const res = await b.analyze();
@@ -168,7 +171,7 @@ await step('patients list (empty) + register', async () => {
     await settle();
     await shot('patient-register-1440', { full: false });
     await page.getByLabel('Full name').fill('Ayesha Siddiqui');
-    await page.getByLabel('Sex').selectOption('female');
+    await choose(page.getByLabel('Sex'), 'female');
     await page.getByLabel('Age (years)').fill('34');
     await page.getByLabel('Phone').fill('0300 1234567');
     await page.getByLabel('CNIC').fill('35202-1234567-1');
@@ -185,7 +188,7 @@ await step('duplicate warning', async () => {
     await page.goto(`${BASE}/patients/create`);
     await settle();
     await page.getByLabel('Full name').fill('Ayesha Siddiqui');
-    await page.getByLabel('Sex').selectOption('female');
+    await choose(page.getByLabel('Sex'), 'female');
     await page.getByLabel('Age (years)').fill('34');
     await page.getByLabel('Phone').fill('0300 1234567');
     await page.getByLabel('Phone').blur();
@@ -342,7 +345,7 @@ await step('take payment on the due order (card)', async () => {
     record(money(await page.getByTestId('order-balance').innerText()) === 400, 'order detail balance 400');
     await page.getByTestId('take-payment').click();
     await page.getByRole('dialog').waitFor();
-    await page.getByRole('dialog').getByLabel('Method').selectOption('card');
+    await choose(page.getByRole('dialog').getByLabel('Method'), 'card');
     await shot('take-payment-1440', { full: false });
     await axe('take payment sheet');
     await page.getByRole('dialog').getByLabel('Reference / slip no.').fill('SLIP-4411');
