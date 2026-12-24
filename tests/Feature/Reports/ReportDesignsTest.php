@@ -22,7 +22,7 @@ class ReportDesignsTest extends TestCase
             $out = app(ReportRenderer::class)->render(SampleReports::make('long'), SampleReports::fullStyle(['design' => $id]));
             $text = (string) preg_replace('/\s+/u', ' ', $this->pdfText($out['pdf']));
 
-            foreach (['Mehrgarh Clinical Laboratories', '042-000 000 000', 'info@mehrgarh-labs.example', 'www.mehrgarh-labs.example', 'Rawalpindi 051-0000005', 'R-00000', 'ISO 15189:2022', 'Report No'] as $needle) {
+            foreach (['Mehrgarh Clinical Laboratories', '042-000 000 000', 'info@mehrgarh-labs.example', 'www.mehrgarh-labs.example', 'Rawalpindi 051-0000005', 'R-00000', 'ISO 15189:2022', 'Report No:'] as $needle) {
                 $this->assertSame($out['pages'], substr_count($text, $needle), "{$id}: '{$needle}' on every page");
             }
             $this->assertStringContainsString("Page {$out['pages']} of {$out['pages']}", $text, $id);
