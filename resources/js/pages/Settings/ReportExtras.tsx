@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import AppLayout from '@/layouts/AppLayout';
-import { Badge, Button, Checkbox, SettingRow, SettingsGroup, Switch, controlClass, useToast } from '@/components/ui';
+import { Badge, Button, Checkbox, SettingRow, SelectBox, SettingsGroup, Switch, controlClass, useToast } from '@/components/ui';
 import { api, HttpError } from '@/lib/http';
 import { useI18n } from '@/lib/i18n';
 
-interface Props { range_bar: boolean; trend_chart: boolean; smart_page: boolean; feedback: { enabled: boolean; days: number }; glossary: { version: string; review_status: string; count: number } }
+interface Props { previous_results: number; previous_graph: boolean; range_bar: boolean; trend_chart: boolean; smart_page: boolean; feedback: { enabled: boolean; days: number }; glossary: { version: string; review_status: string; count: number } }
 
-/** Settings > Report extras: four optional features, all off until a lab switches them on. */
+/** Settings > Report extras: earlier results beside today's (on by default) and four optional features that stay off until a lab switches them on. */
 export default function ReportExtras(props: Props) {
     const { t } = useI18n();
     const toast = useToast();
@@ -31,7 +31,17 @@ export default function ReportExtras(props: Props) {
     return (
         <AppLayout title={t('rx.title')} narrow>
             <div className="flex flex-col gap-6" data-testid="report-extras">
-                <SettingsGroup footer={t('rx.aiNote')}>
+                <SettingsGroup title={t('rx.prevTitle')} footer={t('rx.prevNote')}>
+                    <SettingRow label={t('rx.prev')} help={t('rx.prevHint')}>
+                        <SelectBox aria-label={t('rx.prev')} className={controlClass} value={String(s.previous_results)} disabled={busy} onChange={(e) => void save({ previous_results: Number(e.target.value) })} data-testid="rx-prev">
+                            <option value="2">{t('rx.prev2')}</option>
+                            <option value="1">{t('rx.prev1')}</option>
+                            <option value="0">{t('rx.prev0')}</option>
+                        </SelectBox>
+                    </SettingRow>
+                    {s.previous_results > 0 ? <SettingRow inline label={t('rx.graph')} help={t('rx.graphHint')}><Switch checked={s.previous_graph} onChange={(v) => void save({ previous_graph: v })} label={t('rx.graph')} data-testid="rx-graph" /></SettingRow> : null}
+                </SettingsGroup>
+                <SettingsGroup title={t('rx.moreTitle')} footer={t('rx.aiNote')}>
                     <SettingRow inline label={t('rx.bar')} help={t('rx.barHint')}><Switch checked={s.range_bar} onChange={(v) => void save({ range_bar: v })} label={t('rx.bar')} data-testid="rx-bar" /></SettingRow>
                     <SettingRow inline label={t('rx.trend')} help={t('rx.trendHint')}><Switch checked={s.trend_chart} onChange={(v) => void save({ trend_chart: v })} label={t('rx.trend')} data-testid="rx-trend" /></SettingRow>
                     <SettingRow inline label={t('rx.smart')} help={t('rx.smartHint')}><Switch checked={s.smart_page} onChange={(v) => void save({ smart_page: v, glossary_reviewed: v ? reviewed : false })} label={t('rx.smart')} data-testid="rx-smart" /></SettingRow>

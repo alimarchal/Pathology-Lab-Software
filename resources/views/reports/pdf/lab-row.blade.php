@@ -1,13 +1,15 @@
 @use('App\Services\Reports\Pdf\Text')
 @use('App\Services\Reports\Pdf\Sparkline')
 @use('App\Services\Reports\Pdf\Arrow')
-@php $abn = ! in_array($r['flag'] ?? 'normal', ['normal', null, ''], true); @endphp
+@php $abn = ! in_array($r['flag'] ?? 'normal', ['normal', null, ''], true);
+    // a sentence instead of a range ("use the manufacturer insert") is set small beside earlier-visit columns, so the row stays short
+    $longRef = ! empty($visits) && mb_strlen((string) ($r['ref'] ?? '')) > 34 && ! str_contains((string) $r['ref'], "\n"); @endphp
 <tr @if ($abn) class="abn" @endif @if (! empty($keepNext)) style="page-break-after:avoid" @endif>
-    <td style="width:{{ $w[0] }}%">{!! Text::e($r['name']) !!}@if ($b['show_method_line'] && ! ($dense ?? false) && ! $mcol && ! empty($r['method']))@php $inlineMethod = mb_strlen((string) $r['name']) + mb_strlen((string) $r['method']) * 0.65 + 2 <= 37; @endphp{{-- the method shares the name's line when both fit (saves a line per row); long ones stack under the name --}}@if ($inlineMethod)<span class="method" style="white-space:nowrap">&nbsp;&middot; {!! Text::e($r['method']) !!}</span>@else<div class="method">{!! Text::e($r['method']) !!}</div>@endif @endif</td>
+    <td style="width:{{ $w[0] }}%">{!! Text::e($r['name']) !!}@if ($b['show_method_line'] && ! ($dense ?? false) && ! $mcol && empty($oneMethod) && ! empty($r['method']))@php $inlineMethod = mb_strlen((string) $r['name']) + mb_strlen((string) $r['method']) * 0.65 + 2 <= 37; @endphp{{-- the method shares the name's line when both fit (saves a line per row); long ones stack under the name --}}@if ($inlineMethod)<span class="method" style="white-space:nowrap">&nbsp;&middot; {!! Text::e($r['method']) !!}</span>@else<div class="method">{!! Text::e($r['method']) !!}</div>@endif @endif</td>
     @if ($mcol)<td class="ref" style="width:{{ $w[1] }}%">{!! Text::e($r['method'] ?? '') !!}</td>@endif
     <td class="val {{ $r['flag_class'] ?? '' }}" style="width:{{ $w[2] }}%">{!! Text::nl2br($r['value']) !!}</td>
     <td class="{{ $r['flag_class'] ?? '' }}" style="width:{{ $w[3] }}%; font-size:{{ $short ? 7.8 : 8.5 }}pt; white-space:nowrap">{!! Text::flagWord($r['flag_word'] ?? '', $short) !!}</td>
-    <td class="ref" style="width:{{ $w[4] }}%">{!! Text::nl2br($r['ref'] ?? '') !!}@if (! empty($r['range_bar']))<div style="margin-top:0.4mm"><img src="{{ $r['range_bar'] }}" style="width:22mm; height:2.5mm" /></div>@endif</td>
+    <td class="ref" style="width:{{ $w[4] }}%{{ $longRef ? '; font-size:6.8pt; line-height:1.15' : '' }}">{!! Text::nl2br($r['ref'] ?? '') !!}@if (! empty($r['range_bar']))<div style="margin-top:0.4mm"><img src="{{ $r['range_bar'] }}" style="width:22mm; height:2.5mm" /></div>@endif</td>
     <td class="unit" style="width:{{ $w[5] }}%">{!! Text::unit($r['unit'] ?? '') !!}</td>
     @if ($trend)
         @php
@@ -33,4 +35,8 @@
             @endif
         </td>
     @endif
+    @foreach ($visits ?? [] as $vi => $date)
+        <td class="prev" style="width:{{ $vw }}%">{!! Text::e(\Illuminate\Support\Str::limit((string) ($r['earlier'][$vi]['value'] ?? ''), 10, '.')) !!}</td>
+    @endforeach
+    @if ($graph ?? false)<td class="prev" style="width:{{ $gw }}%">@if (! empty($r['graph']))<img src="{{ $r['graph'] }}" style="width:15mm; height:4mm" />@endif</td>@endif
 </tr>

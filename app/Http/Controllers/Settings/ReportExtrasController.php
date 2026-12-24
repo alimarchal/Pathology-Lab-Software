@@ -17,7 +17,7 @@ use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
-/** Settings > Report extras: range bars, trend page, smart (patient-friendly) page and patient feedback. All OFF by default; settings.update. */
+/** Settings > Report extras: earlier results beside today's (on by default); range bars, trend page, smart (patient-friendly) page and patient feedback (off by default); settings.update. */
 class ReportExtrasController extends Controller
 {
     public function show(Request $request, ReportExtras $extras, FeedbackService $feedback, CurrentTenant $tenant): Response|JsonResponse
@@ -31,6 +31,7 @@ class ReportExtrasController extends Controller
     {
         $d = $request->validate([
             'range_bar' => ['sometimes', 'boolean'], 'trend_chart' => ['sometimes', 'boolean'], 'smart_page' => ['sometimes', 'boolean'],
+            'previous_results' => ['sometimes', 'integer', 'between:0,2'], 'previous_graph' => ['sometimes', 'boolean'],
             'glossary_reviewed' => ['sometimes', 'boolean'], 'feedback_enabled' => ['sometimes', 'boolean'], 'feedback_days' => ['sometimes', 'integer', 'between:1,90'],
         ]);
         $cid = (string) $tenant->companyId();
@@ -41,10 +42,14 @@ class ReportExtrasController extends Controller
             return response()->json(['message' => 'Confirm that a clinician has reviewed the explanations before switching the plain-language page on.', 'errors' => ['glossary_reviewed' => ['Required.']]], 422);
         }
 
-        foreach (['range_bar', 'trend_chart', 'smart_page'] as $k) {
+        foreach (['range_bar', 'trend_chart', 'smart_page', 'previous_graph'] as $k) {
             if (array_key_exists($k, $d)) {
                 $extras->put($cid, null, $k, (bool) $d[$k]);
             }
+        }
+
+        if (array_key_exists('previous_results', $d)) {
+            $extras->put($cid, null, 'previous_results', (int) $d['previous_results']);
         }
 
         if (array_key_exists('feedback_enabled', $d) || array_key_exists('feedback_days', $d)) {
@@ -90,6 +95,7 @@ class ReportExtrasController extends Controller
             'print_colour_mode' => LabSettings::get('print.colour_mode', 'colour'),
             'print_sample_ids' => (bool) LabSettings::get('invoices.print_sample_ids', false),
             'range_bar' => (bool) ($s['range_bar'] ?? false), 'trend_chart' => (bool) ($s['trend_chart'] ?? false), 'smart_page' => (bool) ($s['smart_page'] ?? false),
+            'previous_results' => $s['previous_results'] ?? ReportExtras::PREVIOUS_DEFAULT, 'previous_graph' => $s['previous_graph'] ?? true,
             'feedback' => ['enabled' => $feedback->enabled($cid), 'days' => $feedback->expiryDays($cid)],
             'glossary' => ParameterGlossary::status() + ['count' => ParameterGlossary::count()],
         ];

@@ -82,7 +82,7 @@ class PreviousResultLookup
                 ->whereColumn('ri.company_id', 'oi.company_id')->whereColumn('ri.order_item_id', 'oi.id')
                 ->whereNotNull('rp.released_at')->whereIn('rp.status', ['final', 'superseded'])))
             ->selectRaw('r.parameter_id, r.id as result_id, r.value_numeric, r.value_text, r.flag, r.unit_snapshot as unit, r.ref_low, r.ref_high, r.approved_at as released_at,
-                COALESCE(r.approved_at, r.entered_at) as at, o.id as order_id, o.order_no, o.branch_id, b.name as branch_name,
+                COALESCE(r.approved_at, r.entered_at) as at, o.id as order_id, o.ordered_at, o.order_no, o.branch_id, b.name as branch_name,
                 row_number() OVER (PARTITION BY r.parameter_id ORDER BY o.ordered_at DESC, r.entered_at DESC, r.id DESC) AS rn');
 
         return DB::query()->fromSub($inner, 'h')->where('rn', '<=', $limit)->orderBy('parameter_id')->orderBy('rn')

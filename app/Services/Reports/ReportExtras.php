@@ -7,21 +7,25 @@ use Illuminate\Support\Str;
 use InvalidArgumentException;
 
 /**
- * The three optional printed-report extras, all OFF unless a lab turns them on: a range bar beside each ranged number, a trend chart page for
+ * Printed-report extras. Earlier results beside today's value (0, 1 or 2 visits, with a small graph) are ON by default; the other three are OFF unless a lab turns them on: a range bar beside each ranged number, a trend chart page for
  * parameters with numeric history, and the patient-friendly smart page. Resolution order (first one that says something wins):
  * report template layout (show_range_bar / show_trend_chart) -> branch setting -> company setting -> false.
  * The smart page has no template switch: it is a company/branch decision that needs the clinician-review acknowledgement (see ReportExtrasController).
  */
 class ReportExtras
 {
-    public const KEYS = ['range_bar' => 'reports.range_bar', 'trend_chart' => 'reports.trend_chart', 'smart_page' => 'reports.smart_page'];
+    public const KEYS = ['range_bar' => 'reports.range_bar', 'trend_chart' => 'reports.trend_chart', 'smart_page' => 'reports.smart_page',
+        'previous_results' => 'reports.previous_results', 'previous_graph' => 'reports.previous_graph'];
 
-    /** @var array<string, array<string, bool>> */
+    /** Earlier visits printed beside today's result when the lab has not chosen (0 = none, at most 2: more would squeeze the row). */
+    public const PREVIOUS_DEFAULT = 2;
+
+    /** @var array<string, array<string, bool|int>> */
     private array $memo = [];
 
     /**
      * @param  array<string, mixed>  $layout
-     * @return array{range_bar: bool, trend_chart: bool, smart_page: bool}
+     * @return array{range_bar: bool, trend_chart: bool, smart_page: bool, previous_results: int, previous_graph: bool}
      */
     public function resolve(string $companyId, ?string $branchId, array $layout = []): array
     {
@@ -31,10 +35,12 @@ class ReportExtras
             'range_bar' => array_key_exists('show_range_bar', $layout) ? (bool) $layout['show_range_bar'] : ($set['range_bar'] ?? false),
             'trend_chart' => array_key_exists('show_trend_chart', $layout) ? (bool) $layout['show_trend_chart'] : ($set['trend_chart'] ?? false),
             'smart_page' => $set['smart_page'] ?? false,
+            'previous_results' => max(0, min(2, (int) ($layout['previous_results'] ?? $set['previous_results'] ?? self::PREVIOUS_DEFAULT))),
+            'previous_graph' => (bool) ($layout['previous_graph'] ?? $set['previous_graph'] ?? true),
         ];
     }
 
-    /** @return array{range_bar?: bool, trend_chart?: bool, smart_page?: bool} stored values at company level overlaid by the branch's */
+    /** @return array{range_bar?: bool, trend_chart?: bool, smart_page?: bool, previous_results?: int, previous_graph?: bool} stored values at company level overlaid by the branch's */
     public function settings(string $companyId, ?string $branchId): array
     {
         $memo = $companyId.'|'.($branchId ?? '');
@@ -52,7 +58,7 @@ class ReportExtras
         foreach ($rows as $r) {
             $v = json_decode((string) $r->value, true);
 
-            if (is_bool($v) && isset($flip[$r->key])) {
+            if (isset($flip[$r->key]) && ($flip[$r->key] === 'previous_results' ? is_int($v) : is_bool($v))) {
                 $out[$flip[$r->key]] = $v;
             }
         }
@@ -61,7 +67,7 @@ class ReportExtras
     }
 
     /** Write (or with null remove) one switch at company ($branchId null) or branch level. */
-    public function put(string $companyId, ?string $branchId, string $extra, ?bool $on): void
+    public function put(string $companyId, ?string $branchId, string $extra, bool|int|null $on): void
     {
         $key = self::KEYS[$extra] ?? throw new InvalidArgumentException('Unknown report extra.');
         $scope = DB::table('settings')->where('company_id', $companyId)->where('key', $key)->when($branchId === null, fn ($q) => $q->whereNull('branch_id'), fn ($q) => $q->where('branch_id', $branchId));

@@ -99,7 +99,7 @@ class AuditViewerTest extends TestCase
     {
         $lab = $this->createLab();
         $nurse = $this->staff($lab, 'Receptionist');
-        $entity = (string) Str::uuid7();
+        $entity = (string) Str::uuid(); // random: the first characters of a uuid7 are a clock and match other rows of the same moment
         $old = $this->log($lab, ['created_at' => now()->subDays(40)]);
         $byOwner = $this->log($lab, ['auditable_id' => $entity]);
         $byNurse = $this->log($lab, ['user_id' => $nurse->id, 'event' => 'created', 'auditable_type' => 'App\\Models\\Order\\Order']);
