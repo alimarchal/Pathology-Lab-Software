@@ -108,7 +108,8 @@ let orderId = null;
 if (patientIds[0]) {
     await call(page, 'POST', '/lab/shifts/open', { opening_cash: '1000' });
     const o = await call(page, 'POST', '/lab/orders', { patient_id: patientIds[0], items: [{ type: 'test', id: ids.cbc }, { type: 'test', id: ids.lft }] });
-    orderId = o.json?.data?.id ?? o.json?.id ?? null;
+    orderId = o.json?.data?.id ?? o.json?.data?.order?.id ?? o.json?.id ?? null;
+    if (!orderId) console.log(`order refused: ${o.status} ${JSON.stringify(o.json).slice(0, 300)}`);
 }
 record(patientIds.length === names.length && !!orderId, 'seed: Urdu patients and an order', `patients=${patientIds.length} order=${orderId} ${JSON.stringify(results.length)}`);
 await ownerCtx.close();
@@ -141,7 +142,7 @@ const typography = (p) => p.evaluate(() => {
     const clipped = [];
     const seen = new Set();
     for (const el of document.querySelectorAll('body *')) {
-        if (el.closest('script,style,svg,[hidden],.sr-only') || !el.offsetParent) continue;
+        if (el.closest('script,style,svg,[hidden],.sr-only') || !el.offsetParent || (el.offsetWidth <= 1 && el.offsetHeight <= 1) /* for screen readers only */) continue;
         const own = [...el.childNodes].filter((n) => n.nodeType === 3 && ur.test(n.textContent)).length > 0;
         if (!own) continue;
         const cs = getComputedStyle(el);

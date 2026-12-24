@@ -57,7 +57,7 @@ const PERSONAS = {
     rad2: ['gal-rad2@demo-lab.test', 'Dr. Omar Radiologist', 'Radiologist'],
 };
 const CID = psql("select company_id from users where email='owner@demo-lab.test'");
-const BID = psql(`select id from branches where company_id='${CID}' order by created_at limit 1`);
+const BID = psql(`select default_branch_id from users where email='owner@demo-lab.test'`);
 for (const [email, name, role] of Object.values(PERSONAS)) {
     if (psql(`select count(*) from users where email='${email}'`) !== '0') continue;
     const uid = psql('select gen_random_uuid()');

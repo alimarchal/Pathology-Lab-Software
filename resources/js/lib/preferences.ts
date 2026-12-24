@@ -72,7 +72,7 @@ function apply(p: ServerPreferences, userId: string | number | undefined): void 
 export function usePreferenceSync(): void {
     const auth = usePage<SharedProps>().props.auth;
     // nothing else is open to a person who must first change the temporary password
-    const userId = auth?.user.must_change_password ? undefined : auth?.user.id;
+    const userId = auth?.must_change_password ? undefined : auth?.user.id;
     useEffect(() => {
         if (!userId) return;
         const online = () => void flushPreferences();
