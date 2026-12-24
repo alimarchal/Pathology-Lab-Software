@@ -199,6 +199,7 @@ Verified by `tests/Feature/Performance/ConcurrencyScenariosTest.php`, which star
 | Double submit of a payment (double click, retry, second terminal) | invoice row locked, balance re-checked after the lock | 6 simultaneous submits: 1 payment, receipt counter advanced once |
 | Concurrent approve of the same result | order row locked (`lockOrder`), state re-read | 6 simultaneous approvers: 1 approved result, 1 audit entry with `count > 0` (the five losers find nothing to approve and write a `count = 0` entry; harmless noise) |
 | Deadlock on two stock batches taken in opposite order | `StockService::moveMany()` locks batches sorted by id | 6 workers (3 per order) x 12 rounds on two batches: no 40P01, 72 issues per batch, 144 movements |
+| Deadlock between a bill and a payment (ledger chain head against receipt number) | every transaction that posts starts with `LedgerChainService::queue()`, before any number or row lock | 4 tills, 40 bills / payments; 3 stock workers: no 40P01 (`AccountingConcurrencyTest`) |
 | Parallel dashboard refresh | `pg_advisory_xact_lock(hashtextextended('daily-stats:'||company, 21))` at the start of the refresh transaction | no unique violations on `daily_*_stats_scope_uq` |
 | Long transaction | no application transaction holds locks across HTTP or queue waits; `lab:db:health` reports transactions older than 30 s and idle-in-transaction older than 60 s | a writer is not blocked (under 1 s) by an unrelated transaction held open for 5 s; `lab:db:health` flags it (exit 1) |
 

@@ -8,6 +8,7 @@ use App\Models\Appointment\AppointmentResource;
 use App\Models\Party\Patient;
 use App\Models\Platform\Setting;
 use App\Models\User;
+use App\Services\Accounting\LedgerChainService;
 use App\Services\Lab\LabAudit;
 use App\Services\Lab\PatientService;
 use App\Services\Lab\PricingService;
@@ -52,6 +53,9 @@ class AppointmentService
         $branchId = $this->tenant->branchId() ?? throw new LabRuleViolation('Pick a branch before booking.', 'branch_required');
 
         return DB::transaction(function () use ($d, $by, $canOverride, $branchId) {
+            if (Money::cents($d['advance_amount'] ?? 0) > 0) {
+                app(LedgerChainService::class)->queue();
+            }
             $patient = $this->resolvePatient($d, $by, $branchId);
             $f = $this->normalise($d, $patient, $branchId);
             $override = $this->guardCapacity($branchId, $f, null, $canOverride, $d['override_reason'] ?? null, $by);
@@ -79,6 +83,9 @@ class AppointmentService
     public function update(Appointment $a, array $d, ?User $by): Appointment
     {
         return DB::transaction(function () use ($a, $d, $by) {
+            if (Money::cents($d['advance_amount'] ?? 0) > 0) {
+                app(LedgerChainService::class)->queue();
+            }
             $a = Appointment::query()->whereKey($a->id)->lockForUpdate()->firstOrFail();
             $this->requireOpen($a);
 

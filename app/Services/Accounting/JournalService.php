@@ -43,6 +43,7 @@ class JournalService
         $companyId = $this->tenant->companyId() ?? throw new AccountingException('No company in context for this journal entry.', 'no_company', 403);
 
         return DB::transaction(function () use ($header, $lines, $by, $companyId) {
+            $this->chain->queue($companyId);
             $date = Carbon::parse($header['entry_date'])->startOfDay();
             $period = $this->periods->ensure($companyId, $date);
 
@@ -68,6 +69,7 @@ class JournalService
     public function updateDraft(JournalEntry $entry, array $header, array $lines): JournalEntry
     {
         return DB::transaction(function () use ($entry, $header, $lines) {
+            $this->chain->queue((string) $entry->company_id);
             $entry = JournalEntry::query()->whereKey($entry->getKey())->lockForUpdate()->firstOrFail();
             $this->assertDraft($entry);
 

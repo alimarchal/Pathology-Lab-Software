@@ -8,6 +8,7 @@ use App\Models\Billing\Payment;
 use App\Models\Billing\Refund;
 use App\Models\Order\Order;
 use App\Models\User;
+use App\Services\Accounting\LedgerChainService;
 use App\Services\NumberSequenceService;
 use App\Services\Reports\ReportLifecycleService;
 use App\Support\Lab\Money;
@@ -23,7 +24,11 @@ class PaymentService
     public function record(Invoice $invoice, string $method, int $amountCents, User $by, ?string $reference = null): Payment
     {
         // lockForUpdate and the gapless receipt number both need a real transaction (tests hide this: they run inside one)
-        return DB::transaction(fn () => $this->recordLocked($invoice, $method, $amountCents, $by, $reference));
+        return DB::transaction(function () use ($invoice, $method, $amountCents, $by, $reference) {
+            app(LedgerChainService::class)->queue();
+
+            return $this->recordLocked($invoice, $method, $amountCents, $by, $reference);
+        });
     }
 
     private function recordLocked(Invoice $invoice, string $method, int $amountCents, User $by, ?string $reference): Payment

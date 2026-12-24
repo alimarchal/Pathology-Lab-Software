@@ -10,6 +10,7 @@ use App\Models\Billing\Waiver;
 use App\Models\User;
 use App\Notifications\ApprovalDecided;
 use App\Notifications\ApprovalRequested;
+use App\Services\Accounting\LedgerChainService;
 use App\Support\Lab\Money;
 use Illuminate\Support\Facades\DB;
 
@@ -56,6 +57,7 @@ class ApprovalRequestService
     public function approve(ApprovalRequest $request, User $approver, ?string $note = null): ApprovalRequest
     {
         return DB::transaction(function () use ($request, $approver, $note) {
+            app(LedgerChainService::class)->queue();
             $request = $this->pending($request);
             if ($request->requested_by === $approver->getKey()) {
                 throw new LabRuleViolation('You cannot approve your own request.', 'self_approval', 403);
@@ -122,6 +124,7 @@ class ApprovalRequestService
     public function discountInvoice(Invoice $invoice, array $discount, User $by): array
     {
         return DB::transaction(function () use ($invoice, $discount, $by) {
+            app(LedgerChainService::class)->queue();
             $invoice = Invoice::query()->whereKey($invoice->id)->lockForUpdate()->firstOrFail();
             if (Money::cents($invoice->insurer_share) > 0) {
                 throw new LabRuleViolation('Discounts and coupons cannot be combined with insurance; the contract price is the price.', 'insurance_discount', 422);
@@ -156,7 +159,11 @@ class ApprovalRequestService
             throw new LabRuleViolation('You are not allowed to approve waivers.', 'forbidden', 403);
         }
 
-        return DB::transaction(fn () => $this->createWaiver($invoice, $category, $amountCents, $reason, $by, $by));
+        return DB::transaction(function () use ($invoice, $category, $amountCents, $reason, $by) {
+            app(LedgerChainService::class)->queue();
+
+            return $this->createWaiver($invoice, $category, $amountCents, $reason, $by, $by);
+        });
     }
 
     private function runDiscount(ApprovalRequest $r, User $maker, User $approver): string

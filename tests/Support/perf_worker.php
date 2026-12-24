@@ -1,12 +1,15 @@
 <?php
 
 use App\Exceptions\LabRuleViolation;
+use App\Models\Accounting\AccountingPeriod;
 use App\Models\Billing\Invoice;
 use App\Models\Inventory\StockBatch;
 use App\Models\Order\Order;
 use App\Models\User;
+use App\Services\Accounting\PeriodService;
 use App\Services\Admin\StockService;
 use App\Services\DailyStatsRefresher;
+use App\Services\Lab\OrderService;
 use App\Services\Lab\PaymentService;
 use App\Services\Results\ResultEntryService;
 use App\Support\Tenancy\CurrentTenant;
@@ -24,6 +27,10 @@ use Spatie\Permission\PermissionRegistrar;
  *   approve  arg1 = order id                                    -> ResultEntryService::approve
  *   stock    arg1 = batchA, arg2 = batchB, arg3 = rounds        -> StockService::move on two batches, in the order given (callers pass opposite orders)
  *   stats    arg1 = days                                        -> DailyStatsRefresher::refresh for the company
+ *   bill     arg1 = patient id, arg2 = test id, arg3 = rounds   -> OrderService::create with a card payment (invoice and receipt in one transaction)
+ *   collect  arg1.. = invoice ids                               -> PaymentService::record of 100 on each invoice (card)
+ *   issue    arg1 = batch id, arg2 = rounds                     -> StockService::move, one batch per transaction
+ *   close    arg1 = accounting period id                        -> PeriodService::close
  *   hold     arg1 = seconds                                     -> BEGIN; touch nothing; sleep (a long transaction other workers must not be blocked by)
  */
 
@@ -90,6 +97,30 @@ switch ($scenario) {
             $today = CarbonImmutable::now('Asia/Karachi')->startOfDay();
             app(DailyStatsRefresher::class)->refresh($companyId, $today->subDays((int) $args[0]), $today);
         });
+        break;
+
+    case 'bill':
+        for ($i = 0; $i < (int) $args[2]; $i++) {
+            $run(fn () => $tenant->runAs($companyId, $branchId, fn () => app(OrderService::class)->create([
+                'patient_id' => $args[0], 'items' => [['type' => 'test', 'id' => $args[1]]], 'payments' => [['method' => 'card', 'amount' => 100]],
+            ], $user)));
+        }
+        break;
+
+    case 'collect':
+        foreach ($args as $invoiceId) {
+            $run(fn () => $tenant->runAs($companyId, $branchId, fn () => app(PaymentService::class)->record(Invoice::query()->findOrFail($invoiceId), 'card', 10000, $user)));
+        }
+        break;
+
+    case 'issue':
+        for ($i = 0; $i < (int) $args[1]; $i++) {
+            $run(fn () => $tenant->runAs($companyId, $branchId, fn () => app(StockService::class)->move(StockBatch::allBranches()->findOrFail($args[0]), 'issue', 1, $user)));
+        }
+        break;
+
+    case 'close':
+        $run(fn () => $tenant->runAs($companyId, null, fn () => app(PeriodService::class)->close(AccountingPeriod::query()->findOrFail($args[0]), $user)));
         break;
 
     case 'hold':

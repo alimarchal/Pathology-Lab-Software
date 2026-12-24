@@ -64,6 +64,7 @@ class AutoPoster
         }
 
         return $this->tenant->runAs($companyId, null, fn () => DB::transaction(function () use ($companyId, $type, $id, $poster) {
+            app(LedgerChainService::class)->queue($companyId);
             // two syncs of one source (two requests) queue here; the unique source index is the second line of defence
             DB::select('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', ["acct:{$companyId}:{$type}:{$id}"]);
 

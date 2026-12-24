@@ -56,6 +56,7 @@ wrote it (2026-12-18); earlier waves were built over the preceding days and are 
 
 ### Fixed
 
+- **Bills and payments at the same moment** no longer cancel each other ("deadlock detected"): everything that posts to the books now queues at the ledger before it takes a document number or a row. Same for stock issues, shift closing, refunds, payouts and insurer payments.
 - **Counter: Enter adds the best match.** A mouse resting over the test list no longer changes which row Enter adds.
 - **A package without a price is no longer sold for 0.** It shows "Price needed", like a test; a manager may type the price.
 - The test suite runs on a checkout that was never installed (GitHub): the installer's temporary session and queue settings no longer reach the tests, and the installer's time limit no longer ends a command-line process.

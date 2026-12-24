@@ -4,7 +4,10 @@ namespace Tests\Feature\Accounting;
 
 use App\Services\Accounting\ChartSeeder;
 use App\Services\Accounting\LedgerChainService;
+use App\Services\Lab\OrderService;
 use Illuminate\Support\Facades\DB;
+use Tests\Support\BuildsAccountingWorld;
+use Tests\Support\BuildsLabFixtures;
 use Tests\TestCase;
 
 /**
@@ -13,6 +16,8 @@ use Tests\TestCase;
  */
 class AccountingConcurrencyTest extends TestCase
 {
+    use BuildsAccountingWorld, BuildsLabFixtures;
+
     private ?array $lab = null;
 
     protected function tearDown(): void
@@ -68,5 +73,82 @@ class AccountingConcurrencyTest extends TestCase
         $seqs = DB::table('accounting_journal_entries')->where('company_id', $this->lab['company']->id)->orderBy('chain_seq')->pluck('chain_seq')->map(fn ($s) => (int) $s)->all();
         $this->assertSame(range(1, 40), $seqs);
         $this->assertSame([], app(LedgerChainService::class)->verify($this->lab['company']->id)['problems']);
+    }
+
+    /** Two tills write bills with a payment (invoice, then receipt, in one transaction) while two others take payments on older invoices. */
+    public function test_bills_and_payments_at_the_same_time_never_deadlock(): void
+    {
+        $this->lab = $this->bootAccounting('Race Tills');
+        $patient = $this->patient($this->lab);
+        $old = [];
+        foreach (range(1, 20) as $i) {
+            $r = $this->inLab($this->lab, fn () => app(OrderService::class)->create(['patient_id' => $patient->id, 'items' => [['type' => 'test', 'id' => $this->lab['hb']->id]]], $this->lab['reception']));
+            $old[] = $r['invoice']['id'];
+        }
+        $user = $this->lab['reception']->id;
+
+        $errors = $this->race([
+            ['bill', $user, [$patient->id, $this->lab['hb']->id, 10]], ['bill', $user, [$patient->id, $this->lab['glu']->id, 10]],
+            ['collect', $user, array_slice($old, 0, 10)], ['collect', $user, array_slice($old, 10)],
+        ]);
+
+        $this->assertSame([], $errors);
+        $this->assertSame(40, DB::table('payments')->where('company_id', $this->lab['company']->id)->count());
+        $this->assertSame([], app(LedgerChainService::class)->verify($this->lab['company']->id)['problems']);
+    }
+
+    /** One worker issues two batches in one transaction, the others issue one of them: the movement of the first batch is posted before the second is locked. */
+    public function test_stock_issues_of_shared_batches_never_deadlock(): void
+    {
+        $this->lab = $this->bootAccounting('Race Store');
+        $batches = $this->asSystem(function () {
+            $cid = $this->lab['company']->id;
+
+            return collect(['RGA', 'RGB'])->map(fn (string $sku) => $this->ins('stock_batches', [
+                'company_id' => $cid, 'branch_id' => $this->lab['branch']->id, 'item_id' => $this->ins('items', ['company_id' => $cid, 'sku' => $sku, 'name' => $sku, 'category' => 'reagent', 'uom' => 'box']),
+                'batch_no' => 'B1', 'quantity_received' => 500, 'quantity_on_hand' => 500, 'unit_cost' => 10, 'received_at' => now(),
+            ]))->sort()->values()->all();
+        });
+        $user = $this->lab['store']->id;
+
+        $errors = $this->race([['stock', $user, [$batches[0], $batches[1], 15]], ['issue', $user, [$batches[1], 25]], ['issue', $user, [$batches[1], 25]]]);
+
+        $this->assertSame([], $errors);
+        $this->assertSame([], app(LedgerChainService::class)->verify($this->lab['company']->id)['problems']);
+    }
+
+    /**
+     * Run perf_worker.php scenarios at the same time, one OS process each.
+     *
+     * @param  list<array{0: string, 1: string, 2: list<string|int>}>  $workers  scenario, user id, arguments
+     * @return list<string> every error of every worker
+     */
+    private function race(array $workers): array
+    {
+        $startAt = microtime(true) + 3.0;
+        $env = array_merge(getenv(), $_ENV, [
+            'APP_ENV' => 'testing', 'DB_CONNECTION' => 'pgsql', 'DB_HOST' => config('database.connections.pgsql.host'), 'DB_PORT' => (string) config('database.connections.pgsql.port'),
+            'DB_DATABASE' => config('database.connections.pgsql.database'), 'DB_USERNAME' => config('database.connections.pgsql.username'),
+            'DB_PASSWORD' => config('database.connections.pgsql.password'), 'DB_URL' => '',
+            'CACHE_STORE' => 'array', 'SESSION_DRIVER' => 'array', 'QUEUE_CONNECTION' => 'sync',
+        ]);
+
+        $procs = [];
+        foreach ($workers as [$scenario, $userId, $args]) {
+            $cmd = [PHP_BINARY, base_path('tests/Support/perf_worker.php'), $scenario, (string) $this->lab['company']->id, (string) $this->lab['branch']->id, $userId, sprintf('%.6F', $startAt), ...array_map('strval', $args)];
+            $process = proc_open($cmd, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, base_path(), $env);
+            $this->assertIsResource($process);
+            $procs[] = [$process, $pipes];
+        }
+
+        $errors = [];
+        foreach ($procs as $i => [$process, $pipes]) {
+            $out = stream_get_contents($pipes[1]);
+            $err = stream_get_contents($pipes[2]);
+            $this->assertSame(0, proc_close($process), "worker {$i} crashed:\n{$err}\n{$out}");
+            $errors = [...$errors, ...json_decode(trim(strrchr("\n".trim($out), "\n")), true)['errors']];
+        }
+
+        return $errors;
     }
 }

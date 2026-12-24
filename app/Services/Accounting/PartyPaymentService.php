@@ -27,6 +27,7 @@ class PartyPaymentService
         }
 
         return DB::transaction(function () use ($d, $by) {
+            app(LedgerChainService::class)->queue();
             $companyId = (string) $by->company_id;
             $table = self::ENTITY_TABLES[$d['party_type']];
             if (! DB::table($table)->where('company_id', $companyId)->where('id', $d['entity_id'])->exists()) {
@@ -44,6 +45,7 @@ class PartyPaymentService
     public function void(PartyPayment $payment, string $reason, User $by): PartyPayment
     {
         return DB::transaction(function () use ($payment, $reason, $by) {
+            app(LedgerChainService::class)->queue();
             $payment = PartyPayment::query()->whereKey($payment->getKey())->lockForUpdate()->firstOrFail();
             if ($payment->status === 'void') {
                 throw new AccountingException('This payment is already void.', 'already_void', 409);

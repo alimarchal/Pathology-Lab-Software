@@ -9,6 +9,7 @@ use App\Models\Billing\Payment;
 use App\Models\Company;
 use App\Models\Party\Patient;
 use App\Models\User;
+use App\Services\Accounting\LedgerChainService;
 use App\Services\Messaging\WhatsApp\SendContext;
 use App\Services\Messaging\WhatsApp\WhatsAppService;
 use App\Support\Lab\LabDay;
@@ -97,6 +98,7 @@ class DuesService
     public function collect(Patient $patient, int $amountCents, string $method, ?string $reference, User $by): array
     {
         return DB::transaction(function () use ($patient, $amountCents, $method, $reference, $by) {
+            app(LedgerChainService::class)->queue();
             $invoices = $this->open()->where('invoices.patient_id', $patient->id)->orderBy('issued_at')->orderBy('id')->lockForUpdate()->get();
             $due = $invoices->sum(fn ($i) => Money::cents($i->balance));
             if ($amountCents <= 0 || $amountCents > $due) {

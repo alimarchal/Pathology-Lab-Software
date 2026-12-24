@@ -9,6 +9,7 @@ use App\Models\Inventory\PurchaseOrder;
 use App\Models\Inventory\PurchaseOrderLine;
 use App\Models\Inventory\StockBatch;
 use App\Models\User;
+use App\Services\Accounting\LedgerChainService;
 use App\Services\AuditLogger;
 use App\Services\NumberSequenceService;
 use App\Support\Tenancy\CurrentTenant;
@@ -33,6 +34,7 @@ class StockService
         }
 
         return DB::transaction(function () use ($batch, $type, $quantity, $by, $note, $direction, $refType, $refId) {
+            app(LedgerChainService::class)->queue();
             $locked = StockBatch::allBranches()->whereKey($batch->id)->lockForUpdate()->firstOrFail();
             $signed = in_array($type, self::OUT, true) ? -$quantity : ($type === 'adjustment' ? $direction * $quantity : $quantity);
 
@@ -80,6 +82,7 @@ class StockService
     public function opening(array $d, User $by, string $branchId): StockBatch
     {
         return DB::transaction(function () use ($d, $by, $branchId) {
+            app(LedgerChainService::class)->queue();
             $batch = $this->batchFor($branchId, $d['item_id'], $d['batch_no'], $d['expiry_date'] ?? null, (float) $d['unit_cost'], null, null);
             $this->record($batch, 'opening', (float) $d['quantity'], $by, 'Opening balance');
             $batch->forceFill(['quantity_on_hand' => (float) $batch->quantity_on_hand + (float) $d['quantity'], 'quantity_received' => (float) $batch->quantity_received + (float) $d['quantity']])->save();
@@ -100,6 +103,7 @@ class StockService
         }
 
         return DB::transaction(function () use ($po, $lines, $by, $invoiceNo, $notes) {
+            app(LedgerChainService::class)->queue();
             $po = PurchaseOrder::query()->whereKey($po->id)->lockForUpdate()->firstOrFail();
             $poLines = PurchaseOrderLine::query()->where('purchase_order_id', $po->id)->get()->keyBy('id');
             $already = DB::table('stock_batches')->forCompany()->whereIn('purchase_order_line_id', $poLines->keys())->groupBy('purchase_order_line_id')->selectRaw('purchase_order_line_id, sum(quantity_received) as q')->pluck('q', 'purchase_order_line_id');

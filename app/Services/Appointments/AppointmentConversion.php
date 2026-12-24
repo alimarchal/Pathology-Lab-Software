@@ -6,6 +6,7 @@ use App\Exceptions\LabRuleViolation;
 use App\Models\Appointment\Appointment;
 use App\Models\Order\Order;
 use App\Models\User;
+use App\Services\Accounting\LedgerChainService;
 use App\Services\Lab\OrderService;
 use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Support\Facades\DB;
@@ -25,6 +26,7 @@ class AppointmentConversion
     public function convert(Appointment $appointment, User $by, array $extra = []): array
     {
         return DB::transaction(function () use ($appointment, $by, $extra) {
+            app(LedgerChainService::class)->queue();
             $a = Appointment::query()->whereKey($appointment->id)->lockForUpdate()->firstOrFail();
 
             if ($a->order_id !== null) {
