@@ -60,12 +60,12 @@ class ReportExtrasPrintTest extends TestCase
         return [$pdf, $doc];
     }
 
-    public function test_every_extra_is_off_by_default_and_the_document_carries_nothing_extra(): void
+    public function test_earlier_results_are_on_and_every_other_extra_is_off_by_default(): void
     {
         $this->history(['9.0', '10.0']);
         [$pdf, $doc] = $this->render();
 
-        $this->assertSame(['range_bar' => false, 'trend_chart' => false, 'smart_page' => false], $doc['meta']['extras']);
+        $this->assertSame(['range_bar' => false, 'trend_chart' => false, 'smart_page' => false, 'previous_results' => 2, 'previous_graph' => true], $doc['meta']['extras']);
         $this->assertSame([], $doc['trends']);
         $this->assertNull($doc['smart']);
         $this->assertSame(1, $this->pdfPages($pdf));

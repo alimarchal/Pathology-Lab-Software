@@ -8,6 +8,7 @@ wrote it (2026-12-18); earlier waves were built over the preceding days and are 
 
 ### Added
 
+- **Earlier results on the report.** When a patient comes again for the same test, the values of the last two visits print beside today's result, each under its date, with a small line graph per result. Settings > Report extras: last 2 visits (default), last visit only, or none; graph on or off. Only released results of older visits are used, and nothing changes at result entry.
 - **Searchable dropdowns everywhere.** Every dropdown opens a list with a search box (keyboard: type, arrows, Enter, Escape). Filters that accept several values use the same list with ticks.
 - **Week timetable for appointments.** The calendar opens on the week (one column per day); pressing a free hour books it. The day view with rooms, scanners and routes is one press away.
 - **Centred dialogs instead of side panels.** All forms open in the middle of the screen; the size follows the screen and the form (two columns when a form is long). Booking an appointment shows the patient on one side and the days and times on the other.

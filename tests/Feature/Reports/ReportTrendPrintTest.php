@@ -4,6 +4,7 @@ namespace Tests\Feature\Reports;
 
 use App\Models\Party\Patient;
 use App\Services\Reports\ReportDataBuilder;
+use App\Services\Reports\ReportExtras;
 use App\Services\Reports\ReportLifecycleService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
@@ -127,8 +128,55 @@ class ReportTrendPrintTest extends TestCase
         return null;
     }
 
-    public function test_without_show_trend_the_report_has_no_history_column_and_no_history_query(): void
+    /** Settings > Report extras: the default (last two visits and the graph), one visit, none. */
+    public function test_the_last_two_visits_stand_beside_todays_result_and_the_lab_chooses_how_many(): void
     {
+        $this->history(['9.1', '10.3', '11.4']);
+        $x = $this->visit($this->lab, $this->patient, ['hb' => '12.5', 'radiology' => null]);
+        $section = function () use ($x) {
+            $doc = $this->inLab($this->lab, fn () => app(ReportDataBuilder::class)->build($x['order']));
+
+            return collect($doc['sections'])->first(fn ($s) => $this->findRow($s['rows'], 'HB') !== null);
+        };
+        $values = fn (array $s) => array_map(fn ($h) => $h['value'] ?? null, $this->findRow($s['rows'], 'HB')['earlier'] ?? []);
+
+        $two = $section();
+        $this->assertSame(['10.3', '11.4'], $values($two), 'the last two visits, oldest first');
+        $this->assertSame([now()->subDays(180)->format('d-M-y'), now()->subDays(160)->format('d-M-y')], $two['visits']);
+        $this->assertNotNull($this->findRow($two['rows'], 'HB')['graph']);
+
+        $report = $this->inLab($this->lab, fn () => app(ReportLifecycleService::class)->finalizeAll($x['order'], $this->lab['owner']))[0];
+        $pdf = $this->pdfOf($report);
+        $this->keep('previous-two', $pdf);
+        $text = $this->pdfText($pdf);
+        $this->assertMatchesRegularExpression('/12\.5.*10\.3\s+11\.4/', $text);
+        $this->assertStringNotContainsString('9.1', $text);
+        $this->assertSame(1, $this->pdfPages($pdf));
+
+        $this->actingAs($this->lab['owner'])->putJson('/settings/report-extras', ['previous_results' => 1, 'previous_graph' => false])->assertOk()
+            ->assertJsonPath('data.previous_results', 1)->assertJsonPath('data.previous_graph', false);
+        $one = $section();
+        $this->assertSame(['11.4'], $values($one));
+        $this->assertNull($this->findRow($one['rows'], 'HB')['graph']);
+
+        $this->putJson('/settings/report-extras', ['previous_results' => 0])->assertOk();
+        $this->assertSame([], $section()['visits']);
+        $this->putJson('/settings/report-extras', ['previous_results' => 3])->assertStatus(422);
+    }
+
+    public function test_a_first_visit_prints_no_empty_columns(): void
+    {
+        $x = $this->visit($this->lab, $this->patient, ['radiology' => null]);
+        $doc = $this->inLab($this->lab, fn () => app(ReportDataBuilder::class)->build($x['order']));
+
+        foreach ($doc['sections'] as $s) {
+            $this->assertSame([], $s['visits'] ?? []);
+        }
+    }
+
+    public function test_when_switched_off_the_report_has_no_history_column_and_no_history_query(): void
+    {
+        $this->inLab($this->lab, fn () => app(ReportExtras::class)->put($this->lab['company']->id, null, 'previous_results', 0));
         $this->history(['9.0', '10.0']);
         $x = $this->visit($this->lab, $this->patient, ['radiology' => null]);
 

@@ -8,6 +8,7 @@ use App\Services\Analyzer\Images\ReportImageProvider;
 use App\Services\Catalog\ClinicalSignoffService;
 use App\Services\PreviousResultLookup;
 use App\Services\Reports\Pdf\RangeBar;
+use App\Services\Reports\Pdf\Sparkline;
 use App\Services\Reports\Pdf\TrendChart;
 use App\Services\Reports\Smart\SmartReportBuilder;
 use App\Support\Lab\ReferenceRangeFootnote;
@@ -33,8 +34,8 @@ class ReportDataBuilder
         'abnormal' => ['Abnormal', 'f-abn'], 'borderline' => ['Borderline', 'f-border'],
     ];
 
-    /** @var array{range_bar: bool, trend_chart: bool, smart_page: bool} switches of the report being built (labSection reads them) */
-    private array $extras = ['range_bar' => false, 'trend_chart' => false, 'smart_page' => false];
+    /** @var array{range_bar: bool, trend_chart: bool, smart_page: bool, previous_results: int, previous_graph: bool} switches of the report being built (labSection reads them) */
+    private array $extras = ['range_bar' => false, 'trend_chart' => false, 'smart_page' => false, 'previous_results' => 0, 'previous_graph' => false];
 
     /** @var list<array<string, mixed>> parameters of the report being built that get a trend chart on the extra page */
     private array $trendItems = [];
@@ -187,7 +188,11 @@ class ReportDataBuilder
         $this->trendItems = [];
         $this->cid = $cid;
 
-        if (($layout['show_trend'] ?? false) || ($opts['with_history'] ?? false) || $this->extras['trend_chart']) {
+        if ($layout['show_trend'] ?? false) {
+            $this->extras['previous_results'] = 0; // this template prints its own, wider history column
+        }
+
+        if (($layout['show_trend'] ?? false) || ($opts['with_history'] ?? false) || $this->extras['trend_chart'] || $this->extras['previous_results'] > 0) {
             // up to 5 earlier RELEASED values per parameter, older orders only (a re-rendered report never changes), in ONE query
             $paramIds = array_values(array_unique(array_map(fn ($r) => $r->parameter_id, $results)));
             $history = $this->history->historyForPatient($head->patient_id, $paramIds, $head->order_id, PreviousResultLookup::HISTORY_LIMIT, $orderedAt, true, $cid)->all();
@@ -381,7 +386,7 @@ class ReportDataBuilder
 
                 $hist[] = [
                     'value' => (string) ($h->value_text ?? $this->num($h->value_numeric, $r->decimals)), 'numeric' => $h->value_numeric === null ? null : (float) $h->value_numeric,
-                    'flag' => $h->flag, 'date' => CarbonImmutable::parse($h->at)->setTimezone($tz)->format('d-M-y'),
+                    'flag' => $h->flag, 'date' => CarbonImmutable::parse($h->at)->setTimezone($tz)->format('d-M-y'), 'order_id' => $h->order_id, 'ordered_at' => $h->ordered_at,
                 ];
             }
 
@@ -411,12 +416,55 @@ class ReportDataBuilder
             $notes[] = ['label' => 'Comments', 'body' => implode("\n", $remarks), 'table' => null];
         }
 
+        [$out, $visits] = $this->withPreviousVisits($out, $tz);
+
         $isSemen = (bool) preg_match('/semen|seminal/i', $it->test_name);
 
         return [[
             'layout' => $isSemen ? 'semen' : 'lab', 'title' => mb_strtoupper($it->test_name), 'department' => $it->department,
-            'sample_type' => $it->sample_type, 'rows' => $out, 'notes' => $notes,
+            'sample_type' => $it->sample_type, 'rows' => $out, 'notes' => $notes, 'visits' => $visits,
         ], $latest];
+    }
+
+    /**
+     * The patient's last one or two visits with this test, as columns beside today's result (one date per column, so every row stays one line high), and
+     * a small graph per numeric row. Only values of older, released reports arrive here, already in the unit of the row.
+     *
+     * @param  list<array<string, mixed>>  $rows
+     * @return array{0: list<array<string, mixed>>, 1: list<string>} rows with `earlier` (oldest visit first, null = not done then) and `graph`; the dates of the columns
+     */
+    private function withPreviousVisits(array $rows, string $tz): array
+    {
+        $max = $this->extras['previous_results'];
+        $seen = [];
+
+        foreach ($max > 0 ? $rows : [] as $r) {
+            foreach ($r['history'] ?? [] as $h) {
+                $seen[$h['order_id']] = $h['ordered_at'];
+            }
+        }
+
+        if ($seen === []) {
+            return [$rows, []];
+        }
+
+        asort($seen);
+        $orders = array_slice($seen, -$max, null, true);
+
+        foreach ($rows as $i => $r) {
+            if ($r['type'] !== 'param') {
+                continue;
+            }
+
+            $byOrder = array_column($r['history'], null, 'order_id');
+            $earlier = array_map(fn ($id) => $byOrder[$id] ?? null, array_keys($orders));
+            $rows[$i]['earlier'] = $earlier;
+            $rows[$i]['graph'] = $this->extras['previous_graph'] && $r['numeric'] !== null
+                ? Sparkline::dataUri([...array_map(fn ($h) => $h['numeric'] ?? null, $earlier), $r['numeric']], $r['low'], $r['high'], 15.0, 4.0)
+                : null;
+        }
+
+        return [$rows, array_values(array_map(fn ($at) => CarbonImmutable::parse($at)->setTimezone($tz)->format('d-M-y'), $orders))];
     }
 
     /**
