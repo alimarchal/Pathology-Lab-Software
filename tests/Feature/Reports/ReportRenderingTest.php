@@ -106,8 +106,9 @@ class ReportRenderingTest extends TestCase
             $this->assertStringContainsString("Page {$p} of {$out['pages']}", $text);
         }
 
-        // the vector QR sits top-right in the header of every page, with its caption
-        $this->assertSame($out['pages'], substr_count($text, 'Scan to verify / view online'), 'every page must carry the QR');
+        // the vector QR sits top-right on page 1 only, with its caption; every page names the report in its footer
+        $this->assertSame(1, substr_count($text, 'Scan to verify / view online'));
+        $this->assertSame($out['pages'], substr_count($text, 'Report No: MAIN-ORD-26-000123'));
 
         // signature block and End of Report on the last page only, rows are never cut by a page break
         $words = $this->words($out['pdf']);

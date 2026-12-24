@@ -3,6 +3,7 @@
 namespace App\Services\Reports;
 
 use App\Services\Reports\Pdf\HeaderFit;
+use App\Services\Reports\Pdf\NastaliqText;
 use App\Services\Reports\Pdf\PdfFactory;
 use App\Support\Qr\QrImage;
 use App\Support\Qr\QrRenderer;
@@ -16,21 +17,27 @@ use Mpdf\Output\Destination;
  * renders real reports, branding previews and the sample PDFs. See BrandingResolver for $style and ReportDataBuilder for $doc.
  *
  * Page geometry (A4, all content >= 10 mm from every edge so a laser printer never clips it):
- *   full      : page 1 = letterhead (logo, name, address, accent bars); pages 2+ = one-line patient strip.
+ *   full      : letterhead (logo, name, address, accent bars) on every page; patient details and QR on page 1 only.
  *   compact   : page 1 = slim letterhead; pages 2+ as above.
  *   blank_preprinted : nothing printed in the header/footer area (reserved_*_mm stay blank for pre-printed paper);
  *                      a patient strip, the QR and page numbers sit just inside the reserved area.
  */
 class ReportRenderer
 {
-    private const SIGNATURE_BLOCK_MM = 29;
+    /** clear space between the signature block and the footer line */
+    private const SIGNATURE_GAP_MM = 1.0;
 
-    private const END_BLOCK_MM = 8;
+    /** clear space between a ready-made letterhead and the patient block */
+    private const DESIGN_GAP_MM = 2.0;
 
     /** boxed "Online access" block (login code + temporary password + QR) */
     private const PORTAL_BLOCK_MM = 28;
 
-    private const QR_CAPTION_MM = 3.0;
+    /** the same login on one line, when the box would push the end of the report to another page */
+    private const PORTAL_STRIP_MM = 9;
+
+    /** caption line with its clear space above and below */
+    private const QR_CAPTION_MM = 4.2;
 
     public function __construct(private readonly PdfFactory $factory, private readonly QrRenderer $qr) {}
 
@@ -41,6 +48,7 @@ class ReportRenderer
      */
     public function render(array $doc, array $b): array
     {
+        NastaliqText::$pictures = []; // a queue worker renders many reports: keep only this one's drawings
         $out = $this->renderOnce($doc, $b);
 
         // Orphan guard: when "End of Report" + the signatures would sit alone on a last page (no result row above them), render again with
@@ -89,6 +97,16 @@ class ReportRenderer
 
         $tmpImage = $this->watermarks($mpdf, $doc, $b);
 
+        if (($b['design'] ?? ReportDesigns::DEFAULT) !== ReportDesigns::DEFAULT) {
+            // a ready-made template is as tall as the lab's own words make it: measure it, so the body always starts just below it
+            $probe = fn (array $g) => view('reports.pdf.style', ['b' => $b, 'marginTopFirst' => $g['top_first'], 'marginTopCont' => $g['top_cont'], 'marginBottom' => $g['bottom'], 'marginHeader' => $g['header'], 'marginFooter' => $g['footer']])->render();
+            $measure = $this->factory->make(['margin_top' => 10, 'margin_header' => 10, 'default_font' => $b['font'], 'default_font_size' => $b['font_size'], 'urdu_font' => $b['urdu_font'] ?? null]);
+            $measure->WriteHTML($probe($geo), HTMLParserMode::HEADER_CSS);
+            $height = (float) $measure->_getHtmlHeight(view('reports.pdf.header-first', ['doc' => $doc, 'b' => $b, 'qr' => $qr, 'headerHeight' => 0])->render());
+            $geo['bottom'] = 16.0; // the footer grows this by itself (setAutoBottomMargin); a short one gives its room to the results
+            $geo['top_first'] = $geo['top_cont'] = $geo['header'] + $height + self::DESIGN_GAP_MM;
+        }
+
         $css = view('reports.pdf.style', [
             'b' => $b, 'marginTopFirst' => $geo['top_first'], 'marginTopCont' => $geo['top_cont'], 'marginBottom' => $geo['bottom'],
             'marginHeader' => $geo['header'], 'marginFooter' => $geo['footer'],
@@ -106,7 +124,16 @@ class ReportRenderer
         $trigger = $mpdf->PageBreakTrigger;
         $ai = $doc['ai'] ?? null;
         $portal = $doc['portal'] ?? null;
-        $need = self::END_BLOCK_MM + self::SIGNATURE_BLOCK_MM + 1 + ($portal === null ? 0.0 : self::PORTAL_BLOCK_MM);
+        // measured, not assumed: up to five lines per signer plus the verification line, so the block never runs into the footer
+        $sig = ($doc['signers'] ?? []) === [] ? null : view('reports.pdf.signatures', ['doc' => $doc, 'b' => $b])->render();
+        $sigH = $sig === null ? 0.0 : (float) $mpdf->_getHtmlHeight($sig) + self::SIGNATURE_GAP_MM;
+        $end = view('reports.pdf.end', ['doc' => $doc, 'b' => $b])->render();
+        $core = (float) $mpdf->_getHtmlHeight($end) + $sigH + 1 + ($ai !== null ? 4.0 : 0.0);
+
+        // the login never decides the page break: boxed when there is room, else on one line; only the results' own end block may move rows
+        $left = $trigger - $mpdf->y - $core;
+        $strip = $portal !== null && $left < self::PORTAL_BLOCK_MM + 3 && $left >= self::PORTAL_STRIP_MM;
+        $need = $core + ($portal === null || $ai !== null ? 0.0 : ($strip ? self::PORTAL_STRIP_MM : self::PORTAL_BLOCK_MM));
 
         $orphan = $mpdf->y + $need > $trigger;
 
@@ -114,16 +141,17 @@ class ReportRenderer
             $mpdf->AddPage();
         }
 
-        $mpdf->WriteHTML(view('reports.pdf.end', ['doc' => $doc, 'b' => $b])->render(), HTMLParserMode::HTML_BODY);
+        $mpdf->WriteHTML($end, HTMLParserMode::HTML_BODY);
 
         if ($portal !== null) {
             // flows after "End of Report" (before the pinned signatures); with an AI block it sits between the signatures and the AI block
-            $portalHtml = fn () => view('reports.pdf.portal-block', ['portal' => $portal, 'portalQr' => $this->portalQr($portal), 'doc' => $doc, 'b' => $b])->render();
+            $portalHtml = fn () => view('reports.pdf.portal-block', ['strip' => $strip, 'portal' => $portal, 'portalQr' => $this->portalQr($portal), 'doc' => $doc, 'b' => $b])->render();
         }
 
         if ($ai !== null) {
-            if (($doc['signers'] ?? []) !== []) {
-                $mpdf->WriteHTML(view('reports.pdf.signatures', ['doc' => $doc, 'b' => $b])->render(), HTMLParserMode::HTML_BODY);
+            if ($sig !== null) {
+                $mpdf->Ln(4); // room above the signature image
+                $mpdf->WriteHTML($sig, HTMLParserMode::HTML_BODY);
             }
             if ($portal !== null) {
                 $mpdf->WriteHTML($portalHtml(), HTMLParserMode::HTML_BODY);
@@ -134,9 +162,8 @@ class ReportRenderer
             if ($portal !== null) {
                 $mpdf->WriteHTML($portalHtml(), HTMLParserMode::HTML_BODY);
             }
-            if (($doc['signers'] ?? []) !== []) {
-                $sig = view('reports.pdf.signatures', ['doc' => $doc, 'b' => $b])->render();
-                $mpdf->WriteFixedPosHTML($sig, 10, $trigger - self::SIGNATURE_BLOCK_MM, 190, self::SIGNATURE_BLOCK_MM, 'visible');
+            if ($sig !== null) {
+                $mpdf->WriteFixedPosHTML($sig, 10, $trigger - $sigH, 190, $sigH, 'visible');
             }
         }
 
@@ -197,7 +224,7 @@ class ReportRenderer
             } + (in_array($doc['meta']['watermark'] ?? null, ['PRELIMINARY', 'AMENDED', 'SUPERSEDED'], true) ? 7.0 : 0.0);
 
             return [
-                'header' => $top, 'top_first' => $top + max($qrBlock, $patientH) + 1.5, 'top_cont' => $top + max(12.0, $qrBlock + 1.0),
+                'header' => $top, 'top_first' => $top + max($qrBlock, $patientH) + 1.5, 'top_cont' => $top + 4.0,
                 'bottom' => $b['reserved_bottom_mm'] + 13.0, 'footer' => (float) $b['reserved_bottom_mm'], 'image_header_h' => 0.0,
             ];
         }
@@ -206,12 +233,12 @@ class ReportRenderer
             'centered' => 38.0, 'plain' => 30.0, default => 32.0
         };
         $top = $mode === 'compact' ? 26.0 : max($min, (float) $b['reserved_top_mm']);
-        $top = max($top, 10.0 + $qrBlock + 3.0);
+        $top = max($top, 10.0 + $qrBlock + 2.0);
         // a long lab name wraps onto a second line: reserve it (the header never grows into the body)
         $top += (HeaderFit::name($b, $qr)['lines'] - 1) * ($mode === 'compact' ? 4.0 : 5.0);
 
         return [
-            'header' => 10.0, 'top_first' => $top, 'top_cont' => max(24.0, 10.0 + $qrBlock + 2.0),
+            'header' => 10.0, 'top_first' => $top, 'top_cont' => $top,
             'bottom' => max(28.0, (float) $b['reserved_bottom_mm']), 'footer' => 10.0, 'image_header_h' => $top - 10.0 - 2.0,
         ];
     }

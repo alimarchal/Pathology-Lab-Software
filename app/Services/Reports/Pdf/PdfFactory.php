@@ -119,6 +119,7 @@ class PdfFactory
             'allow_charset_conversion' => false,
         ]);
 
+        $mpdf->imageVars = &NastaliqText::$pictures;
         $mpdf->SetCreator(config('app.name', 'Pathology Lab'));
         $mpdf->SetCompression(true);
         // Reports must never fetch remote URLs (SSRF / tracking pixels): only data: URIs and local files are embedded.

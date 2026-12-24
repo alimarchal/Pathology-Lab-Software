@@ -18,11 +18,12 @@ import { cn } from '@/lib/cn';
 interface Props {
     settings: AiSettingsView;
     terms: { version: string; en: string; ur: string };
+    can_auto: boolean;
     ai_warning: AiWarningData;
 }
 
 /** On/off, consent, language, budget and recommended models as plain rows. Technical options are collapsed. Keys come from .env and are never shown. */
-export default function AiSettings({ settings: s, terms, ai_warning }: Props) {
+export default function AiSettings({ settings: s, terms, can_auto, ai_warning }: Props) {
     const { t } = useI18n();
     const toast = useToast();
     const [enabled, setEnabled] = useState(s.enabled);
@@ -44,8 +45,8 @@ export default function AiSettings({ settings: s, terms, ai_warning }: Props) {
     const configured = s.advanced.available_providers.filter((p) => p.configured);
     const unavailable = s.effective_models.length === 0;
     const dirty = useMemo(
-        () => enabled !== s.enabled || recommended !== s.use_recommended_models || language !== s.language || Number(budget) !== s.monthly_budget_usd || (accept && !s.consent.current) || showAdv,
-        [enabled, recommended, language, budget, accept, s, showAdv],
+        () => enabled !== s.enabled || recommended !== s.use_recommended_models || language !== s.language || Number(budget) !== s.monthly_budget_usd || (accept && !s.consent.current) || showAdv || auto !== s.advanced.auto_on_entered,
+        [enabled, recommended, language, budget, accept, s, showAdv, auto],
     );
 
     const save = async () => {
@@ -65,10 +66,10 @@ export default function AiSettings({ settings: s, terms, ai_warning }: Props) {
                     providers: models.map((m) => (m.model.trim() === '' ? { provider: m.provider } : { provider: m.provider, model: m.model.trim() })),
                     ensemble_size: Number(ensemble),
                     rate_per_hour: Number(rate),
-                    auto_on_entered: auto,
                     custom: { base_url: baseUrl.trim() === '' ? null : baseUrl.trim(), model: customModel.trim() === '' ? null : customModel.trim() },
                 };
             }
+            if (can_auto && auto !== s.advanced.auto_on_entered) body.advanced = { ...(body.advanced as object | undefined), auto_on_entered: auto };
             await api.put('/lab/ai/settings', body);
             toast.success(t('ai.settings.saved'));
             router.reload({ only: ['settings', 'nav'] });
@@ -135,6 +136,11 @@ export default function AiSettings({ settings: s, terms, ai_warning }: Props) {
                             </div>
                         </details>
                     </div>
+                    {can_auto ? (
+                        <SettingRow inline label={t('ai.settings.auto')} help={t('ai.settings.autoHint')}>
+                            <Switch checked={auto} onChange={setAuto} label={t('ai.settings.auto')} data-testid="ai-auto" />
+                        </SettingRow>
+                    ) : null}
                     <SettingRow label={t('ai.settings.language')} help={t('ai.settings.languageHint')}>
                         <SelectBox className={controlClass} aria-label={t('ai.settings.language')} value={language} onChange={(e) => setLanguage(e.target.value as LanguageSetting)}>
                             <option value="both">{t('ai.lang.bothFull')}</option>
@@ -180,9 +186,6 @@ export default function AiSettings({ settings: s, terms, ai_warning }: Props) {
                                 </SettingRow>
                                 <SettingRow label={t('ai.settings.customModel')} error={fields['custom.model']}>
                                     <input className={controlClass} aria-label={t('ai.settings.customModel')} value={customModel} onChange={(e) => setCustomModel(e.target.value)} dir="ltr" />
-                                </SettingRow>
-                                <SettingRow inline label={t('ai.settings.auto')} help={t('ai.settings.autoHint')}>
-                                    <Switch checked={auto} onChange={setAuto} label={t('ai.settings.auto')} />
                                 </SettingRow>
                             </SettingsGroup>
                         </div>

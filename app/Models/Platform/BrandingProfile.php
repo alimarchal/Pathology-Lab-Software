@@ -54,7 +54,7 @@ class BrandingProfile extends Model
     public const DEFAULTS = [
         'header_mode' => 'text', 'footer_mode' => 'text', 'letterhead_mode' => 'full', 'margin_top_mm' => 35, 'margin_bottom_mm' => 25,
         'accent_color' => '#0B5FA5', 'font_family' => 'sans', 'base_font_size' => 10, 'signature_layout' => 'right',
-        'show_qr' => true, 'show_barcode' => true, 'show_page_numbers' => true, 'layout_preset' => 'classic',
+        'show_qr' => true, 'show_barcode' => true, 'show_page_numbers' => true, 'layout_preset' => 'classic', 'design' => 'standard',
     ];
 
     /**

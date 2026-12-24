@@ -232,6 +232,14 @@ class AiSettings
             throw new LabRuleViolation('Accept the AI terms before switching AI on.', 'consent_required', 422);
         }
 
+        // whether results go to the AI without anybody pressing a button is the platform's decision, not the lab's
+        if (array_key_exists('auto_on_entered', (array) ($input['advanced'] ?? [])) && ! $by->isPlatformAdmin()) {
+            if ((bool) $input['advanced']['auto_on_entered'] !== $s['advanced']['auto_on_entered']) {
+                throw new LabRuleViolation('Only the super admin can change the automatic analysis.', 'super_admin_only', 403);
+            }
+            unset($input['advanced']['auto_on_entered']);
+        }
+
         foreach ((array) ($input['advanced'] ?? []) as $k => $v) {
             if (in_array($k, ['providers', 'ensemble_size', 'rate_per_hour', 'allowed_departments', 'auto_on_entered'], true)) {
                 $s['advanced'][$k] = $v;

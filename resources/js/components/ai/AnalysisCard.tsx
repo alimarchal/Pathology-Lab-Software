@@ -1,6 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { AlertTriangle, Check, ChevronDown, Info, Lightbulb, Pencil, Printer, RotateCcw, Sparkles, Stethoscope, X } from 'lucide-react';
 import { Badge, Button, Switch, Tabs, useToast } from '@/components/ui';
+import { PrintLanguage } from '@/components/ai/PrintLanguage';
 import { AiWarningBox, ConfidenceBadge, PairText, ReviewStatus, SectionTitle, UrgencyBadge, type LangView } from '@/components/ai/parts';
 import { PatientSummary } from '@/components/ai/PatientSummary';
 import { ReviewSheet, type ReviewMode } from '@/components/ai/ReviewSheet';
@@ -18,6 +19,8 @@ interface Props {
     languages: ReadonlyArray<Lang>;
     canReview: boolean;
     canRequest: boolean;
+    /** the lab's setting, used until this report has its own choice */
+    printLanguage?: string;
     /** Replace the analysis after a decision / print toggle. */
     onChange: (a: AiAnalysis) => void;
     /** "Analyse again" after a rejection or a failure. */
@@ -37,7 +40,7 @@ function isUrduFor(languages: ReadonlyArray<Lang>, a: AiAnalysis): boolean {
 }
 
 /** The AI result card: fixed warning, 3-5 line note (EN/UR), confidence with reasons and model agreement, findings, doubt, follow-up, doctor actions. */
-export function AnalysisCard({ analysis: a, warning, languages, canReview, canRequest, onChange, onAgain }: Props) {
+export function AnalysisCard({ analysis: a, warning, languages, canReview, canRequest, printLanguage = 'both', onChange, onAgain }: Props) {
     const { t } = useI18n();
     const toast = useToast();
     const urdu = isUrduFor(languages, a);
@@ -74,7 +77,7 @@ export function AnalysisCard({ analysis: a, warning, languages, canReview, canRe
                 ) : null}
             </div>
 
-            <AiWarningBox warning={warning} />
+            <AiWarningBox warning={warning} languages={languages} />
 
             {a.urdu?.hidden ? (
                 <p className="flex items-start gap-2 rounded-lg bg-active px-3 py-2 text-[13px] text-ink-2" data-testid="ai-urdu-hidden">
@@ -149,8 +152,9 @@ export function AnalysisCard({ analysis: a, warning, languages, canReview, canRe
                         <p className="text-[13px] text-ink-2" data-testid="ai-reviewed-by">
                             {t('ai.reviewedBy', { name: a.review?.by ?? '-', date: a.review?.at ? formatDate(a.review.at, true) : '' })}
                         </p>
+                        {canReview && a.printed_on_report ? <PrintLanguage analysisId={a.id} value={a.print_language ?? printLanguage} onSaved={onChange} className="ms-auto h-9 w-44" /> : null}
                         {canReview ? (
-                            <label className="ms-auto inline-flex items-center gap-2 text-[14px] font-medium text-ink">
+                            <label className={cn('inline-flex items-center gap-2 text-[14px] font-medium text-ink', !a.printed_on_report && 'ms-auto')}>
                                 <Printer className="size-4 text-ink-3" aria-hidden />
                                 {t('ai.printOnReport')}
                                 <Switch checked={a.printed_on_report} onChange={(v) => void togglePrint(v)} label={t('ai.printOnReport')} disabled={printBusy} />

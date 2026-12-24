@@ -13,13 +13,34 @@ use Spatie\Permission\PermissionRegistrar;
 
 /**
  * Patient-portal logins (addendum 19). A login is issued with a random temporary password that is printed on the patient's reports: it is kept
- * encrypted (app key) only while unused and unexpired (default 30 days) so a reprint shows the SAME password, then destroyed (first password change
- * or expiry). First sign-in needs a second check (date of birth or last 4 phone digits) and a new password. An account holds ONE session at a time
+ * encrypted (app key) so a reprint shows the SAME password, and destroyed when the patient chooses an own one. With the lab setting
+ * `portal.force_password_change` (off by default) it also expires (30 days) and an own password must be chosen at first sign-in. First sign-in
+ * always needs a second check (date of birth or last 4 phone digits). An account holds ONE session at a time
  * (a second sign-in is refused until the first signs out, is released by staff, or has been idle for `lab.portal_idle_minutes`).
  * Portal users are ordinary `users` rows with account_type = 'patient' and the "Patient" role; PortalPatientScope limits every PHI model to their own patient.
  */
 class PatientPortalService
 {
+    public const FORCE_KEY = 'portal.force_password_change';
+
+    /** Does this lab make patients choose an own password at first sign-in? By explicit company id: the sign-in page has no tenant yet. */
+    public function forcesChange(string $companyId): bool
+    {
+        $v = DB::table('settings')->where('company_id', $companyId)->where('key', self::FORCE_KEY)->whereNull('branch_id')->value('value');
+
+        return (bool) ($v === null ? (config('lab.defaults') ?? [])[self::FORCE_KEY] ?? false : json_decode((string) $v, true));
+    }
+
+    /** Six digits: easy to read off the paper and to type on a phone. Guessing is stopped by the unguessable login code, the lock-out and the rate limit. */
+    private function easyPassword(): string
+    {
+        do {
+            $p = (string) random_int(100000, 999999);
+        } while (count(array_unique(str_split($p))) < 3 || str_contains('0123456789876543210', $p));
+
+        return $p;
+    }
+
     /** @return array{account: PatientPortalAccount, user: User, temp_password: string} */
     public function issue(Patient $patient, ?User $by = null): array
     {
@@ -28,7 +49,7 @@ class PatientPortalService
                 throw new \DomainException('This patient already has a portal login; reset its password instead.');
             }
 
-            $password = Str::password(12, symbols: false);
+            $password = $this->easyPassword();
             $login = $this->loginFor($patient);
 
             $user = new User(['name' => $patient->name, 'email' => $login, 'password' => $password]);
@@ -56,7 +77,7 @@ class PatientPortalService
     /** Give a patient who forgot the password a new one-time temporary password (same rules as at issue time). */
     public function resetPassword(PatientPortalAccount $account): string
     {
-        $password = Str::password(12, symbols: false);
+        $password = $this->easyPassword();
 
         DB::transaction(function () use ($account, $password): void {
             app(CurrentTenant::class)->withoutTenancy(fn () => User::query()->whereKey($account->user_id)->firstOrFail()->forceFill(['password' => $password])->save());
@@ -80,7 +101,9 @@ class PatientPortalService
 
     public function temporaryPasswordExpired(PatientPortalAccount $account): bool
     {
-        return $account->must_change_password && $account->temp_password_expires_at !== null && $account->temp_password_expires_at->isPast();
+        // without the "own password" rule a printed password keeps working, unless it had already run out and been destroyed
+        return $account->must_change_password && $account->temp_password_expires_at !== null && $account->temp_password_expires_at->isPast()
+            && ($account->temp_password_enc === null || $this->forcesChange((string) $account->company_id));
     }
 
     /** Portal usernames are unique across all labs (users.email is global); they are not real mailboxes. */
@@ -119,11 +142,11 @@ class PatientPortalService
 
     /**
      * The boxed "Online access" block of a printed report, or null when there is nothing to print (no login, or login disabled).
-     *  state temp    : login + the temporary password (same on every reprint until first sign-in / expiry)
+     *  state temp    : login + the printed password (same on every reprint; with `forced` until first sign-in / expiry)
      *  state own     : the patient chose their own password: "use your own password, reset at the counter", never a password
      *  state expired : the temporary password ran out and was destroyed: ask the counter for a new one
      *
-     * @return array{state: string, url: string, login: string, password: ?string, expires_at: ?string}|null
+     * @return array{state: string, url: string, login: string, password: ?string, expires_at: ?string, forced: bool}|null
      */
     public function printBlock(Patient|string $patient): ?array
     {
@@ -139,7 +162,7 @@ class PatientPortalService
             return null;
         }
 
-        $base = ['url' => rtrim((string) config('app.url'), '/').'/portal/login', 'login' => $this->loginCode($user), 'password' => null, 'expires_at' => null];
+        $base = ['url' => rtrim((string) config('app.url'), '/').'/portal/login', 'login' => $this->loginCode($user), 'password' => null, 'expires_at' => null, 'forced' => $this->forcesChange((string) $account->company_id)];
 
         if (! $account->must_change_password) {
             return ['state' => 'own'] + $base;
@@ -151,7 +174,7 @@ class PatientPortalService
             return ['state' => 'expired'] + $base;
         }
 
-        return ['state' => 'temp', 'password' => $account->temp_password_enc, 'expires_at' => $account->temp_password_expires_at?->toDateString()] + $base;
+        return ['state' => 'temp', 'password' => $account->temp_password_enc, 'expires_at' => $base['forced'] ? $account->temp_password_expires_at?->toDateString() : null] + $base;
     }
 
     /** Wipe the stored temporary password (used or expired). Idempotent. */
@@ -165,7 +188,11 @@ class PatientPortalService
     /** Scheduled sweep: expired temporary passwords must not stay readable. @return int accounts cleaned */
     public function purgeExpiredTemporaryPasswords(): int
     {
-        return app(CurrentTenant::class)->withoutTenancy(fn () => DB::table('patient_portal_accounts')->whereNotNull('temp_password_enc')->where('temp_password_expires_at', '<', now())->update(['temp_password_enc' => null, 'updated_at' => now()]));
+        $default = (bool) ((config('lab.defaults') ?? [])[self::FORCE_KEY] ?? false);
+
+        return app(CurrentTenant::class)->withoutTenancy(fn () => DB::table('patient_portal_accounts')->whereNotNull('temp_password_enc')->where('temp_password_expires_at', '<', now())
+            // only where the lab lets printed passwords expire: the labs that said so, or, when that is the stock default, all but those that said no
+            ->whereIn('company_id', DB::table('settings')->where('key', self::FORCE_KEY)->whereNull('branch_id')->where('value', $default ? 'false' : 'true')->select('company_id'), not: $default)->update(['temp_password_enc' => null, 'updated_at' => now()]));
     }
 
     // ------------------------------------------------------------------------------------------------------------------------------------

@@ -107,7 +107,7 @@ class AiAnalysisFlowTest extends TestCase
         // what was sent: age band + sex + scrubbed note + results
         $this->assertStringContainsString('30-39 years', $sent);
         $this->assertStringContainsString('fatigue for 2 months', $sent);
-        $this->assertStringContainsString('"flag": "low"', Http::recorded()->first()[0]->data()['messages'][0]['content']);
+        $this->assertStringContainsString('"flag":"low"', Http::recorded()->first()[0]->data()['messages'][0]['content']);
         $this->assertStringContainsString('decision-support assistant', $sent);
 
         // the stored audit copy is encrypted at rest and equally clean
@@ -291,7 +291,9 @@ class AiAnalysisFlowTest extends TestCase
         $this->assertNull($this->inLab($this->lab, fn () => $this->order['order']->fresh()->ai_summary), 'nothing prints before acceptance');
 
         $this->ai($this->lab)->postJson(route('ai.analyses.review', $id), ['decision' => 'accepted'])->assertOk();
-        $this->assertNull($this->inLab($this->lab, fn () => $this->order['order']->fresh()->ai_summary), 'accepted but not switched on for print');
+        $this->assertNotNull($this->inLab($this->lab, fn () => $this->order['order']->fresh()->ai_summary), 'what the doctor accepts prints by itself');
+        $this->ai($this->lab)->postJson(route('ai.analyses.print', $id), ['print' => false])->assertOk();
+        $this->assertNull($this->inLab($this->lab, fn () => $this->order['order']->fresh()->ai_summary), 'the switch takes it off');
         $this->ai($this->lab)->postJson(route('ai.analyses.print', $id), ['print' => true])->assertOk();
 
         $s = $this->inLab($this->lab, fn () => $this->order['order']->fresh()->ai_summary);

@@ -2,9 +2,14 @@
 
 namespace App\Services\Reports\Pdf;
 
+use App\Support\Fonts\UrduFonts;
+
 /** Escaping for the PDF templates. Arabic-script runs (Urdu names, narrative text) are wrapped so mPDF picks the Naskh font and RTL order. */
 final class Text
 {
+    /** An empty picture: holds a height open where mPDF ignores an empty block. */
+    public const BLANK = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMCAxMCIgd2lkdGg9IjEwIiBoZWlnaHQ9IjEwIj48cmVjdCB3aWR0aD0iMTAiIGhlaWdodD0iMTAiIGZpbGw9Im5vbmUiLz48L3N2Zz4=';
+
     public static function e(mixed $value): string
     {
         $s = htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
@@ -19,6 +24,40 @@ final class Text
             fn (array $m) => '<span class="ur" dir="rtl">'.$m[0].'</span>',
             $s,
         );
+    }
+
+    /**
+     * A line of Urdu with English terms and numbers inside (AI text), for a cell with dir="rtl". The Urdu letters only get their font: no `dir` on
+     * the runs, so the whole line is ordered once, by the normal bidi rules. A `dir` on every run cuts the line into islands and mPDF then prints
+     * "Hb 10.6، 12.4، اب 11" with the values in the wrong places.
+     */
+    public static function urdu(mixed $value): string
+    {
+        $s = (string) preg_replace('/[ \t\x{00A0}]+/u', ' ', trim((string) $value));
+        // a value and its unit stay on one line
+        $s = (string) preg_replace('~(\d) (?=(?:%|[a-zµ]{1,4}/[a-zA-Z]{1,3}\b|fL\b|pg\b|x?10\^))~u', "$1\u{00A0}", $s);
+        $s = htmlspecialchars($s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+
+        return (string) preg_replace('/[\x{0600}-\x{06FF}\x{0750}-\x{077F}\x{FB50}-\x{FDFF}\x{FE70}-\x{FEFF}\x{200C}\x{200D}]+(?: [\x{0600}-\x{06FF}\x{0750}-\x{077F}\x{FB50}-\x{FDFF}\x{FE70}-\x{FEFF}\x{200C}\x{200D}]+)*/u', '<span class="ur">$0</span>', $s);
+    }
+
+    /**
+     * A right-to-left block: real Nastaliq when that is the lab's font and the server can shape it, else one urdu() line per paragraph.
+     *
+     * @param  list<array{0: string, 1: float, 2: bool}>  $paragraphs  text (line breaks start a new paragraph), size in pt, bold
+     * @param  array<string, mixed>  $style
+     */
+    public static function urduBlock(array $paragraphs, array $style, float $widthMm, string $align = 'right'): string
+    {
+        $lines = [];
+        foreach ($paragraphs as [$text, $pt, $bold]) {
+            foreach (preg_split('/\R/u', trim($text)) ?: [] as $line) {
+                $lines[] = [$line, $pt, $bold];
+            }
+        }
+
+        return NastaliqText::img($lines, (string) ($style['urdu_font'] ?? ''), $widthMm, UrduFonts::spacing(), $align === 'center')
+            ?? implode('', array_map(fn (array $l) => '<div style="text-align:'.$align.'">'.($l[2] ? '<b>'.self::urdu($l[0]).'</b>' : self::urdu($l[0])).'</div>', $lines));
     }
 
     /** A unit for a narrow table cell: escaped, with a zero-width break opportunity after "/" so "million/ejaculate" wraps instead of running into the next column. */

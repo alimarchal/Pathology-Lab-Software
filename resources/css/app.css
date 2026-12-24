@@ -429,6 +429,7 @@ body {
     --ur-pad: 0.3em; /* vertical room added around single-line chrome so dots and tails are never cut */
 }
 html[data-urdu-font='nastaliq'], [data-urdu-preview='nastaliq'] { --urdu-family: 'UrduUI-nastaliq', -apple-system, 'Segoe UI', system-ui, Tahoma, sans-serif; --ur-lh-body: 2.3; --ur-lh-head: 1.95; --ur-lh-table: 2; --ur-lh-input: 2.5; --ur-lh-tight: 1.95; --ur-pad: 0.42em; }
+html[data-urdu-font='gulzar'], [data-urdu-preview='gulzar'] { --urdu-family: 'UrduUI-gulzar', -apple-system, 'Segoe UI', system-ui, Tahoma, sans-serif; --ur-lh-body: 2.3; --ur-lh-head: 1.95; --ur-lh-table: 2; --ur-lh-input: 2.5; --ur-lh-tight: 1.95; --ur-pad: 0.42em; }
 html[data-urdu-font='naskh'], [data-urdu-preview='naskh'] { --urdu-family: 'UrduUI-naskh', -apple-system, 'Segoe UI', system-ui, Tahoma, sans-serif; --ur-lh-body: 1.95; --ur-lh-head: 1.6; --ur-lh-table: 1.7; --ur-lh-input: 1.55; --ur-lh-tight: 1.6; --ur-pad: 0.18em; }
 html[data-urdu-font='notosans'], [data-urdu-preview='notosans'] { --urdu-family: 'UrduUI-notosans', -apple-system, 'Segoe UI', system-ui, Tahoma, sans-serif; --ur-lh-body: 1.95; --ur-lh-head: 1.6; --ur-lh-table: 1.7; --ur-lh-input: 1.55; --ur-lh-tight: 1.6; --ur-pad: 0.16em; }
 html[data-urdu-font='amiri'], [data-urdu-preview='amiri'] { --urdu-family: 'UrduUI-amiri', -apple-system, 'Segoe UI', system-ui, Tahoma, sans-serif; --ur-lh-body: 2; --ur-lh-head: 1.7; --ur-lh-table: 1.75; --ur-lh-input: 1.6; --ur-lh-tight: 1.7; --ur-pad: 0.2em; }

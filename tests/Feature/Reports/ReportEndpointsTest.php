@@ -352,7 +352,7 @@ class ReportEndpointsTest extends TestCase
         $this->getJson($url('show'))->assertOk()->assertJsonPath('data.has_account', false);
         $issued = $this->postJson($url('issue'))->assertCreated();
         $temp = $issued->json('temp_password');
-        $this->assertGreaterThanOrEqual(12, strlen($temp));
+        $this->assertMatchesRegularExpression('/^\d{6}$/', $temp, 'easy to read and type');
         $issued->assertJsonPath('data.must_change_password', true);
         $this->assertStringNotContainsString($temp, json_encode($this->getJson($url('show'))->json()), 'the password is shown exactly once');
         $this->assertSame(0, DB::table('audit_logs')->whereRaw('new_values::text like ?', ['%'.$temp.'%'])->count());
@@ -371,6 +371,7 @@ class ReportEndpointsTest extends TestCase
 
     public function test_portal_patient_sees_and_downloads_only_their_own_released_reports(): void
     {
+        config(['lab.defaults' => ['portal.force_password_change' => true] + config('lab.defaults')]);
         $mine = $this->finalReport($this->a, patientAttrs: ['name' => 'Ayesha Khan']);
         $other = $this->finalReport($this->a, patientAttrs: ['name' => 'Bilal Ahmed']);
         $held = $this->finalReport($this->a, unpaid: true, patientAttrs: ['name' => 'Ayesha Khan']); // second patient row, same name, different person

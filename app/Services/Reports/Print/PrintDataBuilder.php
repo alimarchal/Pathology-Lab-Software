@@ -115,13 +115,13 @@ class PrintDataBuilder
 
     /**
      * The patient's online-access login for the invoice / receipt (same rules as the report block): created on first print when the lab
-     * issues logins automatically, printed only while the temporary password is unused, and switched off by `reports.print_portal_credentials`.
+     * issues logins automatically, printed only while the temporary password is unused, and switched off by `invoices.print_portal_credentials`.
      *
      * @return array<string, mixed>|null
      */
     private function portal(?string $patientId): ?array
     {
-        if ($patientId === null || ! LabSettings::get('reports.print_portal_credentials', true) || ! LabSettings::get('invoices.print_portal_credentials', true)) {
+        if ($patientId === null || ! LabSettings::get('invoices.print_portal_credentials', true)) {
             return null;
         }
 

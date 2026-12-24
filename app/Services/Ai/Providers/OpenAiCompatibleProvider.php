@@ -22,7 +22,7 @@ class OpenAiCompatibleProvider extends HttpAiProvider
         $mode = $this->jsonMode();
         $system = $request->system;
 
-        if ($mode !== 'json_schema') {
+        if ($mode !== 'json_schema' && ! str_contains($system, 'OUTPUT SCHEMA')) { // our own prompts already describe the answer: do not pay for it twice
             $system .= "\n\nThe JSON object must validate against this JSON Schema:\n".json_encode($request->schema, JSON_UNESCAPED_UNICODE);
         }
 
@@ -55,7 +55,7 @@ class OpenAiCompatibleProvider extends HttpAiProvider
     /** @return array<string, mixed> */
     protected function extraBody(): array
     {
-        return ['temperature' => 0];
+        return ['temperature' => 0] + (array) ($this->config['extra_body'] ?? []);
     }
 
     protected function requiresKey(): bool

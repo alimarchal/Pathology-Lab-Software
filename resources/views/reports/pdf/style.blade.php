@@ -30,8 +30,6 @@ td, th { vertical-align: top; padding: 0; }
 .lab-name { font-size: 21pt; font-weight: bold; color: {{ $b['accent'] }}; line-height: 1.05; }
 .lab-tag { font-size: 8.5pt; color: #555555; }
 .lab-line { font-size: 8pt; color: #333333; }
-.bar-a { background-color: {{ $b['accent'] }}; height: 1.4mm; }
-.bar-b { background-color: {{ $b['accent_tint'] }}; height: 0.7mm; }
 .band { background-color: {{ $b['accent'] }}; color: #FFFFFF; }
 .band .lab-name, .band .lab-tag, .band .lab-line { color: #FFFFFF; }
 
@@ -113,7 +111,7 @@ td, th { vertical-align: top; padding: 0; }
 
 /* end of report / signatures */
 .end td { font-size: 8.5pt; padding-top: 2mm; }
-.sig td { text-align: center; font-size: 8pt; vertical-align: bottom; padding: 0 2mm; }
+.sig td { text-align: center; line-height: 1.15; font-size: 8pt; vertical-align: bottom; padding: 0 2mm; }
 .sig .sname { font-weight: bold; font-size: 9pt; }
 .sig .sline { border-top: 0.2mm solid #888888; }
 
@@ -126,7 +124,6 @@ td, th { vertical-align: top; padding: 0; }
 /* BLACK-AND-WHITE PRINT: pure black on white, no tints or light greys; headings by weight and rules, abnormal results by bold + H/L marker + a thin box */
 body, .grey, .lbl, .mlbl, .small, .method, .ref, .unit, .prev, .sub, .imgcap, .lab-tag, .lab-line, .note, .nar-t, .nar-h, .ft td, .pv, .hdelta, .res .samp td, .res .grp td { color: #000000; }
 .lab-name, .band, .band .lab-name, .band .lab-tag, .band .lab-line { color: #000000; background-color: #FFFFFF; }
-.bar-a, .bar-b { background-color: #000000; }
 .mcard, .res th, .res .grp td, .res .abn td, .notes-tbl th, .cs th, .impr, .res .samp td { background-color: #FFFFFF; }
 .res th { border-top: 0.35mm solid #000000; border-bottom: 0.35mm solid #000000; }
 .res td { border-bottom: 0.15mm solid #777777; }

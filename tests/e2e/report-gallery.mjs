@@ -458,7 +458,7 @@ const contentChecks = (fam, ctx) => {
     if (ctx.reports.length) record(/Imran|[A-Z][a-z]+ [A-Z][a-z]+/.test(ctx.reports[0].text) && ctx.reports[0].text.includes(fam.patient.name), `${fam.id}: report carries the patient name`, fam.patient.name);
     if (fam.critical) record(/CRITICAL/i.test(text), `${fam.id}: the report marks the critical value`, (text.match(/CRITICAL[^.]{0,40}/i) ?? [''])[0]);
     if (fam.ai) {
-        record(/AI-generated interpretation/.test(text) && /AI-assisted analysis - ?may be wrong|AI-assisted analysis/.test(text), `${fam.id}: the report carries the accepted AI block with its fixed warning`, (text.match(/AI-generated interpretation/) ?? [''])[0]);
+        record(/AI interpretation/.test(text) && /It is not a diagnosis/.test(text), `${fam.id}: the report carries the accepted AI block with its fixed warning`, (text.match(/AI interpretation/) ?? [''])[0]);
         const lab = ctx.reports[0].text;
         const t1 = (lab.match(/Reported\s+(\d\d-\w{3}-\d{4} \d\d:\d\d)/) ?? [])[1];
         const t2 = (lab.match(/Accepted by:? .*? on (\d\d-\w{3}-\d{4} \d\d:\d\d)/) ?? [])[1];

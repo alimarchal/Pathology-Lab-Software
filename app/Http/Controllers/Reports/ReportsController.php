@@ -8,6 +8,7 @@ use App\Models\Order\Order;
 use App\Models\Result\Report;
 use App\Services\Reports\BrandingResolver;
 use App\Services\Reports\ReportAudit;
+use App\Services\Reports\ReportEngine;
 use App\Services\Reports\ReportLifecycleService;
 use App\Services\Reports\VerificationLinks;
 use App\Support\Lab\LabSettings;
@@ -65,6 +66,8 @@ class ReportsController extends Controller
         return response()->json(['data' => $this->row($r) + [
             'amendment_reason' => $r->amendment_reason, 'release_note' => $r->release_note,
             'verification_url' => $r->status === 'final' ? $this->links->verificationUrl($r) : null,
+            'ai' => isset($r->ai_print['analysis_id']) && request()->user()->can('ai.review')
+                ? ['analysis_id' => $r->ai_print['analysis_id'], 'language' => $r->ai_print['print_language'] ?? app(ReportEngine::class)->aiLanguage((string) $r->company_id)] : null,
             'bundle' => $this->bundle($r->order_id),
             'versions' => Report::query()->where('order_id', $r->order_id)->where('group_key', $r->group_key)->orderByDesc('version')->get(['id', 'version', 'status', 'report_no', 'generated_at'])->map(fn ($v) => ['id' => $v->id, 'version' => $v->version, 'status' => $v->status, 'report_no' => $v->report_no, 'generated_at' => $v->generated_at?->toIso8601String()]),
         ]]);

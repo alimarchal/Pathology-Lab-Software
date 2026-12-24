@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Settings;
 use App\Http\Controllers\Controller;
 use App\Services\Access\EffectivePermissions;
 use App\Services\Lab\LabAudit;
+use App\Services\Reports\Pdf\NastaliqText;
 use App\Support\Fonts\UrduFonts;
 use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Http\JsonResponse;
@@ -29,6 +30,8 @@ class UrduFontController extends Controller
         $props = [
             'catalog' => UrduFonts::catalog(),
             'sample' => UrduFonts::SAMPLE,
+            'print_fonts' => UrduFonts::printFonts(),
+            'print_shaper' => NastaliqText::available(),
             'default' => UrduFonts::DEFAULT,
             'company' => $company,
             'mine' => ['choice' => UrduFonts::userChoice($user), 'effective' => UrduFonts::forUser($user)],
@@ -42,13 +45,16 @@ class UrduFontController extends Controller
     public function updateCompany(Request $request): JsonResponse|RedirectResponse
     {
         $d = $request->validate([
-            'font' => ['nullable', 'string', Rule::in(UrduFonts::ids())],
+            'font' => ['sometimes', 'nullable', 'string', Rule::in(UrduFonts::ids())],
             'user_override' => ['sometimes', 'boolean'],
             'enabled' => ['sometimes', 'boolean'],
+            'print_font' => ['sometimes', 'nullable', 'string', Rule::in(UrduFonts::printFonts())],
+            'print_spacing' => ['sometimes', 'string', Rule::in(array_keys(UrduFonts::SPACINGS))],
         ]);
 
         $old = UrduFonts::company();
-        $new = ['font' => UrduFonts::normalise($d['font'] ?? null), 'user_override' => (bool) ($d['user_override'] ?? $old['user_override']), 'enabled' => (bool) ($d['enabled'] ?? $old['enabled'])];
+        $new = ['font' => array_key_exists('font', $d) ? UrduFonts::normalise($d['font']) : $old['font'], 'user_override' => (bool) ($d['user_override'] ?? $old['user_override']), 'enabled' => (bool) ($d['enabled'] ?? $old['enabled']),
+            'print_font' => array_key_exists('print_font', $d) ? $d['print_font'] : $old['print_font'], 'print_spacing' => $d['print_spacing'] ?? $old['print_spacing']];
         $row = UrduFonts::write(UrduFonts::KEY, $new);
         UrduFonts::forget($request->user());
 

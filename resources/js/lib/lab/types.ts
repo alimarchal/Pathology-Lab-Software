@@ -106,7 +106,7 @@ export interface Sheet {
     patient: { id: string; mrn: string; name: string; sex: string; dob?: string | null; age_days: number; age: string; is_pregnant: boolean };
     departments: SheetDepartment[];
     /** reference ranges in use that are not clinically reviewed yet; `blocking` = the lab refuses approval until they are */
-    range_review?: { unreviewed: number; blocking: boolean };
+    range_review?: { unreviewed: number; blocking: boolean; printed?: boolean };
     order_images?: SheetImageRef[];
 }
 

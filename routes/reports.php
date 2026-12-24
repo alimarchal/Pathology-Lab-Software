@@ -91,6 +91,7 @@ Route::middleware('auth')->group(function () {
             // digital signature stamp: the signer himself (reports.sign) or a profile manager; ownership is re-checked in the controller
             Route::get('/signatures/settings', [DigitalSignatureController::class, 'settings'])->middleware('permission:branding.view|signatures.manage|reports.sign')->name('signatures.settings');
             Route::put('/signatures/settings', [DigitalSignatureController::class, 'updateSettings'])->middleware('permission:branding.manage')->name('signatures.settings.update');
+            Route::put('/signatures/places', [DigitalSignatureController::class, 'updateSignatories'])->middleware('permission:branding.manage')->name('signatures.places.update');
             Route::get('/signatures/{userSignature}/image', [DigitalSignatureController::class, 'image'])->whereUuid('userSignature')->middleware('permission:signatures.manage|reports.sign')->name('signatures.image.show');
             Route::post('/signatures/{userSignature}/image', [DigitalSignatureController::class, 'storeImage'])->whereUuid('userSignature')->middleware(['permission:signatures.manage|reports.sign', 'throttle:upload'])->name('signatures.image');
             Route::delete('/signatures/{userSignature}/image', [DigitalSignatureController::class, 'destroyImage'])->whereUuid('userSignature')->middleware('permission:signatures.manage|reports.sign')->name('signatures.image.destroy');

@@ -3,6 +3,7 @@
 namespace Tests\Feature\Api;
 
 use App\Models\Party\Patient;
+use App\Models\Platform\Setting;
 use App\Models\User;
 use App\Services\Access\EffectivePermissions;
 use App\Services\Access\TwoFactorService;
@@ -183,6 +184,7 @@ class ApiV1AuthTest extends AccessTestCase
         $lab = $this->createLab();
         $patient = $this->asSystem(fn () => Patient::factory()->forBranch($lab['branch'])->create(['name' => 'Ayesha']));
         $this->signIn($lab['owner']);
+        Setting::put('portal', 'portal.force_password_change', true); // off by default: the printed password simply keeps working
         $issued = app(PatientPortalService::class)->issue($patient, $lab['owner']);
 
         $first = $this->login($issued['user']->email, $issued['temp_password'])->assertOk()->json('data');

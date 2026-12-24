@@ -21,7 +21,9 @@ interface Props {
     catalog: CatalogItem[];
     sample: string;
     default: string;
-    company: { font: string; user_override: boolean; enabled: boolean };
+    print_fonts: string[];
+    print_shaper: boolean;
+    company: { font: string; user_override: boolean; enabled: boolean; print_font: string | null; print_spacing: string };
     mine: { choice: string | null; effective: string };
     can_company: boolean;
 }
@@ -53,7 +55,7 @@ function Preview({ font, sample }: { font: string; sample: string }) {
     );
 }
 
-export default function UrduFontPage({ catalog, sample, default: def, company, mine, can_company }: Props) {
+export default function UrduFontPage({ catalog, sample, default: def, print_fonts, print_shaper, company, mine, can_company }: Props) {
     const { t, locale } = useI18n();
     const toast = useToast();
     const [font, setFont] = useState(company.font);
@@ -102,6 +104,24 @@ export default function UrduFontPage({ catalog, sample, default: def, company, m
                     </SettingsGroup>
                 ) : null}
 
+                {can_company ? (
+                    <SettingsGroup title={t('uf.print')} footer={print_shaper ? undefined : t('uf.printNote')}>
+                        <SettingRow label={t('uf.printFont')} help={t('uf.printFontHint')}>
+                            <SelectBox aria-label={t('uf.printFont')} className={controlClass} value={company.print_font ?? ''} disabled={busy} data-testid="urdu-print-font"
+                                onChange={(e) => { const id = e.target.value; if (id) setShown(id); void run(() => api.put('/settings/urdu-font', { print_font: id || null }), mine.effective); }}>
+                                <option value="">{t('uf.printFollow', { font: (print_shaper && print_fonts.includes(company.font) ? byId(company.font)?.label : byId(company.font)?.pdf_label) ?? '' })}</option>
+                                {catalog.filter((c) => print_fonts.includes(c.id)).map((c) => <option key={c.id} value={c.id}>{label(c)}</option>)}
+                            </SelectBox>
+                        </SettingRow>
+                        <SettingRow label={t('uf.printSpacing')}>
+                            <SelectBox aria-label={t('uf.printSpacing')} className={controlClass} value={company.print_spacing} disabled={busy} data-testid="urdu-print-spacing"
+                                onChange={(e) => void run(() => api.put('/settings/urdu-font', { print_spacing: e.target.value }), mine.effective)}>
+                                {(['compact', 'normal', 'wide'] as const).map((k) => <option key={k} value={k}>{t(`uf.spacing.${k}` as MessageKey)}</option>)}
+                            </SelectBox>
+                        </SettingRow>
+                    </SettingsGroup>
+                ) : null}
+
                 {can_company && company.enabled ? (
                     <SettingsGroup title={t('uf.company')} description={t('uf.companyHint')}>
                         <fieldset className="divide-y divide-line" data-testid="urdu-font-list">
@@ -114,7 +134,7 @@ export default function UrduFontPage({ catalog, sample, default: def, company, m
                                             <bdi dir="ltr" className="ltr-iso">{c.label}</bdi>
                                             {c.id === def ? <Badge tone="accent">{t('uf.default')}</Badge> : null}
                                         </span>
-                                        <span className={cn('block text-[12px]', font === c.id ? 'text-ink-2' : 'text-ink-3')}>{t(`uf.kind.${c.kind}` as MessageKey)}{c.pdf_same ? '' : ` · ${t('uf.pdfSub', { font: c.pdf_label })}`}</span>
+                                        <span className={cn('block text-[12px]', font === c.id ? 'text-ink-2' : 'text-ink-3')}>{t(`uf.kind.${c.kind}` as MessageKey)}{c.pdf_same || (print_shaper && print_fonts.includes(c.id)) ? '' : ` · ${t('uf.pdfSub', { font: c.pdf_label })}`}</span>
                                     </span>
                                 </label>
                             ))}

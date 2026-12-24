@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { router } from '@inertiajs/react';
-import { Check, ChevronDown, ChevronLeft, ChevronRight, CheckCheck, ClipboardList, Copy, FileText, History, PhoneCall, Save, Send, ShieldCheck, Stamp, TriangleAlert } from 'lucide-react';
+import { Check, ChevronDown, ChevronLeft, ChevronRight, CheckCheck, ClipboardList, Copy, FileText, History, PhoneCall, Save, Send, ShieldCheck, Stamp, TriangleAlert, Sparkles } from 'lucide-react';
 import AppLayout from '@/layouts/AppLayout';
 import { Badge, Button, Card, IconButton, LinkButton, useToast } from '@/components/ui';
 import { RowActions } from '@/components/datalist/RowActions';
@@ -12,7 +12,8 @@ import { PatientBanner } from '@/components/lab/PatientBanner';
 import { NotPerformedStrip } from '@/components/lab/NotPerformed';
 import { ImageStrip } from '@/components/lab/AnalyzerImages';
 import { AmendDialog, CriticalCallDialog, type AmendTarget, type CriticalTarget } from '@/components/lab/ResultDialogs';
-import { AiPanel } from '@/components/ai/AiPanel';
+import { AiPanel, type AiStatus } from '@/components/ai/AiPanel';
+import { IssueReport } from '@/components/lab/IssueReport';
 import { usePermission } from '@/lib/permissions';
 import { useI18n } from '@/lib/i18n';
 import { api, HttpError } from '@/lib/http';
@@ -38,6 +39,7 @@ export default function ResultSheet({ sheet }: Props) {
     const store = storeRef.current;
     const lastSheet = useRef(sheet);
     const [critical, setCritical] = useState<CriticalTarget | null>(null);
+    const [ai, setAi] = useState<AiStatus>('off');
     const [amend, setAmend] = useState<AmendTarget | null>(null);
     const [closed, setClosed] = useState<Record<string, boolean>>({});
     const [busy, setBusy] = useState<string | null>(null);
@@ -244,8 +246,10 @@ export default function ResultSheet({ sheet }: Props) {
                         {anyEnter ? <span aria-live="polite" data-testid="save-state" className={cn('text-[12px]', store.saveState === 'error' ? 'font-semibold text-danger' : 'text-ink-3 max-md:sr-only')}>{saveLabel}</span> : null}
                         {anyEnter && showEntry ? <Button size="sm" icon={<Save className="size-4" aria-hidden />} loading={busy === 'draft'} onClick={() => void saveDraft()} data-testid="save-draft">{t('lab.sheet.saveDraft')}</Button> : null}
                         {mayEnter && showEntry ? <Button id="sheet-submit" size="sm" variant={primary === 'submit' ? 'primary' : 'secondary'} icon={<Send className="size-4" aria-hidden />} loading={busy === 'submit'} onClick={() => void submit()} data-testid="submit-results">{t('lab.sheet.submit')}</Button> : null}
+                        {ai !== 'off' && anyFilled ? <Button size="sm" variant="ghost" icon={<Sparkles className={cn('size-4', ai === 'waiting' ? 'text-warning' : ai === 'accepted' ? 'text-success' : '')} aria-hidden />} onClick={() => document.getElementById('ai-panel-title')?.scrollIntoView({ behavior: 'smooth', block: 'center' })} data-testid="sheet-ai" data-status={ai}>{t(`lab.sheet.ai.${ai}` as 'lab.sheet.ai.none')}</Button> : null}
                         {anyVerify ? <Button size="sm" variant={primary === 'verify' ? 'primary' : 'secondary'} icon={<ShieldCheck className="size-4" aria-hidden />} loading={busy === 'verify'} onClick={() => void workflow('verify')} data-testid="verify-all">{t('lab.sheet.verify')}</Button> : null}
                         {anyApprove ? <Button size="sm" variant={primary === 'approve' ? 'primary' : 'secondary'} icon={<Stamp className="size-4" aria-hidden />} loading={busy === 'approve'} onClick={() => void workflow('approve')} data-testid="approve-all">{t('lab.sheet.approve')}</Button> : null}
+                        {!anyApprove && !anyVerify ? <IssueReport orderId={sheet.order.id} version={sheet.order.status} showOpen /> : null}
                         {can('reports.print') && anyFilled ? <IconButton label={t('lab.sheet.previewPdf')} icon={<FileText className="size-4" aria-hidden />} title={t('lab.sheet.previewHint')} onClick={() => void previewPdf()} data-testid="preview-pdf" /> : null}
                         <RowActions
                             label={t('lab.sheet.more')}
@@ -274,7 +278,7 @@ export default function ResultSheet({ sheet }: Props) {
                 {openConflicts > 0 ? <p role="status" className="rounded-lg bg-warning-soft px-3 py-1.5 text-[13px] font-medium text-warning" data-testid="conflict-banner">{t('an.conflict.N', { n: openConflicts })}</p> : null}
                 {banner ? <p role="alert" className="rounded-lg bg-danger-soft px-3 py-1.5 text-[13px] font-medium text-danger" data-testid="sheet-banner">{banner}</p> : null}
             </div>
-            {sheet.range_review && sheet.range_review.unreviewed > 0 ? <p role="status" className="no-print mb-4 flex items-center gap-2 px-1 text-[13px] text-warning" data-testid="range-review-banner"><TriangleAlert className="size-4 shrink-0" aria-hidden /><span>{t('cso.sheet.banner', { n: sheet.range_review.unreviewed })} {sheet.range_review.blocking ? t('cso.sheet.blocking') : t('cso.sheet.printNote')}</span></p> : null}
+            {sheet.range_review && sheet.range_review.unreviewed > 0 ? <p role="status" className="no-print mb-4 flex items-center gap-2 px-1 text-[13px] text-warning" data-testid="range-review-banner"><TriangleAlert className="size-4 shrink-0" aria-hidden /><span>{t('cso.sheet.banner', { n: sheet.range_review.unreviewed })} {sheet.range_review.blocking ? t('cso.sheet.blocking') : sheet.range_review.printed === false ? null : t('cso.sheet.printNote')}</span></p> : null}
 
             {sheet.order_images && sheet.order_images.length > 0 ? <div className="mb-4 overflow-hidden rounded-2xl border border-line"><ImageStrip images={sheet.order_images} canEdit={can('results.enter') || can('results.verify')} testId="order-images" /></div> : null}
 
@@ -294,7 +298,7 @@ export default function ResultSheet({ sheet }: Props) {
                 ))}
             </div>
 
-            <div className="mt-6"><AiPanel orderId={sheet.order.id} /></div>
+            <div className="mt-6"><AiPanel orderId={sheet.order.id} onStatus={setAi} /></div>
 
             <CriticalCallDialog target={critical} onClose={() => setCritical(null)} onLogged={(id) => { store.markCalled(id); reload(); }} />
             <AmendDialog target={amend} onClose={() => setAmend(null)} onDone={reload} />

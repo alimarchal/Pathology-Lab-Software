@@ -120,12 +120,13 @@ class DemoStaffSeeder extends Seeder
         }
     }
 
-    /** Signer profiles. The pathologist drew a signature and ticked the consent himself; the radiologist prints name and designation only. */
+    /** Signer profiles. The pathologist drew a signature and ticked the consent himself; the radiologist and the verifier print name and designation only. */
     private function signatures(): void
     {
         $profiles = [
             'pathologist' => ['Dr. Demo Pathologist', 'MBBS, FCPS (demo)', 'Consultant Pathologist', true],
             'radiologist' => ['Dr. Demo Radiologist', 'MBBS, FCPS (demo)', 'Consultant Radiologist', false],
+            'verifier' => ['Demo Verifier', 'BSc MLT (demo)', 'Senior Lab Technologist', false],
         ];
 
         foreach ($profiles as $handle => [$name, $qualification, $designation, $signs]) {

@@ -22,7 +22,6 @@ return [
     'app/Services/PatientPortalService.php::claimSession' => 'portal sign-in slot, explicit withoutTenancy, updated by the account primary key',
     'app/Services/PatientPortalService.php::releaseSession' => 'portal sign-out / staff release, explicit withoutTenancy, by the account primary key',
     'app/Services/PatientPortalService.php::checkSession' => 'portal session check in middleware before the tenant is resolved, by the user id / account primary key',
-    'app/Services/PatientPortalService.php::purgeExpiredTemporaryPasswords' => 'scheduled sweep across every company (clears expired temporary passwords), explicit withoutTenancy',
     'app/Services/Referrer/ReferrerPortalService.php::claimSession' => 'doctor-portal sign-in slot, explicit withoutTenancy, updated by the account primary key',
     'app/Services/Referrer/ReferrerPortalService.php::releaseSession' => 'doctor-portal sign-out / staff release, explicit withoutTenancy, by the account primary key',
     'app/Services/Referrer/ReferrerPortalService.php::checkSession' => 'doctor-portal session check in middleware before the tenant is resolved, by the user id / account primary key',

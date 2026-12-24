@@ -6,7 +6,7 @@ import { useI18n } from '@/lib/i18n';
 import { usePermission } from '@/lib/permissions';
 import { Link } from '@inertiajs/react';
 
-type Values = { format: 'a4' | 'a5' | 'thermal'; orientation: 'portrait' | 'landscape'; thermal_width: number; colour_mode: 'colour' | 'mono'; print_sample_ids: boolean; show_range_source: boolean };
+type Values = { format: 'a4' | 'a5' | 'thermal'; orientation: 'portrait' | 'landscape'; thermal_width: number; colour_mode: 'colour' | 'mono'; print_sample_ids: boolean; show_range_source: boolean; show_unreviewed_note: boolean };
 
 /** Paper of invoices, receipts and reports. The person printing can still pick another paper in the preview. */
 export default function Printing({ settings }: { settings: Values }) {
@@ -35,6 +35,7 @@ export default function Printing({ settings }: { settings: Values }) {
                 </SettingsGroup>
                 <SettingsGroup title={t('st.pr.content')} footer={can('branding.view') ? <Link href="/branding" className="font-medium text-accent hover:underline">{t('st.pr.design')}</Link> : undefined}>
                     <SettingRow inline label={t('st.pr.samples')} help={t('st.pr.samples.help')}><Switch label={t('st.pr.samples')} checked={v.print_sample_ids} onChange={(x) => set('print_sample_ids', x)} data-testid="st-sample-ids" /></SettingRow>
+                    <SettingRow inline label={t('st.pr.unreviewed')} help={t('st.pr.unreviewed.help')}><Switch label={t('st.pr.unreviewed')} checked={v.show_unreviewed_note} onChange={(x) => set('show_unreviewed_note', x)} data-testid="st-unreviewed-note" /></SettingRow>
                     <SettingRow inline label={t('st.pr.source')} help={t('st.pr.source.help')}><Switch label={t('st.pr.source')} checked={v.show_range_source} onChange={(x) => set('show_range_source', x)} data-testid="st-range-source" /></SettingRow>
                 </SettingsGroup>
             </div>

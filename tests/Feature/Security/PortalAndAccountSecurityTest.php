@@ -42,6 +42,7 @@ class PortalAndAccountSecurityTest extends AccessTestCase
 
     public function test_portal_login_is_limited_to_the_patients_own_records_and_forces_a_password_change(): void
     {
+        config(['lab.defaults' => ['portal.force_password_change' => true] + config('lab.defaults')]); // the strict mode; the easy one: EasyPortalPasswordTest
         $lab = $this->createLab();
         $patient = $this->asSystem(fn () => Patient::factory()->forBranch($lab['branch'])->create(['name' => 'Ayesha']));
         $this->signIn($lab['owner']);

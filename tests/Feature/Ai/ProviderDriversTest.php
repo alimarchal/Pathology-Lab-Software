@@ -98,7 +98,7 @@ class ProviderDriversTest extends TestCase
         Http::assertSent(function (Request $q) {
             $b = $q->data();
 
-            return $q->url() === 'https://api.deepseek.com/chat/completions' && $b['response_format'] === ['type' => 'json_object'] && $b['max_tokens'] === 1234 && $b['temperature'] === 0
+            return $q->url() === 'https://api.deepseek.com/chat/completions' && $b['response_format'] === ['type' => 'json_object'] && $b['max_tokens'] === 1234 && $b['temperature'] === 0 && $b['thinking'] === ['type' => 'disabled']
                 && str_contains($b['messages'][0]['content'], 'JSON Schema') && str_contains($b['messages'][0]['content'], 'summary_en');
         });
     }

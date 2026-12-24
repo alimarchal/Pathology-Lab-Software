@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Reports;
 use App\Http\Controllers\Controller;
 use App\Models\Result\UserSignature;
 use App\Services\Reports\DigitalSignature;
+use App\Services\Reports\ReportSignatories;
 use App\Services\Reports\ReportStorage;
 use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Http\JsonResponse;
@@ -31,6 +32,21 @@ class DigitalSignatureController extends Controller
         $this->stamps->setLabAllows((string) app(CurrentTenant::class)->companyId(), (bool) $data['allowed']);
 
         return $this->settings();
+    }
+
+    /** The up to three signature places under a report, in print order, each on or off. */
+    public function updateSignatories(Request $request, ReportSignatories $signatories): JsonResponse
+    {
+        $data = $request->validate([
+            'slots' => ['present', 'array', 'max:'.ReportSignatories::MAX], 'slots.*.signature_id' => ['required', 'uuid', 'distinct'], 'slots.*.active' => ['required', 'boolean'],
+        ]);
+        $ids = array_column($data['slots'], 'signature_id');
+        // tenant-scoped: a profile of another company does not exist here
+        abort_if(UserSignature::query()->whereIn('id', $ids)->count() !== count($ids), 422, 'Choose a signature from the list.');
+        $company = (string) app(CurrentTenant::class)->companyId();
+        $signatories->save($company, $data['slots']);
+
+        return response()->json(['data' => ['slots' => $signatories->slots($company)]]);
     }
 
     public function image(Request $request, string $userSignature): Response

@@ -15,6 +15,22 @@ A lab that issues thousands of reports a day cannot have a doctor sign each page
 3. **The signer opens his own profile** and adds an image: upload PNG/JPG (white or transparent background, up to 1 MB and 4000 x 2000 px) or draw it on the canvas with finger, stylus or mouse. A preview is shown.
 4. The signer ticks **"I authorise the system to apply my signature to reports I approve"** and switches **"Apply my digital signature automatically on reports I approve"** ON. Only the signer can switch it on; a profile manager can switch it OFF, remove the image, or replace it (which switches it OFF until the signer consents again).
 
+## Which signatures print (up to three)
+
+Settings > Approval & signatures > **Signatures on the report** has three places. Choose a person for each and switch it on or off. Only the places that are on print, in that order, on reports issued from then on. With none on, the people who approved the results print.
+
+- A chosen person who did not approve results on the report prints with name, qualification and an empty line to sign by hand, never with the signature image.
+- When the approver is not among the printed names, the line under the signatures says "Results approved by <name>", and the approver stays on record (`report_signers.printed = false`).
+- Needs `branding.manage`; every change is in the audit log (`report_signatories_changed`).
+
+## Verify and approve in one step
+
+Settings > Approval & signatures > **Verify and approve in one step** removes the separate Verify button in every department: Approve does both. Who may approve, the own-entry rule and the call for critical values stay as they are.
+
+## One or two people in the lab
+
+On the same page: **May verify own entry** and **May approve own entry**. Both are off; switch on both when one person enters, verifies and approves.
+
 ## When a stamp prints
 
 All of these must be true when the report is issued: lab switch on; profile active with an image; the signer's switch on with his own recorded consent; and the signer approved results that appear on this report. A user who only issues the report, or a co-signer who approved nothing on it, gets no stamp.

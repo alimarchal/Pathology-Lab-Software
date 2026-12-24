@@ -1,62 +1,94 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from '@inertiajs/react';
-import { ChevronRight, Download, FileText, HelpCircle, KeyRound } from 'lucide-react';
-import { Badge, Button, Card, EmptyState, Sheet } from '@/components/ui';
+import { Download, Eye, FileText, HelpCircle, KeyRound, Search } from 'lucide-react';
+import { Badge, Button, Card, EmptyState, Sheet, controlClass } from '@/components/ui';
 import { PortalShell } from '@/components/lab/PortalShell';
 import { TrendsPanel } from '@/components/trends/TrendsPanel';
 import { useI18n } from '@/lib/i18n';
-import { formatDate } from '@/lib/format';
+import { formatDate, formatMoney } from '@/lib/format';
+import { cn } from '@/lib/cn';
 import type { MessageKey } from '@/lib/i18n';
 
+interface Report { id: string; order_id: string; order_no: string | null; report_no: string; label: string | null; status: string; version: number; visited_at: string | null; released_at: string | null }
 interface Props {
     patient: { name: string; mrn: string };
+    lab?: string;
     orders: Array<{ id: string; order_no: string; ordered_at: string | null; status: string }>;
-    reports: Array<{ id: string; order_id: string; report_no: string; status: string; version: number; released_at: string | null }>;
+    reports: Report[];
     invoices?: Array<{ id: string; invoice_no: string; issued_at: string | null; status: string; total: string; paid: string; balance: string }>;
     dues?: string;
 }
+type Row = { key: string; date: string | null; title: string; no: string; report: Report | null };
 
-const row = 'flex min-h-12 w-full items-center gap-3 px-4 text-start hover:bg-hover sm:px-5';
+/** Searching is worth a box only when the list is longer than one look. */
+const SEARCH_FROM = 6;
+const th = 'px-5 py-2.5 text-start text-[12.5px] font-medium text-ink-3';
+const action = 'inline-flex h-10 items-center gap-1.5 rounded-lg px-3 text-[14px] font-medium transition';
 
-/** The patient's own released reports. Orders without a released report show as "being prepared" in the same list. */
-export default function PortalHome({ patient, orders, reports, invoices = [], dues = '0.00' }: Props) {
+/** The patient's own released reports as one plain list, latest visit first. An order without a released report shows as "being prepared" in its place. */
+export default function PortalHome({ patient, lab, orders, reports, invoices = [], dues = '0.00' }: Props) {
     const { t } = useI18n();
     const [help, setHelp] = useState(false);
-    const released = new Set(reports.map((r) => r.order_id));
-    const pending = orders.filter((o) => !released.has(o.id) && o.status !== 'cancelled');
-    return (
-        <PortalShell title={t('portal.home.title')} logout width="max-w-[720px]">
-            <h1 className="text-[24px] leading-8 font-bold tracking-tight text-ink">{t('portal.home.title')}</h1>
-            <p className="mt-1 text-[14px] text-ink-3">{patient.name} · <span className="ltr-iso">{patient.mrn}</span></p>
+    const [q, setQ] = useState('');
 
-            <Card className="mt-5 overflow-hidden">
-                {reports.length === 0 && pending.length === 0 ? <EmptyState icon={FileText} title={t('portal.home.none')} description={t('portal.home.noneHint')} /> : (
-                    <ul className="divide-y divide-line" data-testid="portal-reports">
-                        {reports.map((r) => (
-                            <li key={r.id} className="flex items-center gap-1 pe-2">
-                                <Link href={`/portal/reports/${r.id}`} className="flex min-h-16 min-w-0 flex-1 items-center gap-3 py-3 ps-4 hover:bg-hover sm:ps-5" data-testid="portal-view">
-                                    <span className="min-w-0 flex-1">
-                                        <span className="block text-[16px] font-semibold text-ink">{formatDate(r.released_at)}</span>
-                                        <span className="block text-[13px] text-ink-3"><span className="ltr-iso">{r.report_no}</span>{r.version > 1 ? ` · ${t('portal.home.amended', { n: r.version })}` : ''}</span>
-                                    </span>
-                                    {r.status === 'superseded' ? <Badge>{t('portal.home.superseded')}</Badge> : null}
-                                    <span className="inline-flex items-center gap-1 text-[15px] font-medium text-accent">{t('pt.home.open')}<ChevronRight className="size-4 rtl:rotate-180" aria-hidden /></span>
-                                </Link>
-                                <a href={`/portal/reports/${r.id}/pdf`} aria-label={`${t('portal.home.download')} ${r.report_no}`} title={t('portal.home.download')} className="grid size-11 shrink-0 place-items-center rounded-full text-ink-2 hover:bg-hover hover:text-ink" data-testid="portal-download">
-                                    <Download className="size-5" aria-hidden />
-                                </a>
-                            </li>
-                        ))}
-                        {pending.map((o) => (
-                            <li key={o.id} className="flex min-h-16 items-center gap-3 px-4 py-3 sm:px-5" data-testid="portal-pending">
-                                <span className="min-w-0 flex-1">
-                                    <span className="block text-[16px] font-semibold text-ink">{formatDate(o.ordered_at)}</span>
-                                    <span className="ltr-iso block text-[13px] text-ink-3">{o.order_no}</span>
-                                </span>
-                                <Badge tone="warning">{t('portal.home.preparing')}</Badge>
-                            </li>
-                        ))}
-                    </ul>
+    const rows = useMemo<Row[]>(() => {
+        const released = new Set(reports.map((r) => r.order_id));
+        const waiting = orders.filter((o) => !released.has(o.id) && o.status !== 'cancelled').map((o) => ({ key: o.id, date: o.ordered_at, title: t('pt.home.waiting'), no: o.order_no, report: null }));
+        const done = reports.map((r) => ({ key: r.id, date: r.visited_at ?? r.released_at, title: r.label?.trim() || t('pt.home.report'), no: r.report_no, report: r }));
+        return [...waiting, ...done].sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''));
+    }, [orders, reports, t]);
+    const needle = q.trim().toLowerCase();
+    const shown = needle === '' ? rows : rows.filter((r) => `${r.title} ${r.no} ${formatDate(r.date)}`.toLowerCase().includes(needle));
+    const latest = rows.find((r) => r.report !== null)?.report?.order_id;
+
+    return (
+        <PortalShell title={t('portal.home.title')} brand={lab} logout width="max-w-[1080px]">
+            <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+                <div className="min-w-0">
+                    <h1 className="text-[26px] leading-9 font-bold tracking-tight text-ink">{t('portal.home.title')}</h1>
+                    <p className="mt-0.5 text-[14px] text-ink-3">{patient.name} · <span className="ltr-iso">{patient.mrn}</span></p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                    <Button variant="ghost" icon={<HelpCircle className="size-4" aria-hidden />} onClick={() => setHelp(true)} data-testid="portal-help">{t('pt.helpLink')}</Button>
+                    <Link href="/portal/password" className={cn(action, 'text-ink-2 hover:bg-hover')} data-testid="portal-change-password"><KeyRound className="size-4" aria-hidden />{t('pt.home.change')}</Link>
+                </div>
+            </div>
+
+            <Card className="mt-5 overflow-hidden p-0">
+                {rows.length > SEARCH_FROM ? (
+                    <div className="relative border-b border-line p-3 sm:px-5">
+                        <Search className="pointer-events-none absolute top-1/2 size-4 -translate-y-1/2 text-ink-3 ltr:left-6 rtl:right-6 sm:ltr:left-8 sm:rtl:right-8" aria-hidden />
+                        <input type="search" value={q} onChange={(e) => setQ(e.target.value)} aria-label={t('pt.home.search')} placeholder={t('pt.home.search')} className={cn(controlClass, 'w-full ps-9 sm:max-w-sm')} data-testid="portal-search" />
+                    </div>
+                ) : null}
+                {rows.length === 0 ? <EmptyState icon={FileText} title={t('portal.home.none')} description={t('portal.home.noneHint')} /> : shown.length === 0 ? <p className="px-5 py-10 text-center text-[14px] text-ink-3">{t('pt.home.noMatch')}</p> : (
+                    <table className="w-full" data-testid="portal-reports">
+                        <thead className="border-b border-line bg-surface-2/60 max-md:sr-only">
+                            <tr><th scope="col" className={cn(th, 'w-40')}>{t('pt.home.date')}</th><th scope="col" className={th}>{t('pt.home.test')}</th><th scope="col" className={cn(th, 'w-60')}>{t('pt.home.no')}</th><th scope="col" className={cn(th, 'w-56 text-end')}><span className="sr-only">{t('pt.home.open')}</span></th></tr>
+                        </thead>
+                        <tbody className="divide-y divide-line">
+                            {shown.map(({ key, date, title, no, report }) => (
+                                <tr key={key} className="transition hover:bg-hover max-md:grid max-md:grid-cols-[1fr_auto] max-md:items-center max-md:gap-x-3 max-md:px-4 max-md:py-3" data-testid={report ? 'portal-report' : 'portal-pending'}>
+                                    <td className="text-[14px] whitespace-nowrap text-ink-2 max-md:order-2 max-md:col-start-1 max-md:text-[13px] max-md:text-ink-3 md:px-5 md:py-3.5">{formatDate(date)}</td>
+                                    <td className="min-w-0 max-md:order-1 max-md:col-span-2 md:px-5 md:py-3.5">
+                                        <span className="text-[15px] font-medium text-ink">{title}</span>
+                                        {report && report.order_id === latest ? <span className="ms-2"><Badge tone="accent">{t('pt.home.latest')}</Badge></span> : null}
+                                        {report && report.version > 1 ? <span className="ms-2 text-[13px] text-ink-3">{t('portal.home.amended', { n: report.version })}</span> : null}
+                                        {report?.status === 'superseded' ? <span className="ms-2"><Badge>{t('portal.home.superseded')}</Badge></span> : null}
+                                    </td>
+                                    <td className="ltr-iso text-[13px] text-ink-3 max-md:hidden md:px-5 md:py-3.5">{no}</td>
+                                    <td className="text-end whitespace-nowrap max-md:order-3 md:px-3 md:py-2">
+                                        {report ? (
+                                            <span className="inline-flex items-center gap-1">
+                                                <Link href={`/portal/reports/${report.id}`} className={cn(action, 'text-accent hover:bg-accent-soft')} data-testid="portal-view"><Eye className="size-4" aria-hidden />{t('pt.home.open')}</Link>
+                                                <a href={`/portal/reports/${report.id}/pdf`} aria-label={`${t('portal.home.download')} ${report.report_no}`} title={t('portal.home.download')} className={cn(action, 'text-ink-2 hover:bg-active')} data-testid="portal-download"><Download className="size-4" aria-hidden />PDF</a>
+                                            </span>
+                                        ) : <span className="md:pe-2"><Badge tone="warning">{t('portal.home.preparing')}</Badge></span>}
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
                 )}
             </Card>
 
@@ -66,14 +98,16 @@ export default function PortalHome({ patient, orders, reports, invoices = [], du
                 <section className="mt-6" aria-labelledby="inv-h">
                     <div className="mb-2 flex items-end justify-between gap-3 px-1">
                         <h2 id="inv-h" className="text-[15px] font-semibold text-ink">{t('pt.home.invoices')}</h2>
-                        {Number(dues) > 0 ? <p className="text-[14px] text-ink-2">{t('pt.home.due')} <span className="ltr-iso font-semibold text-ink">{dues}</span></p> : null}
+                        {Number(dues) > 0 ? <p className="text-[14px] text-ink-2">{t('pt.home.due')} <span className="ltr-iso font-semibold text-ink">{formatMoney(dues)}</span></p> : null}
                     </div>
-                    <Card className="overflow-hidden">
+                    <Card className="overflow-hidden p-0">
                         <ul className="divide-y divide-line" data-testid="portal-invoices">
                             {invoices.map((i) => (
-                                <li key={i.id} className="flex items-center justify-between gap-3 px-4 py-3 text-[14px] sm:px-5">
-                                    <span className="min-w-0"><span className="block text-ink">{formatDate(i.issued_at)}</span><span className="ltr-iso block text-[13px] text-ink-3">{i.invoice_no}</span></span>
-                                    <span className="flex items-center gap-3"><span className="ltr-iso tabular-nums">{i.total}</span><Badge tone={i.status === 'paid' ? 'success' : 'warning'}>{i.status === 'paid' ? t('pt.home.paid') : t('pt.home.owing', { amount: i.balance })}</Badge></span>
+                                <li key={i.id} className="flex items-center gap-4 px-4 py-3 text-[14px] sm:px-5">
+                                    <span className="w-28 shrink-0 text-ink-2">{formatDate(i.issued_at)}</span>
+                                    <span className="ltr-iso min-w-0 flex-1 truncate text-[13px] text-ink-3">{i.invoice_no}</span>
+                                    <span className="ltr-iso tabular-nums text-ink">{formatMoney(i.total)}</span>
+                                    <Badge tone={i.status === 'paid' ? 'success' : 'warning'}>{i.status === 'paid' ? t('pt.home.paid') : t('pt.home.owing', { amount: i.balance })}</Badge>
                                 </li>
                             ))}
                         </ul>
@@ -81,10 +115,6 @@ export default function PortalHome({ patient, orders, reports, invoices = [], du
                 </section>
             ) : null}
 
-            <Card className="mt-6 divide-y divide-line overflow-hidden text-[15px] font-medium text-ink">
-                <button type="button" onClick={() => setHelp(true)} className={row} data-testid="portal-help"><HelpCircle className="size-5 text-ink-3" aria-hidden /><span className="flex-1">{t('pt.helpLink')}</span><ChevronRight className="size-4 text-ink-3 rtl:rotate-180" aria-hidden /></button>
-                <Link href="/portal/password" className={row} data-testid="portal-change-password"><KeyRound className="size-5 text-ink-3" aria-hidden /><span className="flex-1">{t('pt.home.change')}</span><ChevronRight className="size-4 text-ink-3 rtl:rotate-180" aria-hidden /></Link>
-            </Card>
             <Sheet open={help} onClose={() => setHelp(false)} title={t('pt.faq.title')}>
                 <div className="flex flex-col gap-4">
                     {[1, 2, 3, 4].map((n) => (

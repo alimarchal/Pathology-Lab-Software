@@ -41,6 +41,8 @@ class PortalAccessControlTest extends TestCase
         parent::setUp();
         Storage::fake(config('lab.phi_disk', 'phi'));
         config(['inertia.testing.ensure_pages_exist' => false]);
+        // the strict mode: the printed password expires and an own one must be chosen (the stock default is covered by EasyPortalPasswordTest)
+        config(['lab.defaults' => ['portal.force_password_change' => true, 'reports.print_portal_credentials' => true] + config('lab.defaults')]);
         $this->lab = $this->createLab('Portal Access Lab');
         $this->ayesha = $this->patientWithReport($this->lab, 'Ayesha Khan', '0300-1111111');
         $this->bilal = $this->patientWithReport($this->lab, 'Bilal Ahmed', '0300-2222222');

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Portal;
 
 use App\Http\Controllers\Controller;
 use App\Models\Billing\Invoice;
+use App\Models\Company;
 use App\Models\Order\Order;
 use App\Models\Party\Patient;
 use App\Models\Party\PatientPortalAccount;
@@ -68,7 +69,7 @@ class PortalSessionController extends Controller
         }
 
         // first sign-in with the printed temporary password: prove you are the patient (date of birth or last 4 phone digits)
-        if ($account->must_change_password) {
+        if ($account->must_change_password && ($account->last_login_at === null || $portal->forcesChange((string) $account->company_id))) {
             $patient = app(CurrentTenant::class)->withoutTenancy(fn () => Patient::query()->withoutGlobalScopes()->find($account->patient_id));
             $second = trim((string) ($data['second_check'] ?? ''));
 
@@ -129,10 +130,31 @@ class PortalSessionController extends Controller
             'dues' => number_format((float) $invoices->whereIn('status', ['issued', 'partially_paid'])->sum('balance'), 2, '.', ''),
             'orders' => Order::query()->orderByDesc('ordered_at')->limit(50)->get(['id', 'order_no', 'ordered_at', 'status'])
                 ->map(fn ($o) => ['id' => $o->id, 'order_no' => $o->order_no, 'ordered_at' => $o->ordered_at?->toIso8601String(), 'status' => $o->status]),
-            // only reports the lab has released
-            'reports' => Report::query()->whereNotNull('released_at')->orderByDesc('released_at')->limit(50)->get(['id', 'order_id', 'report_no', 'status', 'version', 'released_at'])
-                ->map(fn ($r) => ['id' => $r->id, 'order_id' => $r->order_id, 'report_no' => $r->report_no, 'status' => $r->status, 'version' => $r->version, 'released_at' => $r->released_at?->toIso8601String()]),
+            'lab' => $this->labName(),
+            'reports' => $this->reports(),
         ]);
+    }
+
+    /**
+     * Reports the lab has released, the latest visit first; an older version is left out once its replacement is released.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function reports(): array
+    {
+        $rows = Report::query()->whereNotNull('released_at')->whereIn('status', ['final', 'superseded'])->with('order:id,order_no,ordered_at')->orderByDesc('released_at')->limit(200)
+            ->get(['id', 'company_id', 'order_id', 'report_no', 'status', 'version', 'released_at', 'group_key', 'group_label']);
+        $current = $rows->where('status', 'final')->map(fn (Report $r) => $r->order_id.'|'.$r->group_key)->flip();
+
+        return $rows->reject(fn (Report $r) => $r->status !== 'final' && $current->has($r->order_id.'|'.$r->group_key))
+            ->sort(fn (Report $a, Report $b) => [$b->order?->ordered_at, $b->released_at, $a->report_no] <=> [$a->order?->ordered_at, $a->released_at, $b->report_no])->take(100)
+            ->map(fn (Report $r) => ['id' => $r->id, 'order_id' => $r->order_id, 'order_no' => $r->order?->order_no, 'report_no' => $r->report_no, 'label' => $r->group_label, 'status' => $r->status, 'version' => $r->version,
+                'visited_at' => $r->order?->ordered_at?->toIso8601String(), 'released_at' => $r->released_at?->toIso8601String()])->values()->all();
+    }
+
+    private function labName(): string
+    {
+        return (string) Company::query()->whereKey(app(CurrentTenant::class)->companyId())->value('name');
     }
 
     public function destroy(Request $request, AuditLogger $audit, PatientPortalService $portal): RedirectResponse

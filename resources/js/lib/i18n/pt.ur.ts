@@ -3,6 +3,14 @@ import type { ptEn } from '@/lib/i18n/pt.en';
 /** Urdu strings of the platform tools, audit-log viewer and SMS gateway screens. Ids, numbers and URLs stay Latin (.ltr-iso). */
 export const ptUr: Record<keyof typeof ptEn, string> = {
     'pt.home.open': 'کھولیں',
+    'pt.home.date': 'وزٹ کی تاریخ',
+    'pt.home.test': 'ٹیسٹ',
+    'pt.home.no': 'رپورٹ نمبر',
+    'pt.home.latest': 'تازہ ترین',
+    'pt.home.report': 'رپورٹ',
+    'pt.home.waiting': 'ٹیسٹ جاری ہیں',
+    'pt.home.search': 'ٹیسٹ، تاریخ یا نمبر سے تلاش کریں',
+    'pt.home.noMatch': 'تلاش کے مطابق کوئی رپورٹ نہیں ملی۔',
     'pt.nav.usage': 'استعمال',
     'pt.newCompany': 'نئی کمپنی',
     'pt.suspended': 'معطل',

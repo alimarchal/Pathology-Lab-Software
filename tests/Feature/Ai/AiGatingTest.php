@@ -8,6 +8,8 @@ use App\Models\Ai\AiAnalysisRun;
 use App\Models\Order\Order;
 use App\Models\Platform\Setting;
 use App\Models\Result\Result;
+use App\Models\User;
+use App\Services\Access\EffectivePermissions;
 use App\Services\Ai\AiAnalysisService;
 use App\Services\Ai\AiPayloadBuilder;
 use App\Services\Ai\AiSettings;
@@ -15,10 +17,12 @@ use App\Support\Access\NavBuilder;
 use App\Support\Ai\AiWarning;
 use App\Support\Rbac\PermissionCatalog;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Defer\DeferredCallbackCollection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
+use Spatie\Permission\PermissionRegistrar;
 use Tests\Support\BuildsAiFixtures;
 use Tests\TestCase;
 
@@ -46,7 +50,7 @@ class AiGatingTest extends TestCase
 
     private function settings(array $change): void
     {
-        $this->inLab($this->lab, fn () => app(AiSettings::class)->update($change, $this->lab['owner']));
+        $this->inLab($this->lab, fn () => app(AiSettings::class)->update($change, isset($change['advanced']['auto_on_entered']) ? (new User)->forceFill(['id' => $this->lab['owner']->id, 'company_id' => null]) : $this->lab['owner']));
     }
 
     // ---- consent / switches -------------------------------------------------------------------------------------------------
@@ -205,8 +209,8 @@ class AiGatingTest extends TestCase
         $this->ai($this->lab, 'path')->getJson(route('ai.usage'))->assertForbidden();
         $this->ai($this->lab, 'path')->postJson(route('ai.analyses.review', $id), ['decision' => 'accepted'])->assertOk();
 
-        // branch manager can look and request, but neither review nor configure
-        $this->ai($this->lab, 'manager')->getJson(route('ai.analyses.index'))->assertOk();
+        // a branch manager gets nothing of it unless the owner gives it
+        $this->ai($this->lab, 'manager')->getJson(route('ai.analyses.index'))->assertForbidden();
         $this->ai($this->lab, 'manager')->postJson(route('ai.analyses.review', $id), ['decision' => 'rejected'])->assertForbidden();
         $this->ai($this->lab, 'manager')->getJson(route('ai.settings.show'))->assertForbidden();
 
@@ -225,11 +229,9 @@ class AiGatingTest extends TestCase
         foreach (['Pathologist', 'Radiologist'] as $role) {
             $this->assertEqualsCanonicalizing(['ai.view', 'ai.request', 'ai.review'], array_values(array_filter($roles[$role], fn ($p) => str_starts_with($p, 'ai.'))));
         }
-        foreach (['Receptionist', 'Technician', 'Phlebotomist', 'Accountant', 'Store Keeper', 'Patient'] as $role) {
+        foreach (['Branch Manager', 'Receptionist', 'Technician', 'Phlebotomist', 'Accountant', 'Store Keeper', 'Patient'] as $role) {
             $this->assertSame([], array_values(array_filter($roles[$role], fn ($p) => str_starts_with($p, 'ai.'))), $role);
         }
-        $this->assertNotContains('ai.configure', $roles['Branch Manager']);
-        $this->assertNotContains('ai.review', $roles['Branch Manager']);
     }
 
     public function test_the_nav_entry_appears_only_with_ai_view(): void
@@ -347,7 +349,7 @@ class AiGatingTest extends TestCase
 
         $this->assertSame(['patient', 'clinical_note', 'results'], array_keys($p->data));
         $this->assertSame(['age_band' => '30-39 years', 'sex' => 'male', 'pregnant' => false], $p->data['patient']);
-        $this->assertSame(['code', 'name', 'test', 'value', 'unit', 'ref_low', 'ref_high', 'critical_low', 'critical_high', 'ref_text', 'flag', 'delta_percent', 'delta_flag'], array_keys($p->data['results'][0]));
+        $this->assertSame(['code', 'name', 'test', 'value', 'unit', 'ref_low', 'ref_high', 'critical_low', 'critical_high', 'ref_text', 'flag', 'delta_percent', 'delta_flag', 'previous'], array_keys($p->data['results'][0]));
         foreach ([self::NAME, 'Zubair', 'Khanzada', self::CNIC, '1112223', self::MRN, self::ORDER_NO, 'Rashid', 'Gulberg', $this->order['order']->id, $this->order['patient']->id] as $needle) {
             $this->assertStringNotContainsStringIgnoringCase((string) $needle, $json);
         }
@@ -380,6 +382,60 @@ class AiGatingTest extends TestCase
         $this->assertStringContainsString('<clinical_note>', Http::recorded()->first()[0]->data()['messages'][0]['content']);
     }
 
+    /** Whoever was not given an AI permission, an owner included, sees nothing of it: no menu, no settings card, no page, no data. */
+    public function test_without_the_permission_nobody_sees_or_reaches_anything_of_the_ai(): void
+    {
+        $this->fakeEnsemble();
+        $id = $this->ai($this->lab)->postJson(route('ai.orders.analyses.store', $this->order['order']->id))->assertStatus(202)->json('data.analysis.id');
+        $owner = $this->lab['owner'];
+        $this->ai($this->lab, 'owner')->get(route('ai.settings.show'))->assertOk();
+
+        foreach (PermissionCatalog::INTRODUCED_AI as $p) {
+            $this->asSystem(fn () => $this->ins('user_permission_denies', ['company_id' => $owner->company_id, 'user_id' => $owner->id, 'permission_id' => DB::table('permissions')->where('name', $p)->value('id')]));
+        }
+        app(EffectivePermissions::class)->flush();
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+        foreach ([$owner, $this->staff($this->lab, 'Branch Manager'), $this->staff($this->lab, 'Receptionist')] as $user) {
+            $as = fn () => $this->as($user);
+            foreach ([route('ai.settings.show'), route('ai.usage'), route('ai.analyses.index'), route('ai.analyses.show', $id), route('ai.orders.analyses', $this->order['order']->id)] as $url) {
+                $this->assertContains($as()->get($url)->status(), [403, 404], $url);
+                $this->assertContains($as()->getJson($url)->status(), [403, 404], $url);
+            }
+            $as()->postJson(route('ai.orders.analyses.store', $this->order['order']->id))->assertForbidden();
+            $as()->postJson(route('ai.analyses.review', $id), ['decision' => 'accepted'])->assertForbidden();
+            $as()->postJson(route('ai.analyses.print', $id), ['print' => true])->assertForbidden();
+            $as()->putJson(route('ai.settings.update'), ['enabled' => true])->assertForbidden();
+            $as()->postJson(route('ai.settings.consent'), ['accept' => true])->assertForbidden();
+            $nav = json_encode($this->inLab($this->lab, fn () => app(NavBuilder::class)->forUser($user->fresh())), JSON_UNESCAPED_SLASHES);
+            $this->assertStringNotContainsString('lab/ai', (string) $nav, 'no menu entry');
+        }
+
+        // report settings stay open to the owner, without the AI part
+        $this->as($owner)->getJson('/settings/report-extras')->assertOk()->assertJsonMissingPath('ai_warning')->assertJsonMissingPath('print_ai')->assertJsonPath('previous_results', 2);
+        $this->as($owner)->putJson('/settings/report-extras', ['print_ai' => false])->assertForbidden();
+        $this->as($owner)->putJson('/settings/report-extras', ['previous_results' => 1])->assertOk();
+    }
+
+    public function test_only_the_super_admin_may_switch_the_automatic_analysis(): void
+    {
+        $put = fn (bool $on) => $this->ai($this->lab, 'owner')->putJson(route('ai.settings.update'), ['advanced' => ['auto_on_entered' => $on]]);
+        $put(true)->assertForbidden();
+        $put(false)->assertOk(); // unchanged: the owner can save the other settings
+        $this->assertFalse($this->inLab($this->lab, fn () => app(AiSettings::class)->autoOnEntered()));
+
+        $this->ai($this->lab, 'owner')->getJson(route('ai.settings.show'))->assertOk()->assertJsonPath('can_auto', false);
+
+        // the platform's super admin, after entering the lab
+        $super = User::factory()->create(['company_id' => null, 'default_branch_id' => null]);
+        $this->flushSession();
+        $this->app['auth']->forgetGuards();
+        $this->actingAs($super)->post(route('platform.acting-company.store'), ['company_id' => $this->lab['company']->id])->assertRedirect();
+        $this->getJson(route('ai.settings.show'))->assertOk()->assertJsonPath('can_auto', true);
+        $this->putJson(route('ai.settings.update'), ['advanced' => ['auto_on_entered' => true]])->assertOk();
+        $this->assertTrue($this->inLab($this->lab, fn () => app(AiSettings::class)->autoOnEntered()));
+    }
+
     // ---- auto trigger ------------------------------------------------------------------------------------------------------
 
     public function test_auto_analysis_is_queued_once_per_order_when_results_reach_entered(): void
@@ -407,16 +463,43 @@ class AiGatingTest extends TestCase
         $this->fakeEnsemble();
         $job = fn () => $this->inLab($this->lab, fn () => (new AutoAnalyseOrderJob($this->order['order']->id))->handle(app(AiAnalysisService::class), app(AiSettings::class)));
 
-        $job(); // auto_on_entered is off by default
+        $this->asSystem(fn () => DB::table('order_items')->whereIn('id', $this->order['items'])->update(['status' => 'resulted']));
+        $this->settings(['advanced' => ['auto_on_entered' => false]]);
+        $job();
         Http::assertNothingSent();
 
         $this->settings(['advanced' => ['auto_on_entered' => true]]);
         $job();
-        $a = $this->theAnalysis();
-        $this->assertSame(['auto', 'done', null], [$a->source, $a->status, $a->requested_by]);
+        $all = $this->asSystem(fn () => AiAnalysis::withoutGlobalScopes()->get());
+        $this->assertSame([['auto', 'done', null], ['auto', 'done', null]], $all->map(fn ($a) => [$a->source, $a->status, $a->requested_by])->all(), 'one per test');
+        $this->assertEqualsCanonicalizing(array_values($this->order['items']), $all->pluck('order_item_id')->all());
 
-        $job(); // idempotent
-        $this->assertSame(1, $this->asSystem(fn () => AiAnalysis::withoutGlobalScopes()->count()));
+        $job(); // the same values are never sent again
+        $this->assertSame(2, $this->asSystem(fn () => AiAnalysis::withoutGlobalScopes()->count()));
+
+        $this->asSystem(fn () => DB::table('results')->where('id', $this->order['results']['glu'])->update(['value_numeric' => 141])); // a corrected value: that test once more
+        $job();
+        $this->assertSame(3, $this->asSystem(fn () => AiAnalysis::withoutGlobalScopes()->count()));
+    }
+
+    public function test_without_a_queue_worker_the_analysis_runs_after_the_response(): void
+    {
+        config(['ai.queue' => 'deferred', 'queue.default' => 'database']);
+        $this->fakeEnsemble();
+        $r = $this->ai($this->lab)->postJson(route('ai.orders.analyses.store', $this->order['order']->id))->assertStatus(202);
+
+        $this->assertSame('queued', $r->json('data.analysis.status'), 'the person does not wait for the model');
+        $this->assertSame('done', $this->theAnalysis()->status);
+        $this->assertSame(0, DB::table('jobs')->count());
+
+        $this->settings(['advanced' => ['auto_on_entered' => true]]);
+        // the automatic round too: results reach entered -> both tests are analysed, nothing waits on a queue
+        $this->asSystem(fn () => DB::table('order_items')->whereIn('id', $this->order['items'])->update(['status' => 'resulted']));
+        $this->asSystem(fn () => DB::table('results')->where('id', $this->order['results']['hb'])->update(['status' => 'draft']));
+        $this->asSystem(fn () => Result::query()->findOrFail($this->order['results']['hb'])->markEntered($this->lab['tech']));
+        $this->app->make(DeferredCallbackCollection::class)->invoke();
+        $this->assertSame(['done', 'done'], $this->asSystem(fn () => AiAnalysis::withoutGlobalScopes()->where('source', 'auto')->pluck('status')->all()));
+        $this->assertSame(0, DB::table('jobs')->count());
     }
 
     public function test_auto_trigger_is_inert_when_the_platform_switch_is_off(): void

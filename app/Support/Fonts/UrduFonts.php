@@ -37,20 +37,33 @@ final class UrduFonts
      */
     private const FONTS = [
         'nastaliq' => ['label' => 'Noto Nastaliq Urdu', 'label_ur' => 'نوٹو نستعلیق اردو', 'family' => 'Noto Nastaliq Urdu', 'kind' => 'nastaliq', 'pdf' => 'lateef', 'pdf_size' => 1.45, 'pdf_lh' => 1.9],
+        'gulzar' => ['label' => 'Gulzar', 'label_ur' => 'گلزار', 'family' => 'Gulzar', 'kind' => 'nastaliq', 'pdf' => 'lateef', 'pdf_size' => 1.45, 'pdf_lh' => 1.9],
         'naskh' => ['label' => 'Noto Naskh Arabic', 'label_ur' => 'نوٹو نسخ', 'family' => 'Noto Naskh Arabic', 'kind' => 'naskh', 'pdf' => 'scheherazade', 'pdf_size' => 1.15, 'pdf_lh' => 1.8],
         'notosans' => ['label' => 'Noto Sans Arabic', 'label_ur' => 'نوٹو سینز عربی', 'family' => 'Noto Sans Arabic', 'kind' => 'sans', 'pdf' => 'vazirmatn', 'pdf_size' => 1.08, 'pdf_lh' => 1.75],
-        'amiri' => ['label' => 'Amiri', 'label_ur' => 'امیری', 'family' => 'Amiri', 'kind' => 'naskh', 'pdf' => 'amiri', 'pdf_size' => 1.15, 'pdf_lh' => 1.9],
+        'amiri' => ['label' => 'Amiri', 'label_ur' => 'امیری', 'family' => 'Amiri', 'kind' => 'naskh', 'pdf' => 'amiri', 'pdf_size' => 1.15, 'pdf_lh' => 2.1],
         'lateef' => ['label' => 'Lateef', 'label_ur' => 'لطیف', 'family' => 'Lateef', 'kind' => 'naskh', 'pdf' => 'lateef', 'pdf_size' => 1.45, 'pdf_lh' => 1.9],
-        'scheherazade' => ['label' => 'Scheherazade New', 'label_ur' => 'شہرزاد نیو', 'family' => 'Scheherazade New', 'kind' => 'naskh', 'pdf' => 'scheherazade', 'pdf_size' => 1.15, 'pdf_lh' => 1.8],
+        'scheherazade' => ['label' => 'Scheherazade New', 'label_ur' => 'شہرزاد نیو', 'family' => 'Scheherazade New', 'kind' => 'naskh', 'pdf' => 'scheherazade', 'pdf_size' => 1.15, 'pdf_lh' => 2.1],
         'harmattan' => ['label' => 'Harmattan', 'label_ur' => 'ہرمتن', 'family' => 'Harmattan', 'kind' => 'sans', 'pdf' => 'vazirmatn', 'pdf_size' => 1.08, 'pdf_lh' => 1.75],
-        'vazirmatn' => ['label' => 'Vazirmatn', 'label_ur' => 'وزیرمتن', 'family' => 'Vazirmatn', 'kind' => 'sans', 'pdf' => 'vazirmatn', 'pdf_size' => 1.08, 'pdf_lh' => 1.75],
+        'vazirmatn' => ['label' => 'Vazirmatn', 'label_ur' => 'وزیرمتن', 'family' => 'Vazirmatn', 'kind' => 'sans', 'pdf' => 'vazirmatn', 'pdf_size' => 1.08, 'pdf_lh' => 2.0],
     ];
+
+    /** Printed as shaped outlines (Services\Reports\Pdf\NastaliqText), where the server has HarfBuzz; `pdf` above is the stand-in without it. */
+    public const PRINT_SHAPED = ['nastaliq', 'gulzar'];
 
     /** TTF sets mPDF embeds (file stem: resources/fonts/urdu/<stem>-regular.ttf and -bold.ttf). */
     public const PDF_SETS = ['lateef', 'scheherazade', 'vazirmatn', 'amiri'];
 
+    /** Line spacing of printed Urdu, as a factor on the face's own line-height. */
+    public const SPACINGS = ['compact' => 0.85, 'normal' => 1.0, 'wide' => 1.2];
+
     /** Urdu pangram-like sample used for live previews (Settings) and the font check pages. */
     public const SAMPLE = 'مریض کا نام: محمد علی خان — ہیموگلوبن 13.5 g/dL، ٹھیک ہے۔ ڈاکٹر کی ہدایات: پانی زیادہ پئیں۔';
+
+    /** Faces a lab may pick for paper. @return list<string> */
+    public static function printFonts(): array
+    {
+        return [...self::PRINT_SHAPED, ...self::PDF_SETS];
+    }
 
     /** @return list<string> */
     public static function ids(): array
@@ -96,12 +109,18 @@ final class UrduFonts
 
     // ---- stored choice ------------------------------------------------------------------------------------------------
 
-    /** `enabled` false = screens use the device's own Urdu font; printed documents keep `font`. @return array{font: string, user_override: bool, enabled: bool} */
+    /**
+     * `enabled` false = screens use the device's own Urdu font. Printed documents use `print_font` (one of the faces a PDF can really embed), or follow
+     * `font` while none is chosen.
+     *
+     * @return array{font: string, user_override: bool, enabled: bool, print_font: ?string, print_spacing: string}
+     */
     public static function company(): array
     {
         $v = self::rowValue(self::read(self::KEY));
 
-        return ['font' => self::normalise($v['font'] ?? null), 'user_override' => (bool) ($v['user_override'] ?? true), 'enabled' => (bool) ($v['enabled'] ?? true)];
+        return ['font' => self::normalise($v['font'] ?? null), 'user_override' => (bool) ($v['user_override'] ?? true), 'enabled' => (bool) ($v['enabled'] ?? true),
+            'print_font' => in_array($v['print_font'] ?? null, self::printFonts(), true) ? (string) $v['print_font'] : null, 'print_spacing' => isset(self::SPACINGS[$v['print_spacing'] ?? '']) ? (string) $v['print_spacing'] : 'normal'];
     }
 
     public static function forUser(?User $user): string
@@ -183,13 +202,24 @@ final class UrduFonts
         return $row !== null && is_array($row->value) ? $row->value : [];
     }
 
-    /** Safe variant for code that may run without a tenant (queue, CLI, tests): falls back to the default. */
+    /** The font of printed documents. Safe for code that may run without a tenant (queue, CLI, tests): falls back to the default. */
     public static function companyOrDefault(): string
     {
         try {
-            return self::company()['font'];
+            $c = self::company();
+
+            return $c['print_font'] ?? $c['font'];
         } catch (\Throwable) {
             return self::DEFAULT;
+        }
+    }
+
+    public static function spacing(): float
+    {
+        try {
+            return self::SPACINGS[self::company()['print_spacing']];
+        } catch (\Throwable) {
+            return 1.0;
         }
     }
 
@@ -201,7 +231,7 @@ final class UrduFonts
         $face = self::pdfId($id ?? self::companyOrDefault());
         $m = self::meta($face);
 
-        return '.ur{font-family:'.self::mpdfKey($face).';font-size:'.$m['pdf_size'].'em;line-height:'.$m['pdf_lh'].';}';
+        return '.ur{font-family:'.self::mpdfKey($face).';font-size:'.$m['pdf_size'].'em;line-height:'.round($m['pdf_lh'] * self::spacing(), 2).';}';
     }
 
     /** The mPDF font key of a PDF set. */

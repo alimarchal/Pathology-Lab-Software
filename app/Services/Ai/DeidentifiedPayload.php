@@ -15,5 +15,6 @@ final class DeidentifiedPayload
         public readonly string $hash,
         public readonly array $index,
         public readonly array $orderedTestCodes,
+        public readonly string $specialist = Specialist::DEFAULT,
     ) {}
 }

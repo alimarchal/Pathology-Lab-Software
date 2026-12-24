@@ -105,6 +105,52 @@ class SampleReports
         ], $override);
     }
 
+    /**
+     * An invented lab with every field of the letterhead and footer filled to the brim: shows how much a template can carry. No real laboratory, number,
+     * licence or address: a sample report must never pass for one of a real lab.
+     *
+     * @param  array<string, mixed>  $override
+     * @return array<string, mixed>
+     */
+    public static function fullStyle(array $override = []): array
+    {
+        return self::style($override + [
+            'lab_name' => 'Mehrgarh Clinical Laboratories',
+            'tagline' => 'Pathology | Radiology | Molecular Diagnostics',
+            'logo' => self::sampleLogo(),
+            'header_left' => ['Head Office: 14-B Sample Avenue, Block 5, Gulberg III, Lahore 54000', 'Open 24 hours, 7 days a week'],
+            'header_center' => [],
+            'header_right' => ['UAN: 042-000 000 000', 'WhatsApp: 0300-0000000', 'info@mehrgarh-labs.example', 'www.mehrgarh-labs.example'],
+            'footer_left' => ['Branches: Gulberg 042-0000001 | DHA Phase 5 042-0000002 | Johar Town 042-0000003', 'Faisalabad 041-0000004 | Rawalpindi 051-0000005 | Multan 061-0000006'],
+            'footer_center' => ['Healthcare Commission Reg. No. R-00000 | NTN 0000000-0'],
+            'footer_right' => ['Complaints: 042-0000009'],
+            'accreditation' => 'Quality management aligned with ISO 15189:2022',
+            'branch_line' => 'Collected at: Main Branch, Gulberg III, Lahore',
+            'footer_cta' => 'Free home sample collection: WhatsApp 0300-0000000',
+            'disclaimer' => 'Results relate only to the sample received. Clinical correlation is advised. Please contact the laboratory within 24 hours if a result is unexpected.',
+        ]);
+    }
+
+    /** A drawn emblem (a drop in a ring), not anybody's trademark. */
+    private static function sampleLogo(): string
+    {
+        $im = imagecreatetruecolor(400, 400);
+        imagesavealpha($im, true);
+        imagefill($im, 0, 0, imagecolorallocatealpha($im, 0, 0, 0, 127));
+        $blue = imagecolorallocate($im, 11, 95, 165);
+        $white = imagecolorallocate($im, 255, 255, 255);
+        imagefilledellipse($im, 200, 200, 380, 380, $blue);
+        imagefilledellipse($im, 200, 200, 340, 340, $white);
+        imagefilledellipse($im, 200, 240, 150, 150, $blue);
+        imagefilledpolygon($im, [200, 70, 132, 212, 268, 212], $blue);
+        imagefilledrectangle($im, 188, 205, 212, 285, $white);
+        imagefilledrectangle($im, 160, 233, 240, 257, $white);
+        ob_start();
+        imagepng($im);
+
+        return 'data:image/png;base64,'.base64_encode((string) ob_get_clean());
+    }
+
     private static function signers(CarbonImmutable $at): array
     {
         $when = $at->format('d-M-Y H:i');

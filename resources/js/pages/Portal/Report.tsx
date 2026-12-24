@@ -49,7 +49,7 @@ export default function PortalReport({ report, sections, smart, current, lab, or
     const btn = 'inline-flex h-11 items-center justify-center gap-2 rounded-[10px] px-3 text-[15px] font-medium';
 
     return (
-        <PortalShell title={t('pt.rep.title', { no: report.report_no })} logout width="max-w-[720px]">
+        <PortalShell title={t('pt.rep.title', { no: report.report_no })} brand={lab?.name} logout width="max-w-[1080px]">
             <Link href="/portal" className="inline-flex h-11 items-center gap-1.5 text-[15px] font-medium text-accent print:hidden"><ArrowLeft className="size-4 rtl:rotate-180" aria-hidden />{t('pt.rep.back')}</Link>
             <h1 className="mt-1 text-[24px] leading-8 font-bold tracking-tight text-ink"><span className="ltr-iso">{report.report_no}</span></h1>
             <p className="mt-1 text-[14px] text-ink-3">{lab?.name ? `${lab.name} · ` : ''}{t('pt.rep.date', { date: formatDate(report.released_at) })}</p>

@@ -11,8 +11,11 @@ final class UrduGuard
 {
     public const MIN_SCRIPT_RATIO = 0.45;
 
+    /** One short line full of drug, enzyme and code names is still good Urdu: the terms are asked for in English. */
+    public const MIN_SCRIPT_RATIO_LINE = 0.3;
+
     /** @return list<string> problems; empty = acceptable */
-    public static function check(string $urdu, string $english, ?string $requiredTerm = null): array
+    public static function check(string $urdu, string $english, ?string $requiredTerm = null, float $minRatio = self::MIN_SCRIPT_RATIO): array
     {
         $problems = [];
         $urdu = trim($urdu);
@@ -24,7 +27,7 @@ final class UrduGuard
         $letters = preg_match_all('/\p{L}/u', $urdu);
         $arabic = preg_match_all('/[\x{0600}-\x{06FF}\x{0750}-\x{077F}\x{FB50}-\x{FDFF}\x{FE70}-\x{FEFF}]/u', $urdu);
 
-        if ($letters === 0 || $arabic / max($letters, 1) < self::MIN_SCRIPT_RATIO) {
+        if ($letters === 0 || $arabic / max($letters, 1) < $minRatio) {
             $problems[] = 'script_ratio';
         }
 
@@ -39,11 +42,17 @@ final class UrduGuard
             $problems[] = 'garbled';
         }
 
-        if ($requiredTerm !== null && $requiredTerm !== '' && stripos($urdu, $requiredTerm) === false) {
+        if ($requiredTerm !== null && $requiredTerm !== '' && stripos(self::plain($urdu), self::plain($requiredTerm)) === false) {
             $problems[] = 'missing_term:'.$requiredTerm;
         }
 
         return $problems;
+    }
+
+    /** RDWCV, RDW-CV and "RDW CV" are the same term. */
+    private static function plain(string $s): string
+    {
+        return (string) preg_replace('/[\s\-_.\/]+/u', '', $s);
     }
 
     /**
@@ -64,22 +73,22 @@ final class UrduGuard
         $add('summary_ur', self::check((string) ($data['summary_ur'] ?? ''), (string) ($data['summary_en'] ?? '')));
 
         if (isset($data['urgency_text'])) {
-            $add('urgency_text.ur', self::check((string) $data['urgency_text']['ur'], (string) $data['urgency_text']['en']));
+            $add('urgency_text.ur', self::check((string) $data['urgency_text']['ur'], (string) $data['urgency_text']['en'], null, self::MIN_SCRIPT_RATIO_LINE));
         }
 
         foreach ((array) ($data['findings'] ?? []) as $i => $f) {
             $code = isset($f['parameter_code']) ? (string) $f['parameter_code'] : null;
-            $add("findings[{$i}].finding.ur", self::check((string) $f['finding']['ur'], (string) $f['finding']['en'], $code));
+            $add("findings[{$i}].finding.ur", self::check((string) $f['finding']['ur'], (string) $f['finding']['en'], $code, self::MIN_SCRIPT_RATIO_LINE));
         }
 
         foreach (['also_consider', 'could_be_wrong'] as $list) {
             foreach ((array) ($data[$list] ?? []) as $i => $pair) {
-                $add("{$list}[{$i}].ur", self::check((string) $pair['ur'], (string) $pair['en']));
+                $add("{$list}[{$i}].ur", self::check((string) $pair['ur'], (string) $pair['en'], null, self::MIN_SCRIPT_RATIO_LINE));
             }
         }
 
         foreach ((array) ($data['interpretations'] ?? []) as $i => $x) {
-            $add("interpretations[{$i}].text.ur", self::check((string) $x['text']['ur'], (string) $x['text']['en']));
+            $add("interpretations[{$i}].text.ur", self::check((string) $x['text']['ur'], (string) $x['text']['en'], null, self::MIN_SCRIPT_RATIO_LINE));
         }
 
         return array_slice($problems, 0, 10);

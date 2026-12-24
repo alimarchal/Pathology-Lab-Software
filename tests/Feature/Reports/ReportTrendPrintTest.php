@@ -142,7 +142,7 @@ class ReportTrendPrintTest extends TestCase
 
         $two = $section();
         $this->assertSame(['10.3', '11.4'], $values($two), 'the last two visits, oldest first');
-        $this->assertSame([now()->subDays(180)->format('d-M-y'), now()->subDays(160)->format('d-M-y')], $two['visits']);
+        $this->assertSame([now()->subDays(180)->setTimezone('Asia/Karachi')->format('d-M-y'), now()->subDays(160)->setTimezone('Asia/Karachi')->format('d-M-y')], $two['visits']);
         $this->assertNotNull($this->findRow($two['rows'], 'HB')['graph']);
 
         $report = $this->inLab($this->lab, fn () => app(ReportLifecycleService::class)->finalizeAll($x['order'], $this->lab['owner']))[0];

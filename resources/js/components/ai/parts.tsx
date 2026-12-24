@@ -11,16 +11,18 @@ import { useI18n } from '@/lib/i18n';
  * The fixed bilingual warning. There is deliberately no close button, no prop to hide it and no setting: it is part of every AI surface (addendum 17b).
  * The server copy is used when present (same constant), the compiled copy otherwise.
  */
-export function AiWarningBox({ warning, className }: { warning?: AiWarningData | null; className?: string }) {
+/** The fixed warning, always shown: in both languages, or over the full width in the one language the lab uses for AI text. */
+export function AiWarningBox({ warning, className, languages }: { warning?: AiWarningData | null; className?: string; languages?: ReadonlyArray<Lang> }) {
     const { t } = useI18n();
     const w = warning ?? FIXED_WARNING;
+    const one = languages?.length === 1 ? languages[0] : null;
     return (
         <div role="note" aria-label={t('ai.warning.label')} data-testid="ai-warning" className={cn('rounded-xl border border-warning/30 bg-warning-soft p-4', className)}>
             <div className="flex items-start gap-3">
                 <ShieldAlert className="mt-0.5 size-5 shrink-0 text-warning" aria-hidden />
-                <div dir="ltr" className="grid min-w-0 flex-1 gap-3 md:grid-cols-2 md:gap-6">
-                    <LangText lang="en" text={w.en} className="text-[14px] leading-snug font-medium text-ink" />
-                    <LangText lang="ur" text={w.ur} className="text-[15px] font-medium text-ink" />
+                <div dir="ltr" className={cn('grid min-w-0 flex-1 gap-3 md:gap-6', !one && 'md:grid-cols-2')}>
+                    {one !== 'ur' ? <LangText lang="en" text={w.en} className="text-[14px] leading-snug font-medium text-ink" /> : null}
+                    {one !== 'en' ? <LangText lang="ur" text={w.ur} className="text-[15px] font-medium text-ink" /> : null}
                 </div>
             </div>
         </div>
