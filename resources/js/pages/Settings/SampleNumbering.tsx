@@ -143,7 +143,7 @@ export default function SampleNumbering(props: Props) {
                             )}
                             {preview.check.warnings.map((w) => <p key={w} className="mt-2 rounded-lg bg-warning-soft px-3 py-2 text-[13px] text-ink-2" data-testid="sno-warning">{t('sno.analyzerWarning', { n: preview.check.max_length, limit: props.limits.analyzer_limit })}</p>)}
                         </div>
-                        <SettingRow label={t('sno.presets')}>
+                        <SettingRow stacked label={t('sno.presets')}>
                             <select aria-label={t('sno.presets')} value={preset} onChange={(e) => { const p = PRESETS.find((x) => x.key === e.target.value); if (p) set(p.rule); }} className={controlClass} data-testid="sno-preset">
                                 {preset === '' ? <option value="">{t('sno.preset.own')}</option> : null}
                                 {PRESETS.map((p) => <option key={p.key} value={p.key}>{t(`sno.preset.${p.key}` as MessageKey)}</option>)}

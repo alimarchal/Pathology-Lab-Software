@@ -20,7 +20,7 @@ export const snoEn = {
     'sno.format': 'Number format',
     'sno.presets': 'Ready-made formats',
     'sno.preset.own': 'Own format',
-    'sno.preset.stock': 'Branch + year (S-MAIN-26-0000001)',
+    'sno.preset.stock': 'Branch + year (SMAIN260000001)',
     'sno.preset.daily': 'Daily running number (261219-0001)',
     'sno.preset.yearly': 'Yearly lab number (MAIN-26-000001)',
     'sno.preset.monthly': 'Monthly number (2612-00001)',

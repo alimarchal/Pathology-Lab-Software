@@ -28,7 +28,7 @@ export function Donut({ slices, total, totalLabel, format, compact }: { slices: 
             <svg viewBox="0 0 140 140" className="size-[148px] max-w-full shrink-0" role="img" aria-label={`${totalLabel}: ${total ?? format(sum)}. ${slices.map((s) => `${s.label} ${format(s.value)}`).join(', ')}`}>
                 {arcs.map((a) => <path key={a.i} d={arcPath(70, 70, 64, 42, a.from, a.to)} fill={col(a.i)} opacity={active === null || active === a.i ? 1 : 0.35} stroke="var(--surface)" strokeWidth="1.5" onMouseEnter={() => setActive(a.i)} onMouseLeave={() => setActive(null)} />)}
                 {arcs.length === 0 ? <circle cx="70" cy="70" r="53" fill="none" stroke="var(--viz-grid)" strokeWidth="22" /> : null}
-                <text x="70" y="68" textAnchor="middle" fontSize="17" fontWeight="600" fill="var(--ink)" className="tabular-nums">{active !== null ? (compact ?? format)(slices[active]?.value ?? 0) : (total ?? (compact ?? format)(sum))}</text>
+                <text x="70" y="68" textAnchor="middle" fontSize="13.5" fontWeight="600" fill="var(--ink)" className="tabular-nums">{active !== null ? (compact ?? format)(slices[active]?.value ?? 0) : (total ?? (compact ?? format)(sum))}</text>
                 <text x="70" y="85" textAnchor="middle" fontSize="10.5" fill="var(--viz-ink)">{active !== null ? `${Math.round(((slices[active]?.value ?? 0) / (sum || 1)) * 100)}% ${t('nd.dash.share')}` : totalLabel}</text>
             </svg>
             <ul className="grid min-w-0 flex-1 basis-[10rem] grid-cols-[minmax(0,1fr)] gap-1 text-[13px]">

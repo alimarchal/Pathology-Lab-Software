@@ -22,7 +22,7 @@ export const snoUr: { [K in keyof typeof snoEn]: string } = {
     'sno.format': 'نمبر کی شکل',
     'sno.presets': 'تیار شکلیں',
     'sno.preset.own': 'اپنا فارمیٹ',
-    'sno.preset.stock': 'برانچ + سال (S-MAIN-26-0000001)',
+    'sno.preset.stock': 'برانچ + سال (SMAIN260000001)',
     'sno.preset.daily': 'روزانہ چلتا نمبر (261219-0001)',
     'sno.preset.yearly': 'سالانہ لیب نمبر (MAIN-26-000001)',
     'sno.preset.monthly': 'ماہانہ نمبر (2612-00001)',
