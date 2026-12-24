@@ -7,6 +7,7 @@ import { Badge, Button, Card, EmptyState, IconButton, Select, Sheet, Textarea, u
 import { RowActions } from '@/components/datalist/RowActions';
 import type { RowAction } from '@/components/datalist/types';
 import { AiPanel } from '@/components/ai/AiPanel';
+import { IssueReport } from '@/components/lab/IssueReport';
 import { AsyncSelect, endpointLoader, FormAlert, useApiForm, useConfirm, type AsyncOption } from '@/components/form';
 import { KeyValue, PrintDocs, SectionTitle, StatusBadge } from '@/components/counter/CounterBits';
 import { TestPicker } from '@/components/counter/TestPicker';
@@ -213,7 +214,7 @@ export default function OrderShow({ order, items, samples, invoice }: { order: O
 
                         {can('reports.view') ? (
                             <section className="p-5" data-testid="report-card">
-                                <SectionTitle>{t('cn.order.reports')}</SectionTitle>
+                                <SectionTitle action={<IssueReport orderId={order.id} version={order.status} onIssued={reload} />}>{t('cn.order.reports')}</SectionTitle>
                                 {reports.length === 0 ? <p className="text-[14px] text-ink-3">{t('cn.order.noReports')}</p> : (
                                     <ul className="divide-y divide-line">
                                         {reports.map((r) => (

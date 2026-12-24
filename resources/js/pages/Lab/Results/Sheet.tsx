@@ -13,6 +13,7 @@ import { NotPerformedStrip } from '@/components/lab/NotPerformed';
 import { ImageStrip } from '@/components/lab/AnalyzerImages';
 import { AmendDialog, CriticalCallDialog, type AmendTarget, type CriticalTarget } from '@/components/lab/ResultDialogs';
 import { AiPanel } from '@/components/ai/AiPanel';
+import { IssueReport } from '@/components/lab/IssueReport';
 import { usePermission } from '@/lib/permissions';
 import { useI18n } from '@/lib/i18n';
 import { api, HttpError } from '@/lib/http';
@@ -246,6 +247,7 @@ export default function ResultSheet({ sheet }: Props) {
                         {mayEnter && showEntry ? <Button id="sheet-submit" size="sm" variant={primary === 'submit' ? 'primary' : 'secondary'} icon={<Send className="size-4" aria-hidden />} loading={busy === 'submit'} onClick={() => void submit()} data-testid="submit-results">{t('lab.sheet.submit')}</Button> : null}
                         {anyVerify ? <Button size="sm" variant={primary === 'verify' ? 'primary' : 'secondary'} icon={<ShieldCheck className="size-4" aria-hidden />} loading={busy === 'verify'} onClick={() => void workflow('verify')} data-testid="verify-all">{t('lab.sheet.verify')}</Button> : null}
                         {anyApprove ? <Button size="sm" variant={primary === 'approve' ? 'primary' : 'secondary'} icon={<Stamp className="size-4" aria-hidden />} loading={busy === 'approve'} onClick={() => void workflow('approve')} data-testid="approve-all">{t('lab.sheet.approve')}</Button> : null}
+                        {!anyApprove && !anyVerify ? <IssueReport orderId={sheet.order.id} version={sheet.order.status} showOpen /> : null}
                         {can('reports.print') && anyFilled ? <IconButton label={t('lab.sheet.previewPdf')} icon={<FileText className="size-4" aria-hidden />} title={t('lab.sheet.previewHint')} onClick={() => void previewPdf()} data-testid="preview-pdf" /> : null}
                         <RowActions
                             label={t('lab.sheet.more')}
