@@ -83,11 +83,16 @@ class AiAnalysisPresenter
      * Print payload for the report renderer: the latest accepted/edited analysis of the order that was switched on for printing.
      * Bilingual: English LTR, Urdu RTL (render each block in its own `dir`), the fixed warning always travels with it.
      *
+     * With $itemIds (the lines of one report) an analysis of one of those tests wins; an analysis of the whole visit prints only on the visit's
+     * first report ($primary), so nothing prints twice.
+     *
+     * @param  list<string>|null  $itemIds
      * @return array<string, mixed>|null
      */
-    public function printable(Order $order): ?array
+    public function printable(Order $order, ?array $itemIds = null, bool $primary = true): ?array
     {
         $a = AiAnalysis::query()->where('order_id', $order->getKey())->where('printed_on_report', true)->whereIn('review_decision', ['accepted', 'edited'])->where('status', 'done')
+            ->when($itemIds !== null, fn ($q) => $q->where(fn ($w) => $w->whereIn('order_item_id', $itemIds)->when($primary, fn ($p) => $p->orWhereNull('order_item_id')))->orderByRaw('order_item_id IS NULL'))
             ->with('reviewedBy:id,name')->latest('reviewed_at')->first();
 
         if ($a === null) {
@@ -112,7 +117,7 @@ class AiAnalysisPresenter
             'doctor_note' => ['en' => $en ? $a->doctor_note_en : null, 'ur' => $ur ? $a->doctor_note_ur : null],
             'also_consider' => $this->pairs($a->also_consider ?? [], $en, $ur),
             'could_be_wrong' => $this->pairs($a->could_be_wrong ?? [], $en, $ur),
-            'confidence' => ['percent' => (int) round((float) $a->confidence_score * 100), 'label' => $a->confidence_label, 'models_disagree' => $a->models_disagree],
+            'confidence' => ['percent' => (int) round((float) $a->confidence_score * 100), 'label' => $a->confidence_label, 'models_disagree' => $a->models_disagree, 'models' => count((array) $a->providers)],
             'urgency' => $a->urgency,
             'reviewed_by' => $a->reviewedBy?->name, 'reviewed_at' => $a->reviewed_at?->toIso8601String(), 'decision' => $a->review_decision,
             'layout' => ['a4_safe' => true, 'stack' => true, 'isolate_latin_in_urdu' => 'wrap Latin runs in <bdi dir="ltr"> / unicode-bidi: isolate'],

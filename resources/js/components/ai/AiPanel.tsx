@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from '@inertiajs/react';
 import { ChevronDown, CloudOff, Sparkles, WifiOff } from 'lucide-react';
-import { Button, Skeleton } from '@/components/ui';
+import { Button, SelectBox, Skeleton, controlClass } from '@/components/ui';
 import { AnalysisCard, failedBecauseOffline } from '@/components/ai/AnalysisCard';
 import { AiWarningBox, ConfidenceBadge, ReviewStatus } from '@/components/ai/parts';
 import { aiErrorText } from '@/lib/ai/errors';
@@ -33,6 +33,7 @@ export function AiPanel({ orderId }: { orderId: string }) {
     const [pickedId, setPickedId] = useState<string | null>(null);
     const [running, setRunning] = useState<{ id: string; status: string; since: number } | null>(null);
     const [elapsed, setElapsed] = useState(0);
+    const [test, setTest] = useState('');   // '' = the whole visit
     const [failure, setFailure] = useState<RequestFailure | null>(null);
     const [online, setOnline] = useState(typeof navigator === 'undefined' ? true : navigator.onLine);
     const alive = useRef(true);
@@ -115,7 +116,7 @@ export function AiPanel({ orderId }: { orderId: string }) {
         setElapsed(0);
         setRunning({ id: '', status: 'running', since: Date.now() });
         try {
-            const r = await api.post<{ data: { analysis: AiAnalysis; created: boolean } }>(`/lab/ai/orders/${orderId}/analyses`, {});
+            const r = await api.post<{ data: { analysis: AiAnalysis; created: boolean } }>(`/lab/ai/orders/${orderId}/analyses`, test ? { order_item_id: test } : {});
             const a = r.data.analysis;
             setPickedId(a.id);
             if (a.status === 'queued' || a.status === 'running') {
@@ -181,11 +182,22 @@ export function AiPanel({ orderId }: { orderId: string }) {
     const earlier = list.filter((a) => a.id !== current?.id);
     const canRun = data.can.request && !noModels && running === null;
 
-    const cta = data.can.request ? (
+    const tests = data.tests ?? [];
+    const nameOf = (a: AiAnalysis) => tests.find((x) => x.id === a.order_item_id)?.name ?? (tests.length > 1 ? t('ai.scope.all') : null);
+    const button = data.can.request ? (
         <Button variant="primary" icon={<Sparkles className="size-4" aria-hidden />} onClick={() => void analyse()} disabled={!canRun} loading={running !== null} data-testid="ai-analyse">
             {running !== null ? t('ai.analysing') : current && current.status === 'done' ? t('ai.analyseAgain') : t('ai.analyse')}
         </Button>
     ) : null;
+    const cta = button && tests.length > 1 ? (
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+            <SelectBox aria-label={t('ai.scope')} className={cn(controlClass, 'min-w-0 flex-1 sm:w-64')} value={test} disabled={!canRun} onChange={(e) => { setTest(e.target.value); const seen = list.find((a) => (a.order_item_id ?? '') === e.target.value); if (seen) setPickedId(seen.id); }} data-testid="ai-scope">
+                <option value="">{t('ai.scope.all')}</option>
+                {tests.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+            </SelectBox>
+            {button}
+        </div>
+    ) : button;
 
     return shell(
         <div className="flex flex-col gap-5">
@@ -211,6 +223,7 @@ export function AiPanel({ orderId }: { orderId: string }) {
                 </div>
             ) : null}
 
+            {current && !running && nameOf(current) ? <p className="text-[13px] font-medium text-ink-2" data-testid="ai-scope-name">{nameOf(current)}</p> : null}
             {current && !running ? (
                 <AnalysisCard key={current.id} analysis={current} warning={data.ai_warning} languages={data.ai.languages} canReview={data.can.review} canRequest={data.can.request && !noModels} onChange={replace} onAgain={() => void analyse()} />
             ) : null}
@@ -228,7 +241,7 @@ export function AiPanel({ orderId }: { orderId: string }) {
                     <ul className="divide-y divide-line">
                         {earlier.map((a) => (
                             <li key={a.id} className="flex flex-wrap items-center gap-3 px-4 py-2.5 text-[13px]">
-                                <span className="text-ink-2">{formatDate(a.created_at, true)}</span>
+                                <span className="text-ink-2">{[nameOf(a), formatDate(a.created_at, true)].filter(Boolean).join(', ')}</span>
                                 {a.confidence ? <ConfidenceBadge label={a.confidence.label} percent={a.confidence.percent} /> : null}
                                 {a.status === 'failed' ? <span className="text-danger">{failedBecauseOffline(a) ? t('ai.unavailable') : t('ai.failed.title')}</span> : <ReviewStatus a={a} />}
                                 <button type="button" className="ms-auto font-medium text-accent underline" onClick={() => setPickedId(a.id)}>{t('ai.view')}</button>

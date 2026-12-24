@@ -1,15 +1,17 @@
 import { useState } from 'react';
 import AppLayout from '@/layouts/AppLayout';
-import { Badge, Button, Checkbox, SettingRow, SelectBox, SettingsGroup, Switch, controlClass, useToast } from '@/components/ui';
+import { Badge, Button, Checkbox, LinkButton, SettingRow, SelectBox, SettingsGroup, Switch, controlClass, useToast } from '@/components/ui';
 import { api, HttpError } from '@/lib/http';
 import { useI18n } from '@/lib/i18n';
+import { usePermission } from '@/lib/permissions';
 
-interface Props { previous_results: number; previous_graph: boolean; range_bar: boolean; trend_chart: boolean; smart_page: boolean; feedback: { enabled: boolean; days: number }; glossary: { version: string; review_status: string; count: number } }
+interface Props { previous_results: number; previous_graph: boolean; print_ai: boolean; ai_active: boolean; range_bar: boolean; trend_chart: boolean; smart_page: boolean; feedback: { enabled: boolean; days: number }; glossary: { version: string; review_status: string; count: number } }
 
 /** Settings > Report extras: earlier results beside today's (on by default) and four optional features that stay off until a lab switches them on. */
 export default function ReportExtras(props: Props) {
     const { t } = useI18n();
     const toast = useToast();
+    const { can } = usePermission();
     const [s, setS] = useState(props);
     const [reviewed, setReviewed] = useState(false);
     const [days, setDays] = useState(String(props.feedback.days));
@@ -40,6 +42,9 @@ export default function ReportExtras(props: Props) {
                         </SelectBox>
                     </SettingRow>
                     {s.previous_results > 0 ? <SettingRow inline label={t('rx.graph')} help={t('rx.graphHint')}><Switch checked={s.previous_graph} onChange={(v) => void save({ previous_graph: v })} label={t('rx.graph')} data-testid="rx-graph" /></SettingRow> : null}
+                </SettingsGroup>
+                <SettingsGroup title={t('rx.aiTitle')} footer={s.ai_active ? undefined : t('rx.aiOff')} actions={can('ai.configure') ? <LinkButton size="sm" href="/lab/ai/settings">{t('rx.aiSetup')}</LinkButton> : undefined}>
+                    <SettingRow inline label={t('rx.ai')} help={t('rx.aiHint')}><Switch checked={s.print_ai} onChange={(v) => void save({ print_ai: v })} label={t('rx.ai')} data-testid="rx-ai" /></SettingRow>
                 </SettingsGroup>
                 <SettingsGroup title={t('rx.moreTitle')} footer={t('rx.aiNote')}>
                     <SettingRow inline label={t('rx.bar')} help={t('rx.barHint')}><Switch checked={s.range_bar} onChange={(v) => void save({ range_bar: v })} label={t('rx.bar')} data-testid="rx-bar" /></SettingRow>

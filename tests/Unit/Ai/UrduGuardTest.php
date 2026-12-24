@@ -48,4 +48,15 @@ class UrduGuardTest extends TestCase
         $this->assertNotEmpty(array_filter($problems, fn ($p) => str_starts_with($p, 'summary_ur')));
         $this->assertNotEmpty(array_filter($problems, fn ($p) => str_contains($p, 'findings[0]') && str_contains($p, 'missing_term:HB')));
     }
+
+    public function test_a_line_full_of_english_medical_terms_is_accepted_but_english_words_are_not(): void
+    {
+        $line = 'Haemolysis یا Gilbert-type unconjugated hyperbilirubinaemia پہلے indirect bilirubin اضافے میں کردار ادا کر سکتے ہیں؛ IBIL 0.65 mg/dL کا reference range فراہم نہیں کیا گیا۔';
+        $data = ['summary_en' => 'Bilirubin is normal now.', 'summary_ur' => 'بلیروبن اب معمول کی حد میں ہے اور پہلے سے کم ہوا ہے۔', 'also_consider' => [['en' => 'Haemolysis or Gilbert-type hyperbilirubinaemia could have contributed.', 'ur' => $line]],
+            'findings' => [['parameter_code' => 'RDWCV', 'finding' => ['en' => 'RDW-CV is mildly raised.', 'ur' => 'RDW-CV کی قدر معمول سے تھوڑی زیادہ ہے۔']]]];
+        $this->assertSame([], UrduGuard::checkAnalysis($data));
+
+        $data['also_consider'][0]['ur'] = 'Haemolysis could have contributed to the earlier value of bilirubin یا';
+        $this->assertNotSame([], UrduGuard::checkAnalysis($data));
+    }
 }

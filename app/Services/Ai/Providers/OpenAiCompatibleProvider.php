@@ -55,7 +55,7 @@ class OpenAiCompatibleProvider extends HttpAiProvider
     /** @return array<string, mixed> */
     protected function extraBody(): array
     {
-        return ['temperature' => 0];
+        return ['temperature' => 0] + (array) ($this->config['extra_body'] ?? []);
     }
 
     protected function requiresKey(): bool

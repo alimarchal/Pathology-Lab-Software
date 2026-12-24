@@ -128,6 +128,7 @@ export type AiState = 'platform_off' | 'off' | 'consent_missing' | 'no_models' |
 
 export interface OrderAiPayload {
     order_id: string;
+    tests?: { id: string; name: string }[];
     analyses: AiAnalysis[];
     ai_warning: AiWarningData;
     can: { request: boolean; review: boolean };

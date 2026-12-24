@@ -11,6 +11,7 @@ use App\Models\Order\OrderItem;
 use App\Models\User;
 use App\Services\Ai\Providers\AiRequest;
 use App\Services\Lab\LabAudit;
+use App\Services\Reports\ReportLifecycleService;
 use App\Support\Ai\AiSchemas;
 use App\Support\Ai\UrduGuard;
 use Carbon\Carbon;
@@ -77,7 +78,10 @@ class AiAnalysisService
             return ['analysis' => $this->existing($order, $inputHash) ?? throw new LabRuleViolation('Analysis already in progress.', 'already_requested', 409), 'created' => false];
         }
 
-        RunAiAnalysisJob::dispatch((string) $analysis->getKey())->forTenant((string) $analysis->company_id, $analysis->branch_id)->afterCommit();
+        // the automatic job already runs after the response: a second deferral from inside it would never start
+        $queue = (string) config('ai.queue', 'deferred');
+        RunAiAnalysisJob::dispatch((string) $analysis->getKey())->forTenant((string) $analysis->company_id, $analysis->branch_id)
+            ->onConnection($queue === 'deferred' && $source === 'auto' ? 'sync' : $queue)->afterCommit();
 
         return ['analysis' => $analysis->refresh(), 'created' => true];
     }
@@ -86,6 +90,12 @@ class AiAnalysisService
     {
         return AiAnalysis::query()->where('order_id', $order->getKey())->where('input_hash', $inputHash)->where('status', '<>', 'failed')
             ->where(fn ($q) => $q->whereNull('review_decision')->orWhere('review_decision', '<>', 'rejected'))->latest('created_at')->first();
+    }
+
+    /** Resolved late: the report engine is heavy and only the print switch needs it. */
+    private function reports(): ReportLifecycleService
+    {
+        return app(ReportLifecycleService::class);
     }
 
     /** Platform switch, company switch, current consent. */
@@ -163,12 +173,15 @@ class AiAnalysisService
         }
 
         if ($print) {
-            // one printed analysis per order: the latest accepted one replaces the earlier
-            AiAnalysis::query()->where('order_id', $a->order_id)->where('printed_on_report', true)->whereKeyNot($a->getKey())->get()->each(fn (AiAnalysis $o) => $o->forceFill(['printed_on_report' => false])->save());
+            // one printed analysis per test, and one for the whole visit: the latest accepted one replaces the earlier
+            AiAnalysis::query()->where('order_id', $a->order_id)->where('order_item_id', $a->order_item_id)->where('printed_on_report', true)->whereKeyNot($a->getKey())->get()->each(fn (AiAnalysis $o) => $o->forceFill(['printed_on_report' => false])->save());
         }
 
         $a->forceFill(['printed_on_report' => $print])->save();
         $this->audit->custom((string) $a->company_id, $a->branch_id, 'ai_print_toggled', $a->getMorphClass(), (string) $a->getKey(), null, ['print' => $print, 'by' => $by->getKey()]);
+
+        // a report that is already issued takes the text in (or drops it) now, in the same version: no result changes, so it is not an amendment
+        $this->reports()->syncAi(Order::query()->findOrFail($a->order_id));
 
         return $a;
     }

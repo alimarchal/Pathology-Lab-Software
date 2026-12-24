@@ -31,15 +31,15 @@
         {!! $row('Summary', 'خلاصہ', $ai['text']['en'] ?? null, $ai['text']['ur'] ?? null) !!}
         {!! $row('Also consider', 'ان امکانات پر بھی غور کریں', $list($ai['also_consider'] ?? [], 'en'), $list($ai['also_consider'] ?? [], 'ur')) !!}
         {!! $row('What could make this wrong', 'یہ تجزیہ کن وجوہات سے غلط ہو سکتا ہے', $list($ai['could_be_wrong'] ?? [], 'en'), $list($ai['could_be_wrong'] ?? [], 'ur')) !!}
-        {!! $row("Doctor's note", 'ڈاکٹر کا نوٹ', $ai['doctor_note']['en'] ?? null, $ai['doctor_note']['ur'] ?? null) !!}
+        {!! $row('Key points', 'اہم نکات', $ai['doctor_note']['en'] ?? null, $ai['doctor_note']['ur'] ?? null) !!}
     </table>
     <table style="width:100%; margin-top:1mm; border-top:0.25mm solid #777777"><tr>
         <td class="aib-c" style="width:50%; font-size:7.6pt">
-            @if ($conf)<b>Confidence:</b> {{ $cl[0] }} ({{ $conf['percent'] }}%) &nbsp;|&nbsp; <b>Models:</b> {{ ! empty($conf['models_disagree']) ? 'disagree - treat with extra caution' : 'agree' }}<br />@endif
+            @if ($conf)<b>Confidence:</b> {{ $cl[0] }} ({{ $conf['percent'] }}%)@if (($conf['models'] ?? 2) > 1) &nbsp;|&nbsp; <b>Models:</b> {{ ! empty($conf['models_disagree']) ? 'disagree - treat with extra caution' : 'agree' }}@endif<br />@endif
             <b>{{ $edited ? 'Edited and accepted by' : 'Accepted by' }}:</b> {!! Text::e($ai['reviewed_by'] ?? 'the reporting doctor') !!}{{ $at ? ' on '.$at : '' }}
         </td>
         <td class="aib-c" dir="rtl" style="width:50%; text-align:right; font-size:8pt">
-            @if ($conf){!! Text::e('اعتماد: '.$cl[1]) !!} ({{ $conf['percent'] }}%) &nbsp;|&nbsp; {!! Text::e('ماڈلز: '.(! empty($conf['models_disagree']) ? 'ماڈلز میں اختلاف ہے، مزید احتیاط کریں' : 'ماڈلز متفق ہیں')) !!}<br />@endif
+            @if ($conf){!! Text::e('اعتماد: '.$cl[1]) !!} ({{ $conf['percent'] }}%)@if (($conf['models'] ?? 2) > 1) &nbsp;|&nbsp; {!! Text::e('ماڈلز: '.(! empty($conf['models_disagree']) ? 'ماڈلز میں اختلاف ہے، مزید احتیاط کریں' : 'ماڈلز متفق ہیں')) !!}@endif<br />@endif
             {!! Text::e(($edited ? 'ڈاکٹر نے ترمیم کے بعد قبول کیا' : 'ڈاکٹر نے قبول کیا').': '.($ai['reviewed_by'] ?? '')) !!}
         </td>
     </tr></table>

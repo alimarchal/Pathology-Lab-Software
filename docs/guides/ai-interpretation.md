@@ -13,13 +13,13 @@ The AI never enters, verifies, approves or releases a result and never changes a
 ```dotenv
 AI_ENABLED=true
 AI_DEFAULT_PROVIDERS=anthropic,openai,gemini     # first AI_DEFAULT_ENSEMBLE_SIZE names that have a key are used
-AI_DEFAULT_ENSEMBLE_SIZE=2                       # 2 or 3 models: confidence uses their agreement
+AI_DEFAULT_ENSEMBLE_SIZE=2                       # 2 or 3 models: confidence uses their agreement; 1 is enough with one key (confidence then stops at Medium)
 AI_DEFAULT_MONTHLY_BUDGET_USD=25
 AI_DEFAULT_RATE_PER_HOUR=30
 ANTHROPIC_API_KEY=<key>      # AI_ANTHROPIC_MODEL overrides the model name
 OPENAI_API_KEY=<key>         # AI_OPENAI_MODEL
 GEMINI_API_KEY=<key>         # AI_GEMINI_MODEL
-DEEPSEEK_API_KEY=<key>       # AI_DEEPSEEK_MODEL
+DEEPSEEK_API_KEY=<key>       # AI_DEEPSEEK_MODEL=deepseek-flash (thinking is switched off: AI_DEEPSEEK_THINKING)
 ```
 
 Self-hosted or medical-tuned model (any OpenAI-compatible endpoint, for example Ollama on your LAN):
@@ -32,17 +32,17 @@ AI_CUSTOM_JSON_MODE=json_object                  # none | json_object | json_sch
 AI_ALLOW_PRIVATE_HOSTS=true                      # needed for a LAN address; a company-typed URL must otherwise be public https
 ```
 
-The queue worker must run (analyses are queued jobs): `php artisan queue:work`. After editing `.env`: `php artisan config:clear && php artisan queue:restart`.
+No queue worker is needed: an analysis runs in the web request, after the answer has gone to the browser (`AI_QUEUE=deferred`, the default). A busy server that runs `queue:work` can set `AI_QUEUE=database`. After editing `.env`: `php artisan config:clear`.
 
 ## What leaves the server
 
-Only an allow-listed, de-identified payload: age band, sex, pregnancy flag, scrubbed clinical note, and results with units, ranges and flags. No name, CNIC, phone, address, MRN, order number or dates. A scrubber removes emails, links, phone and ID-like numbers, dates and titled names, then re-checks the finished JSON; a hit refuses the request. The exact payload sent is stored encrypted with its SHA-256 so an auditor can prove what was sent. Not sent at all unless the company has consented.
+Only an allow-listed, de-identified payload: age band, sex, pregnancy flag, scrubbed clinical note, and results with units, ranges and flags, each with the patient's last two earlier values, their flags and how many days before (never a date). No name, CNIC, phone, address, MRN, order number or dates. A scrubber removes emails, links, phone and ID-like numbers, dates and titled names, then re-checks the finished JSON; a hit refuses the request. The exact payload sent is stored encrypted with its SHA-256 so an auditor can prove what was sent. Not sent at all unless the company has consented.
 
 ## Day-to-day use
 
-1. A user with `ai.request` (Owner, Branch Manager, Pathologist and Radiologist by default) opens Lab > AI analysis > (order) and requests an analysis. Optional auto-run on "result entered" is an Advanced setting, off by default.
+1. A user with `ai.request` (Owner, Branch Manager, Pathologist and Radiologist by default) opens Lab > AI analysis > (order) and requests an analysis. When more than one test was ordered, choose one test or all together: the analysis of one test prints on that test's report. It also starts by itself when the results of a test are entered, once per test; the same values are never sent twice, a corrected value is analysed once more. Advanced settings can switch this off.
 2. A user with `ai.review` (Owner, Pathologist, Radiologist by default) reads the summary, "also consider", "what could make this wrong", the doctor note and the confidence, then Accepts, Edits (English required, Urdu optional) or Rejects. Every decision is audited.
-3. "Print on report" adds the accepted block to the end of the report, after the signatures. English is left-to-right; Urdu is right-to-left with English terms, values and units kept readable inline.
+3. "Print on report" adds the accepted block to the end of the report, after the signatures. If the report is already issued, the block is put into it (or taken out) at once, in the same version, and this is written to the audit log. The whole block can be switched off for the lab at Settings > Report extras > AI analysis. If a value is corrected later, the old text no longer prints. English is left-to-right; Urdu is right-to-left with English terms, values and units kept readable inline.
 4. Optional plain-language patient summary (English or Urdu) is shown to the patient only after staff approval.
 
 ## Confidence
@@ -62,5 +62,5 @@ Per-company monthly budget (estimated from tokens, `config/ai.php` prices) and p
 ## Honest limits
 
 - Decision support only. It has not been clinically validated by the maintainers; a doctor owns every conclusion.
-- Provider calls were tested against faked HTTP responses, not against live provider accounts.
+- Provider calls are tested against faked HTTP responses. DeepSeek (`deepseek-flash`) was also tried live on 2026-12-24 with an invented patient; the other providers were not.
 - Data sent to a cloud provider leaves your server (de-identified). Decide with your pathologist and your data-protection obligations before enabling it, or use a self-hosted endpoint.

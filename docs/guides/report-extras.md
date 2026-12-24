@@ -5,6 +5,9 @@ Earlier results are ON by default (last two visits, with the graph); every other
 ## Earlier results
 When the patient had the same test before, the report gets one narrow column per earlier visit (last two or last one, under the visit date) and a small line per numeric result: grey band = reference range, dot = today. A first visit prints no empty columns. Only released results of older visits are used, converted to the unit of the row. A method shared by all rows prints once above them, so the report does not get longer. A template layout may override it with `previous_results` (0-2) and `previous_graph`; a template with `show_trend` keeps its own history column. A report file that is already issued stays as it is until it is made again.
 
+## AI analysis
+Prints an AI analysis that a doctor accepted and marked with "Print on report"; on by default, and nothing prints until AI is switched on for the lab. See [ai-interpretation.md](ai-interpretation.md).
+
 ## Range bar
 A horizontal bar in the reference cell showing where the value sits relative to low/high. Only for numeric parameters with a range.
 

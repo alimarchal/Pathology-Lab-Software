@@ -40,6 +40,7 @@ class ReportEngine
             $doc['signers'] = isset($opts['report_id'])
                 ? $this->signers->forReport($companyId, (string) $opts['report_id'], $tz)
                 : $this->signers->forUsers($companyId, $doc['approver_ids']);
+            $doc['approved_by'] = isset($opts['report_id']) ? $this->signers->unprintedApprovers($companyId, (string) $opts['report_id']) : [];
         }
 
         $profileId = $doc['meta']['branding_profile_id'];

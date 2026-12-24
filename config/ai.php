@@ -10,10 +10,10 @@ return [
     'enabled' => (bool) env('AI_ENABLED', false),
 
     /* Bump when resources/ai/prompts/* or the output schema change; stored on every analysis. */
-    'prompt_version' => 'analysis.v1',
+    'prompt_version' => 'analysis.v2',
     'summary_prompt_version' => 'patient_summary.v1',
     'schema_version' => 1,
-    'terms_version' => '2026-12-22',
+    'terms_version' => '2026-12-24',
 
     /* Used when a company has not picked providers: the first `default_ensemble_size` names (comma list) that have a key. */
     'default_providers' => array_values(array_filter(array_map('trim', explode(',', (string) env('AI_DEFAULT_PROVIDERS', 'anthropic,openai,gemini'))))),
@@ -22,6 +22,12 @@ return [
 
     'default_monthly_budget_usd' => (float) env('AI_DEFAULT_MONTHLY_BUDGET_USD', 25),
     'default_rate_per_hour' => (int) env('AI_DEFAULT_RATE_PER_HOUR', 30),
+
+    /*
+     | Where an analysis runs. `deferred` (default): in the web request, after the answer has gone to the browser, so no queue worker is needed.
+     | Set AI_QUEUE=database (or redis) on a busy server that runs `queue:work`.
+     */
+    'queue' => env('AI_QUEUE', 'deferred'),
 
     'http' => [
         'timeout' => (int) env('AI_HTTP_TIMEOUT', 60),
@@ -32,7 +38,8 @@ return [
         'max_retry_after' => 10,
     ],
 
-    'max_tokens' => 4096,
+    /* English and Urdu together; 4096 can cut a long bilingual answer in the middle of its JSON. */
+    'max_tokens' => 8192,
     /* Anything longer than this from a model is discarded unparsed. */
     'max_output_chars' => 60000,
     'max_findings' => 30,
@@ -62,9 +69,11 @@ return [
         ],
         'deepseek' => [
             'driver' => 'deepseek', 'label' => 'DeepSeek',
-            'key' => env('DEEPSEEK_API_KEY'), 'model' => env('AI_DEEPSEEK_MODEL', 'deepseek-chat'),
+            'key' => env('DEEPSEEK_API_KEY'), 'model' => env('AI_DEEPSEEK_MODEL', 'deepseek-flash'),
             'base_url' => env('DEEPSEEK_BASE_URL', 'https://api.deepseek.com'),
-            'pricing' => ['input' => (float) env('AI_DEEPSEEK_PRICE_IN', 0.3), 'output' => (float) env('AI_DEEPSEEK_PRICE_OUT', 1.2)],
+            'pricing' => ['input' => (float) env('AI_DEEPSEEK_PRICE_IN', 0.3), 'output' => (float) env('AI_DEEPSEEK_PRICE_OUT', 1.2)], // peak rates; off-peak is half
+            // DeepSeek thinks by default: slower, dearer, and the hidden reasoning uses up max_tokens before the answer is complete
+            'extra_body' => ['thinking' => ['type' => env('AI_DEEPSEEK_THINKING', 'disabled')]],
         ],
         'custom' => [
             'driver' => 'openai_compatible', 'label' => 'Custom (OpenAI-compatible)',

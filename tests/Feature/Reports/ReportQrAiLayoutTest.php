@@ -3,6 +3,8 @@
 namespace Tests\Feature\Reports;
 
 use App\Models\Ai\AiAnalysis;
+use App\Models\Result\Result;
+use App\Services\Ai\AiAnalysisService;
 use App\Services\Reports\ReportLifecycleService;
 use App\Services\Reports\ReportRenderer;
 use App\Services\Reports\SampleReports;
@@ -152,5 +154,42 @@ class ReportQrAiLayoutTest extends TestCase
         $r3 = $this->inLab($lab, fn () => $svc()->finalizeAll($x['order'], $lab['owner'], ['amendment_reason' => 'AI removed']))[0];
         $this->assertNull($r3->ai_print);
         $this->assertStringNotContainsString('AI-generated', $text($r3));
+    }
+
+    public function test_switching_print_on_puts_the_text_into_the_issued_report_of_that_test_only_without_a_new_version(): void
+    {
+        Storage::fake(config('lab.phi_disk', 'phi'));
+        Cache::flush();
+        $lab = $this->createLab('Ai Later Lab');
+        $x = $this->orderWithApprovedCbc($lab, $lab['owner']);
+        $svc = fn () => app(ReportLifecycleService::class);
+        $report = $this->inLab($lab, fn () => $svc()->finalize($x['order'], $lab['owner']));
+        $item = DB::table('report_items')->where('report_id', $report->id)->value('order_item_id');
+        $text = fn () => $this->pdfText($this->inLab($lab, fn () => $svc()->pdf($report->refresh())));
+        $this->assertStringNotContainsString('AI-generated', $text());
+
+        $a = $this->asSystem(fn () => AiAnalysis::factory()->done()->state(['company_id' => $lab['company']->id, 'branch_id' => $lab['branch']->id, 'order_id' => $x['order']->id, 'order_item_id' => $item,
+            'review_decision' => 'accepted', 'reviewed_by' => $lab['owner']->id, 'reviewed_at' => now()])->create());
+        $print = fn (bool $on) => $this->inLab($lab, fn () => app(AiAnalysisService::class)->setPrint($a->refresh(), $lab['owner'], $on));
+
+        $print(true);
+        $this->assertStringContainsString('AI-generated interpretation', $text());
+        $this->assertSame([1, 'final'], [$report->version, $report->status]);
+        $this->assertStringNotContainsString('AMENDED', $text());
+        $this->assertSame(1, DB::table('reports')->where('order_id', $x['order']->id)->count());
+        $this->assertSame(1, DB::table('audit_logs')->whereRaw("new_values->>'action' = ?", ['report_ai_added'])->count());
+
+        $print(false);
+        $this->assertStringNotContainsString('AI-generated', $text());
+
+        // a corrected value takes the old text off: it described another number
+        $print(true);
+        $this->asSystem(function () use ($item) {
+            $r = Result::withoutGlobalScopes()->where('order_item_id', $item)->whereNotNull('value_numeric')->first();
+            $r->value_numeric = (float) $r->value_numeric + 1;
+            $r->syncChanges();
+            event('eloquent.updated: '.Result::class, $r);
+        });
+        $this->assertFalse((bool) $a->refresh()->printed_on_report);
     }
 }

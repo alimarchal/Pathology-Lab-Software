@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Settings;
 
 use App\Http\Controllers\Controller;
 use App\Models\Platform\Setting;
+use App\Services\Ai\AiSettings;
 use App\Services\Feedback\FeedbackService;
 use App\Services\Lab\LabAudit;
 use App\Services\Reports\BrandingResolver;
@@ -20,6 +21,9 @@ use Inertia\Response;
 /** Settings > Report extras: earlier results beside today's (on by default); range bars, trend page, smart (patient-friendly) page and patient feedback (off by default); settings.update. */
 class ReportExtrasController extends Controller
 {
+    /** Print an AI interpretation that a doctor accepted and marked for the report (ReportLifecycleService::aiPayload). Default on. */
+    private const PRINT_AI = 'reports.print_ai_interpretation';
+
     public function show(Request $request, ReportExtras $extras, FeedbackService $feedback, CurrentTenant $tenant): Response|JsonResponse
     {
         $props = $this->props((string) $tenant->companyId(), $extras, $feedback);
@@ -31,7 +35,7 @@ class ReportExtrasController extends Controller
     {
         $d = $request->validate([
             'range_bar' => ['sometimes', 'boolean'], 'trend_chart' => ['sometimes', 'boolean'], 'smart_page' => ['sometimes', 'boolean'],
-            'previous_results' => ['sometimes', 'integer', 'between:0,2'], 'previous_graph' => ['sometimes', 'boolean'],
+            'previous_results' => ['sometimes', 'integer', 'between:0,2'], 'previous_graph' => ['sometimes', 'boolean'], 'print_ai' => ['sometimes', 'boolean'],
             'glossary_reviewed' => ['sometimes', 'boolean'], 'feedback_enabled' => ['sometimes', 'boolean'], 'feedback_days' => ['sometimes', 'integer', 'between:1,90'],
         ]);
         $cid = (string) $tenant->companyId();
@@ -50,6 +54,10 @@ class ReportExtrasController extends Controller
 
         if (array_key_exists('previous_results', $d)) {
             $extras->put($cid, null, 'previous_results', (int) $d['previous_results']);
+        }
+
+        if (array_key_exists('print_ai', $d)) {
+            $tenant->runAs($cid, null, fn () => Setting::put('reports', self::PRINT_AI, (bool) $d['print_ai'])); // company-wide row whatever branch the person is working in
         }
 
         if (array_key_exists('feedback_enabled', $d) || array_key_exists('feedback_days', $d)) {
@@ -96,6 +104,7 @@ class ReportExtrasController extends Controller
             'print_sample_ids' => (bool) LabSettings::get('invoices.print_sample_ids', false),
             'range_bar' => (bool) ($s['range_bar'] ?? false), 'trend_chart' => (bool) ($s['trend_chart'] ?? false), 'smart_page' => (bool) ($s['smart_page'] ?? false),
             'previous_results' => $s['previous_results'] ?? ReportExtras::PREVIOUS_DEFAULT, 'previous_graph' => $s['previous_graph'] ?? true,
+            'print_ai' => (bool) (Setting::query()->withoutGlobalScopes()->where('company_id', $cid)->whereNull('branch_id')->where('key', self::PRINT_AI)->first()?->value ?? true), 'ai_active' => app(AiSettings::class)->isActive(),
             'feedback' => ['enabled' => $feedback->enabled($cid), 'days' => $feedback->expiryDays($cid)],
             'glossary' => ParameterGlossary::status() + ['count' => ParameterGlossary::count()],
         ];

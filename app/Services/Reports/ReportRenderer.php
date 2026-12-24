@@ -23,7 +23,8 @@ use Mpdf\Output\Destination;
  */
 class ReportRenderer
 {
-    private const SIGNATURE_BLOCK_MM = 29;
+    /** clear space between the signature block and the footer line */
+    private const SIGNATURE_GAP_MM = 2.0;
 
     private const END_BLOCK_MM = 8;
 
@@ -106,7 +107,10 @@ class ReportRenderer
         $trigger = $mpdf->PageBreakTrigger;
         $ai = $doc['ai'] ?? null;
         $portal = $doc['portal'] ?? null;
-        $need = self::END_BLOCK_MM + self::SIGNATURE_BLOCK_MM + 1 + ($portal === null ? 0.0 : self::PORTAL_BLOCK_MM);
+        // measured, not assumed: up to five lines per signer plus the verification line, so the block never runs into the footer
+        $sig = ($doc['signers'] ?? []) === [] ? null : view('reports.pdf.signatures', ['doc' => $doc, 'b' => $b])->render();
+        $sigH = $sig === null ? 0.0 : (float) $mpdf->_getHtmlHeight($sig) + self::SIGNATURE_GAP_MM;
+        $need = self::END_BLOCK_MM + $sigH + 1 + ($portal === null ? 0.0 : self::PORTAL_BLOCK_MM);
 
         $orphan = $mpdf->y + $need > $trigger;
 
@@ -122,8 +126,9 @@ class ReportRenderer
         }
 
         if ($ai !== null) {
-            if (($doc['signers'] ?? []) !== []) {
-                $mpdf->WriteHTML(view('reports.pdf.signatures', ['doc' => $doc, 'b' => $b])->render(), HTMLParserMode::HTML_BODY);
+            if ($sig !== null) {
+                $mpdf->Ln(4); // room above the signature image
+                $mpdf->WriteHTML($sig, HTMLParserMode::HTML_BODY);
             }
             if ($portal !== null) {
                 $mpdf->WriteHTML($portalHtml(), HTMLParserMode::HTML_BODY);
@@ -134,9 +139,8 @@ class ReportRenderer
             if ($portal !== null) {
                 $mpdf->WriteHTML($portalHtml(), HTMLParserMode::HTML_BODY);
             }
-            if (($doc['signers'] ?? []) !== []) {
-                $sig = view('reports.pdf.signatures', ['doc' => $doc, 'b' => $b])->render();
-                $mpdf->WriteFixedPosHTML($sig, 10, $trigger - self::SIGNATURE_BLOCK_MM, 190, self::SIGNATURE_BLOCK_MM, 'visible');
+            if ($sig !== null) {
+                $mpdf->WriteFixedPosHTML($sig, 10, $trigger - $sigH, 190, $sigH, 'visible');
             }
         }
 

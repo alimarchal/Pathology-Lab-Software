@@ -6,6 +6,7 @@ use App\Events\ReportFinalized;
 use App\Events\ReportReleased;
 use App\Exceptions\ReportHeldException;
 use App\Models\Order\Order;
+use App\Models\Order\OrderItem;
 use App\Models\Party\Patient;
 use App\Models\Result\Report;
 use App\Models\User;
@@ -179,13 +180,38 @@ class ReportLifecycleService
     {
         $on = $opts['print_ai'] ?? $this->settingOn((string) $order->company_id, $order->branch_id, 'reports.print_ai_interpretation', true);
 
-        if (! $on || ($payload = app(AiAnalysisPresenter::class)->printable($order)) === null) {
-            return null;
+        return $on ? app(AiAnalysisPresenter::class)->printable($order, $group->itemIds, $primary) : null;
+    }
+
+    /**
+     * The doctor switched "Print on report" on or off after the report was issued: put the accepted text into the final report(s) of the visit, or
+     * take it out, and write the PDF again. Same version and number, because no result changes; audited. A report whose results were corrected after
+     * it was issued is left alone: it needs a new version anyway, and the new version picks the text up by itself.
+     *
+     * @return int reports written again
+     */
+    public function syncAi(Order $order): int
+    {
+        $on = $this->settingOn((string) $order->company_id, $order->branch_id, 'reports.print_ai_interpretation', true);
+        $done = 0;
+
+        foreach (Report::query()->where('order_id', $order->getKey())->where('status', 'final')->orderBy('created_at')->orderBy('id')->get()->values() as $n => $report) {
+            $items = $this->itemIdsOf($report);
+            $payload = $on ? app(AiAnalysisPresenter::class)->printable($order, $items, $n === 0) : null;
+            $latest = $this->approvalStamp($order, $items ?? OrderItem::query()->where('order_id', $order->getKey())->pluck('id')->all())['latest'];
+            $corrected = $latest !== null && CarbonImmutable::parse($latest)->startOfSecond()->greaterThan($report->generated_at);
+
+            if ($corrected || ($payload['analysis_id'] ?? null) === ($report->ai_print['analysis_id'] ?? null)) {
+                continue;
+            }
+
+            $report->forceFill(['ai_print' => $payload])->save();
+            $this->regenerate($report);
+            $this->audit->custom((string) $report->company_id, (string) $order->branch_id, $payload === null ? 'report_ai_removed' : 'report_ai_added', $report->getMorphClass(), (string) $report->getKey(), null, ['analysis_id' => $payload['analysis_id'] ?? null]);
+            $done++;
         }
 
-        $item = DB::table('ai_analyses')->where('company_id', $order->company_id)->where('id', $payload['analysis_id'])->value('order_item_id');
-
-        return ($item === null ? $primary : in_array($item, $group->itemIds, true)) ? $payload : null;
+        return $done;
     }
 
     /**
@@ -505,6 +531,8 @@ class ReportLifecycleService
     /**
      * Freeze who signed: name / qualification / registration / signature image are copied, a later profile edit never changes a printed report.
      * A split report is signed by the people who approved ITS lines (radiology -> the radiologist), plus the finalizing user only when nobody else did.
+     * When the lab chose signature places (ReportSignatories) exactly those print, in that order; an approver who is not among them stays on record
+     * with printed = false, and a chosen person who approved nothing here gets a blank line, never a signature image.
      *
      * @param  list<string>  $itemIds
      */
@@ -520,6 +548,9 @@ class ReportLifecycleService
         $userIds = $onlyOwnApprovers && $own !== [] ? $own : array_values(array_unique([...$own, $signer->getKey()]));
         $userIds = array_slice($userIds, 0, 5);
         $primary = in_array($signer->getKey(), $userIds, true) ? $signer->getKey() : ($userIds[0] ?? $signer->getKey());
+        $approvers = $userIds;
+        $chosen = array_column(app(ReportSignatories::class)->chosen($cid), 'user_id');
+        $userIds = array_values(array_unique([...$chosen, ...$approvers]));
         $profiles = DB::table('user_signatures')->where('company_id', $cid)->where('is_active', true)->whereNull('deleted_at')->whereIn('user_id', $userIds)->get()->keyBy('user_id');
         $names = DB::table('users')->where('company_id', $cid)->whereIn('id', $userIds)->pluck('name', 'id');
         $stamps = app(DigitalSignature::class);
@@ -532,7 +563,9 @@ class ReportLifecycleService
             $stamp = $p !== null && in_array($uid, $own, true) && $stamps->canStamp($p, $labAllows);
             DB::table('report_signers')->insert([
                 'id' => (string) Str::uuid7(), 'company_id' => $cid, 'report_id' => $report->getKey(), 'user_id' => $uid, 'signature_id' => $p?->id,
-                'role' => $uid === $primary ? 'approver' : 'co_signer', 'sort_order' => $i,
+                'role' => match (true) {
+                    $uid === $primary => 'approver', in_array($uid, $approvers, true) => 'co_signer', default => 'signatory'
+                }, 'sort_order' => $i, 'printed' => $chosen === [] || in_array($uid, $chosen, true),
                 'signer_name' => $p->display_name ?? $names[$uid] ?? 'Authorised signatory', 'qualification' => $p->qualification ?? null, 'designation' => $p->designation ?? null,
                 'registration_no' => ($p->registration_no ?? null) ? trim(($p->registration_body ?: 'Reg.').' No. '.$p->registration_no) : null,
                 'signature_disk' => $stamp ? $p->signature_disk : null, 'signature_path' => $stamp ? $p->signature_path : null, 'signature_sha256' => $stamp ? $p->signature_sha256 : null,

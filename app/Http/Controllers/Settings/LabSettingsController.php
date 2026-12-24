@@ -11,6 +11,7 @@ use App\Services\Lab\LabAudit;
 use App\Services\Reports\BrandingResolver;
 use App\Services\Reports\DigitalSignature;
 use App\Services\Reports\Print\InvoiceLayout;
+use App\Services\Reports\ReportSignatories;
 use App\Support\Lab\LabSettings;
 use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Http\JsonResponse;
@@ -172,6 +173,7 @@ class LabSettingsController extends Controller
         return [
             'settings' => $this->values(self::APPROVAL),
             'signature' => ['allowed' => $this->stamps->labAllows($company)],
+            'slots' => app(ReportSignatories::class)->slots($company),
             'signers' => $signers->map(fn (UserSignature $s) => [
                 'id' => $s->getKey(), 'name' => $s->display_name, 'designation' => $s->designation, 'has_image' => $s->signature_path !== null, 'auto' => (bool) $s->auto_sign_enabled, 'active' => (bool) $s->is_active, 'mine' => $s->user_id === $me->getKey(),
             ])->values(),

@@ -60,6 +60,9 @@ class AiAnalysisController extends LabController
             ->map(fn (AiAnalysis $a) => $this->presenter->toArray($a));
 
         return $this->page($request, 'Lab/Ai/Order', [
+            // more than one test: the doctor may analyse one of them, so each test's own report carries its own analysis
+            'tests' => OrderItem::query()->where('order_id', $o->getKey())->where('item_type', 'test')->where('status', '<>', 'cancelled')->with('test:id,name,company_id')->orderBy('created_at')->get()
+                ->map(fn (OrderItem $i) => ['id' => $i->getKey(), 'name' => $i->test?->name])->filter(fn (array $x) => $x['name'] !== null)->values(),
             'order_id' => $o->getKey(), 'analyses' => $rows, 'ai_warning' => AiWarning::payload(),
             'can' => ['request' => $request->user()->can('ai.request'), 'review' => $request->user()->can('ai.review')],
             'ai' => ['active' => $this->settings->isActive(), 'languages' => $this->settings->languages(), 'ready' => $this->settings->isActive() && $this->hasModels(), 'state' => $this->state()],
@@ -100,7 +103,7 @@ class AiAnalysisController extends LabController
         $this->allow('review', AiAnalysis::class);
         $a = $this->service->setPrint($this->load($analysis), $request->user(), $request->boolean('print'));
 
-        return $this->done($request, $a->printed_on_report ? 'The AI section will print on the report.' : 'The AI section will not print.', $this->data($a->load(['findings', 'reviewedBy', 'runs'])));
+        return $this->done($request, $a->printed_on_report ? 'The AI section prints on the report.' : 'The AI section will not print.', $this->data($a->load(['findings', 'reviewedBy', 'runs'])));
     }
 
     public function patientSummary(PatientSummaryRequest $request, string $analysis): JsonResponse|RedirectResponse

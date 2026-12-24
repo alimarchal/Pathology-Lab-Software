@@ -42,7 +42,7 @@ class AiSettings
             'monthly_budget_usd' => null,
             'advanced' => [
                 'providers' => [], 'ensemble_size' => null, 'rate_per_hour' => null, 'allowed_departments' => null,
-                'auto_on_entered' => false, 'keys' => [], 'custom' => ['base_url' => null, 'model' => null],
+                'auto_on_entered' => true, 'keys' => [], 'custom' => ['base_url' => null, 'model' => null],
             ],
         ];
     }

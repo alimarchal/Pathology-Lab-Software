@@ -14,7 +14,7 @@ the result tables before and after a run.
 ## What leaves the server
 
 `AiPayloadBuilder` builds an allow-listed JSON: `patient{age_band, sex, pregnant}`, scrubbed `clinical_note`, `results[]{code,name,test,value,unit,
-ref_low,ref_high,critical_low,critical_high,ref_text,flag,delta_percent,delta_flag}`. No name, CNIC, phone, address, MRN, order number, dates or ids.
+ref_low,ref_high,critical_low,critical_high,ref_text,flag,delta_percent,delta_flag,previous[]{value,unit,flag,days_before}}` (`previous` = the last two earlier values, never with a date). No name, CNIC, phone, address, MRN, order number, dates or ids.
 `PhiScrubber` removes e-mails, links, CNIC, phone-like runs (9+ digits), long digit runs, ID-like tokens after cue words, dates, titled names
 (`Mr/Dr/...`), relationship cues (`s/o`, `referred by`...), and every word of the per-patient denylist (patient, guardian, referrer, corporate, address, city, MRN,
 order no). Finally `leaks()` re-checks the finished JSON against the denylist (also digit-form of phone/CNIC); a hit refuses the request
@@ -100,7 +100,7 @@ A4 without clipping; no blur in print (solid background). Print the "reviewed by
 * Queue: `RunAiAnalysisJob` (tenant-aware, one try, 300 s timeout, atomic claim `queued -> running`, so a duplicate delivery does nothing). Needs a queue worker in production (`QUEUE_CONNECTION=database`).
 * Idempotency: `input_hash = sha256(payload_hash | prompt_version | schema_version | sorted providers)`; a partial unique index allows only one non-failed, non-rejected analysis per order and input.
 * Budget and rate: per-company monthly budget (estimated USD from tokens and `config/ai.php` prices, default `AI_DEFAULT_MONTHLY_BUDGET_USD=25`) and per-hour limit (default 30). Repeats of the same input are free.
-* Auto-trigger (advanced setting `auto_on_entered`, off by default): `AiServiceProvider` queues one debounced `AutoAnalyseOrderJob` (90 s, once per order per 2 minutes) when a result reaches `entered`. Same gates as manual.
+* Auto-trigger (advanced setting `auto_on_entered`, on by default once a lab switched AI on): `AiServiceProvider` starts one debounced `AutoAnalyseOrderJob` per order when results reach `entered` or an entered value is corrected; it requests one analysis per fully entered test. The same input is never sent twice. With `AI_QUEUE=deferred` (default) it runs after the response, without a worker; with a real queue it waits 90 s first.
 * Auditing: Auditable models (clinical text masked, raw model output excluded) plus custom events `ai_analysis_requested`, `ai_analysis_reviewed`, `ai_print_toggled`, `ai_patient_summary_generated|approved`, `ai_settings_updated`, `ai_consent_accepted`.
   Provider keys never appear in the audit log, responses or logs. No PHI is logged; provider error text is cut to 200 chars.
 * Existing companies need the new permissions: run `DefaultRoles::provision($companyId)` (or save the role once) so `ai.*` rows reach the default roles. Plan modules: `ai` is a switchable module in `ModuleCatalog`.

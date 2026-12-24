@@ -2,19 +2,23 @@ import { useState } from 'react';
 import { Link } from '@inertiajs/react';
 import { ChevronRight, PenLine } from 'lucide-react';
 import AppLayout from '@/layouts/AppLayout';
-import { Avatar, Badge, LinkButton, SettingRow, SettingsGroup, Switch, useToast } from '@/components/ui';
+import { Avatar, Badge, LinkButton, SelectBox, SettingRow, SettingsGroup, Switch, controlClass, useToast } from '@/components/ui';
 import { useConfirm } from '@/components/form';
 import { api, HttpError } from '@/lib/http';
 import { useI18n, type MessageKey } from '@/lib/i18n';
 
 interface Signer { id: string; name: string; designation: string | null; has_image: boolean; auto: boolean; active: boolean; mine: boolean }
+interface Slot { signature_id: string; active: boolean }
 interface Props {
     settings: { verifier_can_approve: boolean; allow_self_approval: boolean };
     signature: { allowed: boolean };
     signers: Signer[];
+    slots: Slot[];
     can: { workflow: boolean; signature: boolean; signoff: boolean };
 }
 type Rule = keyof Props['settings'];
+/** How many signatures a report has room for (ReportSignatories::MAX). */
+const PLACES = 3;
 const DESIGNER = '/branding?tab=signatures';
 
 /** Who gives the final approval, and whose signature is printed under a report. Each switch saves at once. */
@@ -24,6 +28,8 @@ export default function Approval(props: Props) {
     const confirm = useConfirm();
     const [rules, setRules] = useState(props.settings);
     const [signature, setSignature] = useState(props.signature.allowed);
+
+    const [places, setPlaces] = useState<Slot[]>(() => Array.from({ length: PLACES }, (_, i) => props.slots[i] ?? { signature_id: '', active: false }));
 
     const run = async (request: () => Promise<unknown>, revert: () => void) => {
         try {
@@ -39,6 +45,13 @@ export default function Approval(props: Props) {
         if (on && !(await confirm({ title: t(`st.app.${key}` as MessageKey), description: t(`st.app.${key}.confirm` as MessageKey), confirmLabel: t('st.app.allow') })).confirmed) return;
         setRules((r) => ({ ...r, [key]: on }));
         await run(() => api.put('/settings/approval', { [key]: on }), () => setRules((r) => ({ ...r, [key]: !on })));
+    };
+    // an empty place is not stored; picking a person switches the place on
+    const setPlace = (i: number, change: Partial<Slot>) => {
+        const before = places;
+        const next = places.map((p, n) => (n === i ? { ...p, ...change } : p));
+        setPlaces(next);
+        void run(() => api.put('/branding/signatures/places', { slots: next.filter((p) => p.signature_id !== '') }), () => setPlaces(before));
     };
     const rule = (key: Rule) => (
         <SettingRow inline label={t(`st.app.${key}` as MessageKey)} help={t(`st.app.${key}.help` as MessageKey)}>
@@ -76,6 +89,24 @@ export default function Approval(props: Props) {
                         </div>
                     ))}
                 </SettingsGroup>
+                {props.can.signature && props.signers.length > 0 ? (
+                    <SettingsGroup title={t('st.app.places')} footer={t(places.some((p) => p.active) ? 'st.app.places.note' : 'st.app.places.none')} className="xl:col-span-2">
+                        {places.map((p, i) => {
+                            const label = t('st.app.place', { n: i + 1 });
+                            return (
+                                <SettingRow key={i} label={label}>
+                                    <div className="flex items-center gap-3">
+                                        <SelectBox aria-label={label} className={`${controlClass} min-w-0 flex-1`} value={p.signature_id} onChange={(e) => setPlace(i, { signature_id: e.target.value, active: e.target.value !== '' })} data-testid={`st-place-${i + 1}`}>
+                                            <option value="">{t('st.app.place.empty')}</option>
+                                            {props.signers.filter((s) => s.id === p.signature_id || (s.active && !places.some((o) => o.signature_id === s.id))).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                                        </SelectBox>
+                                        <Switch label={t('st.app.place.show', { n: i + 1 })} checked={p.active} disabled={p.signature_id === ''} onChange={(v) => setPlace(i, { active: v })} data-testid={`st-place-${i + 1}-on`} />
+                                    </div>
+                                </SettingRow>
+                            );
+                        })}
+                    </SettingsGroup>
+                ) : null}
             </div>
         </AppLayout>
     );

@@ -15,6 +15,7 @@ use App\Support\Access\NavBuilder;
 use App\Support\Ai\AiWarning;
 use App\Support\Rbac\PermissionCatalog;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Defer\DeferredCallbackCollection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
@@ -281,7 +282,7 @@ class AiGatingTest extends TestCase
         $this->assertEqualsWithDelta(25.0, $s['monthly_budget_usd'], 0.001);
         $this->assertSame(2, $s['advanced']['ensemble_size']);
         $this->assertNull($s['advanced']['allowed_departments'], 'all departments unless restricted');
-        $this->assertFalse($s['advanced']['auto_on_entered']);
+        $this->assertTrue($s['advanced']['auto_on_entered']);
         $this->assertSame(['anthropic', 'openai'], array_column($s['effective_models'], 'provider'), 'recommended models need no configuration beyond .env keys');
         $this->assertSame(['platform_enabled', 'enabled', 'active', 'consent', 'use_recommended_models', 'language', 'monthly_budget_usd', 'advanced', 'effective_models'], array_keys($s));
     }
@@ -347,7 +348,7 @@ class AiGatingTest extends TestCase
 
         $this->assertSame(['patient', 'clinical_note', 'results'], array_keys($p->data));
         $this->assertSame(['age_band' => '30-39 years', 'sex' => 'male', 'pregnant' => false], $p->data['patient']);
-        $this->assertSame(['code', 'name', 'test', 'value', 'unit', 'ref_low', 'ref_high', 'critical_low', 'critical_high', 'ref_text', 'flag', 'delta_percent', 'delta_flag'], array_keys($p->data['results'][0]));
+        $this->assertSame(['code', 'name', 'test', 'value', 'unit', 'ref_low', 'ref_high', 'critical_low', 'critical_high', 'ref_text', 'flag', 'delta_percent', 'delta_flag', 'previous'], array_keys($p->data['results'][0]));
         foreach ([self::NAME, 'Zubair', 'Khanzada', self::CNIC, '1112223', self::MRN, self::ORDER_NO, 'Rashid', 'Gulberg', $this->order['order']->id, $this->order['patient']->id] as $needle) {
             $this->assertStringNotContainsStringIgnoringCase((string) $needle, $json);
         }
@@ -407,16 +408,42 @@ class AiGatingTest extends TestCase
         $this->fakeEnsemble();
         $job = fn () => $this->inLab($this->lab, fn () => (new AutoAnalyseOrderJob($this->order['order']->id))->handle(app(AiAnalysisService::class), app(AiSettings::class)));
 
-        $job(); // auto_on_entered is off by default
+        $this->asSystem(fn () => DB::table('order_items')->whereIn('id', $this->order['items'])->update(['status' => 'resulted']));
+        $this->settings(['advanced' => ['auto_on_entered' => false]]);
+        $job();
         Http::assertNothingSent();
 
         $this->settings(['advanced' => ['auto_on_entered' => true]]);
         $job();
-        $a = $this->theAnalysis();
-        $this->assertSame(['auto', 'done', null], [$a->source, $a->status, $a->requested_by]);
+        $all = $this->asSystem(fn () => AiAnalysis::withoutGlobalScopes()->get());
+        $this->assertSame([['auto', 'done', null], ['auto', 'done', null]], $all->map(fn ($a) => [$a->source, $a->status, $a->requested_by])->all(), 'one per test');
+        $this->assertEqualsCanonicalizing(array_values($this->order['items']), $all->pluck('order_item_id')->all());
 
-        $job(); // idempotent
-        $this->assertSame(1, $this->asSystem(fn () => AiAnalysis::withoutGlobalScopes()->count()));
+        $job(); // the same values are never sent again
+        $this->assertSame(2, $this->asSystem(fn () => AiAnalysis::withoutGlobalScopes()->count()));
+
+        $this->asSystem(fn () => DB::table('results')->where('id', $this->order['results']['glu'])->update(['value_numeric' => 141])); // a corrected value: that test once more
+        $job();
+        $this->assertSame(3, $this->asSystem(fn () => AiAnalysis::withoutGlobalScopes()->count()));
+    }
+
+    public function test_without_a_queue_worker_the_analysis_runs_after_the_response(): void
+    {
+        config(['ai.queue' => 'deferred', 'queue.default' => 'database']);
+        $this->fakeEnsemble();
+        $r = $this->ai($this->lab)->postJson(route('ai.orders.analyses.store', $this->order['order']->id))->assertStatus(202);
+
+        $this->assertSame('queued', $r->json('data.analysis.status'), 'the person does not wait for the model');
+        $this->assertSame('done', $this->theAnalysis()->status);
+        $this->assertSame(0, DB::table('jobs')->count());
+
+        // the automatic round too: results reach entered -> both tests are analysed, nothing waits on a queue
+        $this->asSystem(fn () => DB::table('order_items')->whereIn('id', $this->order['items'])->update(['status' => 'resulted']));
+        $this->asSystem(fn () => DB::table('results')->where('id', $this->order['results']['hb'])->update(['status' => 'draft']));
+        $this->asSystem(fn () => Result::query()->findOrFail($this->order['results']['hb'])->markEntered($this->lab['tech']));
+        $this->app->make(DeferredCallbackCollection::class)->invoke();
+        $this->assertSame(['done', 'done'], $this->asSystem(fn () => AiAnalysis::withoutGlobalScopes()->where('source', 'auto')->pluck('status')->all()));
+        $this->assertSame(0, DB::table('jobs')->count());
     }
 
     public function test_auto_trigger_is_inert_when_the_platform_switch_is_off(): void
