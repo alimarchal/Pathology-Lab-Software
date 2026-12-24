@@ -108,6 +108,8 @@ const settle = async () => {
     await page.waitForTimeout(250);
 };
 const axe = async (name, extra = {}) => {
+    // colours are only final when fades are over (a dialog opens in 0.28 s, a button fades from disabled to enabled); endless spinners are skipped
+    await page.evaluate(() => Promise.all(document.getAnimations().filter((x) => x.effect?.getTiming().iterations !== Infinity).map((x) => x.finished.catch(() => undefined))));
     let b = new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']);
     if (extra.exclude) b = b.exclude(extra.exclude);
     const res = await b.analyze();
