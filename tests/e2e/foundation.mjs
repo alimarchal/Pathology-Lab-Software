@@ -161,7 +161,10 @@ await step('datalist behaviour', async () => {
     await openFilters();
     await choose(page.getByTestId('filters-panel').getByLabel('Status', { exact: true }), 'completed');
     await page.getByLabel('Unpaid only').check();
-    await page.getByRole('checkbox', { name: 'Urgent' }).check();
+    // several values: the list stays open until Escape
+    await page.getByTestId('filters-panel').getByRole('combobox', { name: 'Priority' }).click();
+    await page.getByRole('option', { name: 'Urgent' }).click();
+    await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Apply filters' }).click();
     await settle();
     const url = decodeURIComponent(page.url());

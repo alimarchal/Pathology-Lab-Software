@@ -204,7 +204,7 @@ body {
 /* A panel inside a frosted one (a menu in the header or in a dialog) cannot blur what lies outside its parent, so it is nearly solid. */
 .glass .glass { background: color-mix(in srgb, var(--surface) 96%, transparent); }
 /* Grey text on a frosted dialog sits on a slightly darker mix than on a white card. */
-:root:not(.dark) .glass-panel { --text-3: #5c5c61; }
+:root:not(.dark) .glass-panel { --text-3: #5c5c61; --accent: #0055b3; }
 
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }

@@ -22,5 +22,6 @@ export async function choices(field) {
     await options.first().waitFor();
     const out = await options.evaluateAll((els) => els.map((e) => ({ v: e.dataset.value, t: e.innerText.trim() })));
     await page.keyboard.press('Escape');
+    await options.first().waitFor({ state: 'detached' });
     return out;
 }
