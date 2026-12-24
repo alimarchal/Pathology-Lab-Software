@@ -11,9 +11,12 @@ wrote it (2026-12-18); earlier waves were built over the preceding days and are 
 - **Verifier role and approval switch.** A person who verifies may also approve when the lab turns on "Whoever verifies may also approve" (Settings > Approval & signatures, off by default). Approving one's own entries is a separate switch.
 - **Paper choices for invoices and receipts.** A4, A5, thermal 80 mm or 58 mm, portrait or landscape, colour or black and white (Settings > Printing). The lab report layout is unchanged.
 - **Complete demo lab.** `migrate:fresh --seed` creates a login for every role and three months of activity made through the application's own services.
+- **Sample numbering.** Settings > Sample numbering: automatic, scan-a-pre-printed-tube or scan-every-time modes; format builder (`{BRANCH} {YY} {YYYY} {MM} {DD} {SEQ:n}`) with yearly / monthly / daily / never restart in the lab time zone, starting number, optional letter per tube type, per-branch override, live preview and analyzer-length warning. New permission `samples.edit_barcode` to renumber a tube (audited, label reprinted). Guide: `docs/guides/sample-numbering.md`.
 
 ### Changed
 
+- **Reports are now one per ordered test by default.** With no `reports.split` setting the lab prints `per_test` (was `combined`): a visit with CBC + Lipid Profile + Ultrasound gives three reports, each with its own number (`{branch}-{order no}-{TEST code}`), signers, QR, release gate, delivery and PDF. A panel or package is one test line, so one report. The invoice and receipt stay one per order, with one online-access login. `combined` and `by_department` remain selectable in Settings (company, branch, per-department overrides); a lab that chose a mode keeps it. `GET /reports-split` also returns `built_in_default`.
+- Report lists for the UI (`reports.groups`, the `bundle` of `reports.show`) now also carry `status`, `signers` (names) and `urls` (`view`, `print`, `download`) per report; report rows carry `urls`.
 - **Every screen follows one simple style:** left menu by area, plain lists with quick filters, one main action per page, less used actions behind "...". Settings are grouped on one page.
 - The orders list filters by one status at a time.
 - Links to a patient or an invoice are shown only to people who may open them.

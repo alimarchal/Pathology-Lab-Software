@@ -254,6 +254,7 @@ const lab = async (fam, T, O, P1, P2, ctx) => {
         const code = s.test.code;
         const want = fam.tests?.find((t) => t.code === code)?.values;
         const rows = s.rows.filter((r) => r.kind === 'parameter');
+        if (sections.length > 1) await T.getByTestId(`tab-${code}`).click(); // one test at a time (tabs exist only with 2+ tests): open this test's tab first
         for (const r of rows) {
             let v = null;
             if (fam.auto) v = autoValue(r);
@@ -269,6 +270,7 @@ const lab = async (fam, T, O, P1, P2, ctx) => {
     // rows that carry a lab-configured default (Negative / Normal / Clear ...) stay drafts until the technician confirms them: do what the bench does
     for (const s of sections) {
         const code = s.test.code;
+        if (sections.length > 1) await T.getByTestId(`tab-${code}`).click();
         const btn = T.getByTestId(`confirm-${code}`);
         if (fam.leaveDefaults || !(await btn.count())) continue; // leaveDefaults: the untouched Negative / Normal defaults stay drafts and never print
         const defaults = await T.locator(`[data-testid=section-${code}] tr[data-testid^=row-]`).evaluateAll((trs) => trs.filter((tr) => /default\s*[–-]\s*confirm/i.test(tr.textContent ?? '')).map((tr) => ({ code: tr.getAttribute('data-testid').slice(4), value: tr.querySelector('input[data-grid]')?.value ?? '' })));

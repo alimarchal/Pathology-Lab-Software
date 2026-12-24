@@ -21,7 +21,7 @@ php artisan db:seed --force          # in production this seeds only the global 
 php artisan analyzer:seed-library    # the 447-model machine reference list (optional now, needed before "Add machine")
 ```
 
-There is no sign-up screen. A platform administrator (a user with no company) and the first company are created once from the command line. Run this in `php artisan tinker`, with your own values:
+There is no sign-up screen. The quickest way to create the platform super admin is `php artisan lab:superadmin` (prompts for e-mail and password of at least 12 characters, idempotent, never prints the password), or set `SEED_SUPERADMIN_EMAIL` / `SEED_SUPERADMIN_PASSWORD` in `.env` and run `php artisan db:seed --force` (production never falls back to a default password; remove the password from `.env` afterwards). The manual route: a platform administrator (a user with no company) and the first company are created once from the command line. Run this in `php artisan tinker`, with your own values:
 
 ```php
 use App\Actions\CreateCompanyWithDefaults;

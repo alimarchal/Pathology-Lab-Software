@@ -3,6 +3,7 @@ import { FileDown, Printer } from 'lucide-react';
 import { Button, IconButton, MenuItem, Popover, useToast } from '@/components/ui';
 import { usePermission } from '@/lib/permissions';
 import { useI18n } from '@/lib/i18n';
+import { usePrintStamp } from '@/components/print/usePrintStamp';
 import { usePrint, useServerPdf, type Orientation, type TablePdfRequest } from '@/components/print/usePrint';
 
 /** The last chosen direction is kept on this computer. */
@@ -30,6 +31,7 @@ export function PrintButton({ title, columns, serverPdf, iconOnly, scoped }: Pro
     const toast = useToast();
     const { can } = usePermission();
     const { print } = usePrint();
+    const stamp = usePrintStamp();
     const pdf = useServerPdf();
     const [orientation, setOrientation] = useState<Orientation>(() => {
         const last = window.localStorage.getItem(REMEMBER);
@@ -78,7 +80,7 @@ export function PrintButton({ title, columns, serverPdf, iconOnly, scoped }: Pro
                         icon={<Printer className="size-4 text-ink-3" aria-hidden />}
                         onClick={() => {
                             close();
-                            print({ orientation, columns, title, scoped });
+                            print({ orientation, columns, title, scoped, footer: stamp.footer });
                         }}
                     >
                         {t('print.browser')}

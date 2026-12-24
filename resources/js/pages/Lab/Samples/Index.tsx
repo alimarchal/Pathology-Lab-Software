@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { router } from '@inertiajs/react';
-import { Ban, ClipboardList } from 'lucide-react';
+import { Ban, ClipboardList, ScanBarcode } from 'lucide-react';
 import AppLayout from '@/layouts/AppLayout';
 import { DataList, useInertiaList, type DataListColumn, type FilterDef } from '@/components/datalist';
 import { Button, Card, useToast } from '@/components/ui';
@@ -18,13 +18,14 @@ import type { RejectionReason, SampleRow } from '@/lib/lab/types';
 interface Props {
     samples: Paginated<SampleRow>;
     rejection_reasons: RejectionReason[];
+    numbering_mode?: string;
 }
 
 const ONLY = ['samples'];
 const DEFAULTS = { sort: '-created_at' };
 
 /** Lab receiving: scan tubes in (bulk), plus every tube with its state. */
-export default function SamplesIndex({ samples, rejection_reasons }: Props) {
+export default function SamplesIndex({ samples, rejection_reasons, numbering_mode }: Props) {
     const { t } = useI18n();
     const toast = useToast();
     const err = useLabError();
@@ -32,7 +33,7 @@ export default function SamplesIndex({ samples, rejection_reasons }: Props) {
     const list = useInertiaList({ only: ONLY, defaults: DEFAULTS });
     const [busy, setBusy] = useState(false);
     const [lastScan, setLastScan] = useState<{ ok: boolean; text: string } | null>(null);
-    const actions = useSampleActions(rejection_reasons, () => router.reload({ only: ONLY }));
+    const actions = useSampleActions(rejection_reasons, () => router.reload({ only: ONLY }), numbering_mode);
 
     // older links and saved views used the "waiting" switches: they are the same as the status choice
     const old = list.query.filters.waiting_receive ? 'collected' : list.query.filters.waiting_collect ? 'pending' : null;
@@ -108,6 +109,7 @@ export default function SamplesIndex({ samples, rejection_reasons }: Props) {
                 id="samples" title={t('nav.i.samples')} list={list} rows={samples.data} meta={samples} rowKey={(s) => s.id} searchKey="patient_name" searchPlaceholder={t('lab.f.patientPh')} quickKey="status" filters={filters} columns={columns}
                 rowActions={(s) => [
                     { key: 'order', label: t('lab.openOrder'), icon: <ClipboardList className="size-4 text-ink-3" aria-hidden />, href: `/orders/${s.order_id}`, hidden: !can('orders.view') },
+                    { key: 'edit-barcode', label: t('lab.sample.editBarcode'), icon: <ScanBarcode className="size-4 text-ink-3" aria-hidden />, onClick: () => actions.editBarcode(s), hidden: !['pending', 'collected', 'received'].includes(s.status) || !can('samples.edit_barcode') },
                     { key: 'reject', label: t('lab.sample.reject'), icon: <Ban className="size-4" aria-hidden />, danger: true, onClick: () => actions.reject(s), hidden: !['pending', 'collected'].includes(s.status) || !can('samples.reject') },
                 ]}
                 emptyTitle={t('lab.samples.empty')}

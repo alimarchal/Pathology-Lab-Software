@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Ban, Home, MapPin, Phone } from 'lucide-react';
+import { Ban, Home, MapPin, Phone, ScanBarcode } from 'lucide-react';
 import { SamplesTabs } from '@/components/lab/SamplesTabs';
 import AppLayout from '@/layouts/AppLayout';
 import { DataList, parseQuery, useFetchList, type DataListColumn, type FilterDef } from '@/components/datalist';
@@ -41,6 +41,7 @@ export default function Collect() {
         return { ...q, filters: { ...q.filters, ...WAITING } };
     });
     const list = useFixedFilters(useFetchList<SampleRow>('/lab/samples', { dataKey: 'samples', defaults: DEFAULTS, initialQuery: initial }), WAITING);
+    const [mode, setMode] = useState('auto');
     const [visits, setVisits] = useState<HomeVisit[] | null>(null);
     const [visitError, setVisitError] = useState<string | null>(null);
 
@@ -51,19 +52,19 @@ export default function Collect() {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
     useEffect(() => {
-        api.get<{ rejection_reasons: RejectionReason[] }>('/lab/samples', { per_page: 1 }).then((r) => setReasons(r.rejection_reasons)).catch(() => undefined);
+        api.get<{ rejection_reasons: RejectionReason[]; numbering_mode?: string }>('/lab/samples', { per_page: 1 }).then((r) => { setReasons(r.rejection_reasons); setMode(r.numbering_mode ?? 'auto'); }).catch(() => undefined);
         loadVisits();
     }, [loadVisits]);
 
     const actions = useSampleActions(reasons, () => {
         list.reload();
         setScanned(null);
-    });
+    }, mode);
 
     const scan = async (code: string) => {
         setScanBusy(true);
         try {
-            const r = await api.get<{ data: Scanned }>(`/lab/samples/barcode/${encodeURIComponent(code)}`);
+            const r = await api.get<{ data: Scanned }>('/lab/samples/scan', { barcode: code });
             setScanned(r.data);
         } catch (e) {
             setScanned(null);
@@ -105,10 +106,10 @@ export default function Collect() {
         {
             key: 'actions', header: t('lab.f.nextStep'), align: 'end', required: true, value: () => '',
             cell: (s) => (
-                <span className="no-print"><Button size="sm" onClick={() => void actions.collect(s)} data-testid={`collect-${s.barcode}`}>{t('lab.sample.collect')}</Button></span>
+                <span className="no-print"><Button size="sm" onClick={() => void actions.collect(s)} data-testid={`collect-${s.barcode}`}>{mode === 'manual' && s.barcode.startsWith('TMP-') ? t('lab.collect.barcode') : t('lab.sample.collect')}</Button></span>
             ),
         },
-    ], [t, actions]);
+    ], [t, actions, mode]);
 
     return (
         <AppLayout title={t('lab.collect.title')}>
@@ -137,7 +138,7 @@ export default function Collect() {
             <div className="mb-4"><Tabs items={[{ key: 'tubes', label: t('lab.collect.tabTubes'), count: list.meta?.total }, { key: 'home', label: t('lab.collect.tabHome'), count: visits?.length }]} value={tab} onChange={setTab} /></div>
 
             {tab === 'tubes' ? (
-                <DataList<SampleRow> id="collect" title={t('lab.collect.title')} list={list} rows={list.rows} meta={list.meta} rowKey={(s) => s.id} rowActions={(s) => [{ key: 'reject', label: t('lab.sample.reject'), icon: <Ban className="size-4" aria-hidden />, danger: true, onClick: () => actions.reject(s) }]} searchKey="patient_name" searchPlaceholder={t('lab.f.patientPh')} filters={filters} columns={columns} error={list.error?.message} emptyTitle={t('lab.collect.empty')} />
+                <DataList<SampleRow> id="collect" title={t('lab.collect.title')} list={list} rows={list.rows} meta={list.meta} rowKey={(s) => s.id} rowActions={(s) => [{ key: 'scan-collect', label: t('lab.collect.withBarcode'), icon: <ScanBarcode className="size-4 text-ink-3" aria-hidden />, onClick: () => actions.collectScanned(s), hidden: mode !== 'auto_or_scan' }, { key: 'reject', label: t('lab.sample.reject'), icon: <Ban className="size-4" aria-hidden />, danger: true, onClick: () => actions.reject(s) }]} searchKey="patient_name" searchPlaceholder={t('lab.f.patientPh')} filters={filters} columns={columns} error={list.error?.message} emptyTitle={t('lab.collect.empty')} />
             ) : visitError ? (
                 <p role="alert" className="text-danger">{visitError}</p>
             ) : visits && visits.length === 0 ? (

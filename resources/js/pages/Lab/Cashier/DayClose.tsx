@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import AppLayout from '@/layouts/AppLayout';
 import { MoneyTabs, Panel, TH } from '@/components/finance/bits';
 import { Badge, controlClass, Skeleton, Stat } from '@/components/ui';
-import { PrintButton, PrintHeader } from '@/components/print';
+import { PrintButton, PrintFooter, PrintHeader } from '@/components/print';
 import { api } from '@/lib/http';
 import { cn } from '@/lib/cn';
 import { usePermission } from '@/lib/permissions';
@@ -55,7 +55,7 @@ export default function DayCloseSheet() {
                     </div>
                     <div className="grid gap-5 lg:grid-cols-2">
                         <Panel title={t('cn.dayclose.collections')}>
-                            <table className="w-full text-[14px]">
+                            <table className="print-table w-full text-[14px]">
                                 <caption className="sr-only">{t('cn.dayclose.collections')}</caption>
                                 <thead><tr><th scope="col" className={cn(TH, START)}>{t('cn.pay.method')}</th><th scope="col" className={cn(TH, END)}>#</th><th scope="col" className={cn(TH, END)}>{t('cn.pay.amount')}</th></tr></thead>
                                 <tbody className="divide-y divide-line">
@@ -82,7 +82,7 @@ export default function DayCloseSheet() {
                     <Panel title={t('cn.dayclose.shifts')}>
                         {data.shifts.length === 0 ? <p className="px-4 py-2 text-[14px] text-ink-3 sm:px-6">{t('cn.shift.empty')}</p> : (
                             <div className="relative overflow-x-auto" tabIndex={0} role="region" aria-label={t('cn.dayclose.shifts')}>
-                                <table className="w-full min-w-[560px] text-[14px]" data-testid="day-shifts">
+                                <table className="print-table w-full min-w-[560px] text-[14px] print:min-w-0" data-testid="day-shifts">
                                     <caption className="sr-only">{t('cn.dayclose.shifts')}</caption>
                                     <thead><tr><th scope="col" className={cn(TH, START)}>{t('cn.shift.opened_at')}</th><th scope="col" className={cn(TH, 'px-3 text-start')}>{t('cn.col.status')}</th><th scope="col" className={cn(TH, END)}>{t('cn.shift.expectedCash')}</th><th scope="col" className={cn(TH, END)}>{t('cn.shift.countedCash')}</th><th scope="col" className={cn(TH, END)}>{t('cn.shift.varianceLabel')}</th></tr></thead>
                                     <tbody className="divide-y divide-line">
@@ -102,6 +102,7 @@ export default function DayCloseSheet() {
                     </Panel>
                 </div>
             ) : null}
+            <PrintFooter />
         </AppLayout>
     );
 }

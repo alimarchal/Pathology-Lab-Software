@@ -14,6 +14,7 @@ Start with the [project README](../README.md). Everything below is in this folde
 | [guides/storage-s3.md](guides/storage-s3.md) | Local or S3 storage through `.env` |
 | [guides/ai-interpretation.md](guides/ai-interpretation.md) | AI decision support: switches, providers, privacy, Urdu |
 | [guides/digital-signature.md](guides/digital-signature.md) | Digital signature stamp: set-up, consent, when it prints, audit, adding a real certificate later |
+| [guides/sample-numbering.md](guides/sample-numbering.md) | Tube numbering: automatic, scanned or both; formats, daily / yearly restart, per-branch rule, analyzer limits |
 | [guides/backup-restore.md](guides/backup-restore.md) | Encrypted backups, schedule, S3, restore drill, restore, the APP_KEY risk |
 | [guides/data-migration.md](guides/data-migration.md) | Moving in from an old system: patients, referrers, opening balances, legacy report files; sample CSVs |
 | [upgrade.md](upgrade.md) | `lab:upgrade`, version record, migration naming rule, release flow |

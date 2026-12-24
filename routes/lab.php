@@ -89,6 +89,8 @@ Route::middleware('auth')->prefix('lab')->name('lab.')->group(function () {
     // ---- samples and worklists
     Route::get('samples', [SampleController::class, 'index'])->name('samples.index');
     Route::get('samples/barcode/{barcode}', [SampleController::class, 'lookup'])->where('barcode', '[A-Za-z0-9\-_.]{3,40}')->name('samples.lookup');
+    Route::get('samples/scan', [SampleController::class, 'scan'])->name('samples.scan');
+    Route::post('samples/{sample}/barcode', [SampleController::class, 'changeBarcode'])->whereUuid('sample')->name('samples.barcode');
     Route::post('samples/receive-bulk', [SampleController::class, 'bulkReceive'])->name('samples.receive-bulk');
     Route::post('samples/{sample}/collect', [SampleController::class, 'collect'])->whereUuid('sample')->name('samples.collect');
     Route::post('samples/{sample}/receive', [SampleController::class, 'receive'])->whereUuid('sample')->name('samples.receive');

@@ -246,6 +246,7 @@ class CatalogExpansionTest extends TestCase
         $d = self::data();
         $codes = array_column($d['exp'], 'code');
 
+        $reference = array_change_key_case(require database_path('seeders/Catalog/prices.php'), CASE_LOWER);
         $rows = DB::table('tests')->where('company_id', $company)->whereIn('code', $codes)->get();
         $this->assertCount(count($codes), $rows);
         foreach ($rows as $t) {
@@ -253,7 +254,8 @@ class CatalogExpansionTest extends TestCase
             $this->assertNotNull($t->category_id, $t->code);
             $this->assertNotNull($t->sample_type_id, $t->code);
             $this->assertNotNull($t->container_id, $t->code);
-            $this->assertEquals(0, $t->base_price, "{$t->code} must be unpriced");
+            // reference prices exist only where database/seeders/Catalog/prices.php has one; the rest stay unpriced (Missing prices screen)
+            $this->assertEquals($reference[strtolower($t->code)] ?? 0, $t->base_price, "{$t->code} price must match the reference list or be unpriced");
         }
         $expected = [];
         foreach ($d['exp'] as $t) {
@@ -323,11 +325,11 @@ class CatalogExpansionTest extends TestCase
                 $this->assertNull($r->high, $r->tcode);
             }
         }
-        // WHO limits are tagged who, and only for the semen / water tests (WATARS: the data audit rated the 10 ug/L guideline value below 90 % for lack of a recorded edition, so its number is removed and the row is assay/manufacturer text)
+        // WHO limits are tagged who, and only for the semen / water tests. WATARS now ships the WHO 10 ug/L guideline value from sourced_ranges_e.php (cited, needs_review, never verified), so it is tagged who too
         $who = $ranges->where('source_type', 'who')->pluck('tcode')->unique()->sort()->values()->all();
-        $this->assertSame(['SLPC', 'WATCULT'], $who);
-        // therapeutic drug monitoring, toxicology confirmation and heavy metals carry no invented numbers
-        foreach ($ranges->filter(fn ($r) => in_array($r->tcode, ['EVEROLIM', 'FLECAINI', 'LAMOTRIG', 'LEVETIR', 'SIROLIM', 'CYCLOC2', 'CADMIUM', 'MANGANESE', 'FLUORIDE', 'UQ-COC', 'BQ-MEOH'], true)) as $r) {
+        $this->assertSame(['SLPC', 'WATARS', 'WATCULT'], $who);
+        // therapeutic drug monitoring, toxicology confirmation and heavy metals carry no invented numbers (CADMIUM is excluded: it ships a cited, needs_review decision limit from sourced_ranges_e.php)
+        foreach ($ranges->filter(fn ($r) => in_array($r->tcode, ['EVEROLIM', 'FLECAINI', 'LAMOTRIG', 'LEVETIR', 'SIROLIM', 'CYCLOC2', 'MANGANESE', 'FLUORIDE', 'UQ-COC', 'BQ-MEOH'], true)) as $r) {
             $this->assertNull($r->low);
             $this->assertNull($r->high);
             $this->assertNull($r->critical_low);

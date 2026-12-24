@@ -1,18 +1,20 @@
 import { useEffect, useState } from 'react';
 import { Link, router, usePage } from '@inertiajs/react';
-import { Ban, Banknote, Check, FileText, Pencil, Plus, X } from 'lucide-react';
+import { Ban, Banknote, Check, Download, FileText, Mail, MessageCircle, Pencil, Plus, X } from 'lucide-react';
 import { ReportPrintMenu } from '@/components/print/ReportPrintMenu';
 import AppLayout from '@/layouts/AppLayout';
 import { Badge, Button, Card, EmptyState, IconButton, Select, Sheet, Textarea, useToast } from '@/components/ui';
 import { RowActions } from '@/components/datalist/RowActions';
+import type { RowAction } from '@/components/datalist/types';
 import { AiPanel } from '@/components/ai/AiPanel';
 import { AsyncSelect, endpointLoader, FormAlert, useApiForm, useConfirm, type AsyncOption } from '@/components/form';
 import { KeyValue, PrintDocs, SectionTitle, StatusBadge } from '@/components/counter/CounterBits';
 import { TestPicker } from '@/components/counter/TestPicker';
 import { PaySheet } from '@/components/counter/PaySheet';
 import { PrintButton, PrintHeader } from '@/components/print';
+import type { ReportRow } from '@/lib/lab/types';
 import { api, HttpError } from '@/lib/http';
-import { Can, usePermission } from '@/lib/permissions';
+import { Can, useFeature, usePermission } from '@/lib/permissions';
 import { useI18n } from '@/lib/i18n';
 import { formatDate } from '@/lib/format';
 import { ageLabel, methodLabel, priorityLabel, reasonText, statusLabel, useMoney } from '@/lib/counter';
@@ -50,14 +52,6 @@ interface InvoiceDetail {
     payments: PaymentRow[];
     discounts: Array<{ id: string; amount: string; mode: string; reason: string; source: string }>;
 }
-interface ReportRow {
-    id: string;
-    report_no: string;
-    version: number;
-    status: string;
-    held: boolean;
-    released_at: string | null;
-}
 
 const STEPS = ['registered', 'sample_collected', 'in_progress', 'completed'] as const;
 const referrerLoader = endpointLoader<{ id: string; name: string; code?: string }>('/lab/referrers/search', (r) => ({ value: r.id, label: r.name, description: r.code }));
@@ -69,6 +63,7 @@ export default function OrderShow({ order, items, samples, invoice }: { order: O
     const toast = useToast();
     const confirm = useConfirm();
     const { can } = usePermission();
+    const waOn = useFeature('whatsapp');
     const [payOpen, setPayOpen] = useState(false);
     const [editOpen, setEditOpen] = useState(false);
     const [addOpen, setAddOpen] = useState(false);
@@ -82,8 +77,18 @@ export default function OrderShow({ order, items, samples, invoice }: { order: O
 
     useEffect(() => {
         if (!can('reports.view')) return;
-        api.get<{ data: ReportRow[] }>('/reports/list', { 'filter[order_id]': order.id }).then((r) => setReports(r.data)).catch(() => undefined);
+        api.get<{ data: ReportRow[] }>('/reports/list', { 'filter[order_id]': order.id, per_page: 100 }).then((r) => setReports(r.data.filter((x) => x.status !== 'superseded').sort((a, b) => a.report_no.localeCompare(b.report_no, undefined, { numeric: true })))).catch(() => undefined);
     }, [order.id, can]);
+
+    // a released report can be downloaded or sent from here; the send sheet itself lives on the report page
+    const sendActions = (r: ReportRow): RowAction[] => {
+        const sendable = r.status === 'final' && !r.held && can('reports.deliver');
+        return [
+            { key: 'download', label: t('ui.rep.download'), icon: <Download className="size-4 text-ink-3" aria-hidden />, onClick: () => window.location.assign(`/reports/${r.id}/download`), hidden: !can('reports.print') },
+            { key: 'whatsapp', label: t('ui.rep.whatsapp'), icon: <MessageCircle className="size-4 text-ink-3" aria-hidden />, href: `/reports/view/${r.id}?send=whatsapp`, hidden: !sendable || !waOn },
+            { key: 'email', label: t('ui.rep.email'), icon: <Mail className="size-4 text-ink-3" aria-hidden />, href: `/reports/view/${r.id}?send=email`, hidden: !sendable },
+        ];
+    };
 
     const reload = () => router.reload();
 
@@ -212,10 +217,14 @@ export default function OrderShow({ order, items, samples, invoice }: { order: O
                                 {reports.length === 0 ? <p className="text-[14px] text-ink-3">{t('cn.order.noReports')}</p> : (
                                     <ul className="divide-y divide-line">
                                         {reports.map((r) => (
-                                            <li key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-[14px]">
-                                                <span className="ltr-iso min-w-0 flex-1">{r.report_no}</span>
+                                            <li key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-[14px]" data-testid="report-item">
+                                                <span className="min-w-[10rem] flex-1">
+                                                    <Link href={`/reports/view/${r.id}`} className="font-medium text-ink hover:underline" data-testid="report-view">{r.group_label?.trim() || t('ui.rep.full')}</Link>
+                                                    <span className="block text-[12px] text-ink-3"><span className="ltr-iso">{r.report_no}</span>{r.version > 1 ? ` · v${r.version}` : ''}</span>
+                                                </span>
                                                 {r.held ? <Badge tone="warning">{t('cn.order.held')}</Badge> : <Badge tone={r.released_at ? 'success' : 'neutral'}>{r.released_at ? t('cn.order.released') : statusLabel(r.status)}</Badge>}
                                                 {can('reports.print') ? <span className="flex items-center gap-3"><a className="text-[13px] font-medium text-accent hover:underline" target="_blank" rel="noopener noreferrer" href={`/reports/${r.id}/pdf`}>PDF</a><ReportPrintMenu reportId={r.id} size="sm" /></span> : null}
+                                                <RowActions actions={sendActions(r)} />
                                             </li>
                                         ))}
                                     </ul>

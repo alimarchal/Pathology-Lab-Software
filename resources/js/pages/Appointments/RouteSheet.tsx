@@ -3,7 +3,7 @@ import { MapPin, Phone, Truck, Check } from 'lucide-react';
 import AppLayout from '@/layouts/AppLayout';
 import { AptStatusBadge, AptTabs, DayNav } from '@/components/appointments/AptBits';
 import { Badge, Button, Card, EmptyState, Select, useToast } from '@/components/ui';
-import { PrintButton, PrintHeader } from '@/components/print';
+import { PrintButton, PrintFooter, PrintHeader } from '@/components/print';
 import { api, HttpError } from '@/lib/http';
 import { useI18n } from '@/lib/i18n';
 import { useMoney } from '@/lib/counter';
@@ -112,6 +112,7 @@ export default function RouteSheet({ date, rows, resources, resource_id }: Props
                     </table>
                 </>
             )}
+            <PrintFooter />
         </AppLayout>
     );
 }

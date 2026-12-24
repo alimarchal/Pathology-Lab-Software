@@ -15,6 +15,7 @@ use App\Services\Reports\Print\PrintableTable;
 use App\Services\Reports\Print\PrintDataBuilder;
 use App\Services\Reports\ReportAudit;
 use App\Support\Lab\LabSettings;
+use App\Support\Lab\SampleNumbering;
 use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -112,6 +113,8 @@ class PrintController extends Controller
         $data = $request->validate(['order_id' => ['nullable', 'uuid', 'required_without:sample_ids'], 'sample_ids' => ['nullable', 'array', 'max:50', 'required_without:order_id'], 'sample_ids.*' => ['uuid']]);
         $samples = Sample::query()->with('sampleType:id,name,code')->when(isset($data['order_id']), fn ($q) => $q->where('order_id', $data['order_id']))->when(isset($data['sample_ids']), fn ($q) => $q->whereIn('id', $data['sample_ids']))->get();
         abort_if($samples->isEmpty(), 404);
+        // manual numbering: a tube still waiting for its scanned barcode has nothing to print yet
+        abort_if($samples->contains(fn ($s) => SampleNumbering::isPlaceholder($s->barcode)), 422, 'Scan or type the tube barcode (at collection) before printing its label.');
 
         $order = Order::query()->with('patient:id,name,mrn')->findOrFail($samples->first()->order_id);
 

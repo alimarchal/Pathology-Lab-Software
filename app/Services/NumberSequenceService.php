@@ -62,6 +62,48 @@ class NumberSequenceService
         return $row->prefix.str_pad((string) $row->next_value, $row->padding, '0', STR_PAD_LEFT);
     }
 
+    /**
+     * A bare counter (no prefix / formatting) on the same locked row mechanism: returns the next integer of (type, year) at company or branch scope.
+     * `$start` is only used when the row is created. Like next(), it must run inside the caller's transaction so a rollback gives the number back.
+     */
+    public function nextCounter(string $type, string $companyId, ?string $branchId, int $year = 0, int $start = 1): int
+    {
+        if (DB::transactionLevel() < 1) {
+            throw new LogicException('NumberSequenceService::nextCounter() must run inside a DB transaction (gapless numbers).');
+        }
+
+        $row = $this->lockRow($companyId, $branchId, $type, $year);
+
+        if ($row === null) {
+            DB::table('number_sequences')->insertOrIgnore([
+                'id' => Str::uuid7()->toString(), 'company_id' => $companyId, 'branch_id' => $branchId, 'type' => $type, 'year' => $year,
+                'prefix' => '', 'padding' => 1, 'next_value' => max(1, $start),
+            ]);
+            $row = $this->lockRow($companyId, $branchId, $type, $year);
+        }
+
+        DB::table('number_sequences')->forCompany($companyId)->where('id', $row->id)->update(['next_value' => $row->next_value + 1, 'updated_at' => now()]);
+
+        return (int) $row->next_value;
+    }
+
+    /** The number nextCounter() would hand out now, without taking it (previews). */
+    public function peekCounter(string $type, string $companyId, ?string $branchId, int $year = 0, int $start = 1): int
+    {
+        $nil = '00000000-0000-0000-0000-000000000000';
+        $row = DB::selectOne("SELECT next_value FROM number_sequences WHERE company_id = ? AND COALESCE(branch_id, '{$nil}'::uuid) = COALESCE(?::uuid, '{$nil}'::uuid) AND type = ? AND year = ?", [$companyId, $branchId, $type, $year]);
+
+        return $row === null ? max(1, $start) : (int) $row->next_value;
+    }
+
+    /** Move a counter so the next number issued is $next (creates the row when the period has none yet). */
+    public function setCounter(string $type, string $companyId, ?string $branchId, int $year, int $next): void
+    {
+        $this->nextCounter($type, $companyId, $branchId, $year, $next);
+        $row = $this->lockRow($companyId, $branchId, $type, $year);
+        DB::table('number_sequences')->forCompany($companyId)->where('id', $row->id)->update(['next_value' => max(1, $next), 'updated_at' => now()]);
+    }
+
     private function lockRow(string $companyId, ?string $branchId, string $type, int $year): ?object
     {
         $nil = '00000000-0000-0000-0000-000000000000';

@@ -6,7 +6,7 @@ import { DataList, useInertiaList, type DataListColumn, type FilterDef } from '@
 import { CloseShiftSheet, OpenShiftSheet } from '@/components/counter/ShiftBits';
 import { MoneyTabs } from '@/components/finance/bits';
 import { Badge, Button, Card, Stat } from '@/components/ui';
-import { PrintButton, PrintHeader } from '@/components/print';
+import { PrintButton, PrintFooter, PrintHeader } from '@/components/print';
 import { api } from '@/lib/http';
 import { Can } from '@/lib/permissions';
 import { useI18n } from '@/lib/i18n';
@@ -106,7 +106,7 @@ export default function Shifts({ shifts, current }: { shifts: Paginated<ShiftRow
                         <div className="no-print flex gap-2"><PrintButton title={t('cn.shift.summaryTitle')} /><Button onClick={() => { setDetail(null); setDetailRow(null); }}>{t('common.close')}</Button></div>
                     </div>
                     <div className="max-w-xl"><Reconciliation s={detail} /></div>
-                </Card></div>
+                </Card><PrintFooter /></div>
             ) : null}
             <div className={detail ? 'no-print' : undefined}>
             <DataList<ShiftRow>

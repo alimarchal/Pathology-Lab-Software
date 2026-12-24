@@ -1,6 +1,6 @@
 # Guide: roles, permissions and counter setup
 
-The application has 176 permissions (`module.action`, for example `orders.create`). A user's effective permissions decide which menu items, buttons, dashboard cards and API calls they get, and every screen is also forbidden at the route and policy level, so a hidden screen cannot be opened by typing its address.
+The application has 177 permissions (`module.action`, for example `orders.create`). A user's effective permissions decide which menu items, buttons, dashboard cards and API calls they get, and every screen is also forbidden at the route and policy level, so a hidden screen cannot be opened by typing its address.
 
 ## 1. Default roles
 
@@ -23,6 +23,26 @@ Each company gets its own copy of these ten roles when it is created (Spatie Per
 Department-scoped results: laboratory departments use `results.enter / verify / approve / amend`; imaging departments (the department flag `is_imaging`, set automatically for codes starting `RAD`) use `imaging.*`. A Radiologist therefore cannot approve haematology or chemistry, and a Pathologist without `imaging.*` cannot sign an ultrasound.
 
 Permissions worth knowing: `orders.price_override` (type a price at order time for a test that has none; Owner and Branch Manager by default, grantable to a receptionist), `catalog.ranges_import` (import reference ranges), `price_lists.manage` (Missing prices screen), `reports.release_unpaid` (release an unpaid report with a reason), `samples.transfer` / `samples.receive_transfer`, `finance.*`, `accounting.*`, `ai.*`.
+
+### Role x module matrix (defaults)
+
+Y = full, V = view only / limited, - = none. Owner holds everything in the company; a platform super admin holds nothing in a company until they use the audited "Enter company".
+
+| Module | Owner | Branch Mgr | Receptionist | Phlebotomist | Technician | Pathologist | Radiologist | Accountant | Store Keeper |
+|---|---|---|---|---|---|---|---|---|---|
+| Patients, orders | Y | Y | Y | V | V | V | V | V | - |
+| Billing, payments, shifts | Y | Y | Y (own shift) | - | - | - | - | Y | - |
+| Discount approval, refunds | Y | Y | - | - | - | - | - | Y | - |
+| Samples | Y | Y | V | Y (collect) | Y (receive, reject) | V | - | - | - |
+| Results enter / verify | Y | Y | - | - | enter | Y | imaging only | - | - |
+| Results approve / amend | Y | Y | - | - | - | Y | imaging only | - | - |
+| Reports sign / deliver | Y | Y | deliver | - | - | Y | Y (imaging) | - | - |
+| Accounting and Money in / out | Y | read | - | - | - | - | - | Y | - |
+| Inventory, suppliers, POs | Y | Y | - | - | issue stock | - | - | - | Y |
+| Users, roles, branches | Y | users only | - | - | - | - | - | - | - |
+| Branch scope | all | assigned | assigned | assigned | assigned | assigned | assigned | assigned | assigned |
+
+Revoking is immediate: removing a permission from a role, adding a per-user deny, deactivating the user or removing the role changes the very next request (web session, API token, direct URL and the menus). This is covered by `tests/Feature/Rbac/RevokeSemanticsTest.php`.
 
 ## 2. Per-user overrides
 

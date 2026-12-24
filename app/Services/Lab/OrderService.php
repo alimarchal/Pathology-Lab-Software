@@ -141,7 +141,7 @@ class OrderService
             $invoice->refresh();
 
             // ---- samples (home collection: tubes stay pending until the visit)
-            $collectNow = ! $home && (bool) ($d['collect_now'] ?? false);
+            $collectNow = ! $home && (bool) ($d['collect_now'] ?? false) && $this->samples->numberingMode($branchId) !== 'manual'; // manual numbering: the desk scans each tube when collecting
             $tubes = $this->samples->createForLines($order->id, $branchId, $leafLines, $collectNow ? $by : null);
             $this->settleItemStatuses($order->id, $leafLines, $collectNow);
 

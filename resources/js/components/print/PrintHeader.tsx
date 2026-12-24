@@ -1,28 +1,46 @@
-import { usePage } from '@inertiajs/react';
-import { formatDate } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
-import type { SharedProps } from '@/types/shared';
+import { usePrintStamp } from '@/components/print/usePrintStamp';
 
 interface Props {
     title: string;
-    /** [label, value] pairs shown as "Filters: label: value; ...". */
+    /** [label, value] pairs (period, branch, status ...) printed as a dotted meta table under the title. */
     filters?: ReadonlyArray<{ label: string; value: string }>;
 }
 
-/** Print-only page header for any screen: lab, branch, title, filter summary line and generation stamp. Hidden on screen. */
+/**
+ * Print-only page header: lab name + branch (from the company / branch shared props, never hard-coded) left, print date and weekday right,
+ * heavy rule, report title, then the filter/period meta table. Hidden on screen.
+ */
 export function PrintHeader({ title, filters = [] }: Props) {
     const { t } = useI18n();
-    const auth = usePage<SharedProps>().props.auth;
+    const s = usePrintStamp();
     return (
         <div className="print-only print-head" data-testid="print-head">
+            <div className="ph-top">
+                <div>
+                    <p className="ph-lab">{s.lab}</p>
+                    {s.branch ? <p className="ph-branch">{s.branch}</p> : null}
+                </div>
+                <div className="ph-date">{s.dateLine}</div>
+            </div>
             <h1>{title}</h1>
-            <p>
-                {[auth?.company?.name, auth?.branch.current?.name].filter(Boolean).join(' · ')}
-                {auth ? ` — ${t('print.generated', { date: formatDate(new Date(), true), user: auth.user.name })}` : ''}
-            </p>
-            <p data-testid="print-filters">
-                {t('print.filters')}: {filters.length ? filters.map((f) => `${f.label}: ${f.value}`).join('; ') : t('print.noFilters')}
-            </p>
+            <table className="ph-meta" data-testid="print-filters">
+                <tbody>
+                    {filters.length ? (
+                        filters.map((f) => (
+                            <tr key={f.label}>
+                                <td>{f.label}</td>
+                                <td>{f.value}</td>
+                            </tr>
+                        ))
+                    ) : (
+                        <tr>
+                            <td>{t('print.filters')}</td>
+                            <td>{t('print.noFilters')}</td>
+                        </tr>
+                    )}
+                </tbody>
+            </table>
         </div>
     );
 }

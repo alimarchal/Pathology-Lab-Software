@@ -267,6 +267,7 @@ async function patientFlow(P) {
     await T().goto(`${BASE}/lab/orders/${st.order}/results`);
     await T().getByTestId('sheet-grid').waitFor();
     await settle(T());
+    await T().getByTestId('tab-CBC').click();
     const cbcLabels = await T().locator('[data-testid=section-CBC] input[data-grid]').evaluateAll((e) => e.map((x) => x.getAttribute('aria-label')));
     for (const [re, v] of CBC_VALUES) {
         const l = cbcLabels.find((x) => re.test(x ?? ''));
@@ -276,6 +277,7 @@ async function patientFlow(P) {
     await T().locator('[data-testid=section-CBC]').scrollIntoViewIfNeeded();
     await T().evaluate(() => { document.querySelector('[data-testid=section-CBC]')?.scrollIntoView({ block: 'start' }); window.scrollBy(0, -190); });
     await shot(T(), '09a-technician-cbc-entry');
+    await T().getByTestId('tab-LIPID').click();
     const lipLabels = await T().locator('[data-testid=section-LIPID] input[data-grid]').evaluateAll((e) => e.map((x) => x.getAttribute('aria-label')));
     for (const [name, v] of Object.entries(LIPID_VALUES)) {
         const l = lipLabels.find((x) => (x ?? '').startsWith(name));
@@ -284,6 +286,16 @@ async function patientFlow(P) {
     await T().waitForTimeout(500);
     await T().evaluate(() => { document.querySelector('[data-testid=section-LIPID]')?.scrollIntoView({ block: 'start' }); window.scrollBy(0, -190); });
     await shot(T(), '09b-technician-lipid-entry');
+    // untouched defaults stay draft until the section is confirmed: confirm each test tab, then submit
+    for (const code of ['LIPID', 'CBC']) {
+        await T().getByTestId(`tab-${code}`).click();
+        const btn = T().getByTestId(`confirm-${code}`);
+        if (await btn.count()) {
+            await btn.click();
+            await T().getByText(/confirmed/i).first().waitFor({ timeout: 8000 }).catch(() => undefined);
+            await T().waitForTimeout(1500);
+        }
+    }
     await T().getByTestId('submit-results').click();
     await T().waitForTimeout(2000);
     const rs = psql(`select string_agg(distinct r.status, ',') from results r join order_items oi on oi.id=r.order_item_id where oi.order_id='${st.order}'`);
@@ -312,13 +324,25 @@ async function patientFlow(P) {
     const gen = await call(P1(), 'POST', `/orders/${st.order}/reports`, {});
     record([200, 201].includes(gen.status), '11 report generated', `${gen.status}`);
     st.report = gen.json?.data?.id ?? psql(`select id from reports where order_id='${st.order}' order by created_at desc limit 1`);
-    if (psql(`select status from reports where id='${st.report}'`) !== 'released') await call(O(), 'POST', `/reports/${st.report}/release`, {});
+    // reports are one per test by default: release and fetch each report of the order
+    const groups = (await call(P1(), 'GET', `/orders/${st.order}/report-groups`)).json?.data ?? [];
+    const cards = groups.filter((g) => g.report_id);
+    record(cards.length >= 2, '11 the order lists one report per test (CBC, LIPID)', `${cards.length} report(s)`);
+    for (const g of cards) {
+        if (psql(`select released_at is not null from reports where id='${g.report_id}'`) !== 't') await call(O(), 'POST', `/reports/${g.report_id}/release`, {});
+    }
+    const pdfs = [];
+    for (const [i, g] of cards.entries()) pdfs.push({ g, ...(await fetchPdf(P1(), `report-${P.key}-${i}`, new URL(g.urls?.view ?? `/reports/${g.report_id}/pdf`, BASE).pathname)) });
+    const cbc = pdfs.find((r) => /12\.8/.test(r.text));
+    const lip = pdfs.find((r) => /212/.test(r.text) && /178/.test(r.text));
+    st.report = cbc?.g.report_id ?? st.report;
     await P1().goto(`${BASE}/reports/view/${st.report}`);
     await P1().waitForTimeout(2500);
     await shot(P1(), '11a-report-page');
-    const rep = await fetchPdf(P1(), `report-${P.key}`, `/reports/${st.report}/pdf`);
-    raster(rep.file, '11b-printed-report-a4-page1', 100);
-    record(rep.pages >= 1 && /212/.test(rep.text) && /12\.8/.test(rep.text), '11 report PDF carries the typed values', `${rep.pages} page(s) ${rep.size}`);
+    if (cbc) raster(cbc.file, '11b-printed-report-a4-page1', 100);
+    record(!!cbc && cbc.pages >= 1 && /7\.4/.test(cbc.text), '11 CBC report PDF carries the CBC values', cbc ? `${cbc.pages} page(s) ${cbc.size}` : 'not found');
+    record(!!lip && /212/.test(lip.text) && /132/.test(lip.text), '11 lipid report PDF carries the lipid values', lip ? `${lip.pages} page(s) ${lip.size}` : 'not found');
+    record(!!cbc && !!lip && cbc !== lip && !/Cholesterol|Triglycerides/i.test(cbc.text) && !/Hemoglobin|Haemoglobin|Platelet/i.test(lip.text), '11 no test values leak into the other test report');
 
     // 12 cashier
     if (P.method === 'cash') {
@@ -344,7 +368,9 @@ try {
     await patientFlow({ key: 'B', folder: 'patientB-card', method: 'card', name: 'Bilal Ahmed', sex: 'male', age: 41, phone: '0301-7654321', cnic: '82101-7654321-9', address: 'Street 4, Upper Adda, Muzaffarabad', expectHousehold: true });
     // close the receptionist shift: opening 1000 + cash 3600 = 4600 counted, card is not in the drawer
     const shift = psql(`select id from cashier_shifts where status='open' limit 1`);
-    const close = await call(R(), 'POST', `/lab/shifts/${shift}/close`, { counted_cash: 4600 });
+    const closer = psql(`select u.email from cashier_shifts s join users u on u.id=s.user_id where s.id='${shift}'`);
+    const closePage = Object.values(personas).find((_, i) => PERSONAS[Object.keys(PERSONAS)[i]][0] === closer)?.page ?? R();
+    const close = await call(closePage, 'POST', `/lab/shifts/${shift}/close`, { counted_cash: 4600 });
     record([200, 201].includes(close.status), 'shift closes with counted cash 4600', `${close.status} ${JSON.stringify(close.json).slice(0, 200)}`);
     dir = join(OUT, 'patientB-card');
     await R().goto(`${BASE}/billing/shifts`);

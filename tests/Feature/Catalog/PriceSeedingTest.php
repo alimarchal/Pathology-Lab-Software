@@ -11,7 +11,7 @@ class PriceSeedingTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const LIST = 'Standard (Chughtai-reference)';
+    private const LIST = TestCatalogSeeder::PRICE_LIST_NAME;
 
     private function seeded(): string
     {
@@ -33,6 +33,55 @@ class PriceSeedingTest extends TestCase
 
         $code = array_key_first($prices);
         $this->assertEquals($prices[$code], DB::table('tests')->where('company_id', $company)->where('code', $code)->value('base_price'));
+    }
+
+    public function test_price_list_name_is_neutral_and_flagged_reference_only(): void
+    {
+        $this->assertSame('Market reference (median of public lab prices)', TestCatalogSeeder::PRICE_LIST_NAME);
+        $this->assertStringNotContainsStringIgnoringCase('chughtai', TestCatalogSeeder::PRICE_LIST_NAME);
+        $this->assertStringContainsStringIgnoringCase('review before charging', TestCatalogSeeder::PRICE_NOTE);
+    }
+
+    public function test_every_seeded_price_is_positive_multiple_of_ten_for_a_known_active_test(): void
+    {
+        $prices = require database_path('seeders/Catalog/prices.php');
+        $sources = require database_path('seeders/Catalog/prices_sources.php');
+        $company = $this->seeded();
+
+        $this->assertGreaterThan(700, count($prices));
+        $this->assertSame(array_keys($prices), array_keys($sources));
+        foreach ($prices as $code => $price) {
+            $this->assertIsInt($price, $code);
+            $this->assertGreaterThan(0, $price, $code);
+            $this->assertSame(0, $price % 10, "$code price $price is not a multiple of 10");
+            $this->assertContains($sources[$code], [1, 2], $code);
+        }
+        $known = DB::table('tests')->where('company_id', $company)->whereNull('deleted_at')->pluck('code')->map(fn ($c) => mb_strtolower($c))->flip();
+        foreach (array_keys($prices) as $code) {
+            $this->assertTrue($known->has(mb_strtolower($code)), "$code is priced but is not in the seeded catalog");
+        }
+        // lab, imaging and narrative tests all carry reference prices
+        $byKind = DB::table('tests')->where('company_id', $company)->where('base_price', '>', 0)->selectRaw('kind, count(*) c')->groupBy('kind')->pluck('c', 'kind');
+        $this->assertGreaterThan(400, $byKind['lab']);
+        $this->assertGreaterThan(250, $byKind['imaging']);
+        $this->assertSame(count($prices), $byKind->sum());
+    }
+
+    public function test_legacy_named_list_is_renamed_in_place_not_duplicated(): void
+    {
+        $prices = require database_path('seeders/Catalog/prices.php');
+        $lab = $this->createLab();
+        $company = $lab['company']->id;
+        $legacyId = $this->ins('price_lists', ['company_id' => $company, 'name' => TestCatalogSeeder::LEGACY_PRICE_LIST_NAME, 'kind' => 'walk_in', 'is_default' => true, 'is_active' => true]);
+
+        (new TestCatalogSeeder)->seedCompany($company);
+        (new TestCatalogSeeder)->seedCompany($company, refresh: true);
+
+        $this->assertSame(0, DB::table('price_lists')->where('company_id', $company)->where('name', TestCatalogSeeder::LEGACY_PRICE_LIST_NAME)->count());
+        $this->assertSame(1, DB::table('price_lists')->where('company_id', $company)->count());
+        $this->assertSame(TestCatalogSeeder::PRICE_LIST_NAME, DB::table('price_lists')->where('company_id', $company)->value('name'));
+        $this->assertSame($legacyId, DB::table('price_lists')->where('company_id', $company)->value('id'));
+        $this->assertSame(count($prices), DB::table('price_list_items')->where('price_list_id', $legacyId)->count());
     }
 
     public function test_second_run_and_refresh_do_not_change_anything_or_overwrite_lab_edits(): void

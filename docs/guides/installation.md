@@ -186,3 +186,7 @@ The installer only ever connects to the database host you typed, with a 4 second
 Artisan directly), validates host/database/user names, writes `.env` atomically with mode 0640 and correct quoting, refuses SVG logos, re-encodes
 uploaded pictures, uses CSRF protection and rate limits, keeps the wizard state (which never holds passwords or keys) in a 0600 file, and answers 404
 for every `/install` URL after installation.
+
+## Platform super admin
+
+`php artisan migrate:fresh --seed` creates a platform super admin (no company; opens the Platform console and may enter any company, audited). Set `SEED_SUPERADMIN_EMAIL` / `SEED_SUPERADMIN_PASSWORD` (min 12 characters) in `.env` first. In `local` / `testing` the empty values fall back to `superadmin@lab.test` / `super-admin-demo-123` (printed after the seed; password change forced at first login). In production nothing is created without them: run `php artisan lab:superadmin` instead.

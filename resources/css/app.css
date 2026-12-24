@@ -10,7 +10,7 @@
     --surface-2: #f5f5f7;
     --surface-3: #ebebef;
     --surface-glass: rgb(255 255 255 / 0.72);
-    --sidebar: rgb(246 246 248 / 0.78);
+    --sidebar: #fcfcfd;
     --text: #1d1d1f;
     --text-2: #515154;
     --text-3: #6e6e73;
@@ -48,7 +48,7 @@
     --surface-2: #2c2c2e;
     --surface-3: #3a3a3c;
     --surface-glass: rgb(44 44 46 / 0.72);
-    --sidebar: rgb(28 28 30 / 0.78);
+    --sidebar: #151517;
     --text: #f5f5f7;
     --text-2: #c7c7cc;
     --text-3: #98989f;
@@ -204,11 +204,11 @@ body {
 
 @page {
     size: A4;
-    margin: 12mm;
+    margin: 12mm 10mm 16mm;
     @bottom-center {
         content: 'Page ' counter(page) ' of ' counter(pages);
         font: 8pt -apple-system, 'Segoe UI', Arial, sans-serif;
-        color: #555;
+        color: #000;
     }
 }
 
@@ -217,8 +217,6 @@ body {
         background: #fff !important;
         color: #000 !important;
         font-size: 10pt;
-        -webkit-print-color-adjust: exact;
-        print-color-adjust: exact;
     }
     .no-print, [data-no-print] { display: none !important; }
     .print-only { display: block !important; }
@@ -226,26 +224,57 @@ body {
     .print-shell-reset { padding: 0 !important; margin: 0 !important; max-width: none !important; }
     .glass { background: transparent !important; backdrop-filter: none !important; }
 
+    /* Mono-laser tables: black hairlines, zebra + shaded totals that still read in B&W, header repeats, rows never split. Structure (borders, bold, caps) carries meaning; fills are a bonus. */
     .print-table {
         width: 100%;
         border-collapse: collapse;
         table-layout: auto;
-        font-size: 8.5pt;
-        line-height: 1.3;
+        font-size: 9pt;
+        line-height: 1.25;
+        border: 0.75pt solid #000;
+        color: #000;
     }
     .print-table thead { display: table-header-group; }
-    .print-table tfoot { display: table-footer-group; }
+    .print-table tfoot { display: table-row-group; } /* totals once, at the end: a repeating footer would show a grand total on every page */
     .print-table tr { break-inside: avoid; page-break-inside: avoid; }
     .print-table th, .print-table td {
-        border: 0.25pt solid #8a8a8e;
-        padding: 1.2mm 1.8mm;
+        border: 0.5pt solid #000;
+        padding: 1mm 1.6mm;
         text-align: start;
         vertical-align: top;
         overflow-wrap: break-word;
         word-break: normal;
+        color: #000 !important;
+        background-image: none !important;
     }
-    .print-table th { background: #efeff1 !important; font-weight: 600; }
-    .print-table td.num, .print-table th.num { text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .print-table thead th {
+        background: #e6e6e6 !important;
+        font-size: 8pt;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.02em;
+        border-bottom: 1pt solid #000;
+        print-color-adjust: exact;
+        -webkit-print-color-adjust: exact;
+    }
+    .print-table tbody tr:nth-child(even) td { background: #f4f4f4 !important; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+    .print-table tfoot td, .print-table tfoot th, .print-table tr.tot td, .print-table tr.tot th {
+        background: #e6e6e6 !important;
+        font-weight: 700;
+        border-top: 1.5pt solid #000;
+        print-color-adjust: exact;
+        -webkit-print-color-adjust: exact;
+    }
+    .print-table td.num, .print-table th.num { text-align: end; font-variant-numeric: tabular-nums; }
+    .print-table td.num { white-space: nowrap; }
+    .print-table td.idx, .print-table th.idx { text-align: center; width: 8mm; }
+    .print-table a { color: #000 !important; text-decoration: none; }
+    .print-table :is(.text-ink-2, .text-ink-3, .text-danger, .text-success, .text-warning, .text-accent) { color: #000 !important; }
+    .print-keep { break-inside: avoid; page-break-inside: avoid; }
+    .print-note { border: 0.75pt solid #000; padding: 1.5mm 2mm; font-size: 8pt; break-inside: avoid; }
+    .print-sign { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10mm; margin-top: 16mm; break-inside: avoid; }
+    .print-sign > div { border-top: 0.75pt solid #000; padding-top: 1mm; text-align: center; font-weight: 700; font-size: 9pt; }
+    .print-foot { margin-top: 3mm; font-size: 8pt; break-inside: avoid; }
     /* scoped print (DataList): hide everything that neither contains nor sits inside the print scope, flatten the wrappers */
     html.printing-scoped body *:not(:has(.print-scope)):not(.print-scope):not(.print-scope *) { display: none !important; }
     html.printing-scoped body *:has(.print-scope) {
@@ -263,9 +292,16 @@ body {
         max-height: none !important;
         inset: auto !important;
     }
-    .print-head { margin-bottom: 4mm; }
-    .print-head h1 { font-size: 14pt; font-weight: 700; margin: 0; }
-    .print-head p { margin: 1mm 0 0; font-size: 8.5pt; color: #333; }
+    .print-head { margin-bottom: 4mm; break-inside: avoid; }
+    .print-head .ph-top { display: flex; justify-content: space-between; align-items: flex-end; gap: 6mm; border-bottom: 2.5pt solid #000; padding-bottom: 1.5mm; }
+    .print-head p { color: #000; }
+    .print-head .ph-lab { font-size: 13pt; font-weight: 700; margin: 0; line-height: 1.2; }
+    .print-head .ph-branch { font-size: 9pt; margin: 0.5mm 0 0; }
+    .print-head .ph-date { font-size: 8.5pt; text-align: end; white-space: nowrap; }
+    .print-head h1 { font-size: 14pt; font-weight: 700; margin: 2mm 0 0; }
+    .print-head .ph-meta { margin-top: 1.5mm; width: 100%; border-collapse: collapse; font-size: 8.5pt; }
+    .print-head .ph-meta td { padding: 0.6mm 1mm 0.6mm 0; border-bottom: 0.5pt dotted #000; }
+    .print-head .ph-meta td:first-child { font-weight: 700; width: 1%; white-space: nowrap; padding-inline-end: 2mm; }
 }
 
 /* Data-visualisation slots (dataviz skill, reference palette): categorical order blue, orange, aqua. Dark values are separate steps, not a flip. */
@@ -273,6 +309,9 @@ body {
     --viz-1: #257de0;
     --viz-2: #f47230;
     --viz-3: #00b894;
+    --viz-4: #8e5cd9;
+    --viz-5: #d6a100;
+    --viz-6: #d64a7a;
     --viz-grid: rgb(0 0 0 / 0.08);
     --viz-ink: #666666;
 }
@@ -280,6 +319,9 @@ body {
     --viz-1: #338ced;
     --viz-2: #e76624;
     --viz-3: #00a888;
+    --viz-4: #a07ae6;
+    --viz-5: #e0b020;
+    --viz-6: #e56c93;
     --viz-grid: rgb(255 255 255 / 0.1);
     --viz-ink: #9c9c9c;
 }
@@ -321,7 +363,7 @@ body {
     }
 }
 @media print {
-    .ai-glass { background: #fff !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; box-shadow: none !important; border: 0.25pt solid #8a8a8e; }
+    .ai-glass { background: #fff !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; box-shadow: none !important; border: 0.5pt solid #000; }
     .ai-panel { background-image: none !important; }
 }
 /* Urdu text inside AI cards (also shown while the UI is English): the chosen Urdu font, generous line height, Latin runs isolated LTR */

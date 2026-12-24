@@ -3,6 +3,7 @@ import { router, usePage } from '@inertiajs/react';
 import { FlaskConical } from 'lucide-react';
 import { Attention } from '@/components/dashboard/Attention';
 import { MoneyChart, OrdersChart } from '@/components/dashboard/Charts';
+import { Insights } from '@/components/dashboard/Insights';
 import { LatestOrders, WaitingList } from '@/components/dashboard/ShortList';
 import { Tiles } from '@/components/dashboard/Tiles';
 import { dayLong } from '@/components/dashboard/format';
@@ -48,6 +49,7 @@ export default function Dashboard({ stats, branches, missing_prices, range_cover
                     {approvals ? <WaitingList approvals={approvals} /> : null}
                     {orders ? <LatestOrders orders={orders} /> : null}
                 </div>
+                {stats.can.operations || stats.can.money ? <Insights key={`${stats.branch_id}`} stats={stats} /> : null}
             </div>
         </AppLayout>
     );

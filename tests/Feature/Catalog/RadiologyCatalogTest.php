@@ -195,7 +195,10 @@ class RadiologyCatalogTest extends TestCase
 
         $this->assertSame($expected, $q()->count());
         $this->assertSame(0, $q()->whereNull('narrative_template_id')->count(), 'imaging test without template');
-        $this->assertSame(0, $q()->where('base_price', '<>', 0)->count());
+        // imaging prices come only from the reference list (database/seeders/Catalog/prices.php); everything else stays unpriced
+        $reference = array_change_key_case(require database_path('seeders/Catalog/prices.php'), CASE_LOWER);
+        $this->assertSame([], $q()->where('base_price', '<>', 0)->pluck('code')->reject(fn ($c) => isset($reference[mb_strtolower($c)]))->all());
+        $this->assertSame([], $q()->where('base_price', 0)->pluck('code')->filter(fn ($c) => isset($reference[mb_strtolower($c)]))->all());
         $this->assertSame(0, $q()->whereNull('preparation')->whereNotIn('code', ['USG-OB2', 'USG-OB3', 'USG-THY', 'USG-BRE', 'USG-SCR', 'DOP-VEN-LL', 'DOP-ART-LL', 'DOP-CAR', 'DOP-OB'])->count());
         foreach (['XR-ABD', 'XR-KUB', 'XR-PELVIS', 'XR-CHEST', 'XR-LSPINE'] as $c) {
             $this->assertStringContainsString('regnan', DB::table('tests')->where('company_id', $company)->where('code', $c)->value('preparation'), $c);

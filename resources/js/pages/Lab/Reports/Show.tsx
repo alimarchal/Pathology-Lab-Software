@@ -74,6 +74,17 @@ export default function ReportShow({ reportId }: { reportId: string }) {
     useEffect(load, [load]);
 
     // the report detail carries no patient; the list row of the same order does
+    // `?send=whatsapp|email` (from the order page) opens the send sheet with that channel chosen
+    useEffect(() => {
+        if (!r || !can('reports.deliver') || r.status !== 'final' || r.held) return;
+        const want = new URLSearchParams(window.location.search).get('send');
+        if (want !== 'email' && !(want === 'whatsapp' && waOn)) return;
+        setForm((f) => ({ ...f, channel: want }));
+        setSend(true);
+        window.history.replaceState(window.history.state, '', window.location.pathname);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [r?.id]);
+
     const orderId = r?.order_id;
     const [patient, setPatient] = useState<Detail['patient']>(null);
     useEffect(() => {
@@ -172,6 +183,7 @@ export default function ReportShow({ reportId }: { reportId: string }) {
             subtitle={(
                 <span className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
                     {patient ? <span>{can('patients.view') ? <Link href={`/patients/${patient.id}`} className="font-medium text-ink hover:underline">{patient.name}</Link> : <span className="font-medium text-ink">{patient.name}</span>} <span className="ltr-iso">{patient.mrn}</span></span> : null}
+                    {r.group_label ? <span className="font-medium text-ink">{r.group_label}</span> : null}
                     <span>{formatDate(r.generated_at, true)}</span>
                     <span>v{r.version}{r.pages ? ` · ${t('lab.reports.pagesN', { n: r.pages })}` : ''}</span>
                     {r.status === 'final' ? <ReleaseBadge r={r} /> : <StatusBadge status={r.status} />}

@@ -2,7 +2,7 @@ import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { Link, usePage } from '@inertiajs/react';
 import { BarChart3, CheckCircle2, Download, FileBarChart, RefreshCw, TriangleAlert } from 'lucide-react';
 import { Amount, ErrorBox, FilterPanel, SkeletonBlock, type ActiveChip } from '@/components/books/kit';
-import { PrintHeader } from '@/components/print';
+import { PrintFooter, PrintHeader } from '@/components/print';
 import { PrintButton } from '@/components/print/PrintButton';
 import type { TablePdfRequest } from '@/components/print/usePrint';
 import { Button, Card, Checkbox, EmptyState, IconButton, Select, Tabs } from '@/components/ui';
@@ -243,7 +243,10 @@ export function ReportRunner<T>({ reportKey, title, mode, build, flags = {}, fil
                     {empty ? (
                         <Card><EmptyState icon={FileBarChart} title={t('acc.empty.report')} description={emptyHint ?? t('acc.empty.reportHint')} /></Card>
                     ) : (
-                        <DocTable doc={doc} caption={`${title} · ${caption}`} />
+                        <>
+                            <DocTable doc={doc} caption={`${title} · ${caption}`} />
+                            <PrintFooter />
+                        </>
                     )}
                     {data && footer ? footer(data) : null}
                 </div>
@@ -276,7 +279,7 @@ export function DocTable({ doc, caption }: { doc: ReportDoc; caption: string }) 
                     </tr>
                     <tr className="border-b border-line text-xs font-medium tracking-wide text-ink-3">
                         {doc.columns.map((c) => (
-                            <th key={c.key} scope="col" className={cn('px-4 py-2.5 font-medium whitespace-nowrap print:px-1.5 print:py-1.5 print:whitespace-normal', c.num ? 'num text-end' : 'text-start', c.key === main && 'print:w-full')}>{c.label}</th>
+                            <th key={c.key} scope="col" className={cn('px-4 py-2.5 font-medium whitespace-nowrap print:px-1.5 print:py-1.5', c.key !== 'code' && !c.date && 'print:whitespace-normal', c.num ? 'num text-end' : 'text-start', c.key === main && 'print:w-full')}>{c.label}</th>
                         ))}
                     </tr>
                 </thead>
@@ -287,8 +290,8 @@ export function DocTable({ doc, caption }: { doc: ReportDoc; caption: string }) 
                             className={cn(
                                 'border-b border-line last:border-0',
                                 r.kind === 'section' && 'bg-[var(--hover)] font-semibold text-ink',
-                                r.kind === 'subtotal' && 'font-semibold text-ink',
-                                r.kind === 'total' && 'bg-[var(--hover)] font-bold text-ink',
+                                r.kind === 'subtotal' && 'font-semibold text-ink print:border-t-[1.5pt] print:border-black',
+                                r.kind === 'total' && 'tot bg-[var(--hover)] font-bold text-ink',
                                 r.kind === 'note' && 'text-[13px] text-ink-3',
                                 r.kind === 'line' && 'text-ink',
                             )}

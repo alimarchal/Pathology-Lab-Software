@@ -195,6 +195,9 @@ export interface ReportRow {
     report_no: string;
     /** which part of the visit this report covers (one per report group) */
     group_label?: string | null;
+    group_key?: string | null;
+    /** ready-made links to the PDF: open, print, download */
+    urls?: { view: string; print: string; download: string } | null;
     order_id: string;
     order_no: string;
     version: number;

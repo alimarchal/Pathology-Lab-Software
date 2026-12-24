@@ -35,8 +35,8 @@ export function Rows<T>({ cols, rows, rowKey, onOpen, label }: { cols: ReadonlyA
     const open = (r: T) => (onOpen ? () => onOpen(r) : undefined);
     return (
         <>
-            <div className="hidden md:block">
-                <table className="w-full border-separate border-spacing-0 text-[13px]" aria-label={label}>
+            <div className="hidden md:block print:block">
+                <table className="print-table w-full border-separate border-spacing-0 text-[13px] print:border-collapse" aria-label={label}>
                     <thead>
                         <tr>
                             {cols.map((c) => (
@@ -55,7 +55,7 @@ export function Rows<T>({ cols, rows, rowKey, onOpen, label }: { cols: ReadonlyA
                     </tbody>
                 </table>
             </div>
-            <ul className="divide-y divide-line md:hidden" aria-label={label}>
+            <ul className="divide-y divide-line md:hidden print:hidden" aria-label={label}>
                 {rows.map((r) => (
                     <li key={rowKey(r)} className="px-4 py-3" onClick={open(r)}>
                         <div className="mb-1.5 text-[14px] font-semibold text-ink">{primary.cell(r)}</div>

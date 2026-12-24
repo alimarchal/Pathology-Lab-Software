@@ -1,4 +1,5 @@
 import { PrintHeader } from '@/components/print/PrintHeader';
+import { PrintFooter } from '@/components/print/PrintFooter';
 import { nodeText } from '@/components/datalist/nodeText';
 import type { ActiveFilter, DataListColumn } from '@/components/datalist/types';
 
@@ -41,6 +42,7 @@ export function PrintTable<T>({ title, columns, rows, rowKey, filters }: Props<T
                     ))}
                 </tbody>
             </table>
+            <PrintFooter />
         </div>
     );
 }

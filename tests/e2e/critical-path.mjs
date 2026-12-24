@@ -375,6 +375,7 @@ await step('Technician enters the CBC grid: prefilled defaults, only a few typed
     record(drafts === '1', 'the comment default exists as a draft, never as an entered value', drafts);
     await T().reload();
     await T().getByTestId('sheet-grid').waitFor();
+    await T().getByTestId('tab-CBC').click(); // one test at a time: open the CBC tab
     await settle(T());
     const dflt = await T().getByTestId('row-CBC-COM').locator('input, textarea').first().inputValue();
     record(dflt === 'No abnormal cells seen', 'the comment default is shown in the grid as a draft', dflt);
@@ -471,17 +472,38 @@ await step('Report PDF: content type, pages, QR, only entered values', async () 
     state.report = gen.json?.data?.id ?? gen.json?.id ?? psql(`select id from reports where order_id='${state.order}' order by created_at desc limit 1`);
     const status = psql(`select status from reports where id='${state.report}'`);
     record(!!status, 'report row exists', status);
-    if (status !== 'released') {
-        const rel = await call(O(), 'POST', `/reports/${state.report}/release`, {});
-        record([200, 201].includes(rel.status), 'report released (balance is zero, so no override reason needed)', `${rel.status} ${JSON.stringify(rel.json).slice(0, 200)}`);
+    for (const g of gen.json?.reports ?? [{ id: state.report }]) {
+        if (psql(`select released_at is not null from reports where id='${g.id}'`) === 't') continue;
+        const rel = await call(O(), 'POST', `/reports/${g.id}/release`, {});
+        record([200, 201].includes(rel.status), `report ${g.group_label ?? g.id} released (balance is zero, so no override reason needed)`, `${rel.status} ${JSON.stringify(rel.json).slice(0, 200)}`);
     }
     await P1().goto(`${BASE}/reports/view/${state.report}`);
     await settle(P1());
     await snap(P1(), '16-report-page');
-    const pdf = await fetchPdf(P1(), 'report', `/reports/${state.report}/pdf`);
+    // reports are one per test by default: fetch every report of the order and check each against its own test's values
+    const cards = (await call(P1(), 'GET', `/orders/${state.order}/report-groups`)).json?.data ?? [];
+    const reportIds = cards.map((g) => g.report_id).filter(Boolean);
+    record(reportIds.length >= 4, 'the order has one report per test (CBC, HBA1C, URIC, CA)', `${reportIds.length} report(s)`);
+    const reports = [];
+    for (const [i, id] of reportIds.entries()) {
+        const url = cards.find((g) => g.report_id === id)?.urls?.view ?? `/reports/${id}/pdf`;
+        const r = await fetchPdf(P1(), `report-${i}`, new URL(url, BASE).pathname);
+        reports.push({ id, ...r, flat: r.text.replace(/\s+/g, ' ') });
+    }
+    const own = { CBC: ['6.2', '11.4', '210'], 'HbA1c': ['5.9'], 'Uric': ['5.1'], 'Calcium': ['9.4'] };
+    const allVals = ['6.2', '11.4', '210', '5.9', '5.1', '9.4'];
+    const owner = (needles) => reports.find((r) => needles.every((n) => r.flat.includes(n)));
+    for (const [test, needles] of Object.entries(own)) {
+        const rep = reports.find((r) => new RegExp(test, 'i').test(r.flat) && needles.every((n) => r.flat.includes(n)));
+        record(!!rep, `a report prints the ${test} values ${needles.join(', ')}`);
+        if (rep) {
+            const foreign = allVals.filter((v) => !needles.includes(v) && new RegExp(`(^|[^0-9.])${v.replace('.', '\\.')}([^0-9]|$)`).test(rep.flat));
+            record(foreign.length === 0, `the ${test} report carries no other test's values`, foreign.join(', '));
+        }
+    }
+    const pdf = owner(['6.2', '11.4', '210']) ?? reports[0];
     record(pdf.pages >= 1, 'report PDF has pages', String(pdf.pages));
-    const flat = pdf.text.replace(/\s+/g, ' ');
-    for (const needle of ['6.2', '11.4', '210', '5.1', '9.4', '5.9']) record(flat.includes(needle), `report prints entered value ${needle}`);
+    const flat = pdf.flat;
     record(/No abnormal cells seen|No abnormal\s+cells seen/.test(flat.replace(/ +/g, ' ')) || /abnormal cells seen/.test(flat), 'report prints the confirmed default comment');
     record(/Imran Qureshi/.test(pdf.text), 'report carries the patient name');
     // only entered values: parameters the technician never touched must not appear at all
@@ -489,6 +511,7 @@ await step('Report PDF: content type, pages, QR, only entered values', async () 
         record(!new RegExp(absent, 'i').test(pdf.text), `report omits the untouched parameter ${absent}`);
     }
     record(/CRITICAL LOW/i.test(pdf.text), 'report marks the critical value');
+    state.report = reports.find((r) => r.flat.includes('6.2'))?.id ?? state.report;
     const qr = decodeQr(pdf.file, pdf.pages);
     record(qr.length >= 1, 'a QR code is on the report and decodes', qr.join(' | '));
     record(qr.some((q) => /\/verify|\/r\//.test(q) || q.startsWith('http')), 'the QR points at the verification address', qr[0] ?? '');
@@ -603,10 +626,16 @@ await step('Amend a released result: reason + second approver', async () => {
     record(JSON.stringify(groups.json).includes('"stale":true'), 'the order flags the released report as stale after the amendment', JSON.stringify(groups.json).slice(0, 200));
     const v2 = await call(P1(), 'POST', `/orders/${state.order}/reports`, { amendment_reason: 'Result corrected after analyser re-run' });
     record(v2.status === 201, 'a new report version is issued with the amendment reason', `${v2.status} ${JSON.stringify(v2.json).slice(0, 160)}`);
-    const v2id = v2.json?.data?.id;
+    const v2rows = v2.json?.reports ?? [];
+    let v2id = v2.json?.data?.id;
+    let r2 = null;
+    for (const [i, rr] of v2rows.entries()) {
+        const f = await fetchPdf(P1(), `report-amended-${i}`, `/reports/${rr.id}/pdf`);
+        if (f.text.includes('12.9')) { v2id = rr.id; r2 = f; }
+    }
+    r2 ??= await fetchPdf(P1(), 'report-amended', `/reports/${v2id}/pdf`);
     const old = psql(`select status from reports where id='${state.report}'`);
     record(old === 'superseded', 'the old report is superseded, not deleted', old);
-    const r2 = await fetchPdf(P1(), 'report-amended', `/reports/${v2id}/pdf`);
     const flat2 = r2.text.replace(/\s+/g, ' ');
     record(flat2.includes('12.9') && !flat2.includes(' 6.2 '), 'the new version prints the corrected value only', '');
     record(/AMENDED/i.test(flat2) && /corrected after analyser/i.test(flat2), 'the new version says AMENDED and why', flat2.match(/AMENDED.{0,80}/i)?.[0] ?? '');

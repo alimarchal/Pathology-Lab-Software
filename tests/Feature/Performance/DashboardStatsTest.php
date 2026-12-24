@@ -3,13 +3,16 @@
 namespace Tests\Feature\Performance;
 
 use App\Jobs\RefreshDailyStats;
+use App\Models\Branch;
 use App\Models\Catalog\Test as CatalogTest;
 use App\Models\Lab\Department;
 use App\Models\Order\Order;
 use App\Models\Party\Patient;
 use App\Models\Stats\DailyBranchStat;
 use App\Models\Stats\DailyDepartmentStat;
+use App\Models\User;
 use App\Services\DailyStatsRefresher;
+use App\Support\Tenancy\CurrentTenant;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Database\Eloquent\Model;
@@ -165,5 +168,92 @@ class DashboardStatsTest extends TestCase
 
         // eager loading is the way: 2 queries for any number of orders
         $this->assertSame(2, $this->countQueries(fn () => Order::query()->with('patient')->get()->each(fn ($o) => $o->patient?->name)));
+    }
+
+    /** @return array<string, mixed> */
+    private function dash(User $u, string $qs = ''): array
+    {
+        $today = CarbonImmutable::now('Asia/Karachi')->toDateString();
+
+        $this->flushSession();
+        $this->app['auth']->forgetGuards();
+        app(CurrentTenant::class)->setBranchId(null);
+
+        return $this->actingAs($u)->getJson("/admin/api/dashboard?insights=1&from={$today}&to={$today}{$qs}")->assertOk()->json();
+    }
+
+    public function test_added_series_are_built_from_real_rows_and_exclude_voids_and_refunds(): void
+    {
+        $ctx = $this->seedDay();
+        $co = $this->lab['company']->id;
+        $br = $this->lab['branch']->id;
+        $user = $this->lab['owner']->id;
+        $noon = $ctx['noon'];
+        $patient = Patient::query()->withoutGlobalScopes()->where('company_id', $co)->first();
+        // a voided card payment and a cheque payment (cash needs a shift, so use cheque)
+        $this->ins('payments', ['company_id' => $co, 'branch_id' => $br, 'receipt_no' => 'R-V', 'patient_id' => $patient->id, 'method' => 'cheque', 'amount' => 777, 'status' => 'void', 'voided_at' => $noon, 'voided_by' => $user, 'void_reason' => 'x', 'received_at' => $noon, 'received_by' => $user]);
+        $this->ins('payments', ['company_id' => $co, 'branch_id' => $br, 'receipt_no' => 'R-2', 'patient_id' => $patient->id, 'method' => 'bank_transfer', 'amount' => 400, 'received_at' => $noon, 'received_by' => $user]);
+
+        $s = $this->dash($this->lab['owner'])['sections'];
+
+        $mix = collect($s['payment_mix'])->keyBy('method');
+        $this->assertEquals(850.0, $mix['card']['amount'], '900 paid minus the 50 refund');
+        $this->assertEquals(400.0, $mix['bank_transfer']['amount']);
+        $this->assertArrayNotHasKey('cheque', $mix->all(), 'voided payments never count');
+
+        $this->assertSame([1, 1], array_column($s['top_tests'], 'count'), 'two live test lines; the cancelled order and line do not count');
+        $this->assertEquals(1000.0, array_sum(array_column($s['top_tests'], 'revenue')));
+        $this->assertSame(['collected', 'received', 'resulted', 'approved', 'released'], array_keys($s['funnel']));
+        $this->assertSame(1, $s['funnel']['resulted']);
+        $this->assertSame(1, $s['funnel']['approved']);
+        $this->assertNotNull($s['tat_median']);
+        $this->assertEquals(2.0, $s['tat_median']['hours'], 'ordered at noon, approved 14:00');
+        $this->assertArrayNotHasKey('branch_compare', $s, 'a one-branch company has nothing to compare');
+    }
+
+    public function test_branch_comparison_shows_for_multi_branch_owners_only_and_other_companies_never_leak(): void
+    {
+        $this->seedDay();
+        $co = $this->lab['company']->id;
+        $north = $this->asSystem(fn () => Branch::factory()->state(['company_id' => $co])->create(['code' => 'NORTH', 'name' => 'North Branch']));
+        $today = CarbonImmutable::now('Asia/Karachi')->startOfDay();
+        app(DailyStatsRefresher::class)->refresh($co, $today, $today);
+
+        $other = $this->createLab('Other Lab');
+
+        $s = $this->dash($this->lab['owner'])['sections'];
+        $this->assertCount(2, $s['branch_compare'], 'every accessible branch is listed');
+        $this->assertContains($north->id, array_column($s['branch_compare'], 'id'));
+        $row = collect($s['branch_compare'])->firstWhere('id', $this->lab['branch']->id);
+        $this->assertSame(1, $row['orders']);
+        $this->assertEquals(900.0, $row['revenue']);
+
+        $o = $this->dash($other['owner'])['sections'];
+        $this->assertSame([], $o['payment_mix']);
+        $this->assertSame([], $o['top_tests']);
+        $this->assertSame(0, $o['funnel']['approved']);
+        $this->assertNull($o['tat_median']);
+        $this->assertArrayNotHasKey('branch_compare', $o);
+
+        // a receptionist bound to one branch never gets the comparison, nor the finance series
+        $rec = $this->staff($this->lab, 'Receptionist');
+        $rs = $this->dash($rec)['sections'];
+        $this->assertArrayNotHasKey('branch_compare', $rs);
+        $this->assertArrayNotHasKey('payment_mix', $rs);
+    }
+
+    public function test_series_are_gated_by_permission_and_cost_one_statement_each(): void
+    {
+        $this->seedDay();
+        $tech = $this->staff($this->lab, 'Technician');
+        $ts = $this->dash($tech)['sections'];
+        $this->assertArrayNotHasKey('payment_mix', $ts);
+        $this->assertArrayNotHasKey('branch_compare', $ts);
+        foreach (($ts['top_tests'] ?? []) as $t) {
+            $this->assertArrayNotHasKey('revenue', $t, 'test revenue is a finance figure');
+        }
+
+        $n = $this->countQueries(fn () => $this->dash($this->lab['owner']));
+        $this->assertLessThanOrEqual(22, $n);
     }
 }

@@ -41,6 +41,7 @@ final class SettingsHub
         ['key' => 'masters', 'items' => [
             ['key' => 'masters', 'route' => 'masters', 'perm' => 'masters.view'],
             ['key' => 'instruments', 'route' => 'instruments', 'perm' => 'instruments.view', 'earn' => 'instruments.manage'],
+            ['key' => 'sample_numbering', 'route' => 'settings.sample-numbering.show', 'perm' => 'settings.update'],
             ['key' => 'appointments', 'route' => 'appointments.settings.index', 'perm' => 'appointments.manage'],
             ['key' => 'insurance', 'route' => 'insurance.settings', 'perm' => 'settings.update'],
         ]],

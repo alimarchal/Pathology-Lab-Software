@@ -70,3 +70,12 @@ export interface SignoffHint {
     unreviewed_templates: number;
     blocking: boolean;
 }
+
+/** The extra charts (app/Services/Admin/DashboardInsights), loaded on demand. */
+export interface Insights {
+    payment_mix?: Array<{ method: string; count: number; amount: string }>;
+    top_tests?: Array<{ id: string; name: string; count: number; revenue?: string }>;
+    funnel?: Record<'collected' | 'received' | 'resulted' | 'approved' | 'released', number>;
+    tat_median?: { hours: number; lines: number } | null;
+    branch_compare?: Array<{ id: string; name: string; orders?: number; revenue?: string }>;
+}

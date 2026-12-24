@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Models\Branch;
 use App\Services\Access\EffectivePermissions;
+use App\Services\Admin\DashboardInsights;
 use App\Services\Admin\DashboardService;
 use App\Services\Catalog\ClinicalSignoffService;
 use App\Services\Catalog\MissingPrices;
@@ -52,9 +53,17 @@ class DashboardController extends AdminController
         return $this->service->build($user, $v['from'] ?? null, $v['to'] ?? null, $branch === 'all' ? null : $branch, app(EffectivePermissions::class)->names($user));
     }
 
-    public function json(Request $request): JsonResponse
+    /** The same figures as JSON; `insights=1` adds the extra charts to `sections` (the page asks for them only when they are opened). */
+    public function json(Request $request, DashboardInsights $insights): JsonResponse
     {
-        return response()->json($this->data($request));
+        $data = $this->data($request);
+        if ($request->boolean('insights')) {
+            $user = $request->user();
+            $all = app(CurrentTenant::class)->accessibleBranchIds($user);
+            $data['sections'] += $insights->build($data['branch_id'] === null ? $all : [$data['branch_id']], $all, app(EffectivePermissions::class)->names($user), $data['range']);
+        }
+
+        return response()->json($data);
     }
 
     /** @return list<array{id: string, name: string}> */
