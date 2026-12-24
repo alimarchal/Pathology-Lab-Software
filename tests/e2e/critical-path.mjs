@@ -304,6 +304,7 @@ await step('Receptionist takes the rest, prints invoice and receipt, prints the 
     await R().getByRole('dialog').getByRole('button', { name: 'Take payment' }).click();
     await R().getByText('Payment recorded').first().waitFor();
     await settle(R());
+    await R().waitForFunction(() => Number((document.querySelector('[data-testid=order-balance]')?.textContent ?? '1').replace(/[^0-9.]/g, '')) === 0, undefined, { timeout: 10000 }).catch(() => undefined);
     record(money(await R().getByTestId('order-balance').innerText()) === 0, 'balance 0 after the rest is paid');
     const pays = psql(`select string_agg(method||':'||amount, ',' order by created_at) from payments where invoice_id='${state.invoice}'`);
     record(pays === 'cash:2000.00,card:2400.00', 'two payments: cash 2000 then card 2400', pays);
@@ -513,15 +514,17 @@ await step('Patient portal: first login, forced password change, single session'
     const signIn = async (page, password, { shotName } = {}) => {
         await page.getByTestId('portal-login').fill(state.portalLogin);
         await page.getByTestId('portal-password').fill(password);
-        await page.getByTestId('portal-submit').click();
-        await page.waitForTimeout(1200);
+        // wait for the server's answer: a fixed pause was too short on a busy computer
+        await Promise.all([page.waitForResponse((r) => r.request().method() === 'POST' && r.url().includes('/portal/login'), { timeout: 15000 }), page.getByTestId('portal-submit').click()]);
+        await page.waitForTimeout(700);
         // the second check (date of birth or last 4 phone digits) appears after the first answer
         if (page.url().includes('/portal/login') && (await page.getByTestId('portal-second-check').count())) {
             if (shotName) await snap(page, shotName);
             await page.setViewportSize({ width: 1440, height: 900 });
             await page.getByTestId('portal-second-check').fill(state.phone.slice(-4));
             await page.getByTestId('portal-submit').click();
-            await page.waitForTimeout(1500);
+            await page.waitForURL((u) => !u.pathname.includes('/portal/login'), { timeout: 15000 }).catch(() => undefined);
+            await settle(page);
         }
     };
     await signIn(pg, 'wrong-password-123');
