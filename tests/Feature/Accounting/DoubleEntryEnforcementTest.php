@@ -159,7 +159,7 @@ class DoubleEntryEnforcementTest extends TestCase
         $this->assertPgRejects(fn () => DB::statement("UPDATE accounting_journal_entries SET status='posted', posted_at=now(), voucher_number='Y-1', chain_seq=1, previous_hash=repeat('0',64), entry_hash=repeat('a',64) WHERE id=?", [$draft->id]), 'nothing can be posted');
 
         // reopen -> posting works again
-        $this->inLab($this->lab, fn () => app(PeriodService::class)->reopen(AccountingPeriod::query()->findOrFail($period->id)));
+        $this->inLab($this->lab, fn () => app(PeriodService::class)->reopen(AccountingPeriod::query()->findOrFail($period->id), $this->lab['owner']));
         $this->assertSame('posted', $this->inLab($this->lab, fn () => app(JournalService::class)->post($draft))->status);
     }
 
@@ -181,7 +181,7 @@ class DoubleEntryEnforcementTest extends TestCase
         $this->inLab($this->lab, fn () => $svc->lock($period(), $this->lab['owner']));
 
         try {
-            $this->inLab($this->lab, fn () => $svc->reopen($period()));
+            $this->inLab($this->lab, fn () => $svc->reopen($period(), $this->lab['owner']));
             $this->fail('reopened a locked period');
         } catch (AccountingException $e) {
             $this->assertSame('period_locked', $e->reason);

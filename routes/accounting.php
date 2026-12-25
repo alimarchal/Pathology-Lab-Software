@@ -28,6 +28,10 @@ Route::middleware('auth')->prefix('accounting')->name('accounting.')->group(func
     Route::post('periods/{period}/reopen', [PeriodController::class, 'reopen'])->whereUuid('period')->middleware('throttle:30,1,accounting.periods.reopen')->name('periods.reopen');
     Route::post('periods/{period}/lock', [PeriodController::class, 'lock'])->whereUuid('period')->middleware('throttle:30,1,accounting.periods.lock')->name('periods.lock');
 
+    Route::post('periods/{period}/requests', [PeriodController::class, 'ask'])->whereUuid('period')->middleware('throttle:20,1,accounting.periods.ask')->name('periods.ask');
+    Route::get('period-requests', [PeriodController::class, 'requests'])->name('period-requests.index');
+    Route::post('period-requests/{ask}/decline', [PeriodController::class, 'decline'])->whereUuid('ask')->middleware('throttle:30,1,accounting.period-requests.decline')->name('period-requests.decline');
+
     Route::get('journal-entries', [JournalEntryController::class, 'index'])->name('journal.index');
     Route::post('journal-entries', [JournalEntryController::class, 'store'])->middleware('throttle:60,1,accounting.journal.store')->name('journal.store');
     Route::get('journal-entries/{entry}', [JournalEntryController::class, 'show'])->whereUuid('entry')->name('journal.show');

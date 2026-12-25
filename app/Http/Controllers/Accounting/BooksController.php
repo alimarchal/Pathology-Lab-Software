@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Accounting;
 
 use App\Http\Controllers\Controller;
+use App\Models\Accounting\AccountingPeriod;
 use App\Services\Accounting\Reports\ReportCatalog;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -23,7 +24,8 @@ class BooksController extends Controller
         $user = $request->user();
 
         return Inertia::render($component, $props + [
-            'can' => collect(self::FLAGS)->mapWithKeys(fn (string $a) => [$a => $user->can("accounting.{$a}")])->all(),
+            'can' => collect(self::FLAGS)->mapWithKeys(fn (string $a) => [$a => $user->can("accounting.{$a}")])
+                ->merge(['periods_manage' => $user->can('manage', AccountingPeriod::class), 'periods_request' => $user->can('request', AccountingPeriod::class)])->all(),
         ]);
     }
 

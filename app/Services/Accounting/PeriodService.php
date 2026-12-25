@@ -4,6 +4,7 @@ namespace App\Services\Accounting;
 
 use App\Exceptions\AccountingException;
 use App\Models\Accounting\AccountingPeriod;
+use App\Models\Accounting\PeriodRequest;
 use App\Models\User;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
@@ -13,6 +14,15 @@ use Illuminate\Support\Str;
 /** Accounting periods: monthly by default, created on first use; open -> closed (reopenable) -> locked (forever). */
 class PeriodService
 {
+    public function __construct(private readonly PeriodRequestService $requests) {}
+
+    /** Why nothing can be posted in $period, and what to do about it. */
+    public static function closedMessage(object $period): string
+    {
+        return "The accounting period {$period->name} is {$period->status}: nothing can be posted in it."
+            .($period->status === 'closed' ? ' The main accountant can open it: Books > Periods.' : ' Post it in the current month instead.');
+    }
+
     /** Today's date in the company's time zone (the lab's business day, not UTC). */
     public function today(string $companyId): string
     {
@@ -67,21 +77,25 @@ class PeriodService
         });
     }
 
-    public function reopen(AccountingPeriod $period): AccountingPeriod
+    /** Open a closed period again. Branches that asked for it are answered by this. */
+    public function reopen(AccountingPeriod $period, User $by): AccountingPeriod
     {
-        return DB::transaction(function () use ($period) {
+        [$period, $answered] = DB::transaction(function () use ($period, $by) {
             $period = AccountingPeriod::query()->whereKey($period->getKey())->lockForUpdate()->firstOrFail();
             if ($period->status === 'locked') {
                 throw new AccountingException("Period {$period->name} is locked and can never be reopened.", 'period_locked', 409);
             }
             if ($period->status === 'open') {
-                return $period;
+                return [$period, collect()];
             }
 
             $period->forceFill(['status' => 'open', 'closed_at' => null, 'closed_by' => null])->save();
 
-            return $period;
+            return [$period, $this->requests->settleOpened($period, $by)];
         });
+        $answered->each(fn (PeriodRequest $r) => $this->requests->tellRequester($r));
+
+        return $period;
     }
 
     /** Lock: a closed period becomes permanent (year-end). */
@@ -91,6 +105,10 @@ class PeriodService
             $period = AccountingPeriod::query()->whereKey($period->getKey())->lockForUpdate()->firstOrFail();
             if ($period->status !== 'closed') {
                 throw new AccountingException('Close the period before locking it.', 'period_not_closed', 409);
+            }
+
+            if (PeriodRequest::query()->where('accounting_period_id', $period->id)->where('status', 'pending')->exists()) {
+                throw new AccountingException("A branch is waiting for {$period->name} to be opened: answer its request before locking.", 'period_has_requests', 409);
             }
 
             $period->forceFill(['status' => 'locked', 'locked_at' => now(), 'locked_by' => $by->getKey()])->save();

@@ -108,6 +108,8 @@ export const ur: Record<MessageKey, string> = {
     'notif.event.invoice_due': 'انوائس واجب الادا',
     'notif.event.shift_reminder': 'شفٹ یاد دہانی',
     'notif.event.approval_requested': 'منظوری کی درخواست',
+    'notif.event.period_requested': 'پرانے مہینے کی درخواست',
+    'notif.event.period_request_decided': 'پرانے مہینے کی درخواست کا جواب',
     'notif.event.approval_decided': 'منظوری کا فیصلہ',
     'error.403.title': 'آپ کو رسائی حاصل نہیں',
     'error.403.body': 'آپ کا کردار اس صفحے کی اجازت نہیں دیتا۔ ضرورت ہو تو لیب ایڈمنسٹریٹر سے رابطہ کریں۔',

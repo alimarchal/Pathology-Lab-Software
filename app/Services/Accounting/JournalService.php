@@ -207,7 +207,7 @@ class JournalService
     {
         $period = DB::table('accounting_periods')->where('company_id', $entry->company_id)->where('id', $entry->accounting_period_id)->first();
         if ($period->status !== 'open') {
-            throw new AccountingException("The accounting period {$period->name} is {$period->status}: nothing can be posted in it.", 'period_closed', 409, ['period' => $period->name]);
+            throw new AccountingException(PeriodService::closedMessage($period), 'period_closed', 409, ['period' => $period->name]);
         }
         if ($lines->count() < 2) {
             throw new AccountingException('A journal entry needs at least two lines.', 'too_few_lines', 422);

@@ -113,6 +113,8 @@ export const en = {
     'notif.event.invoice_due': 'Invoice due',
     'notif.event.shift_reminder': 'Shift reminder',
     'notif.event.approval_requested': 'Approval requested',
+    'notif.event.period_requested': 'Late entry requested',
+    'notif.event.period_request_decided': 'Late entry answered',
     'notif.event.approval_decided': 'Approval decided',
 
     'error.403.title': 'You do not have access',

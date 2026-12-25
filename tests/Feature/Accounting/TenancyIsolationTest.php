@@ -220,7 +220,8 @@ class TenancyIsolationTest extends TestCase
         $this->inLab($this->a, fn () => app(JournalService::class)->draft(['branch_id' => $this->a['branch']->id, 'entry_date' => now()->toDateString(), 'description' => 'main draft', 'voucher_type' => 'JV'], []));
         $period = DB::table('accounting_periods')->where('company_id', $this->a['company']->id)->value('id');
 
-        $this->as($this->branchStaff($this->a, 'Accountant', $lhr))->postJson("/accounting/periods/{$period}/close")->assertStatus(409);
+        $this->as($this->branchStaff($this->a, 'Accountant', $lhr))->postJson("/accounting/periods/{$period}/close")->assertForbidden();
+        $this->as($this->a['owner'])->postJson("/accounting/periods/{$period}/close")->assertStatus(409);
         $this->assertSame('open', DB::table('accounting_periods')->where('id', $period)->value('status'));
     }
 

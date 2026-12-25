@@ -17,6 +17,7 @@ const EVENTS: Readonly<Record<string, MessageKey>> = {
     critical_result: 'notif.event.critical_result', result_ready_to_verify: 'notif.event.result_ready_to_verify', result_ready_to_approve: 'notif.event.result_ready_to_approve',
     sample_rejected: 'notif.event.sample_rejected', stock_alert: 'notif.event.stock_alert', invoice_due: 'notif.event.invoice_due', shift_reminder: 'notif.event.shift_reminder',
     approval_requested: 'notif.event.approval_requested', approval_decided: 'notif.event.approval_decided', backup_failed: 'notif.event.backup_failed',
+    period_requested: 'notif.event.period_requested', period_request_decided: 'notif.event.period_request_decided',
 };
 
 /** Insights > Notifications: everything the bell showed, with hidden filters and one obvious action per row (open it). */
