@@ -204,6 +204,7 @@ class FinanceService
         $branchId = (string) $d['branch_id'];
 
         return $this->tenant->runAs($companyId, $branchId, fn () => DB::transaction(function () use ($d, $by, $companyId, $branchId) {
+            app(LedgerChainService::class)->queue();
             $plan = $this->plan($d, $by);
             $kind = (string) $d['kind'];
 
@@ -228,6 +229,7 @@ class FinanceService
     public function approve(FinanceEntry $entry, User $by): FinanceEntry
     {
         return $this->tenant->runAs((string) $entry->company_id, $entry->branch_id, fn () => DB::transaction(function () use ($entry, $by) {
+            app(LedgerChainService::class)->queue();
             $entry = FinanceEntry::query()->whereKey($entry->getKey())->lockForUpdate()->firstOrFail();
             $this->assertApprover($entry, $by);
 
@@ -267,6 +269,7 @@ class FinanceService
     public function reverse(FinanceEntry $entry, string $reason, User $by): FinanceEntry
     {
         return $this->tenant->runAs((string) $entry->company_id, $entry->branch_id, fn () => DB::transaction(function () use ($entry, $reason, $by) {
+            app(LedgerChainService::class)->queue();
             $entry = FinanceEntry::query()->whereKey($entry->getKey())->lockForUpdate()->firstOrFail();
             if (! in_array($entry->status, ['posted', 'pending'], true)) {
                 throw new AccountingException($entry->status === 'reversed' ? 'This was already undone.' : 'This cannot be undone.', 'finance_not_reversible', 409);

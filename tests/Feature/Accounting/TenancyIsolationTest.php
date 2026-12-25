@@ -4,10 +4,14 @@ namespace Tests\Feature\Accounting;
 
 use App\Models\Accounting\Account;
 use App\Models\Accounting\JournalEntry;
+use App\Models\Accounting\Reconciliation;
+use App\Models\Branch;
 use App\Services\Accounting\JournalService;
+use App\Services\Audit\AuditLogQuery;
 use App\Support\Access\NavBuilder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Spatie\Permission\PermissionRegistrar;
 use Tests\Support\AssertsPostgresRejects;
 use Tests\Support\BuildsAccountingWorld;
 use Tests\Support\BuildsLabFixtures;
@@ -158,5 +162,85 @@ class TenancyIsolationTest extends TestCase
         $this->as($this->a['owner']->refresh())->putJson("/access/users/{$this->a['accountant']->id}/overrides", ['grants' => [], 'denies' => [['permission' => 'accounting.reports', 'reason' => 'audit in progress']]])->assertOk();
         $this->as($this->a['accountant']->refresh())->getJson('/accounting/reports/trial-balance')->assertForbidden();
         $this->as($this->a['accountant'])->getJson('/accounting/accounts')->assertOk();
+    }
+
+    /** @return array{0: string, 1: Branch} the company-wide bank account, holding 100 of the main branch and 700 of Lahore */
+    private function sharedBank(): array
+    {
+        $lhr = $this->secondBranch($this->a);
+        foreach ([[$this->a['branch'], 100], [$lhr, 700]] as [$branch, $amount]) {
+            $this->inLab($this->a, fn () => app(JournalService::class)->record(['branch_id' => $branch->id, 'entry_date' => now()->toDateString(), 'description' => 'Deposit', 'voucher_type' => 'JV'], [
+                ['account_id' => $this->role($this->a, 'bank'), 'debit' => $amount], ['account_id' => $this->role($this->a, 'capital'), 'credit' => $amount],
+            ]), $branch);
+        }
+
+        return [DB::table('accounting_bank_accounts')->where('company_id', $this->a['company']->id)->where('kind', 'bank')->whereNull('branch_id')->value('id'), $lhr];
+    }
+
+    public function test_the_bank_account_of_the_whole_company_is_reconciled_by_someone_who_works_in_every_branch(): void
+    {
+        [$bank, $lhr] = $this->sharedBank();
+        $body = ['statement_date' => now()->toDateString(), 'statement_balance' => 800, 'line_ids' => array_column($this->as($this->a['owner'])->getJson("/accounting/bank-accounts/{$bank}/unreconciled")->assertOk()->json('data'), 'id')];
+        $this->assertCount(2, $body['line_ids']);
+
+        foreach ([$this->a['accountant'], $this->branchStaff($this->a, 'Accountant', $lhr)] as $user) {
+            $this->as($user)->getJson("/accounting/bank-accounts/{$bank}/unreconciled")->assertStatus(403);
+            $this->as($user)->getJson("/accounting/bank-accounts/{$bank}/reconciliations")->assertStatus(403);
+            $this->as($user)->postJson("/accounting/bank-accounts/{$bank}/reconcile", $body)->assertStatus(403);
+        }
+
+        $this->as($this->a['owner'])->postJson("/accounting/bank-accounts/{$bank}/reconcile", $body)->assertCreated();
+        $this->assertSame('800.00', $this->as($this->a['owner'])->getJson("/accounting/bank-accounts/{$bank}/reconciliations")->assertOk()->json('data.0.book_balance'));
+    }
+
+    public function test_the_audit_log_of_a_branch_does_not_show_the_balance_of_the_company_bank_account(): void
+    {
+        [$bank] = $this->sharedBank();
+        $owner = $this->as($this->a['owner']);
+        $lines = array_column($owner->getJson("/accounting/bank-accounts/{$bank}/unreconciled")->json('data'), 'id');
+        // the owner is working in the main branch at that moment
+        $owner->withSession(['current_branch_id' => $this->a['branch']->id])->postJson("/accounting/bank-accounts/{$bank}/reconcile", ['statement_date' => now()->toDateString(), 'statement_balance' => 800, 'line_ids' => $lines])->assertCreated();
+
+        $row = DB::table('audit_logs')->where('company_id', $this->a['company']->id)->where('auditable_type', (new Reconciliation)->getMorphClass())->first();
+        $this->assertStringContainsString('800.00', $row->new_values);
+        $this->assertNull($row->branch_id, 'a company-level row: only people who see every branch get it');
+        $query = app(AuditLogQuery::class);
+        $seen = fn ($user) => $this->inLab($this->a, function () use ($query, $user, $row) {
+            app(PermissionRegistrar::class)->setPermissionsTeamId($user->company_id);
+
+            return $query->find($user, (string) $user->company_id, $row->id) !== null;
+        });
+        $this->assertFalse($seen($this->a['manager']->fresh()));
+        $this->assertTrue($seen($this->a['owner']->fresh()));
+    }
+
+    public function test_a_one_branch_user_cannot_close_a_period_over_the_drafts_of_another_branch(): void
+    {
+        $lhr = $this->secondBranch($this->a);
+        $this->inLab($this->a, fn () => app(JournalService::class)->draft(['branch_id' => $this->a['branch']->id, 'entry_date' => now()->toDateString(), 'description' => 'main draft', 'voucher_type' => 'JV'], []));
+        $period = DB::table('accounting_periods')->where('company_id', $this->a['company']->id)->value('id');
+
+        $this->as($this->branchStaff($this->a, 'Accountant', $lhr))->postJson("/accounting/periods/{$period}/close")->assertStatus(409);
+        $this->assertSame('open', DB::table('accounting_periods')->where('id', $period)->value('status'));
+    }
+
+    public function test_a_user_without_any_branch_sees_no_branch_figures(): void
+    {
+        [$bank] = $this->sharedBank();
+        $nobody = $this->staff($this->a, 'Accountant');
+        $this->asSystem(function () use ($nobody) {
+            DB::table('branch_user')->where('user_id', $nobody->id)->delete();
+            $nobody->forceFill(['default_branch_id' => null])->save();
+        });
+        $nobody = $nobody->fresh();
+
+        $this->assertSame([], $this->as($nobody)->getJson('/accounting/journal-entries')->assertOk()->json('data'));
+        $this->assertSame([], $this->as($nobody)->getJson('/accounting/party-payments')->assertOk()->json('data'));
+        foreach (['trial-balance' => 'rows', 'branch-pnl' => 'rows', 'general-ledger' => 'accounts'] as $report => $key) {
+            $this->assertSame([], $this->as($nobody)->getJson("/accounting/reports/{$report}?branch_id=all")->assertOk()->json($key), $report);
+            $this->assertSame([], $this->as($nobody)->getJson("/accounting/reports/{$report}")->assertOk()->json($key), $report);
+        }
+        $this->assertSame('0.00', $this->as($nobody)->getJson('/accounting/reports/balance-sheet?branch_id=all')->assertOk()->json('assets.total'));
+        $this->as($nobody)->getJson("/accounting/bank-accounts/{$bank}/unreconciled")->assertNotFound();
     }
 }

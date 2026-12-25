@@ -5,6 +5,7 @@ namespace App\Services\Lab;
 use App\Exceptions\LabRuleViolation;
 use App\Models\Billing\CashierShift;
 use App\Models\User;
+use App\Services\Accounting\LedgerChainService;
 use App\Support\Lab\Money;
 use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Support\Carbon;
@@ -74,6 +75,7 @@ class ShiftService
     public function close(CashierShift $shift, float $countedCash, User $by, ?string $notes = null): CashierShift
     {
         return DB::transaction(function () use ($shift, $countedCash, $by, $notes) {
+            app(LedgerChainService::class)->queue();
             $shift = CashierShift::query()->whereKey($shift->getKey())->lockForUpdate()->firstOrFail();
 
             if ($shift->status !== 'open') {

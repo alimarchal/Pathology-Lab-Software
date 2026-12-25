@@ -13,6 +13,7 @@ use App\Models\Party\Patient;
 use App\Models\Party\Referrer;
 use App\Models\Platform\Setting;
 use App\Models\User;
+use App\Services\Accounting\LedgerChainService;
 use App\Services\Appointments\AppointmentAdvanceService;
 use App\Services\Catalog\MissingPrices;
 use App\Services\Insurance\InsuranceOrderService;
@@ -48,6 +49,7 @@ class OrderService
         $branchId = $this->tenant->branchId() ?? throw new LabRuleViolation('Pick a branch before creating an order.', 'branch_required');
 
         return DB::transaction(function () use ($d, $by, $branchId) {
+            app(LedgerChainService::class)->queue();
             $patient = Patient::query()->findOrFail($d['patient_id']);
             $referrer = ! empty($d['referrer_id']) ? Referrer::query()->where('is_active', true)->findOrFail($d['referrer_id']) : null;
             $corporate = ! empty($d['corporate_client_id']) ? CorporateClient::query()->where('is_active', true)->findOrFail($d['corporate_client_id']) : null;
@@ -279,6 +281,7 @@ class OrderService
     public function update(Order $order, array $d, User $by): Order
     {
         return DB::transaction(function () use ($order, $d, $by) {
+            app(LedgerChainService::class)->queue();
             $order = $this->lockEditable($order, $by);
             $changes = [];
 
@@ -318,6 +321,7 @@ class OrderService
     public function addItems(Order $order, array $items, User $by): array
     {
         return DB::transaction(function () use ($order, $items, $by) {
+            app(LedgerChainService::class)->queue();
             $order = $this->lockEditable($order, $by);
             $invoice = $order->invoices()->where('status', '<>', 'void')->first() ?? throw new LabRuleViolation('This order has no open invoice.', 'invoice_not_open');
             $patient = Patient::query()->findOrFail($order->patient_id);
@@ -350,6 +354,7 @@ class OrderService
     public function cancelItem(Order $order, OrderItem $item, string $reason, User $by): Order
     {
         return DB::transaction(function () use ($order, $item, $reason, $by) {
+            app(LedgerChainService::class)->queue();
             $order = $this->lockEditable($order, $by);
             $item = OrderItem::query()->where('order_id', $order->id)->lockForUpdate()->findOrFail($item->getKey());
 
@@ -389,6 +394,7 @@ class OrderService
     public function cancel(Order $order, string $reason, User $by): Order
     {
         return DB::transaction(function () use ($order, $reason, $by) {
+            app(LedgerChainService::class)->queue();
             $order = $this->lockEditable($order, $by);
 
             if (DB::table('results as r')->forCompany()->join('order_items as oi', 'oi.id', '=', 'r.order_item_id')->where('oi.order_id', $order->id)->whereNotIn('r.status', ['pending', 'draft'])->exists()

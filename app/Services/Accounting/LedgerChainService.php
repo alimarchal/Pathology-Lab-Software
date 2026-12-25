@@ -3,6 +3,7 @@
 namespace App\Services\Accounting;
 
 use App\Support\Lab\Money;
+use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -15,6 +16,20 @@ use Illuminate\Support\Facades\DB;
 class LedgerChainService
 {
     public const GENESIS = '0000000000000000000000000000000000000000000000000000000000000000';
+
+    /**
+     * Start of every transaction that may post (a bill, a payment, a stock issue, closing a shift ...): take the chain head BEFORE any document
+     * number or row. A bill posts its invoice and then takes a receipt number; a payment that took its receipt number first would wait for the
+     * chain head while the bill waits for the number. Nothing happens while the company has no chart of accounts.
+     */
+    public function queue(?string $companyId = null): void
+    {
+        $companyId ??= app(CurrentTenant::class)->companyId();
+
+        if ($companyId !== null && app(AccountRoles::class)->active($companyId)) {
+            $this->lockHead($companyId);
+        }
+    }
 
     /** Lock the company's chain head. Call this FIRST in every posting transaction: postings queue here, in one order, so locks never cycle. */
     public function lockHead(string $companyId): object

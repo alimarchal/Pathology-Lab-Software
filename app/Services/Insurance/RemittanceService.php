@@ -6,6 +6,7 @@ use App\Events\Accounting\AccountingSourceChanged;
 use App\Exceptions\LabRuleViolation;
 use App\Models\Insurance\InsurerRemittance;
 use App\Models\User;
+use App\Services\Accounting\LedgerChainService;
 use App\Services\Lab\LabAudit;
 use App\Services\NumberSequenceService;
 use App\Support\Lab\Money;
@@ -33,6 +34,7 @@ class RemittanceService
 
         try {
             return DB::transaction(function () use ($d, $by, $branch, $company, $reference) {
+                app(LedgerChainService::class)->queue();
                 DB::select('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', ["insurer_rem:{$company}:{$d['insurer_id']}:".mb_strtolower($reference)]);
                 DB::table('insurers')->where('company_id', $company)->where('id', $d['insurer_id'])->lockForUpdate()->first() ?? throw new LabRuleViolation('Unknown insurer.', 'insurer_not_found', 404);
 
@@ -64,6 +66,7 @@ class RemittanceService
     public function apply(string $remittanceId, array $allocations, User $by): InsurerRemittance
     {
         return DB::transaction(function () use ($remittanceId, $allocations, $by) {
+            app(LedgerChainService::class)->queue();
             $r = InsurerRemittance::query()->whereKey($remittanceId)->lockForUpdate()->firstOrFail();
             $r->status === 'posted' || throw new LabRuleViolation('This payment advice was cancelled.', 'remittance_void', 409);
             $this->allocate($r, $allocations, $by);
@@ -120,6 +123,7 @@ class RemittanceService
     public function void(string $remittanceId, string $reason, User $by): InsurerRemittance
     {
         return DB::transaction(function () use ($remittanceId, $reason, $by) {
+            app(LedgerChainService::class)->queue();
             $r = InsurerRemittance::query()->whereKey($remittanceId)->lockForUpdate()->firstOrFail();
             $r->status === 'posted' || throw new LabRuleViolation('This payment advice is already cancelled.', 'remittance_void', 409);
             if (trim($reason) === '') {
@@ -147,6 +151,7 @@ class RemittanceService
         $branch = $this->tenant->branchId() ?? throw new LabRuleViolation('Pick a branch first.', 'branch_required', 409);
 
         return DB::transaction(function () use ($claimId, $kind, $amount, $reason, $denialReasonId, $approver, $branch) {
+            app(LedgerChainService::class)->queue();
             $claim = DB::table('claims')->where('id', $claimId)->where('company_id', $this->tenant->companyId())->lockForUpdate()->first() ?? throw new LabRuleViolation('Unknown claim.', 'claim_not_found', 404);
             if (trim($reason) === '') {
                 throw new LabRuleViolation('Say why this is being written off.', 'reason_required', 422);

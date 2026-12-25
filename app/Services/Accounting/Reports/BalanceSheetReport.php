@@ -25,7 +25,7 @@ class BalanceSheetReport extends LedgerReport
             ->join('accounting_chart_of_accounts as a', fn ($j) => $j->on('a.id', '=', 'x.account_id')->where('a.company_id', $s->companyId))
             ->join('accounting_account_types as t', 't.id', '=', 'a.account_type_id')
             ->orderBy('a.code')
-            ->selectRaw('a.id, a.code, a.name, a.section, a.normal_balance, t.code AS type, t.report_group, x.total, x.this_year')->get();
+            ->selectRaw('a.id, a.code, a.name, a.section, t.code AS type, t.report_group, x.total, x.this_year')->get();
 
         $sec = array_fill_keys(['current_asset', 'noncurrent_asset', 'current_liability', 'noncurrent_liability', 'equity'], ['accounts' => [], 'total' => 0]);
         $profitTotal = 0;
@@ -42,7 +42,7 @@ class BalanceSheetReport extends LedgerReport
             if ($total === 0) {
                 continue;
             }
-            $amount = $this->natural($r->normal_balance, $total);
+            $amount = $this->inSection($r->section, $total);
             $sec[$r->section]['accounts'][] = ['account_id' => $r->id, 'code' => $r->code, 'name' => $r->name, 'amount' => $amount];
             $sec[$r->section]['total'] += $amount;
         }

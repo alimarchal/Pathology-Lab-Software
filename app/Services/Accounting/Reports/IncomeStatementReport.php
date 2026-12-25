@@ -22,15 +22,15 @@ class IncomeStatementReport extends LedgerReport
         $prevFrom = (new \DateTimeImmutable($from))->modify('-'.$days.' day')->format('Y-m-d');
 
         $rows = $this->lines($s)->where('t.report_group', 'IncomeStatement')->where('l.entry_date', '<=', $to)->where('l.entry_date', '>=', $compare ? $prevFrom : $from)
-            ->groupBy('a.id', 'a.code', 'a.name', 'a.section', 'a.normal_balance')->orderBy('a.code')
-            ->selectRaw('a.id, a.code, a.name, a.section, a.normal_balance,
+            ->groupBy('a.id', 'a.code', 'a.name', 'a.section')->orderBy('a.code')
+            ->selectRaw('a.id, a.code, a.name, a.section,
                 COALESCE(SUM(l.debit - l.credit) FILTER (WHERE l.entry_date >= ?), 0) AS cur,
                 COALESCE(SUM(l.debit - l.credit) FILTER (WHERE l.entry_date BETWEEN ? AND ?), 0) AS prev', [$from, $prevFrom, $prevTo])->get();
 
         $sections = array_fill_keys(self::SECTIONS, ['accounts' => [], 'total' => 0, 'previous_total' => 0]);
         foreach ($rows as $r) {
-            $cur = $this->natural($r->normal_balance, $this->cents($r->cur));
-            $prev = $this->natural($r->normal_balance, $this->cents($r->prev));
+            $cur = $this->inSection($r->section, $this->cents($r->cur));
+            $prev = $this->inSection($r->section, $this->cents($r->prev));
             if ($cur === 0 && $prev === 0) {
                 continue;
             }

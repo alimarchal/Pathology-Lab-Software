@@ -7,6 +7,7 @@ use App\Exceptions\LabRuleViolation;
 use App\Models\Billing\CommissionPayout;
 use App\Models\Platform\Setting;
 use App\Models\User;
+use App\Services\Accounting\LedgerChainService;
 use App\Services\NumberSequenceService;
 use App\Support\Lab\Money;
 use App\Support\Tenancy\CurrentTenant;
@@ -136,6 +137,7 @@ class CommissionService
         $branch = $this->tenant->branchId() ?? throw new LabRuleViolation('Pick a branch before paying commission.', 'branch_required');
 
         return DB::transaction(function () use ($referrerId, $from, $to, $method, $by, $reference, $notes, $branch) {
+            app(LedgerChainService::class)->queue();
             $rows = $this->payable($referrerId, $from, $to)->lockForUpdate()->get(['c.id', 'c.commission_amount']);
             if ($rows->isEmpty()) {
                 throw new LabRuleViolation('There is no commission to pay for this referrer in the period.', 'nothing_to_pay');

@@ -31,9 +31,7 @@ class DimensionPnlReport extends LedgerReport
         foreach ($rows as $r) {
             $key = $r->dim_id ?? 'none';
             $by[$key] ??= ['id' => $r->dim_id, 'name' => $r->dim_name ?? 'Unallocated'] + array_fill_keys(IncomeStatementReport::SECTIONS, 0);
-            $net = $this->cents($r->net);
-            // revenue and other income are credit balances, the rest debit balances
-            $by[$key][$r->section] += in_array($r->section, ['revenue', 'other_income'], true) ? -$net : $net;
+            $by[$key][$r->section] += $this->inSection($r->section, $this->cents($r->net));
         }
 
         $totals = array_fill_keys([...IncomeStatementReport::SECTIONS, 'net_revenue', 'gross_profit', 'operating_profit', 'net_profit'], 0);

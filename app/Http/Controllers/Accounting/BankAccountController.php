@@ -2,11 +2,14 @@
 
 namespace App\Http\Controllers\Accounting;
 
+use App\Exceptions\AccountingException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Accounting\BankAccountRequest;
 use App\Http\Requests\Accounting\ReconcileRequest;
 use App\Models\Accounting\BankAccount;
 use App\Services\Accounting\BankReconciliationService;
+use App\Services\Accounting\ReportScope;
+use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -16,7 +19,7 @@ use Spatie\QueryBuilder\QueryBuilder;
 
 class BankAccountController extends Controller
 {
-    public function __construct(private readonly BankReconciliationService $recon) {}
+    public function __construct(private readonly BankReconciliationService $recon, private readonly CurrentTenant $tenant) {}
 
     public function index(Request $request): JsonResponse
     {
@@ -50,6 +53,7 @@ class BankAccountController extends Controller
     {
         $b = BankAccount::query()->findOrFail($bank);
         Gate::authorize('reconcile', $b);
+        $this->assertWholeAccount($b);
 
         return response()->json(['data' => $this->recon->unreconciled($b, $request->query('up_to'))->limit(1000)->get()]);
     }
@@ -58,6 +62,7 @@ class BankAccountController extends Controller
     {
         $b = BankAccount::query()->findOrFail($bank);
         Gate::authorize('reconcile', $b);
+        $this->assertWholeAccount($b);
 
         $r = $this->recon->reconcile($b, $request->validated(), $request->user());
 
@@ -68,9 +73,18 @@ class BankAccountController extends Controller
     {
         $b = BankAccount::query()->findOrFail($bank);
         Gate::authorize('view', $b);
+        $this->assertWholeAccount($b);
 
         return response()->json(['data' => DB::table('accounting_reconciliations')->where('company_id', $b->company_id)->where('bank_account_id', $b->id)->orderByDesc('statement_date')->limit(50)
             ->get(['id', 'statement_date', 'statement_balance', 'book_balance', 'status', 'completed_at'])]);
+    }
+
+    /** A bank account of the whole company holds the money of every branch: its lines and balances are for people who work in all of them. */
+    private function assertWholeAccount(BankAccount $b): void
+    {
+        if ($b->branch_id === null && ! ReportScope::resolve($this->tenant, 'all')->coversCompany()) {
+            throw new AccountingException('This bank account belongs to the whole company. Someone who works in every branch has to reconcile it.', 'branch_forbidden', 403);
+        }
     }
 
     /** @return array<string, mixed> */
