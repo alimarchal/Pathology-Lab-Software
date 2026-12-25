@@ -133,7 +133,7 @@ class FinanceService
         // say so up front (the preview shows this) instead of only when Record is pressed; posting re-checks it
         $period = DB::table('accounting_periods')->where('company_id', $companyId)->where('starts_on', '<=', $date)->where('ends_on', '>=', $date)->first();
         if ($period !== null && $period->status !== 'open') {
-            throw new AccountingException("The accounting period {$period->name} is {$period->status}: nothing can be posted in it.", 'period_closed', 409, ['period' => $period->name]);
+            throw new AccountingException(PeriodService::closedMessage($period), 'period_closed', 409, ['period' => $period->name]);
         }
 
         $allocations = [];

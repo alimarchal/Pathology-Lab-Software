@@ -8,6 +8,7 @@ wrote it (2026-12-18); earlier waves were built over the preceding days and are 
 
 ### Added
 
+- **Months are closed by the main accountant.** Closing, opening and locking a month touches every branch, so it now needs the permission and work in all branches. A branch asks for a closed month under Books > Periods, with a reason; the main accountant opens it or declines, and both sides are notified.
 - **Up to three signatures on the report.** Settings > Approval & signatures: choose three people and switch each one on or off; only the active ones print. A person who did not approve the results gets an empty line, never a signature image, and an approver who is not printed is named in the line below.
 - **Issue report button.** On the result screen and the order page, for people who may sign reports: it appears when a test is fully approved and makes the final PDF; corrected results ask for a reason and make an amended version.
 - **AI analysis per test.** Press Analyse with AI: a specialist for the test's department (haematologist, chemical pathologist, ...) reads the results with the patient's last two released values, in a few seconds and without a queue worker; you can leave the page meanwhile. The same values are never sent twice. The printed block is short and white, in both languages or one, shows the AI confidence, and can be added to a report that is already issued without a new version. Automatic analysis is a super-admin switch, off by default. The AI terms have a new version, so labs accept them again.

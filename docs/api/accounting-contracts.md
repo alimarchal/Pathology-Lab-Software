@@ -22,7 +22,7 @@ Conventions
 | `accounting.journal_post` | post a draft, or create with `post=true` |
 | `accounting.journal_reverse` | reverse a posted entry |
 | `accounting.chart_manage` | add/edit accounts, map roles |
-| `accounting.periods_manage` | close, reopen, lock periods |
+| `accounting.periods_manage` | close, reopen, lock periods, answer requests; only for people who work in every branch (others get 403) |
 | `accounting.banks_manage` | bank accounts, reconciliation |
 | `accounting.payments_create` | supplier/referrer payments and customer receipts, void them |
 | `accounting.ledger_verify` | run the hash-chain verification |
@@ -44,6 +44,8 @@ Defaults: Owner and Accountant get all; Branch Manager gets `view` and `reports`
 ## Periods
 
 `GET /periods` (filters `status`, `year`), `POST /periods/{id}/close | reopen | lock`. A period `{id,name,starts_on,ends_on,status:open|closed|locked,closed_at,locked_at}`. Close is refused while drafts exist in it; locked is final. Periods are created monthly on first posting.
+
+Late entries: `POST /periods/{id}/requests` `{reason}` (someone who writes entries but may not open the month; closed periods only, one waiting request per branch), `GET /period-requests` (own branches; all for people who work in every branch), `POST /period-requests/{id}/decline` `{note}`. Reopening the period answers every waiting request for it.
 
 ## Journal entries
 

@@ -20,6 +20,8 @@ const EVENT_LABELS: Record<string, MessageKey> = {
     approval_requested: 'notif.event.approval_requested',
     approval_decided: 'notif.event.approval_decided',
     backup_failed: 'notif.event.backup_failed',
+    period_requested: 'notif.event.period_requested',
+    period_request_decided: 'notif.event.period_request_decided',
 };
 
 /** Bell with unread badge. Polls GET /lab/notifications/unread-count every ~25 s; an Echo/Reverb adapter is added when the server flags `realtime`. */

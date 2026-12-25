@@ -76,6 +76,22 @@ export interface Period {
     locked_at: string | null;
 }
 
+/** A branch asked for a closed month to be opened for a late entry. */
+export interface PeriodRequest {
+    id: string;
+    period_id: string;
+    period: string;
+    period_status: Period['status'];
+    branch: string;
+    reason: string;
+    status: 'pending' | 'opened' | 'declined';
+    requested_by: string | null;
+    created_at: string;
+    decided_by: string | null;
+    decided_at: string | null;
+    decision_note: string | null;
+}
+
 export interface Overview {
     enabled: boolean;
     currency: string;
@@ -115,7 +131,10 @@ export interface BooksCan {
     journal_post: boolean;
     journal_reverse: boolean;
     chart_manage: boolean;
+    /** Holds the permission and works in every branch. */
     periods_manage: boolean;
+    /** May ask the main accountant to open a closed month. */
+    periods_request: boolean;
     banks_manage: boolean;
     payments_create: boolean;
     payments_void: boolean;
@@ -128,7 +147,7 @@ export function useBooksCan(): BooksCan {
     const c = props.can ?? {};
     return {
         view: Boolean(c.view), reports: Boolean(c.reports), journal_create: Boolean(c.journal_create), journal_post: Boolean(c.journal_post), journal_reverse: Boolean(c.journal_reverse),
-        chart_manage: Boolean(c.chart_manage), periods_manage: Boolean(c.periods_manage), banks_manage: Boolean(c.banks_manage), payments_create: Boolean(c.payments_create), payments_void: Boolean(c.payments_void), ledger_verify: Boolean(c.ledger_verify),
+        chart_manage: Boolean(c.chart_manage), periods_manage: Boolean(c.periods_manage), periods_request: Boolean(c.periods_request), banks_manage: Boolean(c.banks_manage), payments_create: Boolean(c.payments_create), payments_void: Boolean(c.payments_void), ledger_verify: Boolean(c.ledger_verify),
     };
 }
 

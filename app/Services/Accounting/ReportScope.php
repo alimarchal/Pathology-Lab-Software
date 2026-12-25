@@ -3,6 +3,7 @@
 namespace App\Services\Accounting;
 
 use App\Exceptions\AccountingException;
+use App\Models\User;
 use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Support\Facades\DB;
 
@@ -33,6 +34,14 @@ final class ReportScope
         }
 
         return new self($companyId, $wanted !== null ? [$wanted] : $allowed, $departmentId);
+    }
+
+    /** True for someone who works in every open branch of the company: only they decide things that touch the books of all branches. */
+    public static function worksInEveryBranch(CurrentTenant $tenant, User $user): bool
+    {
+        $companyId = $tenant->companyId();
+
+        return $companyId !== null && (new self($companyId, $tenant->accessibleBranchIds($user)))->coversCompany();
     }
 
     /** True when the scope holds every open branch of the company (a lab with one branch, or a reader who works in all of them). */
