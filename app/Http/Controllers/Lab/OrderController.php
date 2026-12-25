@@ -91,7 +91,7 @@ class OrderController extends LabController
         $this->allow('view', $model);
 
         $items = OrderItem::query()->join('tests', 'tests.id', '=', 'order_items.test_id')->where('order_items.order_id', $model->id)
-            ->orderBy('order_items.created_at')->get(['order_items.id', 'order_items.parent_item_id', 'order_items.item_type', 'order_items.test_id', 'order_items.package_id', 'order_items.list_price', 'order_items.discount_amount', 'order_items.net_price', 'order_items.status', 'order_items.tat_due_at', 'tests.name as test_name', 'tests.code as test_code']);
+            ->orderBy('order_items.created_at')->orderBy('order_items.id')->get(['order_items.id', 'order_items.parent_item_id', 'order_items.item_type', 'order_items.test_id', 'order_items.package_id', 'order_items.list_price', 'order_items.discount_amount', 'order_items.net_price', 'order_items.status', 'order_items.tat_due_at', 'tests.name as test_name', 'tests.code as test_code']);
         $invoice = Invoice::query()->where('order_id', $model->id)->with(['payments', 'discounts'])->first();
 
         return $this->page($request, 'Lab/Orders/Show', [

@@ -11,6 +11,7 @@ use App\Models\Order\Order;
 use App\Models\Order\OrderItem;
 use App\Models\Party\Patient;
 use App\Models\User;
+use App\Support\Database\Engine;
 use App\Support\Tenancy\CurrentTenant;
 use Closure;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
@@ -59,6 +60,34 @@ abstract class TestCase extends BaseTestCase
         DB::table($table)->insert(['id' => $id] + $row);
 
         return $id;
+    }
+
+    /** For tests of PostgreSQL's own machinery (partitions, catalogs, plans, DISABLE TRIGGER); everything else runs on both engines. */
+    protected function needsPostgres(): void
+    {
+        if (Engine::isMariaDb()) {
+            $this->markTestSkipped('About PostgreSQL itself.');
+        }
+    }
+
+    /** Empties every table that belongs to a company, directly or through others: for tests that commit so a second process can see their data. */
+    protected function wipeCommittedData(): void
+    {
+        if (! Engine::isMariaDb()) {
+            DB::statement('TRUNCATE companies RESTART IDENTITY CASCADE');
+
+            return;
+        }
+        $children = collect(DB::select('SELECT DISTINCT referenced_table_name AS parent, table_name AS child FROM information_schema.referential_constraints WHERE constraint_schema = database()'))->groupBy('parent');
+        $tables = ['companies'];
+        for ($i = 0; $i < count($tables); $i++) {
+            $tables = array_values(array_unique([...$tables, ...($children[$tables[$i]] ?? collect())->pluck('child')]));
+        }
+        DB::statement('SET foreign_key_checks = 0');
+        foreach ($tables as $table) {
+            DB::statement("TRUNCATE TABLE `{$table}`");
+        }
+        DB::statement('SET foreign_key_checks = 1');
     }
 
     /** Explicit system-level access across all companies (fixtures only). */

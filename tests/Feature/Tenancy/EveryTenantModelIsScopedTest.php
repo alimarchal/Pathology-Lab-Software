@@ -42,6 +42,7 @@ class EveryTenantModelIsScopedTest extends TestCase
 
     public function test_every_tenant_table_pins_its_company_with_a_composite_key_or_a_company_fk(): void
     {
+        $this->needsPostgres();
         $tables = collect(\DB::select("SELECT table_name FROM information_schema.columns WHERE table_schema = current_schema() AND column_name = 'company_id'"))->pluck('table_name');
 
         foreach ($tables as $table) {

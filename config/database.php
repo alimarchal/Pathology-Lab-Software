@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\Database\MariaDb\Statement;
 use Illuminate\Support\Str;
 use Pdo\Mysql;
 
@@ -64,6 +65,7 @@ return [
             ]) : [],
         ],
 
+        // Same behaviour as PostgreSQL: UTC, read committed, byte-for-byte text. App\Support\Database\MariaDb translates the SQL (docs/database-mariadb.md).
         'mariadb' => [
             'driver' => 'mariadb',
             'url' => env('DB_URL'),
@@ -73,14 +75,18 @@ return [
             'username' => env('DB_USERNAME', 'root'),
             'password' => env('DB_PASSWORD', ''),
             'unix_socket' => env('DB_SOCKET', ''),
-            'charset' => env('DB_CHARSET', 'utf8mb4'),
-            'collation' => env('DB_COLLATION', 'utf8mb4_unicode_ci'),
+            'charset' => 'utf8mb4',
+            'collation' => 'utf8mb4_nopad_bin',
             'prefix' => '',
             'prefix_indexes' => true,
-            'strict' => true,
+            'timezone' => '+00:00',
+            'isolation_level' => 'READ COMMITTED',
+            'modes' => ['STRICT_ALL_TABLES', 'ERROR_FOR_DIVISION_BY_ZERO', 'NO_ZERO_DATE', 'NO_ZERO_IN_DATE', 'NO_ENGINE_SUBSTITUTION', 'PIPES_AS_CONCAT', 'ANSI_QUOTES'],
             'engine' => null,
             'options' => extension_loaded('pdo_mysql') ? array_filter([
                 Mysql::ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
+                Mysql::ATTR_INIT_COMMAND => 'SET SESSION group_concat_max_len = 16777216',
+                PDO::ATTR_STATEMENT_CLASS => [Statement::class],
             ]) : [],
         ],
 

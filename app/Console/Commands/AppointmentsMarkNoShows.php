@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Models\Appointment\Appointment;
 use App\Services\Appointments\AppointmentService;
+use App\Support\Database\Engine;
 use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
@@ -22,7 +23,7 @@ class AppointmentsMarkNoShows extends Command
         $n = 0;
 
         $rows = $tenant->withoutTenancy(fn () => DB::table('appointments')->whereIn('status', ['requested', 'confirmed', 'reminded', 'rescheduled', 'dispatched'])
-            ->whereRaw('(appointment_date + slot_end) AT TIME ZONE (SELECT timezone FROM companies c WHERE c.id = appointments.company_id) < ?', [$limit])
+            ->whereRaw(Engine::isMariaDb() ? 'ADDTIME(starts_at, TIMEDIFF(slot_end, slot_start)) < ?' : '(appointment_date + slot_end) AT TIME ZONE (SELECT timezone FROM companies c WHERE c.id = appointments.company_id) < ?', [$limit])
             ->orderBy('starts_at')->limit(1000)->get(['id', 'company_id', 'branch_id']));
 
         foreach ($rows as $row) {

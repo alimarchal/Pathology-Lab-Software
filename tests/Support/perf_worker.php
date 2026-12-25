@@ -126,7 +126,7 @@ switch ($scenario) {
     case 'hold':
         $run(function () use ($args) {
             DB::beginTransaction();
-            DB::select('select 1');
+            DB::select('select id from permissions limit 1'); // MariaDB opens the transaction with its first read
             sleep((int) $args[0]);
             DB::rollBack();
         });

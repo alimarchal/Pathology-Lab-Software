@@ -12,7 +12,7 @@ use App\Models\User;
 use App\Notifications\SampleRejected;
 use App\Support\Lab\SampleNumbering;
 use App\Support\Tenancy\CurrentTenant;
-use Illuminate\Database\QueryException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -135,12 +135,8 @@ class SampleService
 
         try {
             DB::transaction(fn () => $sample->forceFill(['barcode' => $code])->save()); // savepoint: a unique-index race must not poison the outer transaction
-        } catch (QueryException $e) {
-            if (($e->errorInfo[0] ?? null) === '23505') {
-                throw new LabRuleViolation("The tube barcode {$code} is already in use.", 'barcode_duplicate', 422, ['barcode' => $code]);
-            }
-
-            throw $e;
+        } catch (UniqueConstraintViolationException) {
+            throw new LabRuleViolation("The tube barcode {$code} is already in use.", 'barcode_duplicate', 422, ['barcode' => $code]);
         }
 
         $this->audit->custom((string) $sample->company_id, (string) $sample->branch_id, 'sample_barcode_changed', $sample->getMorphClass(), (string) $sample->id, ['barcode' => $old], ['barcode' => $code, 'via' => $via, 'by' => $by->getKey()]);

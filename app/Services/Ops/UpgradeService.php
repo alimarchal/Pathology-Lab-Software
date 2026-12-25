@@ -5,6 +5,7 @@ namespace App\Services\Ops;
 use App\Models\Company;
 use App\Models\Ops\Backup;
 use App\Services\Accounting\AccountingProvisioner;
+use App\Support\Database\Engine;
 use App\Support\Install\InstallPaths;
 use App\Support\Install\InstallState;
 use App\Support\Tenancy\CurrentTenant;
@@ -33,10 +34,15 @@ class UpgradeService
         $need = (int) config('backup.min_free_disk_mb');
         $add('free disk space', $freeMb >= $need, "{$freeMb} MB free, {$need} MB needed");
 
-        $major = intdiv((int) DB::scalar('SHOW server_version_num'), 10000);
-        $min = (int) config('install.min_postgres', 16);
-        $rec = (int) config('install.recommended_postgres', 18);
-        $add('PostgreSQL version', $major >= $min, "server {$major} (minimum {$min}, recommended {$rec}+)".($major < $rec ? ' - supported, consider upgrading PostgreSQL' : ''));
+        if (Engine::isMariaDb()) {
+            $version = (string) DB::scalar('SELECT version()');
+            $add('MariaDB version', version_compare($version, '10.11', '>='), "server {$version} (minimum 10.11)");
+        } else {
+            $major = intdiv((int) DB::scalar('SHOW server_version_num'), 10000);
+            $min = (int) config('install.min_postgres', 16);
+            $rec = (int) config('install.recommended_postgres', 18);
+            $add('PostgreSQL version', $major >= $min, "server {$major} (minimum {$min}, recommended {$rec}+)".($major < $rec ? ' - supported, consider upgrading PostgreSQL' : ''));
+        }
 
         $pending = $this->pendingMigrations();
         $add('pending migrations', true, count($pending).' pending'.($pending === [] ? '' : ': '.implode(', ', array_slice($pending, 0, 5)).(count($pending) > 5 ? ', ...' : '')), false);

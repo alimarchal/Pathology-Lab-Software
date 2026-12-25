@@ -50,6 +50,7 @@ class StoredNotificationsTest extends TestCase
 
     public function test_unread_badge_is_one_indexed_query_and_read_state_is_per_user(): void
     {
+        $this->needsPostgres();
         $a = $this->staff($this->lab, 'Pathologist');
         $b = $this->staff($this->lab, 'Pathologist');
         foreach ([1, 2, 3] as $_) {

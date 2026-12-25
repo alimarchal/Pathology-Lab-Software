@@ -32,7 +32,7 @@
         <env name="WHATSAPP_ENABLED" value="null"/>
         <env name="WHATSAPP_PROVIDER" value="null"/>
         <env name="INERTIA_SSR_ENABLED" value="false"/>
-        <env name="DB_CONNECTION" value="pgsql" force="true"/>
+        <env name="DB_CONNECTION" value="pgsql"/>
         <env name="DB_HOST" value="127.0.0.1"/>
         <env name="DB_PORT" value="5432"/>
         <env name="DB_DATABASE" value="pathlab_test"/>

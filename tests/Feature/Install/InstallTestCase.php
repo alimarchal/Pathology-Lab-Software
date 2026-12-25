@@ -47,7 +47,7 @@ abstract class InstallTestCase extends TestCase
             'database.connections.pgsql.database' => 'inst_t_nothing_here',
         ]);
         // the installer reads the database from .env on every request: point the scratch .env at a database that does not exist
-        (new EnvWriter($this->dir.'/.env'))->set(['DB_CONNECTION' => 'pgsql', 'DB_HOST' => $this->originalDb['host'], 'DB_PORT' => (int) $this->originalDb['port'], 'DB_DATABASE' => 'inst_t_nothing_here', 'DB_USERNAME' => $this->originalDb['username'], 'DB_PASSWORD' => (string) $this->originalDb['password']]);
+        (new EnvWriter($this->dir.'/.env'))->set(['DB_CONNECTION' => config('database.default'), 'DB_HOST' => $this->originalDb['host'], 'DB_PORT' => (int) $this->originalDb['port'], 'DB_DATABASE' => 'inst_t_nothing_here', 'DB_USERNAME' => $this->originalDb['username'], 'DB_PASSWORD' => (string) $this->originalDb['password']]);
         DB::purge('pgsql');
         InstallState::flush();
     }

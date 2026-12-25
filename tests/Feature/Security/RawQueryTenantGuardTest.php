@@ -94,6 +94,6 @@ class RawQueryTenantGuardTest extends TestCase
         $other = $this->createLab()['company'];
         $this->assertSame(0, DB::table('patients')->forCompany()->count(), 'no tenant must see nothing');
         $this->assertSame(0, DB::table('patients')->forCompany($lab->id)->count());
-        $this->assertStringContainsString('"patients"."company_id" = ?', DB::table('patients')->forCompany($other->id)->toSql());
+        $this->assertStringContainsString('"patients"."company_id" = ?', str_replace('`', '"', DB::table('patients')->forCompany($other->id)->toSql()));
     }
 }

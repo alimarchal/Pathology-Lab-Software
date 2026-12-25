@@ -14,6 +14,7 @@ use App\Models\Platform\Setting;
 use App\Models\Rbac\Role;
 use App\Models\User;
 use App\Services\AuditLogger;
+use App\Support\Database\Engine;
 use App\Support\Tenancy\CurrentTenant;
 use Closure;
 use Illuminate\Database\QueryException;
@@ -44,7 +45,8 @@ class AuditAndSchemaHardeningTest extends TestCase
         try {
             DB::transaction($statement); // savepoint, so the outer test transaction survives
         } catch (QueryException $e) {
-            $this->assertStringContainsString($contains, $e->getMessage());
+            $words = Engine::isMariaDb() ? ['null value' => 'cannot be null', 'value too long' => 'too long'] : [];
+            $this->assertStringContainsStringIgnoringCase($words[$contains] ?? $contains, $e->getMessage());
 
             return;
         }
@@ -77,6 +79,7 @@ class AuditAndSchemaHardeningTest extends TestCase
 
     public function test_no_plain_user_foreign_keys_remain_on_tenant_tables(): void
     {
+        $this->needsPostgres();
         $plain = DB::select(<<<'SQL'
             SELECT conrelid::regclass::text AS tbl, conname
             FROM pg_constraint
@@ -213,6 +216,10 @@ class AuditAndSchemaHardeningTest extends TestCase
         $this->assertDbRejects(fn () => DB::table('audit_logs')->where('id', $id)->update(['event' => 'deleted']), 'append-only');
         $this->assertDbRejects(fn () => DB::table('audit_logs')->where('id', $id)->delete(), 'append-only');
         $this->assertDbRejects(fn () => DB::table('audit_logs')->update(['user_agent' => 'x']), 'append-only');
+
+        if (Engine::isMariaDb()) {
+            return; // no partitions there
+        }
 
         // Retention workflow: detach an old partition (DDL, no row trigger) and drop it
         DB::statement("CREATE TABLE audit_logs_2099 PARTITION OF audit_logs FOR VALUES FROM ('2099-01-01+00') TO ('2100-01-01+00')");

@@ -2,6 +2,7 @@
 
 namespace App\Services\Admin;
 
+use App\Support\Database\Engine;
 use App\Support\Tenancy\CurrentTenant;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -91,14 +92,15 @@ class DashboardInsights
     /** Median hours from order to approval, for the lines approved in the period. */
     private function medianTurnaround(string $company, array $branchIds, string $from, string $until): ?array
     {
+        $hours = 'extract(epoch from (a.approved_at - o.ordered_at)) / 3600.0';
         $row = DB::selectOne(
-            'select percentile_cont(0.5) within group (order by extract(epoch from (a.approved_at - o.ordered_at)) / 3600.0) as median_h, count(*) as n
+            'select '.(Engine::isMariaDb() ? "median({$hours}) over () as median_h, count(*) over () as n" : "percentile_cont(0.5) within group (order by {$hours}) as median_h, count(*) as n").'
              from (select r.order_item_id, r.company_id, max(r.approved_at) as approved_at from results r where r.company_id = :c and r.approved_at >= :f and r.approved_at < :t group by r.order_item_id, r.company_id) a
              join order_items oi on oi.id = a.order_item_id and oi.company_id = a.company_id join orders o on o.id = oi.order_id and o.company_id = oi.company_id where o.branch_id = any(:b::uuid[])',
             ['c' => $company, 'f' => $from, 't' => $until, 'b' => $this->uuids($branchIds)],
         );
 
-        return (int) $row->n > 0 ? ['hours' => round((float) $row->median_h, 1), 'lines' => (int) $row->n] : null;
+        return $row !== null && (int) $row->n > 0 ? ['hours' => round((float) $row->median_h, 1), 'lines' => (int) $row->n] : null;
     }
 
     private function branches(string $company, array $branchIds, array $range, bool $ops, bool $money): array

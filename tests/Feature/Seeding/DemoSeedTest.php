@@ -111,7 +111,7 @@ class DemoSeedTest extends TestCase
             $this->assertFalse(DB::table($table)->where($column, '>', $now)->exists(), "{$table}.{$column}");
         }
         $this->assertSame(0, DB::table('invoices as i')->join('orders as o', 'o.id', '=', 'i.order_id')->whereColumn('i.issued_at', '<', 'o.ordered_at')->count());
-        $this->assertGreaterThan(60, DB::table('orders')->selectRaw('EXTRACT(day FROM max(ordered_at) - min(ordered_at)) AS days')->value('days'));
+        $this->assertGreaterThan(60, DB::table('orders')->selectRaw('(max(ordered_at)::date - min(ordered_at)::date) AS days')->value('days'));
         $old = now()->subDays(60)->toDateTimeString();
         $this->assertTrue(DB::table('audit_logs')->where('created_at', '<', $old)->where('auditable_type', 'order')->exists(), 'the audit trail carries the dates of the work');
     }
@@ -157,8 +157,11 @@ class DemoSeedTest extends TestCase
     private function rowCounts(): array
     {
         $counts = [];
-        foreach (DB::select("SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = current_schema() AND c.relkind IN ('r', 'p') AND NOT c.relispartition ORDER BY 1") as $t) {
-            $counts[$t->relname] = DB::table($t->relname)->count();
+        $partitions = '/_(\d{4}|default)$/';
+        foreach (DB::select("SELECT table_name AS name FROM information_schema.tables WHERE table_schema = current_schema() AND table_type = 'BASE TABLE' ORDER BY 1") as $t) {
+            if (! preg_match($partitions, $t->name)) {
+                $counts[$t->name] = DB::table($t->name)->count();
+            }
         }
 
         return $counts;

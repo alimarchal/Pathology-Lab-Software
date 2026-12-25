@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Support\Database\Engine;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 
@@ -19,6 +20,11 @@ class PartitionsArchiveCommand extends Command
 
     public function handle(): int
     {
+        if (Engine::isMariaDb()) {
+            $this->info('Nothing to do: on MariaDB these tables are not partitioned.');
+
+            return self::SUCCESS;
+        }
         $table = (string) $this->argument('table');
         if (! in_array($table, ['audit_logs', 'stock_movements'], true)) {
             $this->error('Only audit_logs and stock_movements are partitioned.');

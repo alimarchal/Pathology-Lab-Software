@@ -26,7 +26,7 @@ class BackupVerifier
             $archive = $backup?->path ?? throw new \RuntimeException('There is no successful backup to verify.');
         }
 
-        $tools = PgTools::forDefault(intdiv((int) DB::scalar('SHOW server_version_num'), 10000));
+        $tools = PgTools::forDefault();
         $scratch = $tools->database().'_verify_'.Str::lower(Str::random(8));
         $filesTo = storage_path('app/verify-work-'.Str::lower(Str::random(6)));
         $health = ['exit' => null, 'rows' => []];

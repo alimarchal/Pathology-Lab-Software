@@ -7,6 +7,7 @@ use App\Models\Party\Household;
 use App\Models\Party\Patient;
 use App\Models\User;
 use App\Services\NumberSequenceService;
+use App\Support\Database\Engine;
 use App\Support\Security\BlindIndex;
 use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Database\Eloquent\Builder;
@@ -149,7 +150,7 @@ class PatientService
                 if ($hasName) {
                     // same-ish name born within about a year of the given date (an estimated age is never exact)
                     $q->orWhere(fn (Builder $w) => $w->whereBetween('dob', [Carbon::parse($dobStr)->subDays(400)->toDateString(), Carbon::parse($dobStr)->addDays(400)->toDateString()])
-                        ->where(fn (Builder $n) => $n->whereRaw('lower(name) = ?', [mb_strtolower($name)])->when($this->hasTrigram(), fn (Builder $t) => $t->orWhereRaw('name % ?', [$name]))));
+                        ->where(fn (Builder $n) => $n->whereRaw(Engine::lower('name').' = ?', [mb_strtolower($name)])->when($this->hasTrigram(), fn (Builder $t) => $t->orWhereRaw('name % ?', [$name]))));
                 }
             })
             ->orderBy('created_at')
@@ -223,7 +224,7 @@ class PatientService
         $query = Patient::query()->select(['id', 'mrn', 'name', 'sex', 'dob', 'dob_is_estimated', 'phone', 'company_id', 'registered_branch_id', 'is_vip', 'alert_note', 'is_infectious_risk', 'is_pregnant', 'household_id', 'household_relation', 'is_guardian']);
 
         if (preg_match('/^mrn[-\s]?\d+$/i', $term) || (preg_match('/^[A-Za-z]{2,5}-\d+$/', $term))) {
-            return $query->whereRaw('lower(mrn) = ?', [mb_strtolower($term)])->limit($limit)->get();
+            return $query->whereRaw(Engine::lower('mrn').' = ?', [mb_strtolower($term)])->limit($limit)->get();
         }
 
         if (strlen($digits) >= 10 && preg_match('/^[\d\s\-+()]+$/', $term)) {
@@ -242,7 +243,7 @@ class PatientService
         //   4+ and fewer than $limit hits: top up with fuzzy matches (typos), at a stricter similarity than pg_trgm's default 0.3.
         $tri = $this->hasTrigram();
         if (mb_strlen($term) < 3) {
-            return $query->whereRaw('lower(name) like ?', [mb_strtolower(addcslashes($term, '%_\\')).'%'])->orderByRaw('lower(name)')->limit($limit)->get();
+            return $query->whereRaw(Engine::lower('name').' like ?', [mb_strtolower(addcslashes($term, '%_\\')).'%'])->orderByRaw(Engine::lower('name'))->limit($limit)->get();
         }
 
         $like = '%'.addcslashes($term, '%_\\').'%';
@@ -356,7 +357,7 @@ class PatientService
     {
         static $has = null;
 
-        return $has ??= DB::selectOne("SELECT 1 AS ok FROM pg_extension WHERE extname = 'pg_trgm'") !== null;
+        return $has ??= ! Engine::isMariaDb() && DB::selectOne("SELECT 1 AS ok FROM pg_extension WHERE extname = 'pg_trgm'") !== null;
     }
 
     /** age_years/months/days -> an estimated dob (flagged), real dob stays as given. */

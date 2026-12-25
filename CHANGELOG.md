@@ -8,6 +8,7 @@ wrote it (2026-12-18); earlier waves were built over the preceding days and are 
 
 ### Added
 
+- **MariaDB.** The application also installs and runs on MariaDB 10.11 or newer (`DB_CONNECTION=mariadb`); PostgreSQL stays the main database. See docs/database-mariadb.md for how it works and what differs.
 - **Months are closed by the main accountant.** Closing, opening and locking a month touches every branch, so it now needs the permission and work in all branches. A branch asks for a closed month under Books > Periods, with a reason; the main accountant opens it or declines, and both sides are notified.
 - **Up to three signatures on the report.** Settings > Approval & signatures: choose three people and switch each one on or off; only the active ones print. A person who did not approve the results gets an empty line, never a signature image, and an approver who is not printed is named in the line below.
 - **Issue report button.** On the result screen and the order page, for people who may sign reports: it appears when a test is fully approved and makes the final PDF; corrected results ask for a reason and make an amended version.

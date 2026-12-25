@@ -79,22 +79,24 @@ final class InstallState
 
         try {
             $cfg = config('database.connections.'.config('database.default'));
-            if (! is_array($cfg) || ($cfg['driver'] ?? '') !== 'pgsql' || empty($cfg['database']) || empty($cfg['host'])) {
+            if (! is_array($cfg) || ! in_array($cfg['driver'] ?? '', ['pgsql', 'mariadb'], true) || empty($cfg['database']) || empty($cfg['host'])) {
                 return false;
             }
+            $mariaDb = $cfg['driver'] === 'mariadb';
             $pdo = new PDO(
-                sprintf('pgsql:host=%s;port=%s;dbname=%s;connect_timeout=2', $cfg['host'], $cfg['port'] ?? 5432, $cfg['database']),
+                $mariaDb ? sprintf('mysql:host=%s;port=%s;dbname=%s;charset=utf8mb4', $cfg['host'], $cfg['port'] ?? 3306, $cfg['database'])
+                    : sprintf('pgsql:host=%s;port=%s;dbname=%s;connect_timeout=2', $cfg['host'], $cfg['port'] ?? 5432, $cfg['database']),
                 (string) ($cfg['username'] ?? ''),
                 (string) ($cfg['password'] ?? ''),
                 [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_TIMEOUT => 2],
             );
-            $hasCompanies = (bool) $pdo->query("SELECT to_regclass('public.companies') IS NOT NULL")->fetchColumn();
-            if (! $hasCompanies) {
+            $exists = fn (string $table) => (bool) $pdo->query('SELECT count(*) FROM information_schema.tables WHERE table_schema = '.($mariaDb ? 'database()' : "'public'")." AND table_name = '{$table}'")->fetchColumn();
+            if (! $exists('companies')) {
                 return false;
             }
             $adopt = (bool) $pdo->query('SELECT EXISTS (SELECT 1 FROM companies)')->fetchColumn();
             if (! $adopt && app()->environment('local')) {
-                $adopt = (bool) $pdo->query("SELECT to_regclass('public.migrations') IS NOT NULL AND EXISTS (SELECT 1 FROM migrations)")->fetchColumn();
+                $adopt = $exists('migrations') && (bool) $pdo->query('SELECT EXISTS (SELECT 1 FROM migrations)')->fetchColumn();
             }
             if (! $adopt) {
                 return false;

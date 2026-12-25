@@ -8,6 +8,7 @@ use App\Models\Accounting\AccountType;
 use App\Models\Accounting\BankAccount;
 use App\Models\Rbac\Role;
 use App\Support\Accounting\LabChartTemplate;
+use App\Support\Database\Engine;
 use App\Support\Rbac\DefaultRoles;
 use App\Support\Rbac\PermissionCatalog;
 use App\Support\Tenancy\CurrentTenant;
@@ -150,8 +151,8 @@ class ChartSeeder
     {
         $nil = '00000000-0000-0000-0000-000000000000';
         $exists = AccountRole::query()->where('role', $role)
-            ->whereRaw("COALESCE(branch_id, '{$nil}'::uuid) = COALESCE(?::uuid, '{$nil}'::uuid)", [$branchId])
-            ->whereRaw("COALESCE(department_id, '{$nil}'::uuid) = COALESCE(?::uuid, '{$nil}'::uuid)", [$departmentId])->exists();
+            ->whereRaw(Engine::optionalId('branch_id')." = COALESCE(?::uuid, '{$nil}'::uuid)", [$branchId])
+            ->whereRaw(Engine::optionalId('department_id')." = COALESCE(?::uuid, '{$nil}'::uuid)", [$departmentId])->exists();
         if ($exists) {
             return false;
         }

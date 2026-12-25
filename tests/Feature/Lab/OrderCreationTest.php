@@ -6,6 +6,7 @@ use App\Models\Order\Order;
 use App\Services\Lab\CommissionService;
 use App\Services\Lab\OrderService;
 use App\Services\NumberSequenceService;
+use App\Support\Database\Engine;
 use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -205,7 +206,7 @@ class OrderCreationTest extends TestCase
 
         $n = $this->countQueries(fn () => $this->as($this->lab['reception'])->postJson('/lab/orders', $body)->assertCreated());
         fwrite(STDERR, "\n[budget] order create with 2 tests, cash, collect_now: {$n} queries\n");
-        $this->assertLessThanOrEqual(100, $n);
+        $this->assertLessThanOrEqual(Engine::isMariaDb() ? 106 : 100, $n); // a new number series takes a lock and looks twice there
 
         // adding lines must not multiply queries per line (no N+1 in pricing / invoice lines / samples)
         $this->inLab($this->lab, fn () => $this->lab['reception']);

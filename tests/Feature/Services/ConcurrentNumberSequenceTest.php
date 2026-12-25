@@ -18,7 +18,7 @@ class ConcurrentNumberSequenceTest extends TestCase
     protected function tearDown(): void
     {
         if ($this->lab !== null) {
-            DB::statement('TRUNCATE companies RESTART IDENTITY CASCADE');
+            $this->wipeCommittedData();
             $this->lab = null;
         }
 
@@ -35,9 +35,9 @@ class ConcurrentNumberSequenceTest extends TestCase
         $startAt = microtime(true) + 1.5; // give every PHP process time to boot before the gun fires
 
         $env = array_merge(getenv(), $_ENV, [
-            'APP_ENV' => 'testing', 'DB_CONNECTION' => 'pgsql', 'DB_HOST' => config('database.connections.pgsql.host'), 'DB_PORT' => (string) config('database.connections.pgsql.port'),
-            'DB_DATABASE' => config('database.connections.pgsql.database'), 'DB_USERNAME' => config('database.connections.pgsql.username'),
-            'DB_PASSWORD' => config('database.connections.pgsql.password'), 'DB_URL' => '',
+            'APP_ENV' => 'testing', 'DB_CONNECTION' => config('database.default'), 'DB_HOST' => config('database.connections.'.config('database.default').'.host'), 'DB_PORT' => (string) config('database.connections.'.config('database.default').'.port'),
+            'DB_DATABASE' => config('database.connections.'.config('database.default').'.database'), 'DB_USERNAME' => config('database.connections.'.config('database.default').'.username'),
+            'DB_PASSWORD' => config('database.connections.'.config('database.default').'.password'), 'DB_URL' => '',
             'CACHE_STORE' => 'array', 'SESSION_DRIVER' => 'array', 'QUEUE_CONNECTION' => 'sync',
         ]);
 

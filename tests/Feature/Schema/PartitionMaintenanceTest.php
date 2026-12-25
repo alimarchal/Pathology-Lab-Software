@@ -15,6 +15,7 @@ class PartitionMaintenanceTest extends TestCase
 
     public function test_future_years_are_created_and_a_second_run_changes_nothing(): void
     {
+        $this->needsPostgres();
         $ahead = (int) now('UTC')->format('Y') + 4;
         $first = DB::select('SELECT * FROM lab_maintain_partitions(?)', [4]);
         $this->assertTrue(collect($first)->contains(fn ($r) => $r->parent_table === 'audit_logs' && $r->partition_year === $ahead && $r->action === 'created') || DB::scalar('SELECT to_regclass(?)', ["audit_logs_{$ahead}"]) !== null);
@@ -28,6 +29,7 @@ class PartitionMaintenanceTest extends TestCase
 
     public function test_rows_stranded_in_default_are_moved_into_the_new_partition_and_stay_append_only(): void
     {
+        $this->needsPostgres();
         $lab = $this->createLab('Partition Lab');
         $year = (int) now('UTC')->format('Y') + 40;
         $id = (string) Str::uuid7();
@@ -48,6 +50,7 @@ class PartitionMaintenanceTest extends TestCase
 
     public function test_lab_partitions_view_lists_bounds_and_the_archive_command_is_a_dry_run_by_default(): void
     {
+        $this->needsPostgres();
         $row = DB::selectOne("SELECT * FROM lab_partitions WHERE partition_name = 'audit_logs_2026'");
         $this->assertNotNull($row);
         $this->assertSame('2026-01-01 00:00:00+00', substr((string) $row->range_from, 0, 22));

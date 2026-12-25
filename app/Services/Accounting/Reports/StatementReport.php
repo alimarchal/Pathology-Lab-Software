@@ -67,8 +67,9 @@ class StatementReport extends LedgerReport
         $sub = $this->lines($s)->join('accounting_journal_entries as e', fn ($j) => $j->on('e.id', '=', 'l.journal_entry_id')->on('e.company_id', '=', 'l.company_id'))
             ->whereBetween('l.entry_date', [$from, $to])->whereIn('l.account_id', $totals->pluck('id')->all())
             ->selectRaw('l.account_id, l.id, l.entry_date, e.voucher_number, e.chain_seq, e.description AS entry_description, l.description, l.debit, l.credit, l.branch_id,
-                SUM(l.debit - l.credit) OVER w AS running, ROW_NUMBER() OVER w AS rn');
-        $sql = 'SELECT t.* FROM ('.$sub->toSql().' WINDOW w AS (PARTITION BY l.account_id ORDER BY l.entry_date, e.chain_seq, l.line_no ROWS UNBOUNDED PRECEDING)) t WHERE t.rn <= ? ORDER BY t.account_id, t.entry_date, t.chain_seq, t.id';
+                SUM(l.debit - l.credit) OVER (PARTITION BY l.account_id ORDER BY l.entry_date, e.chain_seq, l.line_no ROWS UNBOUNDED PRECEDING) AS running,
+                ROW_NUMBER() OVER (PARTITION BY l.account_id ORDER BY l.entry_date, e.chain_seq, l.line_no) AS rn');
+        $sql = 'SELECT t.* FROM ('.$sub->toSql().') t WHERE t.rn <= ? ORDER BY t.account_id, t.entry_date, t.chain_seq, t.id';
         $rows = collect(DB::select($sql, [...$sub->getBindings(), $perAccount]))->groupBy('account_id');
 
         $accounts = $totals->map(function ($a) use ($rows, $perAccount) {

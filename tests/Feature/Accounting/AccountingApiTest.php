@@ -196,6 +196,7 @@ class AccountingApiTest extends TestCase
 
     public function test_the_journal_list_of_all_branches_is_read_from_an_index_without_sorting(): void
     {
+        $this->needsPostgres();
         DB::statement('SET LOCAL enable_seqscan = off');
         $plan = collect(DB::select('EXPLAIN SELECT * FROM accounting_journal_entries WHERE company_id = ? ORDER BY entry_date DESC, created_at DESC LIMIT 25', [$this->lab['company']->id]))->pluck('QUERY PLAN')->implode("\n");
 

@@ -21,7 +21,7 @@ trait UsesScratchDatabase
     protected function useScratchDatabase(string $suffix = 'src', bool $migrate = true): string
     {
         $name = $this->scratchName($suffix);
-        $this->liveDatabase ??= (string) config('database.connections.pgsql.database');
+        $this->liveDatabase ??= (string) config('database.connections.'.config('database.default').'.database');
         PgTools::forDefault()->createDatabase($name);
         $this->scratchNames[] = $name;
         $this->switchDatabase($name);
@@ -39,8 +39,9 @@ trait UsesScratchDatabase
 
     protected function switchDatabase(string $name): void
     {
-        config(['database.connections.pgsql.database' => $name]);
-        DB::purge('pgsql');
+        $connection = config('database.default');
+        config(["database.connections.{$connection}.database" => $name]);
+        DB::purge($connection);
     }
 
     protected function dropScratchDatabases(): void

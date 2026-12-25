@@ -2,6 +2,7 @@
 
 namespace App\Support\Lab;
 
+use App\Support\Database\Engine;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -40,7 +41,7 @@ class RepeatWindows
         foreach (self::RULES as [$pattern, $days]) {
             $total += DB::table('tests')->whereNull('repeat_warning_days')->whereNull('deleted_at')
                 ->when($companyId, fn ($q) => $q->where('company_id', $companyId))
-                ->whereRaw("(code || ' ' || name) ~* ?", [$pattern])
+                ->whereRaw("(code || ' ' || name) ~* ?", [Engine::isMariaDb() ? str_replace('\y', '\b', $pattern) : $pattern])
                 ->update(['repeat_warning_days' => $days]);
         }
 

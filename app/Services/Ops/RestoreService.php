@@ -2,7 +2,7 @@
 
 namespace App\Services\Ops;
 
-use Illuminate\Support\Facades\DB;
+use App\Support\Database\Engine;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -52,15 +52,17 @@ class RestoreService
             $extract = $work.'/x';
             $manifest = $this->extract($zipPath, $extract);
 
-            $tools = PgTools::forDefault($this->serverMajor());
+            $tools = PgTools::forDefault();
             $live = $tools->database();
             $target = $overwriteLive ? $live : ($newDatabase ?: $live.'_restore_'.now()->format('Ymd_His'));
             PgTools::assertDatabaseName($target);
             if (! $overwriteLive && $target === $live) {
                 throw new RuntimeException('The target is the live database. Use --force-overwrite to replace it on purpose.');
             }
-            if (! $tools->available('pg_restore')) {
-                throw new RuntimeException('pg_restore was not found. Install the PostgreSQL client tools (same major version as the server) or set LAB_PG_RESTORE / LAB_PG_BIN_DIR.');
+            $tools->assertAvailable('restore');
+            $engine = $manifest['engine'] ?? 'pgsql'; // archives written before MariaDB was supported do not say
+            if ($engine !== (Engine::isMariaDb() ? 'mariadb' : 'pgsql')) {
+                throw new RuntimeException("This backup was made on {$engine}. Restore it into an installation that runs on the same database engine.");
             }
 
             $created = false;
@@ -70,11 +72,7 @@ class RestoreService
             }
 
             try {
-                $args = ['--no-owner', '--no-privileges', '--exit-on-error', '--dbname='.$target, $extract.'/database.dump'];
-                if ($overwriteLive) {
-                    array_unshift($args, '--clean', '--if-exists');
-                }
-                $tools->runOrFail('pg_restore', $args);
+                $tools->restore($extract.'/database.dump', $target, $overwriteLive);
             } catch (\Throwable $e) {
                 if ($created) {
                     $tools->dropDatabase($target); // never leave a half-restored database behind
@@ -203,20 +201,12 @@ class RestoreService
         $pdo = $tools->pdo($database);
         $out = [];
         foreach ($tables as $t) {
-            if (preg_match('/^[a-z_][a-z0-9_]*$/', $t) && $pdo->query("SELECT to_regclass('public.{$t}') IS NOT NULL")->fetchColumn()) {
-                $out[$t] = (int) $pdo->query("SELECT count(*) FROM \"{$t}\"")->fetchColumn();
+            $n = $tools->rows($pdo, $t);
+            if ($n !== null) {
+                $out[$t] = $n;
             }
         }
 
         return $out;
-    }
-
-    private function serverMajor(): ?int
-    {
-        try {
-            return intdiv((int) DB::scalar('SHOW server_version_num'), 10000);
-        } catch (\Throwable) {
-            return null;
-        }
     }
 }
