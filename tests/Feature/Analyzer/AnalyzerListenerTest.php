@@ -35,9 +35,17 @@ class AnalyzerListenerTest extends TestCase
 
     private function nextPort(): int
     {
-        self::$port = self::$port === 0 ? random_int(41000, 45000) : self::$port + 1;
+        // Below 32768: Linux hands out higher ports to outgoing connections, so one of those can already be taken.
+        for ($try = 0; $try < 50; $try++) {
+            self::$port = self::$port === 0 ? random_int(20000, 29000) : self::$port + 1;
+            $probe = @stream_socket_server('tcp://'.config('analyzer.listen.host').':'.self::$port);
+            if ($probe !== false) {
+                fclose($probe);
 
-        return self::$port;
+                return self::$port;
+            }
+        }
+        $this->fail('No free port for the listener test.');
     }
 
     private function listen(string $mode = 'auto_import_direct', string $type = 'hl7', array $extra = []): int
