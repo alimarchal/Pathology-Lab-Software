@@ -62,7 +62,7 @@ Defaults: Owner and Accountant get all; Branch Manager gets `view` and `reports`
 ## Bank accounts and reconciliation
 
 - `GET /bank-accounts` (filters `kind, branch_id, is_active, name~`), `POST`, `PATCH /bank-accounts/{id}`. Row `{id,name,kind (bank|cash|card_clearing|wallet),branch_id,bank_name,account_no_masked,is_default,is_active,account}`; the full account number and IBAN are never returned.
-- `GET /bank-accounts/{id}/unreconciled?up_to=` -> ledger lines not yet matched; `POST /bank-accounts/{id}/reconcile {statement_date, statement_balance, line_ids[]}` succeeds (201) only when the ticked lines add up to the statement balance, otherwise 422 `recon_difference`; `GET /bank-accounts/{id}/reconciliations`.
+- `GET /bank-accounts/{id}/unreconciled?up_to=` -> ledger lines not yet matched; `POST /bank-accounts/{id}/reconcile {statement_date, statement_balance, line_ids[]}` succeeds (201) only when the ticked lines add up to the statement balance, otherwise 422 `recon_difference`; `GET /bank-accounts/{id}/reconciliations`. For a bank account of the whole company (`branch_id` null) these three are 403 `branch_forbidden` unless the user works in every open branch.
 
 ## Reports
 

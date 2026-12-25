@@ -4,6 +4,7 @@ namespace App\Services\Accounting;
 
 use App\Exceptions\AccountingException;
 use App\Support\Tenancy\CurrentTenant;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Who a report is for: the company (always, taken from the tenant context, fail closed) and the branches the reader may see.
@@ -32,5 +33,11 @@ final class ReportScope
         }
 
         return new self($companyId, $wanted !== null ? [$wanted] : $allowed, $departmentId);
+    }
+
+    /** True when the scope holds every open branch of the company (a lab with one branch, or a reader who works in all of them). */
+    public function coversCompany(): bool
+    {
+        return $this->branchIds === null || DB::table('branches')->where('company_id', $this->companyId)->where('is_active', true)->whereNull('deleted_at')->whereNotIn('id', $this->branchIds)->doesntExist();
     }
 }

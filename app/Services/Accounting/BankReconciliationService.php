@@ -7,6 +7,7 @@ use App\Models\Accounting\BankAccount;
 use App\Models\Accounting\Reconciliation;
 use App\Models\User;
 use App\Support\Lab\Money;
+use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -52,7 +53,9 @@ class BankReconciliationService
 
             $rec = new Reconciliation(['bank_account_id' => $bank->id, 'statement_date' => $d['statement_date'], 'statement_balance' => Money::fmt(Money::cents($d['statement_balance'])),
                 'book_balance' => Money::fmt($book), 'notes' => $d['notes'] ?? null]);
-            $rec->forceFill(['created_by' => $by->getKey(), 'status' => 'completed', 'completed_at' => now(), 'completed_by' => $by->getKey()])->save();
+            $rec->forceFill(['created_by' => $by->getKey(), 'status' => 'completed', 'completed_at' => now(), 'completed_by' => $by->getKey()]);
+            // the audit row carries the balances: file it under the branch of the bank account, not the branch the user happens to work in
+            app(CurrentTenant::class)->runAs((string) $bank->company_id, $bank->branch_id, fn () => $rec->save());
 
             DB::table('accounting_reconciliation_lines')->insert($lines->map(fn ($l) => [
                 'id' => Str::uuid7()->toString(), 'company_id' => $bank->company_id, 'reconciliation_id' => $rec->id, 'journal_line_id' => $l->id, 'created_at' => now(),
