@@ -39,6 +39,7 @@ class HashChainTest extends TestCase
     /** Runs raw SQL with the immutability triggers switched off, as a DBA (or an attacker with table ownership) could. */
     private function tamper(string $ignored, callable $sql): void
     {
+        $this->needsPostgres();
         $tables = ['accounting_journal_entries', 'accounting_journal_entry_lines'];
         foreach ($tables as $t) {
             DB::statement("ALTER TABLE {$t} DISABLE TRIGGER USER");

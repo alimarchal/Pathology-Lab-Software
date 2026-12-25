@@ -141,7 +141,7 @@ class DashboardTiles
         [$sql, $bind] = $this->bind('select oi.id, oi.order_id, oi.tat_due_at, o.order_no, t.name as test, t.kind, p.name as patient from order_items oi'
             .' join orders o on o.company_id = oi.company_id and o.id = oi.order_id join patients p on p.company_id = o.company_id and p.id = o.patient_id'
             .' join tests t on t.company_id = oi.company_id and t.id = oi.test_id'
-            ." where oi.company_id = :c and oi.item_type = 'test' and o.status <> 'cancelled' and {$this->waits($stage)} order by oi.tat_due_at limit {$limit}", $this->values($company, $branchIds));
+            ." where oi.company_id = :c and oi.item_type = 'test' and o.status <> 'cancelled' and {$this->waits($stage)} order by oi.tat_due_at nulls last limit {$limit}", $this->values($company, $branchIds));
 
         return DB::select($sql, $bind);
     }

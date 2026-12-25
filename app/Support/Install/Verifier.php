@@ -5,6 +5,7 @@ namespace App\Support\Install;
 use App\Services\Reports\BrandingResolver;
 use App\Services\Reports\ReportRenderer;
 use App\Services\Reports\SampleReports;
+use App\Support\Database\Engine;
 use App\Support\Qr\QrRenderer;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -32,44 +33,47 @@ final class Verifier
         };
 
         $try('tables', 'Database tables', function () use ($add) {
-            $n = (int) DB::scalar("SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE'");
+            $n = (int) DB::scalar('SELECT count(*) FROM information_schema.tables WHERE table_schema = '.(Engine::isMariaDb() ? 'database()' : "'public'")." AND table_type = 'BASE TABLE'");
             $files = count(glob(database_path('migrations/*.php')) ?: []);
             $ran = (int) DB::scalar('SELECT count(*) FROM migrations');
             $add('tables', 'Database tables', $n >= 100 && $ran >= $files ? 'pass' : 'fail', "{$n} tables, {$ran} of {$files} migrations applied");
         });
 
-        $try('constraints', 'Constraints and indexes', function () use ($add) {
-            $r = DB::selectOne("SELECT count(*) FILTER (WHERE contype = 'f') AS fk, count(*) FILTER (WHERE contype = 'c') AS chk, count(*) FILTER (WHERE contype IN ('p','u')) AS keys FROM pg_constraint c JOIN pg_namespace n ON n.oid = c.connamespace WHERE n.nspname = 'public'");
-            $idx = (int) DB::scalar("SELECT count(*) FROM pg_indexes WHERE schemaname = 'public'");
-            $invalid = (int) DB::scalar('SELECT count(*) FROM pg_index WHERE NOT indisvalid');
-            $add('constraints', 'Constraints and indexes', $r->fk > 100 && $idx > 200 && $invalid === 0 ? 'pass' : 'fail', "{$r->fk} foreign keys, {$r->chk} checks, {$r->keys} primary/unique keys, {$idx} indexes".($invalid ? ", {$invalid} INVALID indexes" : ''));
-            $gaps = (int) DB::scalar('SELECT count(*) FROM lab_fk_gaps()');
-            $add('fk_indexes', 'Every foreign key has an index', $gaps === 0 ? 'pass' : 'warn', $gaps === 0 ? 'No gaps' : "{$gaps} foreign keys without a supporting index (slower deletes and joins)");
-        });
+        if (! Engine::isMariaDb()) {
+            $try('constraints', 'Constraints and indexes', function () use ($add) {
+                $r = DB::selectOne("SELECT count(*) FILTER (WHERE contype = 'f') AS fk, count(*) FILTER (WHERE contype = 'c') AS chk, count(*) FILTER (WHERE contype IN ('p','u')) AS keys FROM pg_constraint c JOIN pg_namespace n ON n.oid = c.connamespace WHERE n.nspname = 'public'");
+                $idx = (int) DB::scalar("SELECT count(*) FROM pg_indexes WHERE schemaname = 'public'");
+                $invalid = (int) DB::scalar('SELECT count(*) FROM pg_index WHERE NOT indisvalid');
+                $add('constraints', 'Constraints and indexes', $r->fk > 100 && $idx > 200 && $invalid === 0 ? 'pass' : 'fail', "{$r->fk} foreign keys, {$r->chk} checks, {$r->keys} primary/unique keys, {$idx} indexes".($invalid ? ", {$invalid} INVALID indexes" : ''));
+                $gaps = (int) DB::scalar('SELECT count(*) FROM lab_fk_gaps()');
+                $add('fk_indexes', 'Every foreign key has an index', $gaps === 0 ? 'pass' : 'warn', $gaps === 0 ? 'No gaps' : "{$gaps} foreign keys without a supporting index (slower deletes and joins)");
+            });
 
-        $try('partitions', 'Yearly partitions (audit log, stock movements)', function () use ($add) {
-            $y = (int) now('UTC')->format('Y');
-            $missing = [];
-            foreach (['audit_logs', 'stock_movements'] as $t) {
-                foreach ([$y, $y + 1] as $year) {
-                    if (! DB::scalar('SELECT to_regclass(?)', [$t.'_'.$year])) {
-                        $missing[] = "{$t}_{$year}";
+            $try('partitions', 'Yearly partitions (audit log, stock movements)', function () use ($add) {
+                $y = (int) now('UTC')->format('Y');
+                $missing = [];
+                foreach (['audit_logs', 'stock_movements'] as $t) {
+                    foreach ([$y, $y + 1] as $year) {
+                        if (! DB::scalar('SELECT to_regclass(?)', [$t.'_'.$year])) {
+                            $missing[] = "{$t}_{$year}";
+                        }
                     }
                 }
-            }
-            $add('partitions', 'Yearly partitions (audit log, stock movements)', $missing === [] ? 'pass' : 'warn', $missing === [] ? "Partitions exist for {$y} and ".($y + 1) : 'Missing '.implode(', ', $missing).' (run: php artisan lab:partitions:maintain)');
-        });
+                $add('partitions', 'Yearly partitions (audit log, stock movements)', $missing === [] ? 'pass' : 'warn', $missing === [] ? "Partitions exist for {$y} and ".($y + 1) : 'Missing '.implode(', ', $missing).' (run: php artisan lab:partitions:maintain)');
+            });
 
-        $try('audit_guard', 'Audit log is tamper-proof', function () use ($add) {
-            $n = (int) DB::scalar("SELECT count(*) FROM pg_trigger WHERE NOT tgisinternal AND tgrelid = 'audit_logs'::regclass");
-            $add('audit_guard', 'Audit log is tamper-proof', $n > 0 ? 'pass' : 'fail', $n > 0 ? "{$n} protection trigger(s) installed" : 'No protection trigger on audit_logs');
-        });
+            $try('audit_guard', 'Audit log is tamper-proof', function () use ($add) {
+                $n = (int) DB::scalar("SELECT count(*) FROM pg_trigger WHERE NOT tgisinternal AND tgrelid = 'audit_logs'::regclass");
+                $add('audit_guard', 'Audit log is tamper-proof', $n > 0 ? 'pass' : 'fail', $n > 0 ? "{$n} protection trigger(s) installed" : 'No protection trigger on audit_logs');
+            });
 
-        $try('extensions', 'PostgreSQL extensions', function () use ($add) {
-            $have = array_column(DB::select('SELECT extname FROM pg_extension'), 'extname');
-            $missing = array_diff((array) config('install.pg_extensions'), $have);
-            $add('extensions', 'PostgreSQL extensions', $missing === [] ? 'pass' : 'fail', $missing === [] ? implode(', ', (array) config('install.pg_extensions')).' enabled' : 'Missing '.implode(', ', $missing));
-        });
+            $try('extensions', 'PostgreSQL extensions', function () use ($add) {
+                $have = array_column(DB::select('SELECT extname FROM pg_extension'), 'extname');
+                $missing = array_diff((array) config('install.pg_extensions'), $have);
+                $add('extensions', 'PostgreSQL extensions', $missing === [] ? 'pass' : 'fail', $missing === [] ? implode(', ', (array) config('install.pg_extensions')).' enabled' : 'Missing '.implode(', ', $missing));
+            });
+
+        }
 
         $try('permissions', 'Permission list', function () use ($add) {
             $n = (int) DB::scalar('SELECT count(*) FROM permissions');

@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Support\Database\Engine;
 use App\Support\Perf\LoadSeeder;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
@@ -20,6 +21,12 @@ class LoadSeedCommand extends Command
     {
         if (app()->isProduction()) {
             $this->error('Refusing to run in production.');
+
+            return self::FAILURE;
+        }
+
+        if (Engine::isMariaDb()) {
+            $this->error('Load data is written with PostgreSQL functions; run this on PostgreSQL.');
 
             return self::FAILURE;
         }

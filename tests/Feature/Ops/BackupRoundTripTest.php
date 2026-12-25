@@ -8,6 +8,7 @@ use App\Services\Ops\BackupService;
 use App\Services\Ops\BackupVerifier;
 use App\Services\Ops\PgTools;
 use App\Services\Ops\RestoreService;
+use App\Support\Database\Engine;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Tests\Support\UsesScratchDatabase;
@@ -24,9 +25,12 @@ class BackupRoundTripTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $tools = PgTools::forDefault(intdiv((int) DB::scalar('SHOW server_version_num'), 10000));
-        if (! $tools->available('pg_dump') || ! $tools->available('pg_restore')) {
-            $this->markTestSkipped('pg_dump / pg_restore are not installed for this PostgreSQL server version.');
+        $tools = PgTools::forDefault();
+        try {
+            $tools->assertAvailable('dump');
+            $tools->assertAvailable('restore');
+        } catch (\RuntimeException $e) {
+            $this->markTestSkipped($e->getMessage());
         }
         config(['backup.pbkdf2_iterations' => 1000, 'backup.passphrase' => 'roundtrip-passphrase', 'backup.disk' => 'backups']);
         Storage::fake('backups');
@@ -78,6 +82,11 @@ class BackupRoundTripTest extends TestCase
         $this->assertSame($live['phone'], $copy['phone']);
         $this->assertSame($live['phone_bidx'], $copy['phone_bidx']);
 
+        if (Engine::isMariaDb()) {
+            $this->assertSame(0, (int) $restoredPdo->query('SELECT count(*) FROM information_schema.triggers WHERE trigger_schema = database() AND definer <> current_user()')->fetchColumn());
+            $this->assertGreaterThan(40, (int) $restoredPdo->query('SELECT count(*) FROM information_schema.triggers WHERE trigger_schema = database()')->fetchColumn());
+        }
+
         // it will not overwrite an existing database
         try {
             app(RestoreService::class)->restore($backup->path, $target, false, 'roundtrip-passphrase', $this->tmpDir());
@@ -91,7 +100,7 @@ class BackupRoundTripTest extends TestCase
         $this->assertTrue($v['ok'], implode('; ', $v['mismatches']));
         $this->assertNotEmpty($v['health']);
         $this->assertNotNull($backup->refresh()->verified_at);
-        $this->assertFalse((bool) PgTools::forDefault()->pdo()->query("SELECT 1 FROM pg_database WHERE datname = '{$v['database']}'")->fetchColumn(), 'the verify scratch database is dropped');
+        $this->assertFalse(PgTools::forDefault()->databaseExists($v['database']), 'the verify scratch database is dropped');
     }
 
     public function test_a_tampered_archive_and_a_wrong_passphrase_restore_nothing(): void
@@ -121,7 +130,7 @@ class BackupRoundTripTest extends TestCase
             $this->assertStringContainsString('Checksum mismatch', $e->getMessage());
         }
 
-        $this->assertFalse((bool) PgTools::forDefault()->pdo()->query("SELECT 1 FROM pg_database WHERE datname = '{$target}'")->fetchColumn(), 'no database was created');
+        $this->assertFalse(PgTools::forDefault()->databaseExists($target), 'no database was created');
     }
 
     public function test_the_restore_command_refuses_to_overwrite_the_live_database_without_the_typed_name(): void

@@ -14,6 +14,7 @@ class AuditViewerScaleTest extends TestCase
 
     public function test_300k_rows_page_fast_with_index_scans_and_no_counts(): void
     {
+        $this->needsPostgres();
         $lab = $this->createLab();
         $other = $this->createLab('Noise Lab');
         $company = $lab['company']->id;

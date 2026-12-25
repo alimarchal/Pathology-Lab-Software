@@ -3,7 +3,7 @@
 Starting point for **one small lab**: a server with 2 vCPU, 2 GB RAM and a 20+ GB SSD (what was and was not measured is in section 1), PostgreSQL 19 (primary target; 16 and 18 also supported) on the same host or a managed instance. PHP 8.3 or newer (the Docker image uses 8.4), Node 22 only to build the assets.
 
 Status of these instructions: the application, its migrations and its test suite were developed against PostgreSQL 19.0 and 16.15. The `Dockerfile` and `docker-compose.yml` have **not** been built or run by the maintainers; treat Option A as a starting point and test it on a staging server first. Option B (nginx + PHP-FPM) follows the standard Laravel layout.
-The application is PostgreSQL only (partitioned audit table, composite tenant foreign keys, triggers, jsonb).
+The application is written for PostgreSQL (partitioned audit table, composite tenant foreign keys, triggers, jsonb). It also runs on MariaDB: [database-mariadb.md](database-mariadb.md).
 
 ## 1. Sizing: what was measured and what was not
 

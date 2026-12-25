@@ -627,7 +627,7 @@ SQL;
             FROM order_items oi JOIN orders o ON o.id = oi.order_id JOIN tests t ON t.id = oi.test_id LEFT JOIN departments d ON d.id = t.department_id
             LEFT JOIN LATERAL (SELECT max(r.approved_at) AS released_at FROM results r WHERE r.order_item_id = oi.id AND r.status IN ('approved','amended')) rel ON true
             WHERE o.company_id = ? AND o.ordered_at >= ? AND o.ordered_at < ? AND o.branch_id IN ($in) AND oi.status <> 'cancelled' AND oi.item_type = 'test' AND oi.tat_due_at IS NOT NULL
-              AND COALESCE(rel.released_at, now()) > oi.tat_due_at{$dept} ORDER BY COALESCE(rel.released_at, now()) - oi.tat_due_at DESC, o.order_no LIMIT ?",
+              AND COALESCE(rel.released_at, now()) > oi.tat_due_at{$dept} ORDER BY late DESC, o.order_no LIMIT ?",
             array_merge([$f['company'], $f['lo'], $f['hi']], $f['branches'], $f['department_id'] ? [$f['department_id']] : [], [$limit + 1]));
         $br = $this->branchNames($f['company']);
 
@@ -682,14 +682,14 @@ SQL;
     private function rRepeatTests(array $f, int $limit): array
     {
         $in = $this->ph($f['branches']);
-        $rows = DB::select("SELECT p.mrn, t.name AS test, o2.branch_id, prev.ordered_at AS first_at, o2.ordered_at AS repeat_at, (o2.ordered_at::date - prev.ordered_at::date) AS gap
-            FROM order_items i2 JOIN orders o2 ON o2.id = i2.order_id JOIN tests t ON t.id = i2.test_id AND t.repeat_warning_days IS NOT NULL
-            JOIN LATERAL (SELECT o1.ordered_at FROM order_items i1 JOIN orders o1 ON o1.id = i1.order_id
+        $rows = DB::select("SELECT x.*, (x.repeat_at::date - x.first_at::date) AS gap FROM (SELECT p.mrn, t.name AS test, o2.branch_id, o2.ordered_at AS repeat_at,
+                         (SELECT max(o1.ordered_at) FROM order_items i1 JOIN orders o1 ON o1.id = i1.order_id
                           WHERE o1.company_id = o2.company_id AND o1.patient_id = o2.patient_id AND i1.test_id = i2.test_id AND i1.status <> 'cancelled' AND o1.status <> 'cancelled'
-                            AND o1.branch_id IN ($in) AND o1.ordered_at < o2.ordered_at AND o1.ordered_at >= o2.ordered_at - (t.repeat_warning_days * interval '1 day') ORDER BY o1.ordered_at DESC LIMIT 1) prev ON true
+                            AND o1.branch_id IN ($in) AND o1.ordered_at < o2.ordered_at AND o1.ordered_at >= o2.ordered_at - (t.repeat_warning_days * interval '1 day')) AS first_at
+            FROM order_items i2 JOIN orders o2 ON o2.id = i2.order_id JOIN tests t ON t.id = i2.test_id AND t.repeat_warning_days IS NOT NULL
             JOIN patients p ON p.id = o2.patient_id
-            WHERE o2.company_id = ? AND o2.ordered_at >= ? AND o2.ordered_at < ? AND o2.branch_id IN ($in) AND i2.status <> 'cancelled' AND o2.status <> 'cancelled' AND i2.item_type = 'test'
-            ORDER BY o2.ordered_at DESC, p.mrn LIMIT ?", array_merge($f['branches'], [$f['company'], $f['lo'], $f['hi']], $f['branches'], [$limit + 1]));
+            WHERE o2.company_id = ? AND o2.ordered_at >= ? AND o2.ordered_at < ? AND o2.branch_id IN ($in) AND i2.status <> 'cancelled' AND o2.status <> 'cancelled' AND i2.item_type = 'test') x
+            WHERE x.first_at IS NOT NULL ORDER BY x.repeat_at DESC, x.mrn LIMIT ?", array_merge($f['branches'], [$f['company'], $f['lo'], $f['hi']], $f['branches'], [$limit + 1]));
         $br = $this->branchNames($f['company']);
 
         return ['truncated' => count($rows) > $limit, 'rows' => array_map(fn ($r) => ['mrn' => $r->mrn, 'test' => $r->test, 'branch' => $br[$r->branch_id] ?? '—', 'first_at' => $this->iso($r->first_at), 'repeat_at' => $this->iso($r->repeat_at), 'gap_days' => (int) $r->gap], array_slice($rows, 0, $limit))];

@@ -8,9 +8,11 @@ use App\Models\User;
 use App\Services\Access\EffectivePermissions;
 use App\Services\Insurance\EligibilityGateway;
 use App\Services\Insurance\NullEligibilityGateway;
+use App\Support\Database\MariaDb\Connection as MariaDbConnection;
 use App\Support\Tenancy\CurrentTenant;
 use App\Support\Tenancy\RawQueryScope;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Database\Connection as DatabaseConnection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
@@ -31,6 +33,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        DatabaseConnection::resolverFor('mariadb', fn (...$arguments) => new MariaDbConnection(...$arguments));
         $this->app->scoped(CurrentTenant::class);
         $this->app->scoped(EffectivePermissions::class);
         $this->app->bind(EligibilityGateway::class, NullEligibilityGateway::class);

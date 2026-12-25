@@ -17,6 +17,7 @@ class ForeignKeyIndexTest extends TestCase
 
     public function test_every_foreign_key_has_a_supporting_index(): void
     {
+        $this->needsPostgres();
         $gaps = DB::select('SELECT table_name, constraint_name, columns FROM lab_fk_gaps()');
 
         $this->assertSame([], array_map(fn ($g) => "{$g->table_name}.{$g->constraint_name} {$g->columns}", $gaps), 'foreign keys without an index');
@@ -24,6 +25,7 @@ class ForeignKeyIndexTest extends TestCase
 
     public function test_no_index_is_an_exact_prefix_duplicate_of_another(): void
     {
+        $this->needsPostgres();
         $dups = DB::select(<<<'SQL'
 SELECT a.indrelid::regclass::text AS tbl, ca.relname AS redundant, cb.relname AS covered_by
 FROM pg_index a JOIN pg_index b ON a.indrelid = b.indrelid AND a.indexrelid <> b.indexrelid
@@ -45,6 +47,7 @@ SQL);
 
     public function test_every_table_has_a_primary_key_and_a_company_id(): void
     {
+        $this->needsPostgres();
         $exempt = ['migrations', 'cache', 'cache_locks', 'jobs', 'job_batches', 'failed_jobs', 'password_reset_tokens', 'sessions', 'companies', 'permissions', 'roles', 'users',
             'accounting_account_types', 'accounting_voucher_types', 'analyzer_machine_models', 'personal_access_tokens', 'whatsapp_webhook_events' /* provider-wide idempotency ledger, written before a company is known */, 'model_has_permissions', 'model_has_roles', 'role_has_permissions',
             'backups' /* instance-wide: one database backup covers every company */, 'system_state' /* instance-wide key/value (installed version) */];

@@ -286,7 +286,7 @@ class NarrativeReportTest extends TestCase
         $rad = $this->staff($this->lab, 'Radiologist');
         $this->as($rad)->putJson("/lab/narrative/{$this->item}", ['impression' => 'Normal study.'])->assertOk();
         $row = $this->asSystem(fn () => DB::table('narrative_results')->where('order_item_id', $this->item)->first());
-        $this->assertStringContainsString('"is_default": true', (string) $row->sections);
+        $this->assertStringContainsString('"is_default": true', str_replace('":', '": ', str_replace('": ', '":', (string) $row->sections)));
         $data = $this->asSystem(function () {
             $b = app(ReportDataBuilder::class);
             $m = new \ReflectionMethod($b, 'narrativeSection');

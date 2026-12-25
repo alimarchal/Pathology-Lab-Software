@@ -155,7 +155,7 @@ SELECT m.id, m.name, m.lot_no, m.level, m.expiry_date, lr.id AS run_id, lr.run_a
        (SELECT count(*) FROM qc_targets t WHERE t.material_id = m.id) AS targets,
        (SELECT count(*) FROM qc_runs q WHERE q.material_id = m.id AND q.branch_id = ANY(?::uuid[]) AND q.run_at >= now() - interval '30 days') AS runs_30d
 FROM qc_materials m
-LEFT JOIN LATERAL (SELECT q.* FROM qc_runs q WHERE q.material_id = m.id AND q.branch_id = ANY(?::uuid[]) ORDER BY q.run_at DESC LIMIT 1) lr ON true
+LEFT JOIN LATERAL (SELECT q.id, q.run_at, q.status, q.reviewed_at FROM qc_runs q WHERE q.material_id = m.id AND q.branch_id = ANY(?::uuid[]) ORDER BY q.run_at DESC LIMIT 1) lr ON true
 WHERE m.company_id = ? AND m.is_active ORDER BY m.name, m.level
 SQL, ['{'.implode(',', $ids).'}', '{'.implode(',', $ids).'}', $this->companyId()]);
 

@@ -2,6 +2,7 @@
 
 namespace Database\Seeders\Demo;
 
+use App\Support\Database\Engine;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Closure;
@@ -62,7 +63,7 @@ final class DemoClock
         }
 
         $columns = [];
-        foreach ($db->select("SELECT table_name, column_name FROM information_schema.columns WHERE table_schema = current_schema() AND column_default IN ('now()', 'CURRENT_TIMESTAMP', 'CURRENT_DATE')") as $r) {
+        foreach ($db->select('SELECT table_name, column_name FROM information_schema.columns WHERE table_schema = '.(Engine::isMariaDb() ? 'database()' : 'current_schema()')." AND column_default IN ('now()', 'CURRENT_TIMESTAMP', 'CURRENT_DATE', 'current_timestamp(6)', 'curdate()')") as $r) {
             $columns[$r->table_name][] = $r->column_name;
         }
         self::$defaults[$db] = $columns;
@@ -77,16 +78,16 @@ final class DemoClock
     private static function stamp(string $sql, array $defaults): string
     {
         // only the builder's own shape: insert into "t" ("a", "b") values (?, ?), (?, ?) [on conflict ... | returning ...]
-        if (! str_starts_with($sql, 'insert into "') || ! preg_match('/^insert into "(\w+)" \(([^)]*)\) values \(/', $sql, $m)) {
+        if (! preg_match('/^insert into (["`])(\w+)\1 \(([^)]*)\) values \(/', $sql, $m)) {
             return $sql;
         }
-        $missing = array_values(array_filter($defaults[$m[1]] ?? [], fn (string $c) => ! str_contains($m[2], "\"{$c}\"")));
+        $missing = array_values(array_filter($defaults[$m[2]] ?? [], fn (string $c) => ! str_contains($m[3], $m[1].$c.$m[1])));
         if ($missing === []) {
             return $sql;
         }
 
         $start = strlen($m[0]) - 1;
-        preg_match('/ (?:on conflict|returning) /', $sql, $tail, PREG_OFFSET_CAPTURE, $start);
+        preg_match('/ (?:on conflict|on duplicate key|returning) /', $sql, $tail, PREG_OFFSET_CAPTURE, $start);
         $end = $tail === [] ? strlen($sql) : $tail[0][1];
         $values = substr($sql, $start, $end - $start);
         if (strspn($values, '(?, )') !== strlen($values)) {
@@ -95,6 +96,6 @@ final class DemoClock
         // written the way Eloquent writes dates (UTC, no offset), so both kinds of rows agree whatever the session time zone is
         $stamp = str_repeat(", '".self::$at->format('Y-m-d H:i:s')."'", count($missing));
 
-        return "insert into \"{$m[1]}\" ({$m[2]}, \"".implode('", "', $missing).'") values '.str_replace(')', $stamp.')', $values).substr($sql, $end);
+        return "insert into {$m[1]}{$m[2]}{$m[1]} ({$m[3]}, ".implode(', ', array_map(fn ($c) => $m[1].$c.$m[1], $missing)).') values '.str_replace(')', $stamp.')', $values).substr($sql, $end);
     }
 }

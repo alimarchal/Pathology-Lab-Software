@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Support\Database\Engine;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 
@@ -13,6 +14,11 @@ class PartitionsMaintainCommand extends Command
 
     public function handle(): int
     {
+        if (Engine::isMariaDb()) {
+            $this->info('Nothing to do: on MariaDB these tables are not partitioned.');
+
+            return self::SUCCESS;
+        }
         $ahead = (int) ($this->option('years-ahead') ?? config('perf.partition_years_ahead', 2));
         $rows = DB::select('SELECT parent_table, partition_year, action FROM lab_maintain_partitions(?)', [$ahead]);
 

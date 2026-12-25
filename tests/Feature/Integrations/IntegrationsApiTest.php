@@ -137,7 +137,7 @@ class IntegrationsApiTest extends TestCase
         $all = $o->getJson($this->url('/messages'))->assertOk();
         $this->assertSame(2, $all->json('meta.total'));
         $this->assertStringNotContainsString('923001234567', $all->getContent());
-        $this->assertSame(['923*******67'], array_values(array_unique(array_column($all->json('data'), 'recipient') ? [substr($all->json('data.0.recipient'), 0, 3).'*******'.substr($all->json('data.0.recipient'), -2)] : [])));
+        $this->assertEqualsCanonicalizing(['923*******67', '923*******21'], array_map(fn ($r) => substr($r, 0, 3).'*******'.substr($r, -2), array_column($all->json('data'), 'recipient')));
 
         $this->assertCount(1, $o->getJson($this->url('/messages?filter[status]=failed'))->json('data'));
         $this->assertCount(1, $o->getJson($this->url('/messages?filter[purpose]=payment_receipt'))->json('data'));

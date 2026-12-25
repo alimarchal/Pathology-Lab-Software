@@ -7,6 +7,7 @@ use App\Models\Billing\Payment;
 use App\Models\Catalog\Test as CatalogTest;
 use App\Models\Party\Patient;
 use App\Models\User;
+use App\Support\Database\Engine;
 use App\Support\Tenancy\CurrentTenant;
 use Closure;
 use Illuminate\Database\QueryException;
@@ -37,6 +38,7 @@ class DatabaseConstraintsTest extends TestCase
             DB::transaction($statement);
         } catch (QueryException $e) {
             if ($constraint !== null) {
+                $constraint = Engine::isMariaDb() && $constraint === 'check constraint' ? '4025 CONSTRAINT' : $constraint;
                 $this->assertStringContainsString($constraint, $e->getMessage());
             }
             $this->addToAssertionCount(1);

@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Branch;
+use App\Support\Database\Engine;
 use App\Support\Tenancy\CurrentTenant;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
@@ -46,7 +47,7 @@ class NumberSequenceService
             $prefix = strtoupper($branchPrefix).'-'.$prefix;
         }
 
-        $row = $this->lockRow($companyId, $branchId, $type, $year);
+        $row = $this->lockRow($companyId, $branchId, $type, $year) ?? $this->waitForCreators($companyId, $branchId, $type, $year);
 
         if ($row === null) {
             // First use: create the row; a concurrent creator simply wins and we lock theirs.
@@ -72,7 +73,7 @@ class NumberSequenceService
             throw new LogicException('NumberSequenceService::nextCounter() must run inside a DB transaction (gapless numbers).');
         }
 
-        $row = $this->lockRow($companyId, $branchId, $type, $year);
+        $row = $this->lockRow($companyId, $branchId, $type, $year) ?? $this->waitForCreators($companyId, $branchId, $type, $year);
 
         if ($row === null) {
             DB::table('number_sequences')->insertOrIgnore([
@@ -91,7 +92,7 @@ class NumberSequenceService
     public function peekCounter(string $type, string $companyId, ?string $branchId, int $year = 0, int $start = 1): int
     {
         $nil = '00000000-0000-0000-0000-000000000000';
-        $row = DB::selectOne("SELECT next_value FROM number_sequences WHERE company_id = ? AND COALESCE(branch_id, '{$nil}'::uuid) = COALESCE(?::uuid, '{$nil}'::uuid) AND type = ? AND year = ?", [$companyId, $branchId, $type, $year]);
+        $row = DB::selectOne('SELECT next_value FROM number_sequences WHERE company_id = ? AND '.Engine::optionalId('branch_id')." = COALESCE(?::uuid, '{$nil}'::uuid) AND type = ? AND year = ?", [$companyId, $branchId, $type, $year]);
 
         return $row === null ? max(1, $start) : (int) $row->next_value;
     }
@@ -104,13 +105,27 @@ class NumberSequenceService
         DB::table('number_sequences')->forCompany($companyId)->where('id', $row->id)->update(['next_value' => max(1, $next), 'updated_at' => now()]);
     }
 
+    /**
+     * The first number of a series creates its row. On MariaDB two transactions that create rows side by side can deadlock on the gaps of the
+     * unique index, so creators of one company queue here and look again. PostgreSQL has no gap locks.
+     */
+    private function waitForCreators(string $companyId, ?string $branchId, string $type, int $year): ?object
+    {
+        if (! Engine::isMariaDb()) {
+            return null;
+        }
+        DB::select('SELECT pg_advisory_xact_lock(hashtextextended(?, 31))', ['number-sequences:'.$companyId]);
+
+        return $this->lockRow($companyId, $branchId, $type, $year);
+    }
+
     private function lockRow(string $companyId, ?string $branchId, string $type, int $year): ?object
     {
         $nil = '00000000-0000-0000-0000-000000000000';
 
         return DB::selectOne(
-            "SELECT id, prefix, padding, next_value FROM number_sequences
-             WHERE company_id = ? AND COALESCE(branch_id, '{$nil}'::uuid) = COALESCE(?::uuid, '{$nil}'::uuid) AND type = ? AND year = ?
+            'SELECT id, prefix, padding, next_value FROM number_sequences
+             WHERE company_id = ? AND '.Engine::optionalId('branch_id')." = COALESCE(?::uuid, '{$nil}'::uuid) AND type = ? AND year = ?
              FOR UPDATE",
             [$companyId, $branchId, $type, $year],
         );

@@ -18,6 +18,7 @@ class BackupServiceTest extends OpsTestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->needsPostgres();
         Storage::fake('backups');
         Storage::fake('phi');
         Storage::fake('private');

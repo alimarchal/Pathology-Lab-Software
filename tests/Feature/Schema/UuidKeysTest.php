@@ -18,6 +18,7 @@ class UuidKeysTest extends TestCase
 
     public function test_no_application_table_has_an_integer_or_identity_primary_key(): void
     {
+        $this->needsPostgres();
         $rows = DB::select(<<<'SQL'
 SELECT c.relname AS tbl, a.attname AS col, format_type(a.atttypid, a.atttypmod) AS type, a.attidentity AS identity
 FROM pg_index i
@@ -40,6 +41,7 @@ SQL);
 
     public function test_every_foreign_key_column_to_an_application_table_is_uuid(): void
     {
+        $this->needsPostgres();
         $rows = DB::select(<<<'SQL'
 SELECT c.relname AS tbl, a.attname AS col, format_type(a.atttypid, a.atttypmod) AS type
 FROM pg_constraint k
@@ -64,6 +66,7 @@ SQL);
 
     public function test_partitioned_tables_keep_a_uuid_id_in_a_composite_primary_key(): void
     {
+        $this->needsPostgres();
         foreach (['audit_logs' => 'created_at', 'stock_movements' => 'moved_at'] as $table => $partitionKey) {
             $cols = DB::scalar("SELECT string_agg(a.attname, ',' ORDER BY a.attname) FROM pg_index i JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = ANY (i.indkey) WHERE i.indrelid = ?::regclass AND i.indisprimary", [$table]);
             $this->assertSame(collect(['id', $partitionKey])->sort()->implode(','), $cols);

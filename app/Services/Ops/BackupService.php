@@ -6,6 +6,7 @@ use App\Models\Ops\Backup;
 use App\Models\User;
 use App\Notifications\BackupFailed;
 use App\Services\Lab\LabNotifier;
+use App\Support\Database\Engine;
 use App\Support\Tenancy\CurrentTenant;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
@@ -42,8 +43,9 @@ class BackupService
             }
             File::ensureDirectoryExists($work, 0700);
 
-            $tools = PgTools::forDefault($this->serverMajor());
-            $pg = $this->dumpDatabase($tools, $work);
+            $tools = PgTools::forDefault();
+            $tools->assertAvailable('dump');
+            $pg = $tools->dump($work.'/database.dump', fn (\PDO $pdo) => $this->counts($tools, $pdo));
             $archive = $this->packArchive($work, $pg, $withFiles, $backup);
 
             $final = $archive;
@@ -94,58 +96,14 @@ class BackupService
         return substr(hash('sha256', (string) config('app.key')), 0, 16);
     }
 
-    private function serverMajor(): ?int
-    {
-        try {
-            return intdiv((int) DB::scalar('SHOW server_version_num'), 10000);
-        } catch (\Throwable) {
-            return null;
-        }
-    }
-
-    /** @return array{file: string, counts: array<string, int>, server_version: string} */
-    private function dumpDatabase(PgTools $tools, string $work): array
-    {
-        if (! $tools->available('pg_dump')) {
-            throw new RuntimeException('pg_dump was not found. Install the PostgreSQL client tools (same major version as the server) or set LAB_PG_DUMP / LAB_PG_BIN_DIR.');
-        }
-
-        $file = $work.'/database.dump';
-        $db = $tools->database();
-        $nested = DB::transactionLevel() > 0; // only true inside the automated test suite; a snapshot cannot be exported from a savepoint
-
-        if ($nested) {
-            $tools->runOrFail('pg_dump', ['--format=custom', '--no-owner', '--no-privileges', '--file='.$file, '--dbname='.$db]);
-
-            return ['file' => $file, 'counts' => $this->counts(DB::connection()->getPdo()), 'server_version' => (string) DB::scalar('SHOW server_version')];
-        }
-
-        // One REPEATABLE READ transaction exports a snapshot; pg_dump reads that very snapshot, and the counts are taken inside it too.
-        $pdo = $tools->pdo($db);
-        $pdo->exec('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
-        try {
-            $snapshot = (string) $pdo->query('SELECT pg_export_snapshot()')->fetchColumn();
-            $counts = $this->counts($pdo);
-            $version = (string) $pdo->query('SHOW server_version')->fetchColumn();
-            $tools->runOrFail('pg_dump', ['--format=custom', '--no-owner', '--no-privileges', '--snapshot='.$snapshot, '--file='.$file, '--dbname='.$db]);
-        } finally {
-            $pdo->exec('ROLLBACK');
-        }
-
-        return ['file' => $file, 'counts' => $counts, 'server_version' => $version];
-    }
-
     /** @return array<string, int> */
-    private function counts(\PDO $pdo): array
+    private function counts(PgTools $tools, \PDO $pdo): array
     {
         $counts = [];
         foreach ((array) config('backup.count_tables') as $table) {
-            if (! preg_match('/^[a-z_][a-z0-9_]*$/', $table)) {
-                continue;
-            }
-            $exists = $pdo->query("SELECT to_regclass('public.{$table}') IS NOT NULL")->fetchColumn();
-            if ($exists) {
-                $counts[$table] = (int) $pdo->query("SELECT count(*) FROM \"{$table}\"")->fetchColumn();
+            $n = $tools->rows($pdo, $table);
+            if ($n !== null) {
+                $counts[$table] = $n;
             }
         }
 
@@ -168,7 +126,7 @@ class BackupService
             $entries[$entry] = ['sha256' => hash_file('sha256', $path), 'size' => filesize($path)];
         };
 
-        $add('database.dump', $pg['file'], store: true); // already compressed by pg_dump
+        $add('database.dump', $pg['file'], store: ! Engine::isMariaDb()); // pg_dump compresses by itself
 
         // the .env (when the app is configured by a file) and the APP_KEY: without them the restored patient data cannot be decrypted
         $envFile = base_path('.env');
@@ -204,7 +162,7 @@ class BackupService
 
         $manifest = [
             'format' => 'pathlab-backup/1', 'created_at' => now('UTC')->toIso8601String(), 'backup_id' => $backup->id, 'app_version' => (string) config('lab.version'),
-            'pg_server_version' => $pg['server_version'], 'database' => $backup->db_name, 'app_key_fingerprint' => self::keyFingerprint(),
+            'pg_server_version' => $pg['server_version'], 'engine' => Engine::isMariaDb() ? 'mariadb' : 'pgsql', 'database' => $backup->db_name, 'app_key_fingerprint' => self::keyFingerprint(),
             'row_counts' => $pg['counts'], 'file_count' => $fileCount, 'entries' => $entries,
         ];
         $manifestFile = $work.'/manifest.json';

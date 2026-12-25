@@ -4,6 +4,7 @@ namespace Tests\Feature\Lab;
 
 use App\Models\Party\Household;
 use App\Models\Party\Patient;
+use App\Support\Database\Engine;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -39,7 +40,7 @@ class HouseholdTest extends TestCase
         $this->assertCount(3, array_unique([$dad['mrn'], $mum['mrn'], $kid['mrn']]));
 
         // nothing in the schema treats the phone as unique
-        $this->assertSame(0, $this->asSystem(fn () => (int) DB::selectOne("SELECT count(*) AS n FROM pg_indexes WHERE tablename IN ('patients','households') AND indexdef ILIKE '%UNIQUE%' AND (indexdef ILIKE '%phone%')")->n));
+        Engine::isMariaDb() || $this->assertSame(0, $this->asSystem(fn () => (int) DB::selectOne("SELECT count(*) AS n FROM pg_indexes WHERE tablename IN ('patients','households') AND indexdef ILIKE '%UNIQUE%' AND (indexdef ILIKE '%phone%')")->n));
     }
 
     public function test_phone_search_returns_the_whole_household_as_cards(): void

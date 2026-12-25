@@ -29,7 +29,7 @@ final class Installer
             return;
         }
         self::useDatabase([
-            'host' => $env['DB_HOST'], 'port' => (int) ($env['DB_PORT'] ?? 5432), 'database' => $env['DB_DATABASE'],
+            'connection' => $env['DB_CONNECTION'] ?? 'pgsql', 'host' => $env['DB_HOST'], 'port' => (int) ($env['DB_PORT'] ?? 5432), 'database' => $env['DB_DATABASE'],
             'username' => $env['DB_USERNAME'] ?? '', 'password' => $env['DB_PASSWORD'] ?? '',
         ]);
     }
@@ -37,16 +37,18 @@ final class Installer
     /** @param array{host: string, port: int, database: string, username: string, password: string} $c */
     public static function useDatabase(array $c): void
     {
+        // the installer screens set up PostgreSQL; an .env written by hand may name MariaDB
+        $name = ($c['connection'] ?? '') === 'mariadb' ? 'mariadb' : 'pgsql';
         config([
-            'database.default' => 'pgsql',
-            'database.connections.pgsql.url' => null,
-            'database.connections.pgsql.host' => $c['host'],
-            'database.connections.pgsql.port' => $c['port'],
-            'database.connections.pgsql.database' => $c['database'],
-            'database.connections.pgsql.username' => $c['username'],
-            'database.connections.pgsql.password' => $c['password'],
+            'database.default' => $name,
+            "database.connections.{$name}.url" => null,
+            "database.connections.{$name}.host" => $c['host'],
+            "database.connections.{$name}.port" => $c['port'],
+            "database.connections.{$name}.database" => $c['database'],
+            "database.connections.{$name}.username" => $c['username'],
+            "database.connections.{$name}.password" => $c['password'],
         ]);
-        DB::purge('pgsql');
+        DB::purge($name);
     }
 
     /** @return array{host: string, port: int, database: string, username: string, has_password: bool}|null .env values, never the password itself */

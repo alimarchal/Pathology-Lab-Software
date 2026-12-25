@@ -2,7 +2,9 @@
 
 namespace App\Console\Commands;
 
+use App\Support\Database\Engine;
 use Illuminate\Console\Command;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
 /** Read-only operational checks on the database: run it from cron/monitoring or by hand. Exit code 1 when something needs action. */
@@ -19,6 +21,12 @@ class DbHealthCommand extends Command
         $add = function (string $name, bool $ok, string $detail) use (&$checks): void {
             $checks[] = ['check' => $name, 'status' => $ok ? 'ok' : 'ACTION', 'detail' => $detail];
         };
+
+        if (Engine::isMariaDb()) {
+            $this->mariaDb($add, $cfg);
+
+            return $this->report($checks);
+        }
 
         // 1. partitions: next year exists and nothing sits in a default partition
         $missing = [];
@@ -57,6 +65,12 @@ class DbHealthCommand extends Command
             ORDER BY pg_relation_size(s.indexrelid) DESC LIMIT 10');
         $checks[] = ['check' => 'unused indexes > 8 MB (info)', 'status' => 'info', 'detail' => $unused === [] ? 'none' : implode(', ', array_map(fn ($r) => "{$r->indexrelname} ({$r->sz})", $unused))];
 
+        return $this->report($checks);
+    }
+
+    /** @param  list<array{check: string, status: string, detail: string}>  $checks */
+    private function report(array $checks): int
+    {
         if ($this->option('json')) {
             $this->line(json_encode($checks, JSON_PRETTY_PRINT));
         } else {
@@ -64,6 +78,30 @@ class DbHealthCommand extends Command
         }
 
         return collect($checks)->contains('status', 'ACTION') ? self::FAILURE : self::SUCCESS;
+    }
+
+    /** MariaDB: no partitions and no vacuum here, and InnoDB gives every foreign key its index. */
+    private function mariaDb(callable $add, array $cfg): void
+    {
+        $guards = (int) DB::scalar('SELECT count(*) FROM information_schema.triggers WHERE trigger_schema = database()');
+        $add('protection triggers', $guards >= 40, "{$guards} installed");
+        $zone = (string) DB::scalar('SELECT @@session.time_zone');
+        $add('session time zone is UTC', $zone === '+00:00', $zone);
+        $isolation = (string) DB::scalar('SELECT @@session.tx_isolation');
+        $add('isolation level', $isolation === 'READ-COMMITTED', $isolation);
+        try { // this view shows the server's own clock, whatever the session's time zone is
+            $long = DB::select('SELECT timestampdiff(SECOND, t.trx_started, convert_tz(now(), @@session.time_zone, \'SYSTEM\')) AS secs FROM information_schema.innodb_trx t JOIN information_schema.processlist p ON p.id = t.trx_mysql_thread_id
+                WHERE p.db = database() AND p.id <> connection_id() AND t.trx_started < convert_tz(now(), @@session.time_zone, \'SYSTEM\') - INTERVAL ? SECOND', [$cfg['long_transaction_seconds']]);
+            $add('no long transactions', $long === [], $long === [] ? 'none over '.$cfg['long_transaction_seconds'].' s' : count($long).' running > '.$cfg['long_transaction_seconds'].' s');
+        } catch (QueryException) {
+            $add('no long transactions', true, 'not checked: the database user has no PROCESS privilege');
+        }
+        $engines = DB::table('information_schema.tables')->whereRaw("table_schema = database() AND table_type = 'BASE TABLE' AND engine <> 'InnoDB'")->pluck('table_name')->all();
+        $add('every table is InnoDB', $engines === [], $engines === [] ? 'ok' : implode(', ', $engines));
+        $status = collect(DB::select("SHOW GLOBAL STATUS WHERE Variable_name IN ('Innodb_buffer_pool_reads', 'Innodb_buffer_pool_read_requests')"))->pluck('Value', 'Variable_name');
+        $requests = (float) ($status['Innodb_buffer_pool_read_requests'] ?? 0);
+        $ratio = $requests > 0 ? round(1 - (float) $status['Innodb_buffer_pool_reads'] / $requests, 4) : null;
+        $add('buffer pool hit ratio', $ratio === null || $ratio >= $cfg['cache_hit_ratio_min'], 'hit ratio '.($ratio ?? 'n/a').' (raise innodb_buffer_pool_size when low)');
     }
 
     /** @return list<string> "table(col,col)" for each foreign key no index can serve; the same lab_fk_gaps() the Schema test enforces */

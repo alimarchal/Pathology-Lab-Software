@@ -66,6 +66,7 @@ class NumberingAndHistoryTest extends TestCase
 
     public function test_a_failure_in_the_middle_of_order_creation_rolls_back_everything_including_the_number(): void
     {
+        $this->needsPostgres();
         $bid = $this->w['A']['br'][2]->id;
         $before = ['orders' => DB::table('orders')->count(), 'inv' => DB::table('invoices')->count(), 'pay' => DB::table('payments')->count(), 'items' => DB::table('order_items')->count()];
         $seq = DB::table('number_sequences')->where('branch_id', $bid)->orderBy('type')->pluck('next_value', 'type')->all();

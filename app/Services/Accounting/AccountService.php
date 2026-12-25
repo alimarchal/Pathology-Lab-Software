@@ -6,6 +6,7 @@ use App\Exceptions\AccountingException;
 use App\Models\Accounting\Account;
 use App\Models\Accounting\AccountRole;
 use App\Support\Accounting\LabChartTemplate;
+use App\Support\Database\Engine;
 use Illuminate\Support\Facades\DB;
 
 /** Chart of accounts maintenance: add an account under a group, rename / deactivate, map account roles. */
@@ -75,8 +76,8 @@ class AccountService
 
             $nil = '00000000-0000-0000-0000-000000000000';
             $row = AccountRole::query()->where('role', $role)
-                ->whereRaw("COALESCE(branch_id, '{$nil}'::uuid) = COALESCE(?::uuid, '{$nil}'::uuid)", [$branchId])
-                ->whereRaw("COALESCE(department_id, '{$nil}'::uuid) = COALESCE(?::uuid, '{$nil}'::uuid)", [$departmentId])->lockForUpdate()->first();
+                ->whereRaw(Engine::optionalId('branch_id')." = COALESCE(?::uuid, '{$nil}'::uuid)", [$branchId])
+                ->whereRaw(Engine::optionalId('department_id')." = COALESCE(?::uuid, '{$nil}'::uuid)", [$departmentId])->lockForUpdate()->first();
 
             $row === null
                 ? $row = AccountRole::query()->create(['role' => $role, 'account_id' => $accountId, 'branch_id' => $branchId, 'department_id' => $departmentId])

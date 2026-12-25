@@ -27,6 +27,7 @@ class InstallCommandTest extends InstallTestCase
 
     public function test_the_terms_must_be_accepted_explicitly_in_a_scripted_install(): void
     {
+        $this->needsPostgres(); // the installer sets up PostgreSQL
         $db = $this->details($this->scratchName());
         $this->artisan('lab:install', $this->cliOptions($db))->assertFailed();
         $this->assertFalse(InstallState::isInstalled());
@@ -47,6 +48,7 @@ class InstallCommandTest extends InstallTestCase
 
     public function test_a_full_non_interactive_install_and_a_second_run_is_refused(): void
     {
+        $this->needsPostgres(); // the installer sets up PostgreSQL
         $db = $this->details($this->scratchName());
         Storage::fake((string) config('filesystems.default'));
 

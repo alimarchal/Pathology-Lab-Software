@@ -34,6 +34,7 @@ class InstallFlowTest extends InstallTestCase
 
     public function test_the_wizard_installs_a_working_system_and_locks_itself(): void
     {
+        $this->needsPostgres();
         $db = $this->details($this->scratchName()); // the database does not exist yet: the wizard creates it
 
         // 1. welcome, key, terms

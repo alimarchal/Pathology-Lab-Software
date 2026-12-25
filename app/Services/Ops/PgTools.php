@@ -2,6 +2,8 @@
 
 namespace App\Services\Ops;
 
+use App\Support\Database\Engine;
+use Illuminate\Support\Facades\DB;
 use RuntimeException;
 use Symfony\Component\Process\Process;
 
@@ -13,16 +15,78 @@ use Symfony\Component\Process\Process;
 class PgTools
 {
     /** @param  array<string, mixed>  $connection  a config('database.connections.*') entry */
-    public function __construct(private readonly array $connection, private readonly ?int $serverMajor = null) {}
+    public function __construct(protected readonly array $connection, private readonly ?int $serverMajor = null) {}
 
-    public static function forDefault(?int $serverMajor = null): self
+    /** The client programs of the engine the application runs on. */
+    public static function forDefault(): self
     {
-        return new self(config('database.connections.'.config('database.default')), $serverMajor);
+        $connection = config('database.connections.'.config('database.default'));
+        if (Engine::isMariaDb()) {
+            return new MariaDbTools($connection);
+        }
+        try {
+            $major = intdiv((int) DB::scalar('SHOW server_version_num'), 10000);
+        } catch (\Throwable) {
+            $major = null;
+        }
+
+        return new self($connection, $major);
     }
 
-    public function withDatabase(string $database): self
+    /**
+     * @param  'dump'|'restore'  $for
+     *
+     * @throws RuntimeException when the client program is missing
+     */
+    public function assertAvailable(string $for): void
     {
-        return new self(['database' => $database] + $this->connection, $this->serverMajor);
+        if (! $this->available('pg_'.$for)) {
+            throw new RuntimeException("pg_{$for} was not found. Install the PostgreSQL client tools (same major version as the server) or set LAB_PG_".strtoupper($for).' / LAB_PG_BIN_DIR.');
+        }
+    }
+
+    /**
+     * One consistent dump of the live database and the row counts that belong to it.
+     *
+     * @param  callable(\PDO): array<string, int>  $count
+     * @return array{file: string, counts: array<string, int>, server_version: string}
+     */
+    public function dump(string $file, callable $count): array
+    {
+        $args = ['--format=custom', '--no-owner', '--no-privileges', '--file='.$file, '--dbname='.$this->database()];
+        if (DB::transactionLevel() > 0) { // only inside the automated test suite; a snapshot cannot be exported from a savepoint
+            $this->runOrFail('pg_dump', $args);
+
+            return ['file' => $file, 'counts' => $count(DB::connection()->getPdo()), 'server_version' => (string) DB::scalar('SHOW server_version')];
+        }
+
+        // One REPEATABLE READ transaction exports a snapshot; pg_dump reads that very snapshot, and the counts are taken inside it too.
+        $pdo = $this->pdo($this->database());
+        $pdo->exec('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+        try {
+            $snapshot = (string) $pdo->query('SELECT pg_export_snapshot()')->fetchColumn();
+            $counts = $count($pdo);
+            $version = (string) $pdo->query('SHOW server_version')->fetchColumn();
+            $this->runOrFail('pg_dump', ['--snapshot='.$snapshot, ...$args]);
+        } finally {
+            $pdo->exec('ROLLBACK');
+        }
+
+        return ['file' => $file, 'counts' => $counts, 'server_version' => $version];
+    }
+
+    /** @param  bool  $replace  the target holds an older copy of our tables that must go first */
+    public function restore(string $file, string $database, bool $replace): void
+    {
+        $this->runOrFail('pg_restore', [...($replace ? ['--clean', '--if-exists'] : []), '--no-owner', '--no-privileges', '--exit-on-error', '--dbname='.$database, $file]);
+    }
+
+    /** Exact number of rows, or null when the table does not exist. */
+    public function rows(\PDO $pdo, string $table): ?int
+    {
+        self::assertDatabaseName($table);
+
+        return $pdo->query("SELECT to_regclass('public.{$table}') IS NOT NULL")->fetchColumn() ? (int) $pdo->query("SELECT count(*) FROM \"{$table}\"")->fetchColumn() : null;
     }
 
     public function database(): string
@@ -135,15 +199,20 @@ class PgTools
         }
     }
 
+    public function databaseExists(string $name): bool
+    {
+        $pdo = $this->pdo();
+
+        return $pdo->query('SELECT 1 FROM pg_database WHERE datname = '.$pdo->quote($name))->fetchColumn() !== false;
+    }
+
     public function createDatabase(string $name): void
     {
         self::assertDatabaseName($name);
-        $pdo = $this->pdo();
-        $exists = $pdo->query('SELECT 1 FROM pg_database WHERE datname = '.$pdo->quote($name))->fetchColumn();
-        if ($exists) {
+        if ($this->databaseExists($name)) {
             throw new RuntimeException("Database [{$name}] already exists. Pick another name or drop it yourself first: nothing is overwritten.");
         }
-        $pdo->exec('CREATE DATABASE "'.$name."\" ENCODING 'UTF8' TEMPLATE template0");
+        $this->pdo()->exec('CREATE DATABASE "'.$name."\" ENCODING 'UTF8' TEMPLATE template0");
     }
 
     public function dropDatabase(string $name): void

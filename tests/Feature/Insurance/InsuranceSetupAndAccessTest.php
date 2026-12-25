@@ -352,6 +352,7 @@ class InsuranceSetupAndAccessTest extends TestCase
     /** Remove system accounts the way they did not exist in an older lab (the delete guard trigger is paused for the fixture only). */
     private function dropSystemAccounts(string $companyId, array $codes): void
     {
+        $this->needsPostgres();
         DB::unprepared('ALTER TABLE accounting_chart_of_accounts DISABLE TRIGGER USER');
         DB::table('accounting_chart_of_accounts')->where('company_id', $companyId)->whereIn('code', $codes)->delete();
         DB::unprepared('ALTER TABLE accounting_chart_of_accounts ENABLE TRIGGER USER');

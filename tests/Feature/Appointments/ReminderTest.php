@@ -168,7 +168,7 @@ class ReminderTest extends TestCase
         $late = $this->book($this->lab, $this->lab['reception'], ['slot_start' => '09:00'])->assertCreated()->json('data.id');
         $arrived = $this->book($this->lab, $this->lab['reception'], ['slot_start' => '09:15'])->assertCreated()->json('data.id');
         $this->as($this->lab['reception'])->postJson("/appointments/{$arrived}/arrive")->assertOk();
-        DB::table('appointments')->whereIn('id', [$late, $arrived, $this->apt])->update(['appointment_date' => now()->subDay()->toDateString(), 'slot_start' => '09:00', 'slot_end' => '09:15']);
+        DB::table('appointments')->whereIn('id', [$late, $arrived, $this->apt])->update(['appointment_date' => now()->subDay()->toDateString(), 'slot_start' => '09:00', 'slot_end' => '09:15', 'starts_at' => now()->subDay()]);
         DB::table('appointments')->where('id', $arrived)->update(['slot_start' => '09:15', 'slot_end' => '09:30']);
         DB::table('appointments')->where('id', $this->apt)->update(['slot_start' => '09:30', 'slot_end' => '09:45']);
 

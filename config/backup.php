@@ -39,6 +39,8 @@ return [
     'pg_bin_dir' => env('LAB_PG_BIN_DIR'),
     'pg_dump' => env('LAB_PG_DUMP'),
     'pg_restore' => env('LAB_PG_RESTORE'),
+    // The same for MariaDB: the folder with mariadb-dump and mariadb (or mysqldump and mysql). Empty: PATH.
+    'mariadb_bin_dir' => env('LAB_MARIADB_BIN_DIR'),
     'process_timeout' => (int) env('BACKUP_PROCESS_TIMEOUT', 7200),
 
     // Tables whose exact row counts are written to the manifest and compared after a restore (lab:backup:verify).
