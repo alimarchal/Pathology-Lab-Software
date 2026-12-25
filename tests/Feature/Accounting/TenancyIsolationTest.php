@@ -213,4 +213,34 @@ class TenancyIsolationTest extends TestCase
         $this->assertFalse($seen($this->a['manager']->fresh()));
         $this->assertTrue($seen($this->a['owner']->fresh()));
     }
+
+    public function test_a_one_branch_user_cannot_close_a_period_over_the_drafts_of_another_branch(): void
+    {
+        $lhr = $this->secondBranch($this->a);
+        $this->inLab($this->a, fn () => app(JournalService::class)->draft(['branch_id' => $this->a['branch']->id, 'entry_date' => now()->toDateString(), 'description' => 'main draft', 'voucher_type' => 'JV'], []));
+        $period = DB::table('accounting_periods')->where('company_id', $this->a['company']->id)->value('id');
+
+        $this->as($this->branchStaff($this->a, 'Accountant', $lhr))->postJson("/accounting/periods/{$period}/close")->assertStatus(409);
+        $this->assertSame('open', DB::table('accounting_periods')->where('id', $period)->value('status'));
+    }
+
+    public function test_a_user_without_any_branch_sees_no_branch_figures(): void
+    {
+        [$bank] = $this->sharedBank();
+        $nobody = $this->staff($this->a, 'Accountant');
+        $this->asSystem(function () use ($nobody) {
+            DB::table('branch_user')->where('user_id', $nobody->id)->delete();
+            $nobody->forceFill(['default_branch_id' => null])->save();
+        });
+        $nobody = $nobody->fresh();
+
+        $this->assertSame([], $this->as($nobody)->getJson('/accounting/journal-entries')->assertOk()->json('data'));
+        $this->assertSame([], $this->as($nobody)->getJson('/accounting/party-payments')->assertOk()->json('data'));
+        foreach (['trial-balance' => 'rows', 'branch-pnl' => 'rows', 'general-ledger' => 'accounts'] as $report => $key) {
+            $this->assertSame([], $this->as($nobody)->getJson("/accounting/reports/{$report}?branch_id=all")->assertOk()->json($key), $report);
+            $this->assertSame([], $this->as($nobody)->getJson("/accounting/reports/{$report}")->assertOk()->json($key), $report);
+        }
+        $this->assertSame('0.00', $this->as($nobody)->getJson('/accounting/reports/balance-sheet?branch_id=all')->assertOk()->json('assets.total'));
+        $this->as($nobody)->getJson("/accounting/bank-accounts/{$bank}/unreconciled")->assertNotFound();
+    }
 }

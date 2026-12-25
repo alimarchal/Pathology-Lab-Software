@@ -2,8 +2,11 @@
 
 namespace Tests\Feature\Accounting;
 
+use App\Models\Accounting\AccountingPeriod;
 use App\Services\Accounting\ChartSeeder;
+use App\Services\Accounting\JournalService;
 use App\Services\Accounting\LedgerChainService;
+use App\Services\Accounting\PeriodService;
 use App\Services\Lab\OrderService;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\BuildsAccountingWorld;
@@ -117,15 +120,65 @@ class AccountingConcurrencyTest extends TestCase
         $this->assertSame([], app(LedgerChainService::class)->verify($this->lab['company']->id)['problems']);
     }
 
+    /** A posting and a close of the same period at once: the close waits for the posting, or the posting is refused. No entry lands in a closed period. */
+    public function test_a_period_closes_after_the_postings_that_started_before_it(): void
+    {
+        $this->lab = $this->bootAccounting('Race Close');
+        $entry = ['branch_id' => $this->lab['branch']->id, 'entry_date' => now()->toDateString(), 'description' => 'race', 'voucher_type' => 'JV'];
+        $lines = [['account_id' => $this->role($this->lab, 'cash', $this->lab['branch']->id), 'debit' => 10], ['account_id' => $this->role($this->lab, 'capital'), 'credit' => 10]];
+        $journal = app(JournalService::class);
+        $draft = $this->inLab($this->lab, fn () => $journal->draft($entry, $lines));
+        $period = $draft->accounting_period_id;
+        $status = fn () => DB::table('accounting_periods')->where('id', $period)->value('status');
+        $close = ['close', $this->lab['owner']->id, [$period]];
+
+        $patient = $this->patient($this->lab);
+
+        // an existing draft is being posted: the close still counts it as a draft
+        DB::beginTransaction();
+        $this->inLab($this->lab, fn () => $journal->post($draft));
+        $this->assertSame(['rule:period_has_drafts'], $this->race([$close], 1.0));
+        DB::commit();
+
+        // a new entry is being posted: the close waits for it
+        DB::beginTransaction();
+        $this->inLab($this->lab, fn () => $journal->record($entry, $lines));
+        $started = $this->start([$close], 1.0);
+        sleep(4);
+        $this->assertTrue(proc_get_status($started[0][0])['running'], 'the close must wait for the open posting');
+        DB::commit();
+        $this->assertSame([], $this->finish($started));
+        $this->assertSame('closed', $status());
+
+        // the period is being closed: the posting waits and is refused
+        DB::table('accounting_periods')->where('id', $period)->update(['status' => 'open', 'closed_at' => null, 'closed_by' => null]);
+        DB::beginTransaction();
+        $this->inLab($this->lab, fn () => app(PeriodService::class)->close(AccountingPeriod::query()->findOrFail($period), $this->lab['owner']));
+        $started = $this->start([['bill', $this->lab['reception']->id, [$patient->id, $this->lab['hb']->id, 1]]], 1.0);
+        sleep(4);
+        DB::commit();
+        $this->assertSame(['rule:period_closed'], $this->finish($started));
+        $this->assertSame(2, DB::table('accounting_journal_entries')->where('accounting_period_id', $period)->count());
+    }
+
     /**
      * Run perf_worker.php scenarios at the same time, one OS process each.
      *
      * @param  list<array{0: string, 1: string, 2: list<string|int>}>  $workers  scenario, user id, arguments
      * @return list<string> every error of every worker
      */
-    private function race(array $workers): array
+    private function race(array $workers, float $boot = 3.0): array
     {
-        $startAt = microtime(true) + 3.0;
+        return $this->finish($this->start($workers, $boot));
+    }
+
+    /**
+     * @param  list<array{0: string, 1: string, 2: list<string|int>}>  $workers
+     * @return list<array{0: resource, 1: array<int, resource>}>
+     */
+    private function start(array $workers, float $boot): array
+    {
+        $startAt = microtime(true) + $boot;
         $env = array_merge(getenv(), $_ENV, [
             'APP_ENV' => 'testing', 'DB_CONNECTION' => 'pgsql', 'DB_HOST' => config('database.connections.pgsql.host'), 'DB_PORT' => (string) config('database.connections.pgsql.port'),
             'DB_DATABASE' => config('database.connections.pgsql.database'), 'DB_USERNAME' => config('database.connections.pgsql.username'),
@@ -141,6 +194,15 @@ class AccountingConcurrencyTest extends TestCase
             $procs[] = [$process, $pipes];
         }
 
+        return $procs;
+    }
+
+    /**
+     * @param  list<array{0: resource, 1: array<int, resource>}>  $procs
+     * @return list<string>
+     */
+    private function finish(array $procs): array
+    {
         $errors = [];
         foreach ($procs as $i => [$process, $pipes]) {
             $out = stream_get_contents($pipes[1]);
