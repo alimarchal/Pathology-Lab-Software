@@ -141,6 +141,7 @@ Rules enforced by tests: every foreign key is covered by an index whose leading 
 | `accounting_jel_branch_idx (company_id, branch_id, entry_date) INCLUDE (...)`, `accounting_jel_department_idx`, `accounting_jel_party_idx` | branch / department / party reports |
 | `accounting_je_source_uq (company_id, source_type, source_id, source_event)` | one voucher per business event (idempotent auto-posting) |
 | `accounting_je_voucher_uq`, `accounting_je_chain_uq` | voucher numbers, hash chain |
+| `accounting_je_list_idx` | journal list of all branches, newest first, without a sort |
 
 ### Inventory, scheduling, operations
 

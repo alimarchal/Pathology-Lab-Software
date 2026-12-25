@@ -56,6 +56,7 @@ wrote it (2026-12-18); earlier waves were built over the preceding days and are 
 
 ### Fixed
 
+- **Journal of all branches** opens fast on big books: the list sorted every entry for every page (200,000 entries: 0.2 s for the first page, 2 to 5 s far back; now under 0.05 s). One new index.
 - **Bank account of the whole company.** Its open lines, balances and reconciliations, and the audit row of a reconciliation, showed every branch's money to an accountant or manager of one branch. In a lab with several branches it is now reconciled by someone who works in all of them (permission `branches.view_all`).
 - **Contra accounts on the statements.** Owner's drawings and accumulated depreciation were added to equity and assets instead of taken off, so the balance sheet did not balance after cash was taken out of the drawer; a contra account opened under Revenue or an expense group was added to its section. Old entries are unchanged; the reports now show them right.
 - **Bills and payments at the same moment** no longer cancel each other ("deadlock detected"): everything that posts to the books now queues at the ledger before it takes a document number or a row. Same for stock issues, shift closing, refunds, payouts and insurer payments.
